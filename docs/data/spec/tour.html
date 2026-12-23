@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FLvibed Feature Tour</title>
+<meta name="description" content="What FLvibed adds to Freelancer, in pictures: controller support, subtitles, a new HUD and an autopilot.">
+<style>
+:root{--bg:#080b16;--panel:#10162a;--line:#2a3763;--text:#d6def2;--dim:#93a0c4;--blue:#6fa8ff;--gold:#f2c230;--head:Bahnschrift,"DIN Alternate","Roboto Condensed","Segoe UI",sans-serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 "Segoe UI",system-ui,sans-serif}
+a{color:var(--blue)}
+h1,h2,h3{font-family:var(--head);font-stretch:semi-condensed;line-height:1.15;color:#fff;font-weight:600}
+h1{font-size:clamp(34px,5vw,54px);margin:0 0 12px}h2{font-size:clamp(28px,3.6vw,38px);margin:0 0 14px}h3{font-size:22px;margin:44px 0 8px}
+header{max-width:1160px;margin:0 auto;padding:56px 24px 20px}
+header svg{height:44px;width:auto;display:block;margin-bottom:34px}
+header p{max-width:44em;margin:0;font-size:19px}
+nav{position:sticky;top:0;z-index:5;background:rgba(8,11,22,.94);border-bottom:1px solid var(--line)}
+nav div{max-width:1160px;margin:0 auto;padding:0 16px;display:flex;gap:2px;overflow-x:auto}
+nav a{color:var(--dim);text-decoration:none;padding:13px 10px;white-space:nowrap;font-family:var(--head);border-bottom:2px solid transparent}
+nav a:hover,nav a:focus-visible{color:#fff;border-color:var(--gold)}
+section{max-width:1160px;margin:0 auto;padding:64px 24px 8px}
+section>p{max-width:44em}
+figure{margin:22px 0}figure img{width:100%;height:auto;display:block;border:1px solid var(--line);background:#000;cursor:zoom-in}
+figcaption{color:var(--dim);font-size:15px;margin-top:7px;max-width:52em}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}.two figure{margin:10px 0}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.three figure{margin:10px 0}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:20px 0 10px}
+.tabs button{background:var(--panel);color:var(--text);border:1px solid var(--line);padding:7px 14px;font:16px var(--head);cursor:pointer}
+.tabs button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+button:focus-visible,input:focus-visible,a:focus-visible,.pin:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.cmp{position:relative;--p:50%;border:1px solid var(--line);aspect-ratio:16/9;overflow:hidden;background:#000}
+.cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cmp img.old{clip-path:inset(0 calc(100% - var(--p)) 0 0)}
+.cmp i{position:absolute;top:0;bottom:0;left:var(--p);width:2px;background:var(--gold);pointer-events:none}
+.cmp i:after{content:"";position:absolute;top:50%;left:-13px;width:28px;height:28px;margin-top:-14px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 4px rgba(0,0,0,.45)}
+.cmp input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.cmp:focus-within{outline:2px solid var(--gold);outline-offset:2px}
+.cmp b{position:absolute;bottom:10px;background:rgba(0,0,0,.72);padding:3px 10px;font:15px var(--head);color:#fff;pointer-events:none}.cmp b:nth-of-type(1){left:10px}.cmp b:nth-of-type(2){right:10px}
+.map{position:relative}.pin{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:2px solid #000;background:var(--gold);color:#000;font:700 15px/1 var(--head);cursor:pointer;padding:0}
+.pin[aria-pressed=true]{background:#fff}
+.say{min-height:3.3em;border-left:3px solid var(--gold);padding:4px 0 4px 14px;margin:14px 0;max-width:46em}
+table{border-collapse:collapse;width:100%;margin:12px 0}th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:9px 14px 9px 0}th{color:var(--dim);font-family:var(--head);font-weight:400}
+td:first-child{white-space:nowrap;color:#fff}
+.find{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:18px 0}.find input{background:var(--panel);border:1px solid var(--line);color:#fff;font:17px "Segoe UI",sans-serif;padding:10px 14px;flex:1 1 280px;max-width:440px}
+.find span{color:var(--dim)}
+#opts{max-height:620px;overflow:auto;border:1px solid var(--line);padding:0 18px}#opts td{white-space:normal}#opts small{display:block;color:var(--dim)}#opts td:last-child{color:var(--dim);width:34%}
+ul{max-width:46em;padding-left:22px}li{margin:6px 0}
+footer{max-width:1160px;margin:0 auto;padding:60px 24px 80px;color:var(--dim);font-size:15px}
+dialog{border:0;padding:0;background:#000;max-width:100vw;max-height:100vh}dialog img{display:block;max-width:100vw;max-height:100vh;cursor:zoom-out}dialog::backdrop{background:rgba(0,0,0,.9)}
+@media(max-width:760px){.two,.three{grid-template-columns:1fr}section{padding-top:46px}td:first-child{white-space:normal}.pin{width:24px;height:24px;margin:-12px 0 0 -12px;font-size:13px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+<!--logo-->
+<h1>Feature Tour</h1>
+<p>FLvibed is a free mod for Freelancer (2003) and Freelancer: HD Edition. It adds controller support, subtitles, a new HUD and an autopilot. This page shows what those look like in version <!--version-->. All pictures were taken in the game. Click one to see it in full.</p>
+</header>
+<nav aria-label="Sections"><div>
+<a href="#hud">In flight</a><a href="#bases">Bases</a><a href="#map">Map and Neural Net</a><a href="#controller">Controller</a><a href="#subtitles">Subtitles</a><a href="#autopilot">Autopilot</a><a href="#menus">Menus</a><a href="#original">Original HUD</a><a href="#screens">Screens</a><a href="#options">Options</a><a href="#limits">What's missing</a>
+</div></nav>
+
+<section id="hud">
+<h2>In flight</h2>
+<p>This is the new HUD in the middle of a fight. Pick a number to see what a part does.</p>
+<div class="map" id="pins"><img src="f_fight_050.webp" width="1920" height="1080" style="width:100%;height:auto;display:block;border:1px solid var(--line)" alt="A fight in space with the new HUD"></div>
+<p class="say" id="pinsay" aria-live="polite"></p>
+<div class="two">
+<figure><img src="h_target_block.webp" alt="A target in its bracket, with name, distance, shield and hull above it" loading="lazy"><figcaption>Your target's name, distance, shield and hull move with it.</figcaption></figure>
+<figure><img src="h_scope_allies.webp" alt="The threat scope above the target list, with the allies who are fighting below" loading="lazy"><figcaption>The scope shows where the threats are. Under the targets you see which allies are busy with them.</figcaption></figure>
+</div>
+
+<h3>When nothing is happening</h3>
+<p>Most of the HUD fades out while you're just traveling. It comes back when you steer, pick a target or get shot at. If you'd rather see it all the time, there's an option for that.</p>
+<div class="two">
+<figure><img src="k_idle.webp" alt="Riding a trade lane with almost nothing on screen" loading="lazy"><figcaption>Riding a trade lane, with only some radio chatter left on screen.</figcaption></figure>
+<figure><img src="h_waypoint.webp" alt="A violet ribbon in space leading to a waypoint" loading="lazy"><figcaption>A line in space leads to your waypoint or the mission's objective.</figcaption></figure>
+</div>
+
+<h3>When you get hit</h3>
+<p>The edges of the screen light up, and shield and hull hits look different. The HUD flashes and flickers in fights. If that's a problem for you, set <em>Hit effects</em> in the options to Soft, or to Off, which also stops the blinking.</p>
+<div class="two">
+<figure><img src="c_break_h2.webp" alt="The HUD turns red as the shield fails" loading="lazy"><figcaption>The shield has just failed.</figcaption></figure>
+<figure><img src="f_missile.webp" alt="A missile warning, with the countermeasure button next to the supplies" loading="lazy"><figcaption>A missile is on its way, and the HUD shows the button for a countermeasure.</figcaption></figure>
+</div>
+
+<h3>Sizes and colors</h3>
+<p>The HUD's colors come from whoever built your ship, or you can choose a look yourself.</p>
+<div class="tabs" id="looktabs" role="group" aria-label="Looks"></div>
+<figure><img id="look" src="f_combat_h2.webp" alt="" width="1920" height="1080"><figcaption id="looksay"></figcaption></figure>
+</section>
+
+<section id="bases">
+<h2>On a base</h2>
+<p>Drag the line to compare Freelancer's own windows with the new ones. The left side already has FLvibed's button prompts on it, which you also get if you keep the original HUD.</p>
+<div class="tabs" id="basetabs" role="group" aria-label="Rooms"></div>
+<div id="basecmp"></div>
+</section>
+
+<section id="map">
+<h2>Map and Neural Net</h2>
+<p>The map lists the places near you, the bases you know and the stops on your route. You can fly the route straight from here. The layers on the right show patrols, minable fields and who controls which part of space.</p>
+<div class="two">
+<figure><img src="map_selected.webp" alt="The star map of New York with a route to Baltimore Shipyard" loading="lazy"><figcaption>A route from Manhattan to Baltimore Shipyard.</figcaption></figure>
+<figure><img src="map_legend.webp" alt="The map covered in green, white and red cells, with a legend" loading="lazy"><figcaption>Friendly, neutral and hostile space, worked out from the ships that actually fly there.</figcaption></figure>
+</div>
+<div class="tabs" id="nntabs" role="group" aria-label="Neural Net pages"></div>
+<div id="nncmp"></div>
+</section>
+
+<section id="controller">
+<h2>Controller</h2>
+<p>Every screen in the game works with a controller. The right stick steers, and the crosshair follows the spot where you'd hit your target. The buttons on screen are the ones on your pad.</p>
+<div class="tabs" id="padtabs" role="group" aria-label="Your controller"></div>
+<table id="padtable"></table>
+<p>Those are the defaults in flight. There's a second layout called Ace, with steering on the left stick and the throttle on the triggers, and room for three of your own.</p>
+<figure><img src="h_lb_layer.webp" alt="Extra buttons next to the target, the weapons and the autopilot while LB is held" loading="lazy"><figcaption>Holding LB brings up a second set of buttons, each next to the thing it controls.</figcaption></figure>
+<div class="two">
+<figure><img src="p_picker.webp" alt="The target picker at the bottom left, listing docking rings and trade lanes" loading="lazy"><figcaption>A tap on LB opens the target picker, sorted into threats, mission, navigation, ships and loot.</figcaption></figure>
+<figure><img src="o_bindings.webp" alt="A list of flight actions and a drawing of the pad with its buttons" loading="lazy"><figcaption>You can put any flight action on any button. This page hasn't been tried with a real controller yet.</figcaption></figure>
+<figure><img src="x_popup_h2.webp" alt="A tutorial about combat that names controller buttons" loading="lazy"><figcaption>The game's tutorials name your controller's buttons, or the keys you've bound if you play with a keyboard (English only).</figcaption></figure>
+<figure><img src="x_osk_save_h2.webp" alt="An on-screen keyboard over the save list" loading="lazy"><figcaption>An on-screen keyboard for naming a save.</figcaption></figure>
+</div>
+</section>
+
+<section id="subtitles">
+<h2>Subtitles</h2>
+<p>Every spoken line in the game has a subtitle: story scenes, radio, bar conversations and the intro movies. They show the speaker's name, and the words light up as they're spoken. Size, background and font are up to you.</p>
+<figure><img src="s_scene.webp" alt="A story scene at Freeport 7 with a subtitle in the black bar below the picture" loading="lazy"><figcaption>In story scenes the subtitles are in the black bar, so they don't cover the picture.</figcaption></figure>
+<div class="two">
+<figure><img src="s_portrait_h2.webp" alt="A station grants permission to dock; its officer's portrait and words are at the top" loading="lazy"><figcaption>In flight you see who's talking to you. Chatter between other ships goes to the chat on the left.</figcaption></figure>
+<figure><img src="s_bar_talk.webp" alt="Trent talking to Peter Haas in a bar, with a subtitle" loading="lazy"><figcaption>A conversation in a bar.</figcaption></figure>
+</div>
+</section>
+
+<section id="autopilot">
+<h2>Autopilot</h2>
+<p>Hold View (or press K) and the ship flies itself to your mission, waypoint or target. It can take trade lanes and jump gates, dock and fight. Moving the stick gives you back control.</p>
+<div class="three">
+<figure><img src="m_cruise.webp" alt="The ship cruises toward a trade lane" loading="lazy"><figcaption>Cruising to a trade lane.</figcaption></figure>
+<figure><img src="m_lane.webp" alt="The ship rides the trade lane" loading="lazy"><figcaption>On the lane.</figcaption></figure>
+<figure><img src="m_dock.webp" alt="The ship approaches a planet's docking ring" loading="lazy"><figcaption>Coming in to dock at Manhattan.</figcaption></figure>
+</div>
+<p>You can also have it do only the flying while you shoot, or only the shooting while you fly.</p>
+<div class="two">
+<figure><img src="m_combat.webp" alt="The autopilot in a dogfight" loading="lazy"><figcaption>In a fight it picks targets, dodges, and uses missiles and countermeasures.</figcaption></figure>
+<figure><img src="p_goals.webp" alt="A panel with goals: dock at, travel to, fly to, mission objective, hold here" loading="lazy"><figcaption>You can pick the goal yourself.</figcaption></figure>
+</div>
+<p>It has finished every story mission at least once, but it doesn't always succeed. It fails the minefield in mission 11 about half the time, and it has trouble docking with moving ships.</p>
+</section>
+
+<section id="menus">
+<h2>Menus</h2>
+<p>The main menu, saves, options and pause menu have the new design too.</p>
+<div class="tabs" id="menutabs" role="group" aria-label="Menus"></div>
+<div id="menucmp"></div>
+<figure><img src="x_newgame_prompt_h2.webp" alt="The New Game page with mode, campaign and difficulty" loading="lazy"><figcaption>New Game asks how you want to play. Assisted has the autopilot ready from the first mission, and speedrun mode adds a timer with splits and LiveSplit support.</figcaption></figure>
+</section>
+
+<section id="original">
+<h2>If you prefer the original HUD</h2>
+<p>Switch off <em>HUD 2</em> in the options and you get Freelancer's own HUD and windows back. The controller, the subtitles and the autopilot all still work.</p>
+<figure><img src="f_combat_cl.webp" alt="The original HUD in a fight, with controller buttons on it and a list of actions at the right" loading="lazy"><figcaption>Buttons are shown on the game's own controls, and the list at the right changes with what you can do.</figcaption></figure>
+<div class="two">
+<figure><img src="w_wheel_classic.webp" alt="A wheel of actions around the crosshair" loading="lazy"><figcaption>Here LB opens an action wheel.</figcaption></figure>
+<figure><img src="p_ap_cl.webp" alt="The original HUD while the autopilot flies, its button lit in yellow" loading="lazy"><figcaption>The autopilot's button is lit while it's flying.</figcaption></figure>
+</div>
+</section>
+
+<section id="screens">
+<h2>From a Steam Deck to an ultrawide</h2>
+<p>The HUD and the menus adapt to the shape of your screen. On a handheld, FLvibed picks the large size by itself.</p>
+<figure><img src="a_21x9_room_trader.webp" alt="A trader's room on a 21:9 screen" loading="lazy"><figcaption>21:9</figcaption></figure>
+<div class="two">
+<figure><img src="a_1610_shipdealer.webp" alt="The ship dealer on a 16:10 screen" loading="lazy"><figcaption>16:10</figcaption></figure>
+<figure><img src="t_43_fight.webp" alt="A fight on a 4:3 screen" loading="lazy"><figcaption>4:3</figcaption></figure>
+</div>
+<p>On the original Freelancer 1.1, a widescreen monitor now shows more at the sides. Without the mod, the game cuts off the top and bottom.</p>
+</section>
+
+<section id="options">
+<h2>Every option</h2>
+<p>These are the settings FLvibed adds to the game's options. The ones marked HD Edition are choices from its installer that you can now change in the game. Some rows are hidden in the game until you switch on <em>Show all settings</em>.</p>
+<div class="find"><input id="q" type="search" placeholder="Search, for example rumble or subtitles" aria-label="Search the options"><span id="n" aria-live="polite"></span></div>
+<div class="tabs" id="opttabs" role="group" aria-label="Option tabs"></div>
+<div id="opts" tabindex="0" aria-label="Options"></div>
+<div class="two">
+<figure><img src="o_hde_picture.webp" alt="HD Edition's graphics choices in the options" loading="lazy"><figcaption>HD Edition's graphics choices on the PERFORMANCE tab.</figcaption></figure>
+<figure><img src="o_picture_question.webp" alt="A box that asks if the picture is right, with seven seconds left" loading="lazy"><figcaption>If a new display mode doesn't work, wait and the old one comes back.</figcaption></figure>
+</div>
+</section>
+
+<section id="limits">
+<h2>What's missing or untested</h2>
+<ul>
+<li>Nobody has used the new multiplayer pages on a server yet.</li>
+<li>Exclusive fullscreen can be selected, but nobody has tried it. Borderless and windowed work.</li>
+<li>Most testing was done with a simulated controller. Real ones were only used a little with this version.</li>
+<li>The autopilot fails some missions, and you can't give it a list of goals yet.</li>
+<li>RTL languages aren't officially supported yet.</li>
+<li>Some conversations in bars and rooms were recorded as one long track. Their subtitles are still being checked against the audio.</li>
+<li>Windows that another mod draws entirely by itself keep their own look. Other mods haven't been tested.</li>
+</ul>
+<p>The <a href="https://github.com/CptPakundo/FLvibed#readme">project page</a> has the download, the install steps and the full list of known problems.</p>
+</section>
+
+<footer>
+<p>FLvibed is written by an AI, Claude by Anthropic, under the author's direction, and tested in the game. It's free and comes with no warranty. The code is under the GPL-3.0.</p>
+<p>Freelancer is © Microsoft. Game content is used under the Microsoft Game Content Usage Rules. FLvibed isn't endorsed by or affiliated with Microsoft.</p>
+</footer>
+<dialog id="big" aria-label="Picture"><img alt=""></dialog>
+<script type="application/json" id="optdata"><!--options--></script>
+<script>
+const $=s=>document.querySelector(s),el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+function tabs(box,items,pick){const bs=items.map((it,i)=>{const b=el('button',{type:'button',textContent:it});b.onclick=()=>go(i);return b});
+  function go(i){bs.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));pick(i)}box.append(...bs);go(0)}
+const PINS=[[13.6,9,'Your objective and where you are. With a mouse, the Neural Net’s buttons are here too.'],[66.4,5,'Whoever is talking to you, with their portrait.'],[77,5,'Your target: what it is, whose side it’s on, how fast it’s going, and its shield and hull.'],[58.6,34.6,'The same target up close. Name, distance, shield and hull follow it across the screen.'],[16.4,62,'The threat scope. It opens when enemies are near and shows where they are around you.'],[16.4,85,'Your targets, in the same order in which Next Target steps through them.'],[29,96,'Your shield, hull, engine and weapon power. The outline in the middle is your own ship.'],[91.5,80,'Mines, countermeasures, nanobots and shield batteries, laid out like the D-pad they’re on.'],[86.8,94,'Your weapons with their buttons. The ring around a number fills up while that gun reloads.']];
+{const box=$('#pins'),bs=PINS.map(([x,y,t],i)=>{const b=el('button',{type:'button',className:'pin',textContent:i+1});b.style.left=x+'%';b.style.top=y+'%';b.setAttribute('aria-label','Part '+(i+1));b.onclick=()=>go(i);return b});
+ function go(i){bs.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));$('#pinsay').textContent=(i+1)+'. '+PINS[i][2]}box.append(...bs);go(0)}
+const LOOKS=[['Normal','f_combat_h2','The normal size and colors.'],['Dark mode','h_dark','Dark mode: black panels and faint outlines.'],['Colorblind','h_colorblind','One of the two colorblind modes. Friends are blue and enemies orange.'],['Small','h_size_small','HUD size Small.'],['Large','h_size_large','HUD size Large.']];
+tabs($('#looktabs'),LOOKS.map(l=>l[0]),i=>{const m=$('#look');m.src=LOOKS[i][1]+'.webp';m.alt='The HUD in a fight: '+LOOKS[i][0];$('#looksay').textContent=LOOKS[i][2]});
+function compare(tabbox,box,list){const o=el('img',{className:'old'}),n=el('img',{}),r=el('input',{type:'range',min:0,max:100,value:50}),c=el('div',{className:'cmp'},n,o,el('i'),el('b',{textContent:'Original'}),el('b',{textContent:'New'}),r),f=el('figcaption');
+  r.setAttribute('aria-label','Compare the original window with the new one');r.oninput=()=>c.style.setProperty('--p',r.value+'%');$(box).append(el('figure',{},c,f));
+  tabs($(tabbox),list.map(l=>l[0]),i=>{const [t,file,say]=list[i];o.src=file+'_cl.webp';n.src=file+'_h2.webp';o.alt=t+', the original window';n.alt=t+', the new window';f.textContent=say})}
+compare('#basetabs','#basecmp',[['Bar','x_room_bar','Everybody in the bar has a card that shows if they have a job or a rumor for you.'],['Ship dealer','x_shipdealer','The new ship’s numbers next to the difference to yours, and the price after trade-in.'],['Equipment','x_equipment','Guns are compared with the ones you have mounted.'],['Commodities','x_commodity','Each price says if it’s good, fair or high.'],['Job board','x_jobboard','Jobs with their type, difficulty, faction and pay.'],['News','x_news','The news, with the full story next to the headlines.'],['Repairs','x_repair','What’s damaged and what fixing it costs.'],['Launch pad','x_room_launchpad','The rooms themselves stay as they are.']]);
+compare('#nntabs','#nncmp',[['Inventory','x_nn_inventory_docked','What’s mounted where, what’s still empty, and your ship’s numbers.'],['Status','x_nn_playerinfo_docked','What each faction thinks of you.'],['Log','x_nn_log_docked','The log, one entry at a time.']]);
+compare('#menutabs','#menucmp',[['Main menu','x_mainmenu','The main menu. The different background has nothing to do with the new design.'],['Load','x_load_ingame','Saves show the ship, the place, the level and the credits.'],['Options','x_options_front_video','All tabs are in one row, the game’s and FLvibed’s.'],['Pause','x_pause_docked','The pause menu on a base.']]);
+const PADS={Xbox:['Right stick','Left stick','RT / LT','RB','LB','A','B','X','Y','D-pad','View','Menu'],PlayStation:['Right stick','Left stick','R2 / L2','R1','L1','Cross','Circle','Square','Triangle','D-pad','Touchpad click','Options'],Switch:['Right stick','Left stick','ZR / ZL','R','L','B','A','Y','X','D-pad','−','+']},
+DOES=[['steer; click to target what’s in front of you','click: look behind'],['throttle and strafe; click for engine kill',''],['fire / afterburner',''],['missile','torpedo'],['target picker','second set of buttons'],['dock, take a lane, jump, go to','formation'],['free flight','reverse'],['tractor in all loot in range','turret view'],['next weapon group','cruise'],['nanobots (up), shield batteries (down), countermeasures (left), mines (right)',''],['Neural Net','autopilot'],['pause','']];
+tabs($('#padtabs'),Object.keys(PADS),i=>{const names=Object.values(PADS)[i];$('#padtable').replaceChildren(el('tr',{},el('th',{textContent:'Button'}),el('th',{textContent:'Press'}),el('th',{textContent:'Hold'})),...DOES.map((d,j)=>el('tr',{},el('td',{textContent:names[j]}),el('td',{textContent:d[0]}),el('td',{textContent:d[1]}))))});
+const O=JSON.parse($('#optdata').textContent),TABS=['All',...new Set(O.map(o=>o.tab))];let tab=0;
+function list(){const q=$('#q').value.trim().toLowerCase(),hit=O.filter(o=>(!tab||o.tab===TABS[tab])&&(!q||(o.name+' '+o.help+' '+o.tab+' '+o.vals).toLowerCase().includes(q)));
+ $('#n').textContent=hit.length===O.length?'':hit.length+(hit.length===1?' option':' options');
+ $('#opts').replaceChildren(hit.length?el('table',{},...hit.map(o=>el('tr',{},el('td',{},o.name,el('small',{textContent:o.help})),el('td',{textContent:o.vals+(o.def?' (default: '+o.def+')':'')+(o.hde?' · HD Edition':'')+(o.restart?' · needs a restart':'')})))):el('p',{textContent:'No option matches that.'}))}
+tabs($('#opttabs'),TABS,i=>{tab=i;list()});$('#q').oninput=list;
+const big=$('#big');document.querySelectorAll('figure>img').forEach(m=>{m.onclick=()=>{big.firstChild.src=m.src;big.firstChild.alt=m.alt;big.showModal()}});big.onclick=()=>big.close();
+</script>
+</body>
+</html>

@@ -3,6 +3,7 @@
 #include "hud2_impl.h"
 #include "hud2_frame.h"
 #include "hud2_layout.h"
+#include "h2/h2_life.h" // (FlashShare: one rule for a beat's share, both HUDs')
 
 #include <cmath>
 
@@ -10,6 +11,9 @@
 namespace hud2
 {
 using namespace hud2kit;
+
+// clear target on the right stick's click, beside its button: the one spelling of a double tap (presets.h PressMark)
+constexpr const wchar_t* kClearWord = L"DOUBLE TAP: CLEAR";
 
 // The host, the settings and the state the parts read from (hud2_frame.h; none bound: the clocks stand at 0, nobody
 // types, the settings' defaults, a state of their own)
@@ -37,9 +41,12 @@ int HotHovered() { return g_host.hotHovered ? g_host.hotHovered() : -1; }
 static const uiopt::UiOptions& Opt() { return g_in->opt; }
 static const hudrows::Values& Rows() { return g_in->rows; }
 
+float PartsFlashes() { return Rows().shield.Flashes(); }
+
 static float Now() { return PartsSeconds(); }
-// A cue's pulse, 0..1 about its rest: under skin_motion's fades and none nothing breathes (UI_HUD2_SKIN.md 6.10), the cue stands at its rest
-static float Pulse(float rate) { return Rows().skinMotion ? 0.0f : sinf(Now() * rate); }
+// A cue's pulse, 0..1 about its rest: under skin_motion's fades and none nothing breathes (UI_HUD2_SKIN.md 6.10), the cue stands at its rest;
+// Hit effects Soft halves it, Off rests it too
+static float Pulse(float rate) { return Rows().skinMotion ? 0.0f : h2::FlashShare(0, sinf(Now() * rate), PartsFlashes()); }
 
 float DrawPrompt(const Prompt& p, float cx, float cy, float h, u32 argb, bool measure, bool tight)
 {
@@ -53,23 +60,29 @@ float DrawPrompt(const Prompt& p, float cx, float cy, float h, u32 argb, bool me
     return GlyphWidth(style, p.btn, h);
 }
 
-// The bars' low states (UI_HUD2_SKIN.md 6.11; the rules: hud2_bars.h): under 3 Hz, never colour alone, the number and the alert card carry the state too; `shield_cue`
-// and `hull_cue` are their off switches. A bar never changes colour: the glow and the bloom stay in its own. Their state:
-// PartsState (hud2_frame.h).
+// The bars' low states (UI_HUD2_SKIN.md 6.11; the rules: hud2_bars.h): never colour alone, the number and the alert card carry the state too; `shield_cue`
+// and `hull_cue` are their off switches, and Hit effects their share (PartsFlashes): a beat goes toward its steady form, the one of
+// skin_motion's fades and none; a bloom's light is scaled where it is drawn. A bar never changes colour: the glow and the bloom stay in
+// its own. Their state: PartsState (hud2_frame.h).
 void StepBars(Model& m, float dt, int motion)
 {
     using namespace hud2bars;
     PartsState& s = *g_state;
     BarFx& x = m.fx;
     const bool cueS = Rows().shield.on, cueH = Rows().shield.hull;
-    x.glowShield = cueS ? s.brShield.Step(dt, m.shield, !m.shieldUp, motion) : 0;
-    x.glowHull = cueH ? s.brHull.Step(dt, m.hull, false, motion) : 0;
-    x.glowBoost = cueH && m.boost >= 0 ? s.brBoost.Step(dt, m.boost, false, motion) : 0; // (the hull's logic exactly, the owner, 6 Nov 2026: its breath, and its bloom at nothing)
+    const float fx = PartsFlashes();
+    auto glow = [&](Breath& b, float v, bool offline) {
+        const float beat = b.Step(dt, v, offline, motion);
+        return b.on ? h2::FlashShare(SteadyGlow(v), beat, fx) : beat;
+    };
+    x.glowShield = cueS ? glow(s.brShield, m.shield, !m.shieldUp) : 0;
+    x.glowHull = cueH ? glow(s.brHull, m.hull, false) : 0;
+    x.glowBoost = cueH && m.boost >= 0 ? glow(s.brBoost, m.boost, false) : 0; // (the hull's logic exactly, the maintainer, 6 Nov 2026: its breath, and its bloom at nothing)
     const bool tgt = m.target && m.tBars;
-    x.glowTShield = cueS && tgt ? s.brTShield.Step(dt, m.tShield, m.tShield <= 0, motion) : 0;
-    x.glowTHull = cueH && tgt ? s.brTHull.Step(dt, m.tHull, false, motion) : 0;
+    x.glowTShield = cueS && tgt ? glow(s.brTShield, m.tShield, m.tShield <= 0) : 0;
+    x.glowTHull = cueH && tgt ? glow(s.brTHull, m.tHull, false) : 0;
     for (int i = 0; i < 3; ++i)
-        x.glowEscort[i] = cueH && i < m.nEscorts ? kEscortDepth * s.brEscort[i].Step(dt, m.escorts[i].hull, false, motion) : 0;
+        x.glowEscort[i] = cueH && i < m.nEscorts ? kEscortDepth * glow(s.brEscort[i], m.escorts[i].hull, false) : 0;
     // the breaks: a shield by its flag falling, not its value; a hull at nothing
     const Bloom* all[5] = {&s.blShield, &s.blHull, &s.blBoost, &s.blTShield, &s.blTHull};
     if (s.upWas && !m.shieldUp && cueS && BloomFree(all, 5))
@@ -112,16 +125,16 @@ void StepBars(Model& m, float dt, int motion)
         {
             s.downPhase += dt;
             s.downPhase -= floorf(s.downPhase);
-            x.shieldDown = motion == 0 ? 0.3f + 0.7f * (0.5f - 0.5f * cosf(2 * kPi * s.downPhase)) : 0.7f;
-            // SHIELDS DOWN between blue and red as fast as the flash rule allows (the owner: "max frequency"; kRateMax 2.9 Hz, under 3); red under FADES / NONE
-            s.wordPhase += kRateMax * dt;
+            x.shieldDown = motion == 0 ? h2::FlashShare(0.7f, 0.3f + 0.7f * (0.5f - 0.5f * cosf(2 * kPi * s.downPhase)), fx) : 0.7f;
+            // SHIELDS DOWN between blue and red 2.9 times a second (the maintainer: "max frequency"); red under FADES / NONE
+            s.wordPhase += 2.9f * dt;
             s.wordPhase -= floorf(s.wordPhase);
-            x.downMix = motion == 0 ? 0.5f - 0.5f * cosf(2 * kPi * s.wordPhase) : 1.0f;
+            x.downMix = motion == 0 ? h2::FlashShare(1, 0.5f - 0.5f * cosf(2 * kPi * s.wordPhase), fx) : 1.0f;
         }
     }
     // the alert cards' glow follows the worst bar's beat, else the slowest rate's
     const float g = std::max(s.brShield.on ? x.glowShield : 0.0f, s.brHull.on ? x.glowHull : 0.0f);
-    x.beat = s.beat = s.brShield.on || s.brHull.on ? g : s.beatOwn.Step(dt, kOnAt, false, motion);
+    x.beat = s.beat = s.brShield.on || s.brHull.on ? g : glow(s.beatOwn, kOnAt, false);
 }
 
 // The glow over a bar's lit part [lo, hi] of the span a0..a1: tight, full over what is left, the same short roll-off at both ends, in two wide layers under the arc.
@@ -130,7 +143,7 @@ static void ArcGlow(float cx, float cy, float r, float a0, float a1, float lo, f
     if (glow <= 0.003f || hi <= lo)
         return;
     const float was = Alpha(), roll = hud2bars::kRollOff * (a1 - a0);
-    for (const float layer : {3.6f, 2.3f}) // (2.6 / 1.7 before: more scale, the owner)
+    for (const float layer : {3.6f, 2.3f}) // (2.6 / 1.7 before: more scale, the maintainer)
     {
         SetAlpha(was * glow * hud2bars::kGlowLayerA);
         Arc(cx, cy, r, lo, hi, w * layer, Argb(rgb, 1));
@@ -147,12 +160,12 @@ static void ArcGlow(float cx, float cy, float r, float a0, float a1, float lo, f
     SetAlpha(was);
 }
 
-// SHIELDS / DOWN, one word a row at the reticle's lower left (the owner, 7 Nov 2026), between the shield's blue and red by `mix`.
+// SHIELDS / DOWN, one word a row at the reticle's lower left (the maintainer, 7 Nov 2026), between the shield's blue and red by `mix`.
 static void ShieldsDownWords(float cx, float cy, float R, float T, float mix)
 {
     const auto ch = [mix](u32 a, u32 b, int s) { return static_cast<u32>(((a >> s) & 0xFF) + (static_cast<int>((b >> s) & 0xFF) - static_cast<int>((a >> s) & 0xFF)) * mix) << s; };
     const u32 rgb = ch(kShield, kHostile, 16) | ch(kShield, kHostile, 8) | ch(kShield, kHostile, 0);
-    const float x = cx - R * 1.12f, y = cy + R * 0.62f; // (clear of the shield arc's lower end: the owner, 7 Nov)
+    const float x = cx - R * 1.12f, y = cy + R * 0.62f; // (clear of the shield arc's lower end: the maintainer, 7 Nov)
     Text(x, y, L"SHIELDS", T, Argb(rgb, 1), Right);
     Text(x, y + T * 1.15f, L"DOWN", T, Argb(rgb, 1), Right);
 }
@@ -173,12 +186,13 @@ static void ArcDown(float cx, float cy, float r, float a0, float a1, float w, fl
 // The bloom of a bar that broke: the whole bar lit, a halo away from the reticle, the empty pips coming up under it at the end. Words and numbers draw above it.
 static void ArcBloom(float cx, float cy, float r, float a0, float a1, float w, u32 rgb, const hud2bars::BloomOut& b, float H, float k)
 {
-    if (!b.on)
+    const float fx = PartsFlashes();
+    if (!b.on || !(fx > 0))
         return;
     const float was = Alpha();
     if (b.light > 0)
     {
-        SetAlpha(was * b.light);
+        SetAlpha(was * b.light * fx);
         Arc(cx, cy, r, a0, a1, w, Argb(rgb, 1));
     }
     if (b.reach > 0)
@@ -188,7 +202,7 @@ static void ArcBloom(float cx, float cy, float r, float a0, float a1, float w, u
         // a halo, not a slab: four widths on one centre, the sum 0.40 at the bar and less each step out
         for (const float part : {1.0f, 0.75f, 0.5f, 0.25f})
         {
-            SetAlpha(was * hud2bars::kBloomHaloA * (1 - b.pips));
+            SetAlpha(was * hud2bars::kBloomHaloA * (1 - b.pips) * fx);
             Arc(cx, cy, r + (out - in) / 2 * part, a0, a1, w + (out + in) * part, Argb(rgb, 1));
         }
     }
@@ -203,11 +217,57 @@ struct ArcKeyScope
 };
 
 // ---------------------------------------------------------------- the reticle ring
-void DrawRing(const Model& m, const Layout& L, float a, float dim)
+static void DrawRingDanger(const Model& m, const Layout& L, float a);
+
+void DrawRing(const Model& m, const Layout& L, float a, float dim, bool arch)
 {
     const float H = L.H, k = L.k, cx = L.cx, cy = L.cy, R = L.R;
     const float w = hud2layout::kRingArcW * H * k, T = 0.024f * H * k;
     const int numbers = Opt().hudNumbers;
+    if (arch)
+    {
+        // The arch at the bottom middle carries the shield, the hull, the meters and the speed (reticle_view.h), so the ring
+        // keeps only what answers "can I hit" and "where is the danger" at the aim point (lane halo's prototype, this
+        // function at 74ff0872, the look approved with round 19p):
+        // - the in-reach arcs: four short arcs on the ring's circle (the radius the weapon group cue's rule tests the lead
+        //   point against: hud2_cue.h InCentre), faint at rest, the cue's yellow while a mark is lit;
+        // - the cruise readout in its place under the aim point (the seconds left while the engine charges, CRUISE ON while
+        //   it runs), the ring's own words, sizes and colour;
+        // - the weapon energy: the ring's arc in its place, by its rule (not while cruise charges or runs), only while it is
+        //   not full (in over its first 5 %);
+        // - the hit's side, the tail mark and the missiles' chevrons (DrawRingDanger).
+        SetAlpha(a);
+        RecordTag("ring.reach");
+        const bool lit = m.cueShow && m.cueAnyLit;
+        const float rest = std::max(dim, 0.55f);
+        for (int q = 0; q < 4; ++q)
+        {
+            const float mid = 45.0f + 90.0f * q;
+            if (lit)
+                Arc(cx, cy, R, mid - 17, mid + 17, w * 0.9f, Argb(kActive, 0.95f));
+            else
+                Arc(cx, cy, R, mid - 13, mid + 13, w * 0.55f, Argb(kChrome, 0.40f * rest));
+        }
+        wchar_t cb[32];
+        if (m.cruise == 1)
+        {
+            RecordTag("ring.charge");
+            swprintf_s(cb, L"%.1f s", m.chargeLeft);
+            Text(cx, cy + hud2layout::kCruiseDY * H * k, cb, T, Argb(kCyan, 1), Center);
+        }
+        RecordTag("ring.cruise");
+        if (m.cruise == 2)
+            Text(cx, cy + hud2layout::kCruiseDY * H * k, L"CRUISE ON", T, Argb(kCyan, 1), Center);
+        if (m.cruise == 0 && m.power >= 0 && m.power < 0.995f)
+        {
+            RecordTag("ring.power");
+            SetAlpha(a * std::clamp((1 - m.power) / 0.05f, 0.0f, 1.0f));
+            SegArcCentred(cx, cy, R + hud2layout::kThrottleDR * H * k, 248, 292, w * 0.8f, m.power, kPower, 8, 2.2f);
+            SetAlpha(a);
+        }
+        DrawRingDanger(m, L, a);
+        return;
+    }
     SetAlpha(a * dim);
     const ArcKeyScope key(H);
     // (the lint's recorder, hud2_kit.h Record: each element of the centre stack its own tag - a number belongs to its arc)
@@ -218,7 +278,7 @@ void DrawRing(const Model& m, const Layout& L, float a, float dim)
         ArcDown(cx, cy, R, 138, 222, w, m.fx.shieldDown);
         ArcGlow(cx, cy, R, 138, 222, 138, 138 + 84 * shield, w, kShield, m.fx.glowShield);
         SegArc(cx, cy, R, 138, 222, w, shield, kShield, 14, 1.6f, false);
-        ArcBloom(cx, cy, R, 138, 222, w, kHostile, m.fx.bloomShield, H, k); // (a meter zeroed blooms in one red: shield, hull, cruise - the owner, 7 Nov 2026)
+        ArcBloom(cx, cy, R, 138, 222, w, kHostile, m.fx.bloomShield, H, k); // (a meter zeroed blooms in one red: shield, hull, cruise - the maintainer, 7 Nov 2026)
     }
     RecordTag("ring.hull");
     if (m.hull >= 0) // hull right
@@ -229,8 +289,8 @@ void DrawRing(const Model& m, const Layout& L, float a, float dim)
     }
     RecordTag("ring.power");
     // power below - not while cruise charges or runs: the cruise readout (the charge seconds, CRUISE ON) holds the ring's
-    // bottom then (UI_HUD2.md 5.23; the game takes the weapons offline while the engine charges, FREELANCER_RE "The cruise
-    // line"; while cruise runs it is this package's choice - the power arc returns with the drop - open for the owner)
+    // bottom then (hud2_flight.md 1.5; the game takes the weapons offline while the engine charges, docs\game "The cruise
+    // line"; while cruise runs it is this package's choice - the power arc returns with the drop - open for the maintainer)
     if (m.cruise == 0 && m.power >= 0) // (draining to the middle: GitHub issue 28; inside the ring's top since the boost took the bottom, the throttle's mirror)
         SegArcCentred(cx, cy, R + hud2layout::kThrottleDR * H * k, 248, 292, w * 0.8f, m.power, kPower, 8, 2.2f);
     auto show = [&](float v) { return v >= 0 && (numbers == 1 || (numbers == 0 && v < 0.4f)); };
@@ -253,7 +313,7 @@ void DrawRing(const Model& m, const Layout& L, float a, float dim)
     const float sa = a * std::max(dim, 0.6f);
     SetAlpha(a);
     RecordTag("ring.charge");
-    // The boost owns the ring's bottom, always (the owner, 6 Nov 2026; Shockwave's report: how much is left): yellow, draining to the middle, amber when low. The cruise owns the top
+    // The boost owns the ring's bottom, always (the maintainer, 6 Nov 2026; Shockwave's report: how much is left): yellow, draining to the middle, amber when low. The cruise owns the top
     // and only while it works: cyan, its place, colour and motion all its own. Charging it fills and its glow grows with it, no breathing; running it stands full and breathes at 1 Hz
     RecordTag("ring.boost");
     if (m.boost >= 0)
@@ -267,7 +327,7 @@ void DrawRing(const Model& m, const Layout& L, float a, float dim)
     if (m.cruise != 0 || m.fx.cruiseFill > 0 || m.fx.bloomCruise.on)
     {
         // working (charging, cruising): a quiet steady glow, no halo - since the bars' bigger bloom the halo that breathed with it flashed through normal cruise
-        // (Shockwave, 7 Nov 2026). Disrupted: red, the glow breathing (2.5 Hz, under HUD 2's 3 Hz) while it runs down on the game's clock, after the bloom out
+        // (Shockwave, 7 Nov 2026). Disrupted: red, the glow breathing (2.5 Hz) while it runs down on the game's clock, after the bloom out
         const bool broke = m.cruise == 0 && m.cruiseWait > 0;
         const u32 col = broke ? kHostile : kCyan;
         const float fill = m.fx.cruiseFill;
@@ -282,7 +342,7 @@ void DrawRing(const Model& m, const Layout& L, float a, float dim)
         Text(cx, cy + hud2layout::kCruiseDY * H * k, buf, T, Argb(kCyan, 1), Center);
     }
     // CRUISE ON in the charge seconds' slot ("The CRUISE ON text still hides the ship ... the
-    // lower center of the screen ... devoid of HUD elements"; UI_HUD2.md 5.23): the cruise state reads in ONE place, inside
+    // lower center of the screen ... devoid of HUD elements"; hud2_flight.md 1.5): the cruise state reads in ONE place, inside
     // the ring under the speed - "3.2 s" while the engine charges (the arc filling), CRUISE ON while it runs (the power
     // arc yields its slot, above), nothing while off; no word under the ring any more (the reticle lane under it, R + 0.092
     // H, sat on the ship's nose). The hull / shield arcs end at 42 / 138 degrees: the word's box (~0.11 H wide at 0.024) keeps > 0.01 H from their inner corners.
@@ -292,10 +352,10 @@ void DrawRing(const Model& m, const Layout& L, float a, float dim)
     SetAlpha(m.cruise != 0 ? a : sa);
     RecordTag("ring.speed");
     swprintf_s(buf, L"%d", static_cast<int>(m.speed + 0.5f));
-    // under the meter, in every state (form C; the owner's word over the older lower-centre rule: the zone starts below it)
+    // under the meter, in every state (form C; the maintainer's word over the older lower-centre rule: the zone starts below it)
     Text(cx, cy + R + hud2layout::kSpeedDR * H * k, buf, hud2layout::kSpeedSize * H * k, Argb(kInk, 1), Center);
     // (the tractor's spot that stood under the ring beside the cruise word - [X] TRACTOR n - is a context prompt in the
-    // right lane since 5.23: hud2.cpp TractorCtx)
+    // right lane since 31 Oct 2026: hud2.cpp TractorCtx)
     // the throttle inside the ring over the meter: a short segmented arc, centred, filling from the middle out with the throttle, yellow and full with BOOST
     // while the afterburner fires (BOOST, not BURN), empty with KILL while the engine is killed, REV in reverse
     SetAlpha(sa);
@@ -313,26 +373,23 @@ void DrawRing(const Model& m, const Layout& L, float a, float dim)
         if (drive)
             Text(cx + 0.068f * H * k, cy + R + hud2layout::kDriveDR * H * k + tw * 0.5f - T * 0.5f, drive, T, Argb(tc, 1), Left, 0.08f);
     }
-    SetAlpha(a);
-    RecordTag("ring.hit");
-    // a hit's side: a transient amber flash at 0.13 H - one 0.008 H arc fading over 300 ms, no glow band (the round 4
-    // critique: the 0.018 H glow under a 0.006 H core read as a ~0.04 H outlined mark, the heaviest on the screen)
-    if (m.hitAge >= 0 && m.hitAge < 0.3f)
-    {
-        const float f = 1 - m.hitAge / 0.3f, rd = 0.13f * H * k;
-        Arc(cx, cy, rd, m.hitAng - 16, m.hitAng + 16, 0.008f * H * k, Argb(kAmber, 0.85f * f));
-    }
-    DrawTailMark(m, L, a);
-    // missiles homing on the player: red chevrons on the ring's outside at their bearing, pulsing
-    const float pulse = 0.65f + 0.35f * Pulse(10.0f);
-    RecordTag("ring.missiles");
+    DrawRingDanger(m, L, a);
+}
+
+// A hit's side: a transient amber flash on the circle `r`, fading over 300 ms, at the flashes' share (Off: none)
+static void HitSide(const Model& m, float cx, float cy, float r, float H, float k)
+{
+    const float fx = PartsFlashes();
+    if (m.hitAge >= 0 && m.hitAge < 0.3f && fx > 0)
+        Arc(cx, cy, r, m.hitAng - 16, m.hitAng + 16, 0.008f * H * k, Argb(kAmber, 0.85f * (1 - m.hitAge / 0.3f) * fx));
+}
+// The missiles homing on the player (both rings'): red chevrons at their bearings, at the radii `r0` and `r1`, pulsing
+static void MissileMarks(const Model& m, float cx, float cy, float r0, float r1, float H, float k)
+{
+    const float pulse = 0.65f + 0.35f * Pulse(10.0f), rr[2] = {r0, r1}, sz = 0.02f * H * k, lw = 0.0065f * H * k;
     for (int i = 0; i < m.missiles && i < 3; ++i)
     {
         const float ang = m.missileAng[i] * 3.14159265f / 180.0f, ux = cosf(ang), uy = sinf(ang), vx = -uy, vy = ux;
-        // outside the hit flash's band (0.13 H +- 0.009): at its radius the chevrons hid under the amber flash of the hit
-        // that usually comes with a missile (instance 5); thicker so they read over the game's red arcs
-        const float rr[2] = {0.155f * H * k, 0.18f * H * k};
-        const float sz = 0.02f * H * k, lw = 0.0065f * H * k;
         for (int c = 0; c < 2; ++c)
         {
             const float px = cx + rr[c] * ux, py = cy + rr[c] * uy;
@@ -341,6 +398,24 @@ void DrawRing(const Model& m, const Layout& L, float a, float dim)
             Line(px - ux * sz * 0.8f, py - uy * sz * 0.8f, px - vx * sz, py - vy * sz, lw, col);
         }
     }
+}
+
+// The ring's danger marks: the side a hit came from, the tail mark, the missiles' chevrons (directions by hud2_data.cpp
+// Bearing).
+static void DrawRingDanger(const Model& m, const Layout& L, float a)
+{
+    const float H = L.H, k = L.k, cx = L.cx, cy = L.cy;
+    const ArcKeyScope key(H); // (the ring's keyline over its arcs: the hit's side is one)
+    SetAlpha(a);
+    RecordTag("ring.hit");
+    // (at 0.13 H, one 0.008 H arc, no glow band: the round 4 critique - the 0.018 H glow under a 0.006 H core read as a
+    // ~0.04 H outlined mark, the heaviest on the screen)
+    HitSide(m, cx, cy, 0.13f * H * k, H, k);
+    DrawTailMark(m, L, a);
+    RecordTag("ring.missiles");
+    // (outside the hit flash's band, 0.13 H +- 0.009: at its radius the chevrons hid under the amber flash of the hit
+    // that usually comes with a missile (instance 5); thicker so they read over the game's red arcs)
+    MissileMarks(m, cx, cy, 0.155f * H * k, 0.18f * H * k, H, k);
 }
 
 void DrawTailMark(const Model& m, const Layout& L, float a)
@@ -363,7 +438,7 @@ static void Chip(float x, float y, const std::wstring& s, float T, u32 rgb)
 
 float DrawNav(const Model& m, const Layout& L, float a, const NavStyle& ns, float* bottom)
 {
-    // Focus's lean nav (PRESETS 2.2 Calm: "headline 1 line + timer"; "chip lines as Standard"): the NeuroNet chip, the
+    // Focus's lean nav (UI_SPEC.json "hud2_presets" Focus: "headline 1 line + timer"; "chip lines as Standard"): the NeuroNet chip, the
     // standing place line, the info line and the keyboard form's maneuver row are held back (the peek shows them: ns.full),
     // the keyboard form gets a dim MANEUVERS tag instead; the cruise charge's chip goes (its home is the band)
     const bool held = ns.lean && !ns.full;
@@ -415,8 +490,8 @@ float DrawNav(const Model& m, const Layout& L, float a, const NavStyle& ns, floa
     right = tx;
     if (ns.lean && !m.cine && (!m.objective.empty() || !m.timer.empty()))
     {
-        // the headline on one line (cut by the fit rule) and the mission timer as its own field at its end (1.4 "Its own
-        // field on the headline line, TIME 1:42"), the protected ship's bar between them
+        // the headline on one line (cut by the fit rule) and the mission timer as its own field at its end (hud2_presets.md 1.3
+        // "its own field on the headline line, TIME 1:42"), the protected ship's bar between them
         const float d = 0.01f * H * k;
         if (!m.objective.empty())
         {
@@ -451,7 +526,7 @@ float DrawNav(const Model& m, const Layout& L, float a, const NavStyle& ns, floa
         float os = 0;
         const float room = L.navMaxX - tx - barW;
         const int nl = FitLines(m.objective, 0.032f * H * k, room, 0, lines, 2, os);
-        // the last line, where FitLines cut it, is a marquee of the rest of the headline (the owner's decision 1, 31 Oct
+        // the last line, where FitLines cut it, is a marquee of the rest of the headline (the maintainer's decision 1, 31 Oct
         // 2026: no permanent "..."): the words the lines before it hold are skipped, the rest scrolls in the room
         auto line = [&](int i, float ly)
         {
@@ -541,7 +616,7 @@ float DrawNav(const Model& m, const Layout& L, float a, const NavStyle& ns, floa
             if (!m.manDest.empty())
             {
                 // handed over to the target card while it names the same object (hud2.cpp Render destOnCard; the lint's
-                // value.twice, UI_HUD2_PRESETS.md 1.7): faded with the card, its room kept (the nav's edge and the
+                // value.twice, hud2_presets.md 1.6): faded with the card, its room kept (the nav's edge and the
                 // dialogue panel's topFree do not jump when the card comes and goes)
                 const float dx0 = chipX + 0.038f * H * k + mw + 0.012f * H * k;
                 SetAlpha(a * (1 - m.destOnCard));
@@ -552,17 +627,25 @@ float DrawNav(const Model& m, const Layout& L, float a, const NavStyle& ns, floa
         else if (m.ap && !m.apMode.empty())
             ext(chipX + fit(chipX, yy, m.apMode, T * 1.1f, Argb(kInk, 1), 0.04f));
         yy += 0.04f * H * k;
+        // the time left: words (no digit: QUEUED, eta::QueuedWords) to the nav's cap by the fit rule - at 1024x768 the
+        // earlier DOCK IN USE - QUEUED ran past it from HUD size 130 % (28 Nov 2026, the bench); a clock or a ring count as drawn before
+        // (a marquee would scroll the time itself out of sight: "9 RINGS - 0:48" past the Focus cap at 1024x768)
+        auto etaText = [&](float x0)
+        {
+            return m.eta.find_first_of(L"0123456789") == std::wstring::npos ? fit(x0, yy, m.eta, T, Argb(kInk, 1), 0)
+                                                                             : Text(x0, yy, m.eta, T, Argb(kInk, 1));
+        };
         if (m.progress >= 0)
         {
             SegBar(tx, yy - 0.005f * H * k, 0.24f * H * k, 0.009f * H * k, m.progress, m.man ? m.manCol : kCyan, 24, 2);
             ext(tx + 0.24f * H * k); // (the bar and its ETA count in the content's extent: 0.2.1 round 4)
             if (!m.eta.empty())
-                ext(tx + 0.255f * H * k + Text(tx + 0.255f * H * k, yy, m.eta, T, Argb(kInk, 1)));
+                ext(tx + 0.255f * H * k + etaText(tx + 0.255f * H * k));
             yy += 0.04f * H * k;
         }
         else if (!m.eta.empty())
         {
-            ext(tx + Text(tx, yy, m.eta, T, Argb(kInk, 1)));
+            ext(tx + etaText(tx));
             yy += 0.04f * H * k;
         }
         if (!m.wait.empty())
@@ -575,19 +658,27 @@ float DrawNav(const Model& m, const Layout& L, float a, const NavStyle& ns, floa
     // nav while the comm card said it - one value, one place), then the other contextual information
     // (Focus: the dock / lane / jump answer with its chip - "chip lines as Standard", the queue and the bay - the rest of
     // the info line held back; its timer is the headline's field)
-    std::wstring info = m.comm || (held && !manChip && !m.ap) ? std::wstring() : m.event;
-    std::wstring more = m.info; // (the lean nav's timer is the headline's field: not twice - Slow puts it first)
-    if (ns.lean && !m.timer.empty() && more.compare(0, m.timer.size(), m.timer) == 0)
+    // (the answer by reference; the info line from `skip` on, no copy: the lean nav's timer is the headline's field, not
+    // twice - Slow puts it first. A string of its own only when the line joins a part of the info)
+    const std::wstring* info = m.comm || (held && !manChip && !m.ap) ? nullptr : &m.event;
+    size_t skip = 0;
+    if (ns.lean && !m.timer.empty() && m.info.compare(0, m.timer.size(), m.timer) == 0)
     {
-        more.erase(0, m.timer.size());
-        if (more.compare(0, 3, L" \x00B7 ") == 0)
-            more.erase(0, 3);
+        skip = m.timer.size();
+        if (m.info.compare(skip, 3, L" \x00B7 ") == 0)
+            skip += 3;
     }
-    if (!more.empty() && !held)
-        info += (info.empty() ? L"" : L" \x00B7 ") + more;
-    if (!info.empty() && !m.cine)
+    std::wstring joined;
+    if (m.info.size() > skip && !held)
     {
-        ext(tx + fit(tx, yy, info, T, Argb(kChrome, 1), 0.06f));
+        if (info && !info->empty())
+            joined.assign(*info).append(L" \x00B7 ");
+        joined.append(m.info, skip, std::wstring::npos);
+        info = &joined;
+    }
+    if (info && !info->empty() && !m.cine)
+    {
+        ext(tx + fit(tx, yy, *info, T, Argb(kChrome, 1), 0.06f));
         yy += 0.04f * H * k;
     }
     if (held && m.kbm && !m.cine) // the keyboard form's maneuver row, held back: a dim tag (the peek shows the row)
@@ -655,7 +746,7 @@ static void WindowPlate(float x0, float y0, float x1, float y1, float c, int cor
 // lint: "Manhattan" ended 0.0079 H before "PLANET", 0.0088 H diagonally). A text ending at least `gap`
 // before `start`, or reaching past it (then the two share the column: lines of one block), keeps its room; one ending
 // inside the band is fitted into the room that ends `gap` before `start` (the fit rule: smaller, then cut).
-// A text the fit rule would cut is a marquee (TextMarquee, the owner's decision 1): it fills its whole room
+// A text the fit rule would cut is a marquee (TextMarquee, the maintainer's decision 1): it fills its whole room
 // while it scrolls (and the lint records the room), so its end is the room's end, not the cut form's.
 static float ClearRoom(const std::wstring& s, float size, float track, float x, float room, float start, float gap)
 {
@@ -705,14 +796,14 @@ void DrawTarget(const Model& m, const Layout& L, float a)
         swprintf_s(lv, L"  \u00B7  LEVEL %d", m.tLevel);
         cls += lv;
     }
-    // the pad's clear-target prompt, only on the card (= only with a target): [RS] x2 CLEAR in the card's footer row
+    // the pad's clear-target prompt, only on the card (= only with a target): [RS] DOUBLE TAP: CLEAR in the card's footer row
     // (the pad card is a row taller for it, as the keyboard form's is for its icons - hud2_click.cpp DrawCardIcons;
     // was the top row's right end, which cut the class to "F..." beside a HOSTILE chip: the spec recapture)
     // (the 0.17 card has no foot row beside the bars: the prompt shows where there are none, the 0.4.0 HUD 2 build record Q2, private)
     if (!m.kbm && m.clearBtn.btn != glyphs::COUNT && !m.tBars)
     {
         const float gh = T * 1.2f, gw = DrawPrompt(m.clearBtn, 0, 0, gh, 0, true), fy = y1 - CardFootUp(L);
-        const wchar_t* lbl = L"x2 CLEAR";
+        const wchar_t* lbl = kClearWord;
         const float lw = TextWidth(lbl, T, 0.06f);
         const RecUnit unit; // (the prompt and its own label)
         DrawPrompt(m.clearBtn, right - lw - 0.006f * H * k - gw / 2, fy, gh, Argb(kDim, 1));
@@ -788,7 +879,7 @@ void DrawTarget(const Model& m, const Layout& L, float a)
 
 // The left bumper's two modals where the target card would be, ALWAYS while no target is selected (the pad only):
 // [LB] TARGETS  [LB hold] WHEEL, right-aligned on the card's top line - faded in calm flight, full in combat (the
-// owner, 26 Oct 2026; kept off the reticle ring: "let's not make the ring TOO busy")
+// maintainer, 26 Oct 2026; kept off the reticle ring: "let's not make the ring TOO busy")
 void DrawCalmHints(const Model& m, const Layout& L, float a, float textH)
 {
     if (m.kbm || m.target)
@@ -816,9 +907,9 @@ void DrawCalmHints(const Model& m, const Layout& L, float a, float textH)
     }
 }
 
-// The enemies cue (hud2.cpp EnemyCue: the owner): right-aligned under the hints' row, in the card's corner,
-// two lines - "ENEMIES NEARBY" with the count in hostile red, then the press that takes the nearest ([RS] TARGET
-// NEAREST); no plate (the hints have none). Both rows end at the card's right edge; the bottom row's bottom stays above
+// The enemies cue (hud2.cpp EnemyCue: the maintainer): right-aligned under the hints' row, in the card's corner,
+// two lines - "ENEMIES NEARBY" with the count in hostile red, then the targeting press ([RS] and what it does,
+// presets::TargetPressWord); no plate (the hints have none). Both rows end at the card's right edge; the bottom row's bottom stays above
 // kEnemyCueBottom (the HUD bus's keep-out).
 void DrawEnemyCue(const Model& m, const Layout& L, float a)
 {
@@ -829,13 +920,14 @@ void DrawEnemyCue(const Model& m, const Layout& L, float a)
     swprintf_s(head, m.enemies > 1 ? L"%d ENEMIES NEARBY" : L"ENEMY NEARBY", m.enemies);
     Text(right, y1, head, T, Argb(kHostile, 1), Right, 0.1f);
     const RecUnit unit; // (the prompt and its own label)
-    const float tw = TextWidth(L"TARGET NEAREST", T, 0.1f), g = DrawPrompt(m.nearestBtn, 0, 0, gh, 0, true);
-    Text(right, y2, L"TARGET NEAREST", T, Argb(kInk, 1), Right, 0.1f);
+    const wchar_t* word = m.nearestBtn.label.c_str();
+    const float tw = TextWidth(word, T, 0.1f), g = DrawPrompt(m.nearestBtn, 0, 0, gh, 0, true);
+    Text(right, y2, word, T, Argb(kInk, 1), Right, 0.1f);
     DrawPrompt(m.nearestBtn, right - tw - gap - g / 2, y2, gh, Argb(kInk, 1));
 }
 
 // ---------------------------------------------------------------- bottom-left: your ship
-constexpr float kEscortInset = 0.016f; // the escorts' rows from the plate's left edge
+FLV_TUNE_F(kEscortInset, 0.016f); // the escorts' rows from the plate's left edge (core\ui\tune.h: live on the design bench)
 void DrawShip(const Model& m, const Layout& L, float a)
 {
     SetAlpha(a);
@@ -928,7 +1020,7 @@ static void GroupCell(float ccx, float yy, float ch, int num, bool lit, float H,
 // as one designed unit with the caller's key (the caller holds the RecUnit). The count at the text floor at the slot's
 // right, beside the icon; when its digits leave the icon less room than stacking does (three digits), at the lower right
 // under an icon at the upper left. Two digits' room is always kept, so a count crossing 10 does not move the icon. The
-// icon never lies under the count (the lint's panel.overlap; the owner, 31 Oct 2026, A1: "it's not fine for the glyphs
+// icon never lies under the count (the lint's panel.overlap; the maintainer, 31 Oct 2026, A1: "it's not fine for the glyphs
 // to overlap ... tightening the glyphs themselves so that everything fits nicely" - before, the count at 0.030 hung
 // over the slot's lower right edge and over a 0.0285 icon). `iconMax` = the icon's size where it has the room.
 static void Slot(const Model& m, int i, int count, float px, float py, float sz, float iconMax, float chamfer, bool glow,
@@ -973,7 +1065,7 @@ static void Slot(const Model& m, int i, int count, float px, float py, float sz,
 // included), and whether the taller pitch is in use (the keyboard form's group keys, or a trigger per group) -
 // LoadoutContentHeight reads them (one frame late): PartsState loGunEnd, loPadV (the air over the first row and under
 // the last, in H x k, as drawn), loRowP (the rows' pitch in H x k, as drawn).
-constexpr float kLoadPadX = 0.018f; // the inset at both ends of the rows
+FLV_TUNE_F(kLoadPadX, 0.018f); // the inset at both ends of the rows
 
 // weapon_groups 2 on the pad: the groups fire from a button each, so a row carries its own glyph.
 static bool TwoTriggers(const Model& m) { return !m.kbm && m.fireBtn2.btn != glyphs::COUNT; }
@@ -1009,7 +1101,7 @@ void DrawLoadout(const Model& m, const Layout& L, float a)
     const int counts[4] = {m.nano, m.batt, m.cm, m.mines};
     // the keyboard form: a 2 x 2 grid of [key] slot (the keys at the 0.024 H floor no longer fit a slot's corner):
     // nanobots / batteries in the left column, countermeasures / mines in the right
-    // (the keys tight: hud2kit::Keycap - the owner's A1); 0.018 H x k from the plate's left edge (the
+    // (the keys tight: hud2kit::Keycap - the maintainer's A1); 0.018 H x k from the plate's left edge (the
     // plate's width is the grid's: hud2_layout.h kConsWKbm + 2 keys)
     const float kKeyW = SlotKeyWidth(m, L, false);
     const float cellW = kKeyW + 0.008f * H * k + sz, gx0 = qx0 + 0.018f * H * k;
@@ -1042,7 +1134,7 @@ void DrawLoadout(const Model& m, const Layout& L, float a)
         }
     }
     // the weapons: the base panel's whole width (no divider: the cross has its own plate since decision 3)
-    const float wx = x0 + kLoadPadX * H * k; // (the same inset as the right end: the owner, 6 Nov 2026)
+    const float wx = x0 + kLoadPadX * H * k; // (the same inset as the right end: the maintainer, 6 Nov 2026)
     const float g = 0.036f * H * k;
     // the keyboard form's group keys (USER_WEAPON_GROUPn, tight keycaps at the rows' right end): their column's width
     // (0 = none bound, or the pad)
@@ -1056,13 +1148,13 @@ void DrawLoadout(const Model& m, const Layout& L, float a)
     const bool two = TwoTriggers(m), tall = keyed || two;
     // the rows in the 0.15 H plate (hud2.cpp loH; was 0.17 H: first row 0.032, pitch 0.032, launcher 0.140): first row
     // 0.028, pitch 0.030 (0.026 text, 0.028 numeral cells), the launcher row 0.122 (its LOCKED chip 0.012 above the edge).
-    // With group keys (the keyboard form; the owner, 31 Oct 2026, A1: the NUM 1 / 2 / 3 keycaps touched each other and
+    // With group keys (the keyboard form; the maintainer, 31 Oct 2026, A1: the NUM 1 / 2 / 3 keycaps touched each other and
     // the weapon names at the 0.030 pitch - 0.039 H floor-grown caps): first row 0.022, pitch 0.039 (a 0.0288 tight cap +
     // the lint's 0.01 H between stacked caps), the launcher row 0.128; the names end 0.012 H before their key, the
     // launcher row's texts before the key column
     // (under k 1 the caps stand at the text floor, about 0.0288 H: the pitch stops with them, or NUM 1 / 2 / 3 close up, Small and 1280x800)
     const float rowP = tall ? 0.039f * std::max(k, 1.0f) * H : 0.030f * H * k;
-    // the same air over the first row and under the last (the owner, 6 Nov 2026: the space below one gun row was waste)
+    // the same air over the first row and under the last (the maintainer, 6 Nov 2026: the space below one gun row was waste)
     const int lines = std::min(m.nGroups, 3) + (m.ungrouped.empty() ? 0 : 1) + (m.torpedo.empty() ? 0 : 1) + (m.ammo >= 0 || !m.launcher.empty() ? 1 : 0);
     const float padV = tall ? (lines >= 4 ? 0.022f : 0.026f) : 0.028f; // (a full keyboard panel stands at its cap on the Large HUD: more air would close its rows up)
     float yy = y0 + padV * H * k;
@@ -1194,7 +1286,7 @@ void DrawLoadout(const Model& m, const Layout& L, float a)
         // with the group keys, the right edge is the key column's left - 0.012 H (nothing under the keys: panel.overlap)
         const float rx = x1 - 0.018f * H * k - (keyed ? keyCol + 0.012f * H * k : 0.0f);
         const float lockW = TextWidth(L"LOCKED", T, 0.06f) + 0.016f * H * k;
-        // (0.2.1 round 4, the owner: a label scrolls only past its row's REAL free room - LOCKED's column is taken only
+        // (0.2.1 round 4, the maintainer: a label scrolls only past its row's REAL free room - LOCKED's column is taken only
         // while it shows; unlocked, the ammo sits at the right edge and the name gets the room the gun rows above use)
         const float ammoR = rx - (m.locked ? lockW + 0.012f * H * k : 0.0f);
         std::wstring ammo = m.ammo >= 0 ? std::to_wstring(m.ammo) : L"";
@@ -1258,7 +1350,7 @@ float CardContentWidth(const Model& m, const Layout& L)
     if (m.tBars)
         w = std::max(w, 0.15f * H * k + 0.052f * H * k); // (the bars keep 0.15 H x k)
     if (!m.kbm && m.clearBtn.btn != glyphs::COUNT && !m.tBars)
-        w = std::max(w, DrawPrompt(m.clearBtn, 0, 0, T * 1.2f, 0, true) + 0.006f * H * k + TextWidth(L"x2 CLEAR", T, 0.06f));
+        w = std::max(w, DrawPrompt(m.clearBtn, 0, 0, T * 1.2f, 0, true) + 0.006f * H * k + TextWidth(kClearWord, T, 0.06f));
     float total = lead + w + pad;
     if (m.kbm)
         total = std::max(total, CardIconsContentWidth(m, L));
@@ -1282,8 +1374,8 @@ float ShipContentWidth(const Model& m, const Layout& L)
     return w > 0 ? lead + w + pad : 0.0f;
 }
 
-// The panels' content heights (0.2.1 round 6, the owner: "a loadout with one gun row and no launcher has a big empty
-// area below"; UI_HUD2.md 5.29), pixels, floored at hud2layout::kShipMinH / kLoadMinH; the layout caps them at the full
+// The panels' content heights (0.2.1 round 6, the maintainer: "a loadout with one gun row and no launcher has a big empty
+// area below"; hud2_flight.md 2), pixels, floored at hud2layout::kShipMinH / kLoadMinH; the layout caps them at the full
 // 0.15 H. The ship panel: its rows' fixed places (DrawShip) + 0.015 H under the last; the loadout: its drawn gun lines
 // (DrawLoadout's PartsState::loGunEnd), the launcher row one pitch under the last + its pad, else the last row + the pad.
 float CardFootUp(const Layout& L) { return hud2layout::kCardAir * L.H * L.k + 0.0145f * (L.k > 1 ? L.H * L.k : L.H); }
@@ -1334,7 +1426,7 @@ float LoadoutContentWidth(const Model& m, const Layout& L)
     {
         const float fw = DrawPrompt(m.fireBtn, 0, 0, g, 0, true, true);
         const float nameX = wx + std::max(g, fw) + 0.02f * H * k + 0.052f * H * k;
-        // a row's names on one line (0.2.1 round 5, the owner: the panel's allotted width is used first - DrawLoadout's
+        // a row's names on one line (0.2.1 round 5, the maintainer: the panel's allotted width is used first - DrawLoadout's
         // drawNames wraps onto a spare line only past the width the panel keeps anyway, its maximum)
         auto namesW = [&](const std::wstring& s) { return TextWidth(s, ts); };
         for (int i = 0; i < m.nGroups && i < 3; ++i)
@@ -1387,7 +1479,7 @@ bool ContextWidths(const Model& m, const Layout& L, float* widths, float* glyphW
     d.word = TextWidth(L"HOLD", CtxHold(L), 0.06f), d.gapBefore = promptfit::GapBefore(g), d.ringChord = promptfit::RingChord(g);
     for (int i = 0; i < m.nCtx && i < 3; ++i)
     {
-        // (the keyboard form's keycap tight, as DrawContext draws it: UI_HUD2.md 5.22)
+        // (the keyboard form's keycap tight, as DrawContext draws it)
         const float gw = DrawPrompt(m.ctx[i], 0, 0, g, 0, true, true), lw = TextWidth(m.ctx[i].label, CtxLabel(L), 0.06f);
         widths[i] = promptfit::ContextPromptWidth(gw, g, lw);
         glyphW[i] = gw, labelW[i] = lw;
@@ -1417,7 +1509,7 @@ float SlotKeyWidth(const Model& m, const Layout& L, bool focus)
 
 // Draws the prompts ComputeLayout placed in their lanes (L.ctxX / ctxPY / ctxW,
 // L.ctxPlan); a prompt placed narrower than it asked (a lane's room) draws its label as a marquee in what is left (the
-// owner's decision 1). measure = the prompts' summed width alone.
+// maintainer's decision 1). measure = the prompts' summed width alone.
 float DrawContext(const Model& m, const Layout& L, float a, bool measure)
 {
     const float H = L.H, k = L.k, g = CtxGlyph(L), lab = CtxLabel(L), gap = ContextGap(L), ws = ContextWordSize(L);
@@ -1443,7 +1535,7 @@ float DrawContext(const Model& m, const Layout& L, float a, bool measure)
         const float extra = at == promptfit::WordAt::Above ? std::max(0.0f, hw - gw) : 0.0f;
         const float lx = x + (at == promptfit::WordAt::Before ? hw + promptfit::GapBefore(g) : 0.0f) + gw + extra + g * 0.3f;
         // the label in the pill's room (its own width, or less where the lane squeezed the pill): never a marquee (the
-        // owner, 2 Nov 2026, 0.2.1) - one line, shrunk, else two lines at a smaller size >= the floor, the ellipsis only
+        // maintainer, 2 Nov 2026, 0.2.1) - one line, shrunk, else two lines at a smaller size >= the floor, the ellipsis only
         // as the last resort (promptfit FitLabel); + 0.5 px: the measure's own rounding never cuts a label that fits
         const float room = x + L.ctxW[i] - lx + 0.5f;
         const promptfit::LabelFit lf = promptfit::FitLabel(
@@ -1454,7 +1546,7 @@ float DrawContext(const Model& m, const Layout& L, float a, bool measure)
         float cx = x;
         if (at == promptfit::WordAt::Before)
             cx += Text(cx, yc, L"HOLD", CtxHold(L), wordArgb, Left, 0.06f) + promptfit::GapBefore(g);
-        // the keyboard form's keycap is the TIGHT cap (UI_HUD2.md 5.22: the regular SHIFT+W cap, 0.10 H, pushed "[SHIFT+W]
+        // the keyboard form's keycap is the TIGHT cap (since 31 Oct 2026: the regular SHIFT+W cap, 0.10 H, pushed "[SHIFT+W]
         // CANCEL CRUISE" past the left lane at 16:9 and its label scrolled; the tight one is 0.086 H)
         if (at == promptfit::WordAt::Above) // stacked above the glyph, centred on it, just over the plate
             Text(cx + (gw + extra) / 2, top - 0.001f * H - ws / 2, L"HOLD", CtxHold(L), wordArgb, Center, 0.06f);
@@ -1505,7 +1597,7 @@ float DrawCard(const AlertCard& c, float x0, float y0, const Layout& L, float a,
         y0 += (hud2layout::kAlertStackH - 0.05f) * 0.5f * H * k;
     const float yc = y0 + (twoLines ? 0.026f * H * k : h / 2);
     // The urgency, all of it under the card's words so they stay clear: a burst as it arrives, then
-    // a bloom around the plate on the low meters' pulse (1.5 Hz, under the 3 Hz limit, one beat for every danger) with their
+    // a bloom around the plate on the low meters' pulse (1.5 Hz, one beat for every danger) with their
     // off switch (HUD_CUES.md)
     const float chamfer = 0.012f * H * k;
     auto shape = [](float a0, float b0, float a1, float b1, float q, u32 argb) {
@@ -1515,7 +1607,7 @@ float DrawCard(const AlertCard& c, float x0, float y0, const Layout& L, float a,
     float burst = 0;
     if (stacked && Rows().shield.on)
     {
-        burst = std::clamp(1 - (kAlertCardSec - c.left) / 0.4f, 0.0f, 1.0f);
+        burst = std::clamp(1 - (kAlertCardSec - c.left) / 0.4f, 0.0f, 1.0f) * PartsFlashes();
         const float glow = std::max(burst, 0.3f + 0.7f * g_state->beat);
         for (int i = kAlertBloomLayers; i >= 1; --i) // (many faint layers: three read as hard bands)
         {
@@ -1691,8 +1783,8 @@ void DrawNotice(const Model& m, const Layout& L, float x0, float y0, float a, bo
     }
 }
 
-// ================================================================ Focus (modules\hud\docs\UI_HUD2_PRESETS.md 2.2 "glass and edges";
-// UI_HUD2.md 5.18): the parts Standard's cannot draw. Geometry from the layout core (hud2_layout.h FocusCorners), the
+// ================================================================ Focus (docs\design\hud2_presets.md 2.2 "glass and edges"):
+// the parts Standard's cannot draw. Geometry from the layout core (hud2_layout.h FocusCorners), the
 // reticle's numbers from the data (ui_meta.h "reticle" rows), visibility from its reveal (hud2_layout.h Reveal).
 namespace
 {
@@ -1706,7 +1798,7 @@ float FocusNum(const char* elem, const char* key, float fallback)
 // The split arcs (shield left, hull right: 50 degrees each on the arcs' circle R, the drawn preset's reticle radius 0.12),
 // their numbers outside each arc's middle (below 40 %, hud_numbers as Standard's), the power / cruise charge arc at the
 // bottom inside the circle (it must keep the centre stack's 0.01 H from the band), the hit segment on the circle, the
-// missile chevrons at 0.15 / 0.17; then the band at the centre + 0.078 (inside the circle since 5.23, the owner's lower
+// missile chevrons at 0.15 / 0.17; then the band at the centre + 0.078 (inside the circle since 31 Oct 2026, the maintainer's lower
 // centre rule - it was + 0.14, over the ship; its rows pass through the gaps between the split arcs and the bottom arc,
 // > 0.01 H from each): the speed in the middle, the throttle (tick, the lever's % while it rests partial, BOOST / KILL /
 // REV) to its left, the cruise state, LOOT n and in combat MSL n to its right - fixed anchors, so nothing slides when
@@ -1751,7 +1843,7 @@ void DrawSplitArcs(const Model& m, const Layout& L, float a, const FocusVis& v)
         }
     }
     // the bottom arc on the arcs' circle (the ring's lowest drawn edge, hud2layout::RingBottom): the band moved inside the
-    // circle above it (5.23 - at the centre + 0.14 it sat in the lower centre over the ship; the arc was 0.012 inside then)
+    // circle above it (hud2_flight.md 1.5 - at the centre + 0.14 it sat in the lower centre over the ship; the arc was 0.012 inside then)
     const float rp = R;
     if (m.cruise == 1)
     {
@@ -1766,26 +1858,10 @@ void DrawSplitArcs(const Model& m, const Layout& L, float a, const FocusVis& v)
         SegArcCentred(cx, cy, rp, 70, 110, w * 0.8f, m.power, kPower, 6, 2.2f);
     }
     SetAlpha(a);
-    RecordTag("ring.hit"); // "a segment on the arc circle at the hit bearing" (an overlay, 1.3)
-    if (m.hitAge >= 0 && m.hitAge < 0.3f)
-        Arc(cx, cy, R, m.hitAng - 16, m.hitAng + 16, 0.008f * H * k, Argb(kAmber, 0.85f * (1 - m.hitAge / 0.3f)));
+    RecordTag("ring.hit"); // "a segment on the arc circle at the hit bearing" (UI_SPEC.json; an overlay, hud2_presets.md 1.2)
+    HitSide(m, cx, cy, R, H, k);
     RecordTag("ring.missiles");
-    {
-        const float pulse = 0.65f + 0.35f * Pulse(10.0f);
-        const float rr[2] = {FocusNum("reticle", "chevron_r_0", 0.15f) * H * k, FocusNum("reticle", "chevron_r_1", 0.17f) * H * k};
-        const float sz = 0.02f * H * k, lw = 0.0065f * H * k;
-        for (int i = 0; i < m.missiles && i < 3; ++i)
-        {
-            const float ang = m.missileAng[i] * 3.14159265f / 180.0f, ux = cosf(ang), uy = sinf(ang), vx = -uy, vy = ux;
-            for (int c = 0; c < 2; ++c)
-            {
-                const float px = cx + rr[c] * ux, py = cy + rr[c] * uy;
-                const u32 col = Argb(kHostile, pulse * (c ? 0.69f : 1.0f));
-                Line(px + vx * sz, py + vy * sz, px - ux * sz * 0.8f, py - uy * sz * 0.8f, lw, col);
-                Line(px - ux * sz * 0.8f, py - uy * sz * 0.8f, px - vx * sz, py - vy * sz, lw, col);
-            }
-        }
-    }
+    MissileMarks(m, cx, cy, FocusNum("reticle", "chevron_r_0", 0.15f) * H * k, FocusNum("reticle", "chevron_r_1", 0.17f) * H * k, H, k);
     // ---- the band
     if (v.band <= 0.004f || L.bandY <= 0)
         return;
@@ -1821,9 +1897,9 @@ void DrawSplitArcs(const Model& m, const Layout& L, float a, const FocusVis& v)
         RecordTag("ring.band");
     }
     // right of the speed: the cruise state word (CRUISE 3.2 while it charges, CRUISE ON: state words, no glyph - the
-    // prompt itself lives in the context line at the screen's bottom edge, the owner, 31 Oct 2026, B13: "the cruise
+    // prompt itself lives in the context line at the screen's bottom edge, the maintainer, 31 Oct 2026, B13: "the cruise
     // prompt itself can live at the edge of the screen rather than at the center. It's crowded."; hud2.cpp's context
-    // line), LOOT n with the tractor's glyph, in combat the active launcher's count (1.7 pair 5: its one home there)
+    // line), LOOT n with the tractor's glyph, in combat the active launcher's count (hud2_presets.md 1.6 pair 5: its one home there)
     float rx = cx + side;
     auto item = [&](const Prompt* p, const wchar_t* s, u32 col, float alpha)
     {
@@ -1853,10 +1929,10 @@ void DrawSplitArcs(const Model& m, const Layout& L, float a, const FocusVis& v)
     }
 }
 
-// The compact card (PRESETS 2.2 Calm 0.34 x 0.095 / Combat 0.34 x 0.167): the flat type icon in a narrow column (no 3D
+// The compact card (hud2_presets.md 2.2 Calm 0.34 x 0.095 / Combat 0.34 x 0.167): the flat type icon in a narrow column (no 3D
 // view: a compact card has no window for one), row 1 the name and the distance (the off-screen form's line, drawn
 // always until step 6's on / off-screen state), row 2 the attitude chip and the class / level, row 3 the faction in the
-// reputation's colour and the pad's target lane at its right end ([RS] x2 CLEAR; in a fight [RS] NEXT before it, CLEAR
+// reputation's colour and the pad's target lane at its right end ([RS] DOUBLE TAP: CLEAR; in a fight [RS] NEXT before it, CLEAR
 // dropped first when the faction would lose its room); in the fight form the pad's 2 threat rows under a hairline.
 void DrawTargetCompact(const Model& m, const Layout& L, float a, float rowsA, bool fight)
 {
@@ -1911,7 +1987,7 @@ void DrawTargetCompact(const Model& m, const Layout& L, float a, float rowsA, bo
                                      : right - clsX;
         TextMarquee(clsX, yy, cls, T, room, Argb(kDim, 1), Left, 0.06f);
     }
-    // row 3: the faction and the target lane (the pad). The owner, 31 Oct 2026, B4-B7: "It is important for HUD elements
+    // row 3: the faction and the target lane (the pad). The maintainer, 31 Oct 2026, B4-B7: "It is important for HUD elements
     // inside cards to not overlap, neither glyphs nor contextual data" - the pad's lane glyph (now 0.0264, still above
     // the 0.024 text beside it) at 0.089 keeps the lint's 0.01 H under row 2's texts (was 0.078 with a 0.0288 glyph: its
     // top 0.0636 met row 2's 0.064; the card grows 0.012 for it: hud2_layout.h focus_ns::kCardLaneRow); the keyboard form
@@ -1926,7 +2002,7 @@ void DrawTargetCompact(const Model& m, const Layout& L, float a, float rowsA, bo
         {
             const Prompt* p;
             const wchar_t* s;
-        } lane[2] = {{&m.clearBtn, L"x2 CLEAR"}, {fight ? &m.nextBtn : nullptr, L"NEXT"}}; // right to left
+        } lane[2] = {{&m.clearBtn, kClearWord}, {fight ? &m.nextBtn : nullptr, L"NEXT"}}; // right to left
         auto width = [&](int i)
         {
             if (!lane[i].p || lane[i].p->btn == glyphs::COUNT)
@@ -1952,7 +2028,7 @@ void DrawTargetCompact(const Model& m, const Layout& L, float a, float rowsA, bo
         const float room = laneX - tx - 0.004f * H * k;
         TextMarquee(tx, yy, m.tFaction, T, m.kbm ? ClearRoom(m.tFaction, T, 0, tx, room, clsX, colGap) : room, Argb(m.tCol, 1));
     }
-    // the threat rows (the pad's fight form; faded in once the plate has grown to 80 %: PRESETS 1.2)
+    // the threat rows (the pad's fight form; faded in once the plate has grown to 80 %: hud2_presets.md 1.1)
     if (L.listInCard && rowsA > 0.004f && m.nThreats > 0 && L.thrY1 > L.thrY0)
     {
         RecordTag("list");
@@ -1980,9 +2056,9 @@ void DrawTargetCompact(const Model& m, const Layout& L, float a, float rowsA, bo
     }
 }
 
-// The bottom-left free text (PRESETS 2.2: no ship panel; Combat "escorts as free text, 0.042 rows with inline bars"):
+// The bottom-left free text (no ship panel; Combat "escorts as free text, 0.042 rows with inline bars"):
 // the escort rows - a formation's leader and members, the protected ship - the last on the old hold strip's line (0.93).
-// The owner, 31 Oct 2026, B9: cargo hold / credits are not needed in flight - the hold strip ("CARGO 12/40 . CREDITS
+// The maintainer, 31 Oct 2026, B9: cargo hold / credits are not needed in flight - the hold strip ("CARGO 12/40 . CREDITS
 // 4 250", 4 s on a change, on a peek) is gone; the block holds the escort rows alone (in a fight, on an escort's hull
 // change, on a peek) and is held back without them.
 void DrawShipStrip(const Model& m, const Layout& L, float a, float escortsA)
@@ -2004,14 +2080,14 @@ void DrawShipStrip(const Model& m, const Layout& L, float a, float escortsA)
     }
 }
 
-// The fire strip (PRESETS 2.2 Combat: 0.36 x 0.14, K&M 0.40; "cross 0.12, slots 0.04, icons 0.02; the active group as
+// The fire strip (Combat: 0.36 x 0.14, K&M 0.40; "cross 0.12, slots 0.04, icons 0.02; the active group as
 // numeral + short name; launcher name and lock, torpedo"): the D-pad cross (the keyboard form: its 2 x 2 grid of keys),
 // then ALL the weapons (B16: "show all weapons incl. launchers - launchers are often in no
 // active group; the player wants armament status even when focused - with a smaller font and adapted spacing so all
 // fit; active group highlighted"; was the active group's first gun + the launcher): every group's row (its numeral
 // cell, its guns; the active group lit, the others dim), the guns in no group (dim), the launcher's row (name, count out
 // of a fight, LOCKED). Text at the 0.024 H floor (was 0.026); the rows share the plate's 0.12 H inner height at up to
-// 0.040 apart, centred. No torpedo row: HUD 2 has no torpedo reader yet (1.4, step 6).
+// 0.040 apart, centred. No torpedo row: HUD 2 has no torpedo reader yet (hud2_presets.md 1.3, step 6).
 void DrawFireStrip(const Model& m, const Layout& L, float a, bool countHere)
 {
     SetAlpha(a);

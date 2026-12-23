@@ -1,6 +1,7 @@
 // Advanced Autopilot - the objective's look-ahead: LOOK's adapter (facts, log), the chase, the spawn stage, the lock trap. The pure
 // verdict is lookahead.h.
 #include "autopilot_impl.h"
+#include "clock.h"
 #include "game/flhash.h"
 #include "game/mission_live.h"
 #include "autopilot_ashride.h"
@@ -143,8 +144,8 @@ static void LookFactsNow(const ObjectiveStep& st, ObjVerb verb, const std::vecto
                 s.id = c.id;
                 s.alive = c.health != 0;
                 s.preHostile = c.preHostile;
-                s.hostile = !c.preHostile && c.attitude <= lookahead::kHostile;
-                s.friendly = c.attitude > 0;
+                s.hostile = !c.preHostile && attitude::Hostile(c.attitude);
+                s.friendly = attitude::Friendly(c.attitude);
                 s.targetable = c.targetable;
                 memcpy(s.pos, c.pos, sizeof(s.pos));
                 s.dist = c.distance;
@@ -181,7 +182,7 @@ static void LookFactsNow(const ObjectiveStep& st, ObjVerb verb, const std::vecto
         for (const u32 c : l.offComms)
         {
             const unsigned long long at = HostCommHeardAt(c);
-            off = off || (at && GetTickCount64() - at < 30ull * 60 * 1000);
+            off = off || (at && flclock::WallMs64() - at < 30ull * 60 * 1000);
         }
         if (off)
             continue;
@@ -362,7 +363,7 @@ lookahead::AllyKillFacts AllyKillFactsNow(const ObjectiveStep& st, const std::ve
     {
         if (!c.ship || c.health == 0)
             continue;
-        if (f.target && c.targetId == f.target && c.attitude > 0)
+        if (f.target && c.targetId == f.target && attitude::Friendly(c.attitude))
             ++f.allies;
         if (HostileContact(c) && c.targetsPlayer && c.distance < kSurvivalReach)
             f.attacked = true;
@@ -464,7 +465,7 @@ static bool ChargeShipLeashes(u32 sys, const std::vector<space::Contact>& all, s
         for (const u32 c : ml.offComms)
         {
             const unsigned long long at = HostCommHeardAt(c);
-            off = off || (at && GetTickCount64() - at < 30ull * 60 * 1000);
+            off = off || (at && flclock::WallMs64() - at < 30ull * 60 * 1000);
         }
         if (off || ml.dist <= 0)
             continue;

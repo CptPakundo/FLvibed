@@ -30,7 +30,7 @@ static int Prompts(const void* model, views::PagePrompt* out, int max)
     const Model& m = *static_cast<const Model*>(model);
     int n = 0;
     if (m.list.count > 1 && n < max)
-        out[n++] = {glyphs::DU, glyphs::DD, L"BASE", false, 0};
+        out[n++] = {glyphs::DU, glyphs::DD, L"NAVIGATE", false, 0};
     return n;
 }
 

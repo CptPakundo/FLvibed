@@ -1,0 +1,168 @@
+# The top left and the edges' look (plan_050 unit 10: the Neural Net panel, the warnings, the own ship's tag, the notice
+# with the short notices, the prompts with the pad prompt bar, the tooltip, who is talking) as data for the
+# element kind `edges` (kElEdges, modules\hud\src\h2\h2_edges.h; every look file's reader: h2_lookfile.h). The homes
+# and widths are layout.tsv's (his decided places, rows nn .. tooltip), and the left edge's fold ladder is code where it is this
+# unit's (the rows' give-way: the Neural Net panel to its header and objective, the answer's box without its words).
+# THE LOOK IS T (the file's first): his cards of 9 Dec 2026 - the side chat on a rail with names in their standing's colour
+# and the spoken line framed, joined to the head of who speaks (10:29); frames for places and calls, states as a word between
+# lit lines, the alarm red beating brighter (11:14 / 11:23). A size marked [P] is the builder's. The warnings stand
+# at each gauge (11:29; "A: gauges only", 21:09): code, no look's choice (h2_gauge.h); here their beat and their answer's box.
+# SHIPPED: the game reads EXE\FLvibed\looks\edges.tsv once, when HUD 2 goes on (modules\hud\src\h2_game.cpp
+# Looks; deploy.ps1, package.ps1 and the Setup copy modules\hud\data\looks\). Missing or refused: that part is off, its
+# game piece stays, and `hud2 core status` says why.
+# `flbench core --edges <this file>` draws it. UTF-8, cells by TAB, '#' a comment.
+#
+# look   key  from  note                      a new look; `from` a look above it to start as a copy of (- none)
+# el     key  element  field  value           element nn | warnings | ownship | notice | prompts | tooltip | chat |
+#                                             spoken | typing | letters | objective | comm | maneuvers; field form (panel | thin | bare) | show (0 | 1) | text | title | chip |
+#                                             pad | pitch | min_w (u; its most: its width in layout.tsv, the one home of widths)
+# alert  key  kind  fam  word  out  answer  art  supply
+#   kind   shield | hull | missile (warnings with an answer) | holdfull | tractor | locked | radiation | invite | trade (short notices)
+#   fam    frame | shield | hull | hostile | group | ice | keygrey | own1 | red | own3 | own4 | throttle | calm |
+#          trim | power | paint | alarm (r10's damage red, README_r10.md section 3);  word / out / answer: '-' none;
+#   art    FrameIn::pictures' id (0 none: the base look's triangle; the radiation's: its trefoil of blades)
+#   supply nano | batt | cm | mines | - : the consumable whose count stands beside the answer's chip
+# word   key  name  text                      nn_title | lag | more ("%d" the count) | credits | full | objective |
+#                                             objective_again (one shown again) |
+#                                             send | close
+# set    key  name  value                     h2_edges.cpp's fields; sizes in u
+#
+# The pictures (art): the install's own (HUD_missilealert.3db, HUD_radiationalert.3db, hud_shieldgaugeicon.3db,
+# hud_repairactivate.3db: 21, 22, 24, 25), read by the game (h2_picread.h); on the bench --picture 21=.. 22=.. 24=.. 25=..
+# Hull critical has no picture of its own in the install: the game's repair wrench [P].
+
+look	T	-	his answers of 9 Dec 2026
+# the warnings with an answer, in the alarm red ("The warning is alarm red as usual", 11:23): the box's row says the answer
+# (each gauge says the warning)
+alert	T	shield	alarm	-	NO BATTERIES · BREAK OFF	BATTERY	24	batt
+alert	T	hull	alarm	-	NO NANOBOTS · BREAK OFF	NANOBOTS	25	nano
+alert	T	missile	alarm	-	NO COUNTERMEASURES · EVADE	FLARE	21	cm
+# the short notices (their first word on a tablet, ICE); the radiation's sign in ALARM on the panel's row
+alert	T	holdfull	ice	CARGO HOLD FULL	-	-	0	-
+alert	T	tractor	ice	TRACTOR FAILURE	-	-	0	-
+alert	T	locked	ice	LOCKED BY THE MISSION	-	-	0	-
+alert	T	radiation	alarm	RADIATION	LEAVE THE ZONE	-	22	-
+alert	T	invite	ice	GROUP INVITATION	-	-	0	-
+alert	T	trade	ice	TRADE REQUEST	-	-	0	-
+# the Neural Net panel: 200-315 u wide by its words (315: layout.tsv), the goal (title) a step over the rest and
+# as large as its lines stay the ones they were (the maintainer, 21 Dec 2026: "possibly font is a little too small in some panels"); states as a word between two lit lines
+el	T	nn	form	panel
+el	T	nn	min_w	200
+el	T	nn	pad	10
+el	T	nn	pitch	28
+el	T	nn	text	18
+el	T	nn	title	23
+set	T	dot	7
+set	T	diamond	12
+set	T	protect_cells	6
+set	T	protect_h	8
+set	T	sign	22
+set	T	state_form	1
+# (the Neural Net's spoken line stands under the place name, at the panel's width: it widens nothing. 12 Dec 18:27)
+# the answer's box on the D-pad cluster: as wide as its words, a row 36 u, open call_s (the alert card's own 3 s, hud2_data.cpp
+# Alert); every gauge and the box beat 1.5 a second, brighter and thicker
+el	T	warnings	text	18
+el	T	warnings	pad	8
+set	T	thin_pic	28
+set	T	thin_h	36
+set	T	call_s	3
+set	T	beat_hz	1.5
+set	T	beat_w	1
+# the notice: each line on its own plate in its kind's family (the maintainer, OW 2208: bare, they "tend to not be very
+# visible"; OW 2213: "Each notice gets its own plate"; BodyNotice), the element itself bare; 190-420 u by its words (420:
+# layout.tsv), right-aligned under the card, loot 4 lines; a row's pitch its plate and the gap between two
+el	T	notice	form	bare
+el	T	notice	min_w	190
+el	T	notice	text	18
+el	T	notice	pitch	40
+el	T	notice	pad	10
+set	T	loot_max	4
+# the prompts (and the pad prompt bar): bare, at most 3, every chip centred on one axis
+el	T	prompts	form	bare
+el	T	prompts	pad	0
+el	T	prompts	pitch	26
+# the movement lane's prompts right of the target list: the prompts' look (OW 2215 "Split by kind")
+el	T	moves	form	bare
+el	T	moves	pad	0
+el	T	moves	pitch	26
+set	T	prompt_max	3
+set	T	centre	1
+# the own ship's tag: bare on a base line (240 u at most: layout.tsv)
+el	T	ownship	form	bare
+el	T	ownship	text	18
+el	T	ownship	title	22
+el	T	ownship	pitch	28
+# the tooltip: 16 u right and under its point, 240 u, as many lines as its words need; how dark the plate behind its words is (0 none .. 1 black)
+el	T	tooltip	text	16
+el	T	tooltip	pitch	22
+set	T	tip_dx	16
+set	T	tip_dy	16
+set	T	tip_max_w	240
+set	T	tip_fill	0.94
+# the side chat between the Neural Net panel and the list: lines on a rail, a scrolling chat (h2_chat.h); a heard line a breath
+# dimmer than the one being said (0.6 until 21 Dec 2026, the maintainer: "a little too dim"), in a fight too; all gone together after quiet_s
+# its words 25 u, its typing box's too (20 until 22 Dec 2026): the next size up whose letters stand apart at every screen (24 u's are as narrow
+# set as 20 u's)
+# (OW 2271, 2296: right under the Neural Net panel, growing down; as many of its 8 lines as its room holds, 3 always)
+set	T	chat_lines	8
+set	T	chat_least	3
+el	T	chat	form	bare
+el	T	chat	pad	0
+el	T	chat	pitch	30
+el	T	chat	text	25
+el	T	chat	min_w	220
+set	T	name_text	18
+set	T	rail_gap	12
+set	T	heard_a	0.9
+set	T	heard_name_a	1
+set	T	name_edge	2
+set	T	quiet_s	6
+set	T	fight_heard	1
+# the line spoken to the player, top centre: framed, joined to the head of who speaks. Its words fill its panel (the maintainer,
+# 21 Dec 2026: "make full use of the space they have"): as wide as it leaves them (spoken_w: the row's own width, layout.tsv), the
+# name (title) and up to three rows beside the head
+el	T	spoken	form	panel
+el	T	spoken	text	26
+el	T	spoken	title	20
+el	T	spoken	pitch	31
+el	T	spoken	pad	0
+# the head beside it (h2_comm.h; OW 1277, 1338): head_form game ("C1": the head and its plate as the game has them, only the
+# outline HoloHUD) or light ("B2", medium: a free bust of light, no box, with the bust_ numbers below)
+set	T	head_form	game
+set	T	head_u	120
+set	T	bust_u	150
+set	T	bust_gap	0.45
+set	T	bust_fade	0.22
+set	T	bust_emitter	1
+set	T	bust_cone	0.18
+set	T	bust_open	0.25
+set	T	bust_gain	2.2
+set	T	bust_core	0.7
+set	T	spoken_w	760
+# the box the player types into, the side chat's own drawer at its foot (OW 1529, 650; the maintainer, 22 Dec 2026: "the more
+# minimalistic aesthetic of a drawer": no panel, the chat's rail and letters, one thin line), its keys small at its foot (10 Dec
+# 00:14), its pad the room the column keeps for its air and edge; the pad's letter block's room (nothing of its own)
+el	T	typing	form	bare
+el	T	typing	pad	7
+el	T	typing	pitch	30
+el	T	typing	text	25
+el	T	typing	min_w	220
+el	T	letters	form	bare
+# a new objective's bare line at the top centre for obj_hold s, then the Neural Net panel's row (obj_big x its size while the
+# panel announces it); its diamond yellow (9 Dec 04:28); the speedrun clock, that panel's foot row (OW 1286); both approved 10 Dec 00:14
+el	T	objective	form	bare
+el	T	objective	pitch	32
+el	T	objective	text	24
+set	T	obj_hold	4
+set	T	obj_w	560
+set	T	obj_big	1.5
+set	T	clock_text	24
+set	T	diamond_fam	group
+# the maneuver row while the mouse flies: a thin panel of its own at the top centre, where the game's bar stands (his card of
+# 11 Dec 03:36: "Top centre"); its room inside as every panel's (h2_elements.h kSpacing): its first and last word off the inner line
+el	T	maneuvers	form	thin
+el	T	maneuvers	pad	12
+el	T	maneuvers	pitch	28
+
+look	B2	T	T with the head his bold look, the free bust of light (OW 1277); not worn
+set	B2	head_form	light

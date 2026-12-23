@@ -10,17 +10,18 @@
 
 namespace glyphs
 {
-static const char* kNames[COUNT] = {"A",  "B",  "X",  "Y",  "LB", "RB", "LT", "RT", "LS",
-                                    "RS", "L3", "R3", "DU", "DD", "DL", "DR", "VIEW", "MENU"};
+static const char* kNames[kAllCount] = {"A",  "B",  "X",  "Y",  "LB", "RB", "LT", "RT", "LS",
+                                    "RS", "L3", "R3", "DU", "DD", "DL", "DR", "VIEW", "MENU",
+                                    nullptr, "RP1", "LP1", "RP2", "LP2", "M1", "M2", "M3", "M4", "M5", "M6"};
 
 Id FromName(const char* name)
 {
-    for (int i = 0; name && i < COUNT; ++i)
-        if (_stricmp(kNames[i], name) == 0)
+    for (int i = 0; name && i < kAllCount; ++i)
+        if (kNames[i] && _stricmp(kNames[i], name) == 0)
             return static_cast<Id>(i);
     return COUNT;
 }
-const char* Name(Id id) { return id >= 0 && id < COUNT ? kNames[id] : "?"; }
+const char* Name(Id id) { return id >= 0 && id < kAllCount && kNames[id] ? kNames[id] : "?"; }
 Id Menu(Id id) { return MenuFor(uiopt::Get().confirmButton, id); }
 const char* FamilyName(Family f)
 {
@@ -101,7 +102,7 @@ void Update(bool realPadConnected, u32 vendor)
     static u32 vendorWas = 0;
     if (vendor)
     {
-        // the device layer names the pad (a device-layer test pad, IDEAS T36): its vendor decides, as the HID list does
+        // the device layer names the pad (a device-layer test pad, tools\test\research.md T36): its vendor decides, as the HID list does
         const Family f = vendor == 0x054C   ? Family::PlayStation
                          : vendor == 0x057E ? Family::Nintendo
                          : vendor == kVendorValve || OnSteamDeck() ? Family::Steam
@@ -129,7 +130,7 @@ Look LookFor(bool hud2Surface) { return LookOf(uiopt::Get().glyphLook, hud2Surfa
 bool FaceColours(Family f) { return FaceColoursOf(uiopt::Get().glyphLook, f); }
 
 // ---------------------------------------------------------------- rasterisation (GDI, 4x supersampled)
-// A glyph is two layers in the atlas (docs\FREELANCER_RE.md "HUD panels" for the colours, TASK_GLYPHS_HUD.md 5 for the
+// A glyph is two layers in the atlas (docs\game\hud.md "HUD panels" for the colours, TASK_GLYPHS_HUD.md 5 for the
 // rules): the FIXED layer = the body (the HUD's panel base (13, 11, 26) at 0.8 coverage, so the glyph backs itself only
 // within its own silhouette) and what keeps its family colour (Xbox A B X Y letters, the PlayStation shapes, the
 // Nintendo letters); the TINT layer = everything in the HUD's chrome (the outlines, the letters on bumpers / triggers /
@@ -314,7 +315,7 @@ static bool PaintHud2(Painter& p, Family f, Id id, Layer layer, int ox, int oy)
             p.Poly(kWhite, q, 8, rim);
             const bool ps = f == Family::PlayStation || f == Family::Steam, nin = f == Family::Nintendo; // (the L1 / R1 names)
             static const wchar_t* kT[3][4] = {{L"LB", L"RB", L"LT", L"RT"}, {L"L1", L"R1", L"L2", L"R2"}, {L"L", L"R", L"ZL", L"ZR"}};
-            // (PlayStation's names in Arial: in the HUD's narrow face L1 read as U at the chips' size, UI_HUD2.md 5.34)
+            // (PlayStation's names in Arial: in the HUD's narrow face L1 read as U at the chips' size)
             p.Label(kWhite, kT[ps ? 1 : nin ? 2 : 0][id - LB], cx, cy, 0.42f, ps ? L"Arial" : hud);
         }
         return true;
@@ -652,9 +653,9 @@ bool Draw(Id id, float cx, float cy, float h, float alpha, u32 tintRgb)
     return true;
 }
 
-float Text(const render::Font& font, float x, float yTop, const std::wstring& s, u32 argb, bool measure)
+float Text(const render::Font& font, float x, float yTop, const std::wstring& s, u32 argb, float gh, bool measure)
 {
-    const float gh = font.lineHeight > 0 ? font.lineHeight * 1.0f : font.px * 1.15f;
+    const float line = font.lineHeight > 0 ? font.lineHeight * 1.0f : font.px * 1.15f;
     const float alpha = (argb >> 24) / 255.0f;
     float pen = x;
     size_t i = 0;
@@ -678,7 +679,7 @@ float Text(const render::Font& font, float x, float yTop, const std::wstring& s,
         if (id != COUNT)
         {
             if (!measure)
-                Draw(id, pen + gh * 0.5f, yTop + gh * 0.5f, gh, alpha);
+                Draw(id, pen + gh * 0.5f, yTop + line * 0.5f, gh, alpha);
             pen += Width(id, gh) + gh * 0.15f;
         }
         i = close + 1;

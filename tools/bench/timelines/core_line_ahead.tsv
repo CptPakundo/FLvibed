@@ -1,0 +1,4 @@
+# The camera turns a little all the while, so the navigation line is laid out again in every frame, as in flight (h2timeline.h's lines), over
+# fight+line_ahead: the time a frame takes to build is judged (flight\overtime.cpp kBuildMostMs).
+clip	3.5	30
+0	travel.view.cx = 0.5 -> 0.52 in 3.5

@@ -1,0 +1,28 @@
+# The player's waypoint on a bare point, targeted, off the screen right, over fight.txt (his words 12 Dec 23:10: "duplicate
+# arrows pointing at the waypoint when it's off-screen, and one of them is white"): the record carries the HUD's waypoint
+# object's id, the target's (SaveC702's waypoint_target-1, core\game\space_nav.cpp ReadWaypointObject), so its one pointer is
+# the target's edge arrow in the waypoint colour and no small arrow (h2_model.h IsTarget).
+# over: its facts in place of the others'
+target.id = 2960700111
+target.name = "Waypoint"
+target.cls = "WAYPOINT"
+target.faction = none
+target.attitude = 0
+target.level = none
+target.shield = none
+target.hull = none
+target.range = 11700
+target.closing = 0
+target.waypoint = true
+aim.tx = none
+aim.ty = none
+aim.tr = none
+aim.ta = -5
+travel.line_kind = 0
+travel.ways[0].kind = 0
+travel.ways[0].id = 2960700111
+travel.ways[0].range = 11700
+travel.ways[0].x = none
+travel.ways[0].y = none
+travel.ways[0].ang = -5
+travel.ways[0].obj = 0

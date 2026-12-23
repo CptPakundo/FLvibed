@@ -1,13 +1,14 @@
-# HUD cues: pre-attentive signals (design, 19 Oct 2026)
+# HUD cues: pre-attentive signals
+*Design, 19 Oct 2026.*
 
-Status: built; the shield, hull and reticle cues and the pad's haptics are in the HUD and Controller modules.
-Where they run (the owner's answer of 13 Nov 2026 to card Q4 of the audit's un-mixing inventory, `102_`: "Keep, off by default"): with
-HUD 2 by their own switches; on the classic HUD only with `classic_cues` (off by default; the options page's "Cues on the classic HUD"),
+Status: built; the shield, hull and reticle cues are the HUD module's, the pad's haptics the Controller's.
+Where they run (the maintainer's answer of 13 Nov 2026 to card Q4 of the audit's un-mixing inventory, the classic / HUD 2 un-mixing inventory: "Keep, off by default"): with
+HUD 2 by their own switches; on the classic HUD only with `classic_cues` (off by default; the options page's "Cues on the game's own HUD"),
 then by the same switches. `cue status` ends with an `extras` line: `hud=`, `classic_cues=`, `cues=run|off`, `game_text=` (percent).
 
 User principles: know where the eyes are, minimise eye travel, keep the HUD spaced and
 logical; brief flashes / colour changes of specific form, size and duration signal state without reading. One cue =
-one meaning, flashes < 3 Hz, never colour alone, an off switch.
+one meaning, never colour alone, an off switch; every hit shows as it comes (no flash limit: OW 602, 2357).
 
 ## Shield cues: context-sensitive to the fitted shield (user: "the best option")
 Primary inspiration: **Freelancer's own shield-hit VFX**, per shield type (`[game]` data):
@@ -16,7 +17,7 @@ Primary inspiration: **Freelancer's own shield-hit VFX**, per shield type (`[gam
   `offline_rebuild_time` (12 s), `shield_collapse_sound` / `shield_rebuilt_sound`.
 - `DATA\FX\shields\shields_ale.ini` [VisEffect]: each effect's `.ale` (Alchemy) and its textures. **The full table of
   every shield family's and every gun's hit look (texture, colour keys, alpha / size keys, particle life) is
-  `..\..\docs\kb\hit_effects.md`, generated from the game data by `tools\hitfx.js`** (verified in game 19 Oct 2026,
+  `docs\data\hit_effects.md`, generated from the game data by `tools\research\hitfx.js`** (verified in game 19 Oct 2026,
   research\experience\shield_hits): Liberty `kioncanring` ring white -> deep blue (1 -> 6, 0.9 s); Bretonia
   `planetflare` bloom white -> lavender (1 -> 10, 0.5 s); Kusari `lightningaxm` yellow lightning; Rheinland
   `smokecard` yellow -> green smoke; Pirate `hexagon2` white -> red (the only family whose size grows with the damage
@@ -34,7 +35,7 @@ damage arc at the reticle). Everspace 2 shows shield hits on the ship itself (th
 Design (user theory, 19 Oct 2026: the vignette represents the player's shield being hit by the corresponding weapon
 type; the stronger the burst of damage, the stronger the vignette; a unique flash when the shield is depleted):
 1. Read the player's shield -> its family's look (texture, colour keys, timing) from the game data, the same join as
-   `tools\hitfx.js`, at run time (any mod's shields work).
+   `tools\research\hitfx.js`, at run time (any mod's shields work).
 2. **Each hit on the shield:** an edge vignette in the shield family's texture and colours, tinted by the incoming
    weapon's impact look (its munition's `munition_hit_effect` colour: red lasers, blue plasma, ...), strength by the
    damage burst over the last ~0.5 s (relative to the shield's capacity), timing from the effect's own keys.
@@ -45,22 +46,28 @@ type; the stronger the burst of damage, the stronger the vignette; a unique flas
 6. Which weapon hit us: needs the attacker's munition at impact (the projectile-tracking work: CBeam class id) or the
    attacker's guns (space::ShipWeapons) as a fallback.
 7. Settings: on / intensity / off. Reticle tint for autopilot engage / hand-back / consumable use (later).
-## Built (19 Oct 2026, first version; user not yet seen it)
+## Built
+*19 Oct 2026, first version; user not yet seen it.*
 - `core\game\hitlook.*`: the run-time join (shield arch + damage -> look; munition arch -> impact look) with a C++ .ale
   reader (FLCRC32 from the loaded alchemy.dll) and texture decoding (first frame of animated ones). Debug `hitlook self
-  [dmg] | shield <arch> [dmg] | munition <arch> | attackers <id>`.
+  [dmg] | shield <arch> [dmg] | munition <arch> | attackers <id>`. Since the hit look fix (21 Nov 2026) all of it is built
+  once at launch on a worker thread (`hitlook::Prepare`, from the cue's first frame once alchemy.dll is loaded): the
+  tables, every look a table names and every layer's texture (equal pixels kept once); read on the game's thread before,
+  they cost a 50-66 ms frame at the first frame in space and a 64-76 ms frame at the session's first hit. Until the
+  worker is done every query answers "unknown" (said once in the log). `hitlook cost` (wall and own cycles per piece),
+  `hitlook check` (the worker's build against the former way).
 - `core\game\render`: `Image`, `Sprite` (rotated, tinted, additive like the game's effects, linear filtering),
   `BeginPlain`.
 - `modules\hud\src\extras\shieldcue.*`, drawn in OnRenderUnderHud (start of the UI pass: under the HUD): shield points / the game's
   up flag each frame -> per hit a group of edge sprites from the fitted shield's layers (colour / alpha / size keys,
   lifespans clamped to 0.35-1.0 s, the 2 s hotspot to 0.6 s), placed where the nearest attacker is (the ship's right /
   up axes), tinted 35 % toward the attacker's first gun's impact colour, strength by the damage burst (decay 0.5 s);
-  at most ~3 groups/s (hits in between merge); shield failure = rings all around + a short white and family-colour edge
+  a group for every hit, its edge glow in place of the hit's before it; shield failure = rings all around + a short white and family-colour edge
   glow; hull hits with the shield down = the weapon's impact look. Settings `shield_cue` (1), `shield_cue_intensity`
   (1, 0..2). Debug `cue status | hit|break|hull [dmg] [munition]`.
 - Verified in game (research\experience\shield_hits\cue_*.jpg): simulated hit / break; real fire from 2 spawned
-  hostiles (hits, break, hull hits counted; direction follows the attacker). v0 (no rate limit, alpha 0.8) piled into
-  a white wall under sustained fire -> v1 (3 Hz, alpha 0.45, cap 48 sprites) reads as a pulsing edge.
+  hostiles (hits, break, hull hits counted; direction follows the attacker). v0 (alpha 0.8) piled into
+  a white wall under sustained fire -> v1 (alpha 0.45, cap 48 sprites, the last hit's glow alone) does not pile up.
 - Since 19 Oct ~11:00 the weapon and the edge come from the round that actually hit (space::TrackRounds /
   LastRoundHit: its munition's impact look, the edge it came from in ship axes); the nearest attacker's first gun only
   when no tracked round hit within 0.3 s (missiles, collisions, untracked damage).
@@ -68,7 +75,7 @@ type; the stronger the burst of damage, the stronger the vignette; a unique flas
   toward the weapon) besides the sprites at the hit side; it and the failure flash are drawn in 12 segments per edge,
   brightness 1 toward the hit and `rest` away from it (hit 0.4, failure 0.55, white flash 0.75; smooth, ((1+cos)/2)^2);
   the failure rings are weighted the same way. Direction source, game-native first: the point the game feeds its own
-  HUD damage indicator (host v12 PlayerHit; detours on its inputs 0x4D6F10 / 0x4D6D40, docs\FREELANCER_RE.md
+  HUD damage indicator (host v12 PlayerHit; detours on its inputs 0x4D6F10 / 0x4D6D40, docs\game\README.md
   "HUD_DamageIndicator") - its 4 arcs are coarse and skip sources ahead of the ship (the user's observation, confirmed
   in its code), the point itself is exact on every side; then the tracked round, then the nearest attacker. Measured
   (grab frames, edge-strip luminance over the baseline): hit from the right R +35 / L +8 / T +7 / B +6; from the top
@@ -83,7 +90,7 @@ type; the stronger the burst of damage, the stronger the vignette; a unique flas
   frames `research\experience\shield_hits\cue_under_*.jpg`): at the break flash the glow lies behind the weapons /
   contact panels (frames, icons, text crisp on top; the translucent fill shows it like it shows space). The reticle
   rings stay in the overlay (they belong to the reticle, over everything).
-- **Hull cue (user, 19 Oct 2026 ~18:50; option `hull_cue`, default 1).** Data first (`docs\kb\hull_damage.md`): every
+- **Hull cue (user, 19 Oct 2026 ~18:50; option `hull_cue`, default 1).** Data first (`docs\game\combat.md`): every
   stock ship's hull hit is one visual (`gf_br_hull_impact01`, white ring + flare; tiers differ only in sound), and the
   hull's condition shows through the ship's damage fuses (sparks, then fire + smoke, then continuous damage) below
   per-ship hit points. So: (1) a hull hit = the ship's own hull hit look (hitlook::Hull) tinted 35 % toward the weapon,
@@ -102,7 +109,7 @@ type; the stronger the burst of damage, the stronger the vignette; a unique flas
   strips over the baseline): stage 1 bottom +10 / left +10, last stage bottom +48 / left +24
   (`hull_damage_edge_stages_v2.jpg`: stage 1 left, last stage right).
 - **Unmistakably hull (user, 19 Oct 2026 ~19:45).** A pattern only hull damage carries (option `hull_cue_pattern`: 1
-  armour plates - staggered seams + rivets, default; 2 hexagons; 0 none): plates by default because the Pirate shields'
+  armour plates - staggered seams + rivets; 2 hexagons, the default since the next entry; 0 none): plates by default because the Pirate shields'
   own hit look is red / white hexagons. Procedural 256 x 64 strip, tiled along the edges (render::Quad, per-corner
   alpha: smooth toward the hit), fading toward the centre, additive. On every hull hit (with its glow) and under the
   damage glow. Colour and strength ramp with the hull: the damage glow's severity runs from the first fuse's hit points
@@ -119,49 +126,18 @@ type; the stronger the burst of damage, the stronger the vignette; a unique flas
   sprites at the hit point; the hull's is a tiled lattice along the whole edge. Verified at hull 180 / 60 and a hit at
   low hull: `hull_cue_v4_hex60.jpg`, `hull_cue_v4_hex_zoom.jpg`.
 
-## Reticle cue (built 19 Oct 2026; `reticlecue.cpp`, option `reticle_cue`)
-A 0.55 s ring pulse around the crosshair (screen centre, ~0.11 H radius: where the eyes are), shape + colour:
-autopilot engaged = cyan ring expanding outward; handed back = amber ring contracting inward; nanobots used = green
-double ring; shield batteries used = blue double ring. Triggers are what the player perceives: the edges of
-`autopilot::Active()` (objective sub-mode switches do not pulse) and drops of the nanobot / battery counts (the
-player's own presses too). Verified: debug `cue ring 0..3` frames (research\experience\shield_hits\reticle_rings.jpg);
-`ap start hold` + `ap stop` = exactly 2 pulses. Tinting the game's own reticle sprite would need its HUD element (RE).
+## Reticle cue
+*Built 19 Oct 2026; `reticlecue.cpp`, option `reticle_cue`. Since 20 Dec 2026 the classic HUD's alone: HUD 2 says it with its colours (`h2\h2_life.h`).*
+A 0.55 s ring pulse around the crosshair (~0.11 H radius): autopilot on = cyan, outward; handed back = amber, inward;
+nanobots used = green double ring; batteries used = blue double ring. Triggers: the edges of `autopilot::Active()`
+(objective sub-mode switches do not pulse) and drops of the nanobot / battery counts (the player's own presses too).
+Debug: `cue ring 0..3`.
 
-## Haptics: the pad's vibration (skeleton built 30 Oct 2026, WORK_QUEUE Q5 slice 3, IDEAS U30)
-**Superseded in part for 0.4.0:** the engine, its table and its gates are `modules\controller\docs\HAPTICS.md`. What follows is the first set's history; the rule stands: never the only cue.
+## Haptics: the pad's vibration
+The engine, its signals and its gates: `modules\controller\docs\HAPTICS.md`; the effects, the mix and the pads: `docs\design\controller_haptics.md`.
+The cue rules hold for the motors too: one meaning per effect, never the only cue, an off switch (`rumble` 0). A box that waits for
+an answer has its own effect (`confirm`, `modules\controller\src\impl\haptics_rules.h`), whose other cue is the box itself.
 
-The cue rules hold for the motors too: one meaning per effect, short (every effect under 0.5 s), never the only cue,
-an off switch (`rumble` 0). `src\impl\haptics_rules.h` (pure, unit test `haptics`) + `haptics.cpp` (the game side):
-game event -> **the effect table** (`kEffects`, one row each: category, low / high motor at full strength, attack /
-hold / release, repeats, priority, rate limit, its other cue) -> **the mixer** (4 voices; the maximum per motor; below
-the highest priority playing an effect is ducked to 0.4; a trigger inside its effect's gap merges into the next start;
-a fatigue limiter keeps the motors busy at most about half the time under sustained fire by dropping the priorities
-under 5; the master `rumble` percent last) -> **the renderer** (sends only changes, at most every 30 ms, a start and a
-stop at once, a running value refreshed every 0.25 s) -> `Gamepad::Rumble`, i.e. XInput or the SDL backend, whichever
-reads the pad. The table (levels at full strength; hits scale by their weight, `HitStrength`):
-
-| Effect | Event | Low / high | Shape | Prio, gap | The other cue |
-|---|---|---|---|---|---|
-| `hit_shield` | the shield took damage (weight = its share of the capacity) | 0.20 / 0.65 | 0.04 s + 0.10 s decay | 3, 0.2 s | the shield cue's edge, the game's shield bar and impact sound |
-| `hit_hull` | the hull took damage (its share of the hull points) | 0.85 / 0.30 | 0.06 + 0.16 s | 4, 0.2 s | the hull cue's edge, the game's hull bar, damage arcs, impact sound |
-| `shield_fail` | the shield went down | 1.00 / 0.80 | 0.10 + 0.25 s | 6, 1 s | the shield cue's failure flash, the game's collapse sound |
-| `handback` | the autopilot gave the ship back (the edge of `autopilot::Active()`, as the reticle cue) | 0.60 / 0.36 | 0.18 s flat (the pulse of before, unchanged) | 6, 0.3 s | the reticle cue's amber ring, the status line |
-| `confirm` | a box of the game's waits for the answer (PopUpDialog: the story's OK boxes; YES / NO / LATER) | 0.15 / 0.50 | two 0.08 s ticks, 0.15 s apart | 5, 1.5 s | the box itself, its prompt bar |
-
-A hit's weight -> strength: 0.25 + 3 x share, capped at 1 (a quarter of the capacity at once = the maximum). **Silence**
-(`Silence()`): nothing while `rumble` is 0, the module is off, the pad is not the game's (the one focus gate:
-`focus_gate.h`) or the keyboard and mouse are the device in use (a pad on the desk never buzzes); the world's effects and
-the hand-back only in flight (also with a NeuroNet window), never docked, in a cutscene, in the menus or paused; the
-prompt in flight or docked, **also paused** - the game's own boxes pause the game (`docs\missions\M01a.md`). A gate that
-closes stops its effects at once and drops their merged triggers; nothing silenced comes back later. Changes against
-the pulse of before: it plays only with the pad as the device in use (the K key or the bar button with the keyboard and
-mouse in use: no pulse) and only when the autopilot ends in flight (one ended by a dock or a cutscene is silent; was: by
-reading the code, a hand-back inside a dock could pulse at the next launch's first pad frame - not observed).
-Debug `haptics [status] | table | play <effect> [level] | stop` (`play` goes through the live gates); sweep section
-`pad-haptics` reads every clause back from both backends' device streams. **Not yet:** per-category sliders, trigger
-rumble / impulse triggers, DualSense effects and waveform (U31 / U32), explosions, engine / afterburner continua, missile
-lock (the rest of `docs\research\controller-input-haptics.md` section 4), the autopilot's own confirmations (not built:
-`AUTOPILOT_UX.md` 7.3; they call the same `confirm`), the feel on a real pad (the owner's attended check J8).
-
-## Neural Net severity (subtitles, built 19 Oct 2026)
-The NN column's colour + 1-2 brightness pulses by the line's severity: modules\subtitles\docs\DISPLAY_PLAN.md "Look and motion".
+## Neural Net severity
+*Subtitles, built 19 Oct 2026.*
+The NN column's colour + 1-2 brightness pulses by the line's severity: docs\design\subtitles.md "Look and motion".

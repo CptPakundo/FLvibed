@@ -1,0 +1,21 @@
+{
+  "_about": "NO HOUSE: HUD 2's own cell outline (the whole pitch along, the band's inner to outer edge across, HUD 2's own cut), the meters' own colours, with the flown ship's equipment pictures TRACED in them by the 2 Dec rules (arch_dress.h Motif::trace, core\\game\\screens\\motif_trace.h: a shaped picture traced as it is, a shapeless blob or one unreadable at the cell's size a soft glowing oval, a long shape along the cell; the maintainer's arch pattern cards, docs\\OWNER_WORDS.md 1145, 1159-1161, 1168). A BENCH dress, not a mock-up's: the undressed arch draws no traced motif (they run only inside a dress row, reticle_view.cpp), so this row redraws HUD 2's cells (their body and rim drawn by the dress's row, not by HUD 2's band: compare with --dress none).",
+  "name": "No house: HUD 2's own cells, motifs traced (bench)",
+  "rows": [
+    {
+      "meter": "shield",
+      "shapes": [[-0.5, -1, 0.5, -1, 0.5, 1, -0.5, 1]],
+      "motifs": [
+        {"_": "every picture: traced, one a cell", "trace": true, "alpha": 1.0, "white": 0.45, "unlit": 0.12},
+        {"_": "D: traced as a material, drawn as today's picture (liberty_traced.json's entry); flbench --motif-material on: its puffs", "tex": "smokecard", "trace": true, "count": 0, "pitchPx": 46, "alpha": 0.85, "white": 0.30, "gain": 1.6}
+      ]
+    },
+    {
+      "meter": "hull",
+      "shapes": [[-0.5, -1, 0.5, -1, 0.5, 1, -0.5, 1]],
+      "motifs": [
+        {"_": "the hull's picture traced (the hull pattern at rest: docs\\design\\hud2_reticle.md row 3)", "trace": true, "alpha": 0.75, "white": 0.30, "unlit": 0.12}
+      ]
+    }
+  ]
+}

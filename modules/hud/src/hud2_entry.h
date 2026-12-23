@@ -14,8 +14,9 @@ void Shutdown();
 void Fault(int phase);
 // The verbs hud2, uiskin, uistrip, nnstrip, nnpage, modelprobe, basepage, navskin, navnew; false: not one of them.
 bool Command(const std::string& op, std::istream& in, std::string& reply);
-// A raw key for the skin's dialogs (skindialog.h EnterKey); true: the game never sees it.
-bool Key(int vk, bool down);
+// A raw key for the chat line, the question boxes (h2_ask.h Key) and HUD 2's own pages; true: the game never sees it.
+// `textField`: the player is typing (modslots.h Module::Key): no page takes a press then.
+bool Key(int vk, bool down, bool textField);
 // `gametext window | frame 0|1 | texts | bar | fit`: HUD 2's window text and the plates' reports; false: not one of these words.
 bool GameTextVerb(const std::string& what, int pct, std::string& reply);
 } // namespace hud2entry

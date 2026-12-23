@@ -1,0 +1,31 @@
+# A pirate's demand for cargo in a fight, on the pad: the game's own box (its words: docs\game\menus.md; NeuroNetMissionMessage, kind 4)
+# as the window kit's pop-up over a flight that runs on (h2_askfill.h; h2_window.h Window::live): who asks, what he says, the time
+# left of its 20 s, the two answers. Over fight, after edges
+windows[0].id = "ask"
+windows[0].title.s = "Andrew Farhat"
+windows[0].title.tone = 0
+windows[0].top = true
+windows[0].live = true
+windows[0].frame = 0
+windows[0].ax = 0.5
+windows[0].ay = 0.5
+windows[0].panes[0].kind = 4
+windows[0].panes[1].kind = 5
+windows[0].panes[2].kind = 2
+windows[0].paras[0].text.s = "Hand over your Nanobots(15) or I'll open fire!"
+windows[0].paras[0].text.tone = 0
+windows[0].facts[0].label = "TIME LEFT"
+windows[0].facts[0].value.s = "14 SECONDS"
+windows[0].facts[0].value.tone = 0
+windows[0].facts[0].widest = "20 SECONDS"
+windows[0].facts[0].share = 0.7
+windows[0].acts[0].id = "ask.yes"
+windows[0].acts[0].word = "DROP CARGO"
+windows[0].acts[0].key.glyph = 0
+windows[0].acts[0].key.key = none
+windows[0].acts[0].hold = false
+windows[0].acts[1].id = "ask.no"
+windows[0].acts[1].word = "CANCEL"
+windows[0].acts[1].key.glyph = 1
+windows[0].acts[1].key.key = none
+windows[0].acts[1].hold = false

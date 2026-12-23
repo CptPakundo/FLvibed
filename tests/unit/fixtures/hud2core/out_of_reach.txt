@@ -1,0 +1,3 @@
+# The target farther than the chosen group's guns reach: its number at the cursor hollow (h2_model.h GroupReaches), over fight+middle.
+# over: its facts in place of the others'
+target.range = 900

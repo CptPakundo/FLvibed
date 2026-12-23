@@ -1,0 +1,5 @@
+# Reverse thrust (arch.afterburner: REV becomes REVERSE THRUST), over a whole model.
+# over: its facts in place of the others'
+own.engine = 2
+own.throttle = -0.3
+own.speed = 20

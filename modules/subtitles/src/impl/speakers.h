@@ -15,10 +15,11 @@ bool Load(const std::string& path);
 // 0xRRGGBB of a listed speaker, 0 if not listed - or if `hostileNow` turns a story speaker (station, ship, wing) hostile
 // against its usual stance: then the caller's hostile relation colour.
 u32 Rgb(const std::wstring& speaker, bool hostileNow);
+// The speaker's colour identifies a character: a listed speaker of the main or side tier (each its own colour), not the
+// story tier's stations, ships and wings (a faction tint) nor an unlisted one (the relation's colour).
+bool Identifies(const std::wstring& speaker);
 // The table's stance for this speaker on this line (its mission's exception, else the usual stance) is hostile.
 bool Hostile(const std::wstring& speaker, const std::string& lineId);
-// Every listed speaker's name, concatenated (the characters the name font must hold; display::SeedGlyphs).
-std::wstring Names();
 // Debug `colors [name]`: every listed speaker's colour, tier, family, stance and closest neighbours; the check's findings.
 std::string Report(const std::string& filter);
 } // namespace speakers

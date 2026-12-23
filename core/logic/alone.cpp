@@ -1,4 +1,4 @@
-// The modules with the controller off (alone.h). FLController.ini is not rewritten here: a save writes the rows of the modules that run, one by one, and every other
+// The modules with the controller off (alone.h). FLController.ini is not made anew here: a save sets the rows of the modules that run (core\iniwrite.h), and every other
 // row stays as it is. Each `[Controller]` row that acts on the game has its home here, with the module that uses it: on the bus, so the page shows it live.
 #include "logic/alone.h"
 
@@ -38,29 +38,36 @@ static void AppliedAutopilot(void*, const settings::Def* d)
 }
 static void AppliedHud(void*, const settings::Def*) { hudrows::Settle(); } // (hud_style 1, retired, becomes 2 at once)
 
-static void SaveRows(const char* section, const settings::Def* defs, size_t n)
+// rev: the section's revision (settings.h kRevKey), 0 none
+static bool SaveRows(const char* section, const settings::Def* defs, size_t n, int rev = 0)
 {
     const SettingsBus* bus = Bus();
     if (!bus || !defs)
-        return;
-    char v[96];
+        return false;
+    iniwrite::Edit edit(g_ini);
+    char v[256]; // (as a file's line is read: settings.h Load)
     for (size_t i = 0; i < n; ++i)
         if (bus->Get(section, defs[i].name, v, sizeof(v)))
-            WritePrivateProfileStringA(section, defs[i].name, v, g_ini.c_str());
+            settings::Put(edit, section, defs[i], v);
+    if (rev > 0)
+        edit.Set(section, settings::kRevKey, std::to_string(rev));
+    return settings::Commit(edit);
 }
 
-static void SaveAutopilot(void*)
+static bool SaveAutopilot(void*)
 {
     size_t n = 0;
-    SaveRows("Autopilot", views::autopilot.Defs ? views::autopilot.Defs(n) : nullptr, n);
+    const settings::Def* defs = views::autopilot.Defs ? views::autopilot.Defs(n) : nullptr;
+    return SaveRows("Autopilot", defs, n);
 }
-static void SaveHud(void*) { SaveRows("Controller", hudrows::kRows, hudrows::kRowCount); }
-static void SaveShared(void*) { SaveRows("Controller", g_defs.data(), g_defs.size()); }
+static bool SaveHud(void*) { return SaveRows("Controller", hudrows::kRows, hudrows::kRowCount); }
+// (the rows carried over are core's: the file then holds them as chosen under today's defaults, shared_rows.h kCarry)
+static bool SaveShared(void*) { return SaveRows("Controller", g_defs.data(), g_defs.size(), sharedrows::kRev); }
 
 // What the frame reads comes from the rows at once, as the controller's copy does each frame.
 static void PublishRows()
 {
-    flightio::Get() = {g_rows.steerScale, g_rows.aimCone, g_rows.invertY, g_rows.autopilotCancel, g_rows.maneuverWatchdog};
+    flightio::Get() = {g_rows.steerScale, g_rows.autopilotCancel, g_rows.maneuverWatchdog};
     uiopt::Get().apHints = g_rows.apHints;
 }
 static void AppliedShared(void*, const settings::Def*) { PublishRows(); }
@@ -71,14 +78,10 @@ template <size_t N> static void AddRows(const settings::Def (&rows)[N]) { g_defs
 static void BuildRows()
 {
     const settings::Def core[] = {FLV_ROW_MANEUVER_WATCHDOG(g_rows) FLV_ROW_FLUF_WINDOWS FLV_ROW_TEXT_SIZE FLV_ROW_HUD_SIZE FLV_ROW_SHOW_ADVANCED(g_rows)
-                                  FLV_ROW_MOUSE_RAW};
+                                  FLV_ROW_MOUSE_RAW FLV_ROW_FOV FLV_ROW_CHASE_CAMERA FLV_ROW_HUD_FONT_SOURCE
+                                  FLV_ROW_HUD_HOUSE FLV_ROW_DOCK_CAMERA};
     AddRows(core);
     const auto on = [](int row) { return hostcalls::g.ModuleOn && hostcalls::g.ModuleOn(row); };
-    if (on(modules::kDisplay))
-    {
-        const settings::Def rows[] = {FLV_ROW_RUN_IN_BACKGROUND FLV_ROW_BORDERLESS(g_rows)};
-        AddRows(rows);
-    }
     if (on(modules::kNpc))
     {
         const settings::Def rows[] = {FLV_ROW_NPC_STALL_LOG};
@@ -91,7 +94,7 @@ static void BuildRows()
     }
     if (on(modules::kAutopilot))
     {
-        const settings::Def rows[] = {FLV_ROW_STEER_SCALE(g_rows) FLV_ROW_AIM_CONE(g_rows) FLV_ROW_INVERT_Y(g_rows) FLV_ROW_AUTOPILOT_CANCEL(g_rows)
+        const settings::Def rows[] = {FLV_ROW_STEER_SCALE(g_rows) FLV_ROW_AUTOPILOT_CANCEL(g_rows)
                                       FLV_ROW_AP_HINTS(g_rows) FLV_ROW_AUTOPILOT_KEY(g_rows) FLV_ROW_MANEUVER_BUTTON(g_rows)};
         AddRows(rows);
     }
@@ -113,7 +116,7 @@ void Init(const char* dllDir)
         if (!g_rowsBus)
             Log("core: its rows are not on the settings bus");
     }
-    settings::Load("Controller", g_ini, g_defs.data(), g_defs.size());
+    settings::Load("Controller", g_ini, g_defs.data(), g_defs.size(), sharedrows::kCarry, sharedrows::kCarryCount);
     PublishRows();
     if (!g_on)
         return;

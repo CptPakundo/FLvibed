@@ -1,7 +1,7 @@
 // FLvibed's native buttons (uibtn.h): the maneuver bar's fifth button, the Options screen's FLVIBED page button and
-// its page switch, the pause menu's sixth button. Facts: docs\FREELANCER_RE.md "Options screen" (the factory's
-// arguments, the record layouts, the page switch), "Main menu, load screens, pause menu" (NN_Pause).
+// its page switch. Facts: docs\game\menus.md "Options screen" (the factory's arguments, the record layouts, the page switch).
 #include "all.h"
+#include "uibtn_rules.h"
 
 namespace uibtn
 {
@@ -14,9 +14,6 @@ typedef u32(__thiscall* CreateIconButtonFn)(u32 parent, const char* name, const 
 typedef u32(__thiscall* CreateTextControlFn)(u32 parent, const char* name, const char* font, const float* pos, int a4,
                                              float width, float height, float scale, u32 ids, int align, int a10,
                                              int a11);
-typedef u32(__thiscall* CreateWireControlFn)(u32 parent, const char* name, const char* sound, const float* pos,
-                                             const float* dims, const char* hardpoint, int a6, u32 hintIds, int a8,
-                                             int a9);
 typedef int(__thiscall* SetPropertyFn)(u32 ctl, int id, const void* value, int a3);
 typedef void(__thiscall* ShowPageFn)(u32 prefs, int hide);
 typedef void(__thiscall* SetFrameFn)(u32 ctl, const float* translation);
@@ -24,41 +21,46 @@ typedef u32(__fastcall* MessageFn)(u32 self, void* edx, u32 msg, u32 id, u32 par
 typedef int(__fastcall* InitElementsFn)(u32 self, void* edx, u32 a1, u32 a2);
 typedef void(__fastcall* FrameSizeFn)(u32 part, void* edx, int count);
 
-// FlControl layout (docs\FREELANCER_RE.md "UI")
+// FlControl layout (docs\game "UI")
 constexpr u32 kParent = 0x04, kName = 0x18, kState = 0x6C, kPos = 0xA8, kBox = 0xB4;
-constexpr u32 kFrameT = 0x60;    // the frame translation (the 4x3 at +0x3C; docs\FREELANCER_RE.md "Control placement")
+constexpr u32 kFrameT = 0x60;    // the frame translation (the 4x3 at +0x3C; docs\game\windows.md "Control placement")
 constexpr u32 kBtnFrame = 0x2E0; // the icon button's copy of its frame translation (vt[0x14] IconButtonSetFrame)
 // the icon button (vt 0x5E15F4): +0xD0 mesh name (char[]), +0x330/+0x331 flag bytes (0x331 bit 1 SET = clickable: the
 // mouse handler 0x55B950 ignores the button while it is clear - the current page's button is the one with it clear, so
 // it also gives the selected page's look; corrected 26 Oct 2026, it was read the other way round and FLVIBED took no
 // mouse clicks), +0x335 the page-button mode (0x55BFC0), +0x364 the click sound std::string's buffer, +0x374 its sound id
+// +0x330: bit 6 lit (its property 0xC); +0x338 the record of its picture in the HUD's sheets
+constexpr u32 kBtnFlags = 0x330, kBtnRecord = 0x338;
+constexpr u8 kLitBit = 0x40;
 constexpr u32 kBtnMesh = 0xD0, kBtnFlags1 = 0x331, kBtnMode = 0x335, kBtnSoundPtr = 0x364;
 constexpr u32 kTextColour = 0x348; // text controls: the caption colour
 // HUD_Maneuvers window (vt exe::VtManeuvers, at the HUD part + 0x38)
 constexpr u32 kMbWindowOff = 0x38, kMbButtons = 0x334, kMbFrame = 0x380;
 // NN_Preferences (vt exe::VtPrefs): +0x32D in game (else the main menu), the page buttons, the title, InterfaceText
 constexpr u32 kPrefInGame = 0x32D, kPrefTitle = 0x344, kPrefKeymap = 0x34C, kPrefInterface = 0x350, kPrefAudio = 0x358,
-              kPrefCredits = 0x35C, kPrefInterfaceText = 0x368, kPrefKeymapText = 0x364, kPrefPage = 0x7F4;
-// NN_Pause (vt exe::VtPauseMenu): PauseButtonBox0..4 and PauseButtonText0..4
-constexpr u32 kPauseBoxes = 0x338, kPauseTexts = 0x34C, kPauseLastFlag = 0x35D;
+              kPrefCredits = 0x35C, kPrefInterfaceText = 0x368, kPrefKeymapText = 0x364, kPrefPage = 0x7F4,
+              kPrefLeaveAsks = 0x84A, kPrefKeyAsked = 0x84C, kPrefSizeAsks = 0x84D;
 
 struct Btn
 {
     const char* what;
     int id;
+    const char* name; // the name it is created with (uibtnrules::StillOurs)
     u32 ctl = 0;    // our control (0 = none yet / gone)
     u32 text = 0;   // our caption text control (0 = none)
     u32 parent = 0; // the game's window it lives in (the lifetime)
     u32 failedIn = 0; // a window we could not create in (no retry per window)
     bool shown = true, lit = false, enabled = true; // the logic's state (SetUiButton); shown until it says otherwise
+    bool drawn = false; // the logic draws its picture this frame: no mesh
     int created = 0;
     u32 sentCtl = 0;     // the control the shown message last went to,
     int sentShown = -1;  // and its value (-1 = never)
 };
-static Btn g_bar = {"bar button", kUiBtnBar}, g_opt = {"options page button", kUiBtnOptionsPage},
-           g_pause = {"pause menu button", kUiBtnPauseFlvibed};
+static Btn g_bar = {"bar button", kUiBtnBar, "FLvibedAutopilotButton"},
+           g_opt = {"options page button", kUiBtnOptionsPage, "FLvibedOptionsButton"};
 static bool g_optShown = false; // our page replaces the game's page right now (OptionsPageState 2)
 static bool g_optPlaced = true; // the Options button and caption re-placed after the window moved (see CreateOptionsButton)
+static unsigned g_frameNo = 1, g_barLaid = 0; // the frames counted, and the one the bar was last laid out in (BarLaidOut)
 static u32 g_barPart = 0;       // the HUD_Maneuvers part whose layout we observe (its window = g_bar.parent)
 static char g_lastPlace[160] = "-";
 
@@ -119,6 +121,18 @@ static bool InList(u32 ctl)
     return false;
 }
 
+// The control at the button's address is still the one made for it: under the window it was made in, with its name. The
+// address alone is not (uibtn_rules.h StillOurs: after a load the game built a NeuroNet switch button there, and every
+// write of ours showed it). Checked before each write; InList as well once a frame (OnFrame).
+static bool Ours(const Btn& b)
+{
+    if (!b.ctl)
+        return false;
+    char n[33] = {};
+    const bool named = Read(b.ctl + kName, n, 32);
+    return uibtnrules::StillOurs(R32(b.ctl + kParent), named ? n : nullptr, b.parent, b.name);
+}
+
 static bool KnownSetter(uintptr_t fn)
 {
     return exe::ControlSetProperty.is(fn) || exe::ImageSetProperty.is(fn) || exe::IconButtonSetProperty.is(fn) ||
@@ -158,6 +172,7 @@ static bool SetProp(u32 ctl, int id, const void* value, int a3 = 0)
 static bool SetPosition(u32 ctl, const float* pos) { return SetProp(ctl, 6, pos); }
 static bool SetShownMsg(u32 ctl, bool shown) { return SetProp(ctl, 1, reinterpret_cast<const void*>(shown ? 1 : 0)); }
 static bool SetLitMsg(u32 ctl, bool lit) { return SetProp(ctl, 0xC, reinterpret_cast<const void*>(lit ? 1 : 0)); }
+static bool SetMesh(u32 ctl, const char* mesh) { return SetProp(ctl, 4, mesh); } // (nothing where it holds that one: 0x59FBD0)
 static bool SetText(u32 ctl, const wchar_t* text) { return SetProp(ctl, 0x1D, text); }
 
 // The state byte +0x6C: bits 0|1 shown, bit 3 enabled (hit-testable).
@@ -222,19 +237,42 @@ struct ShiftedPos
 };
 static ShiftedPos g_frameShift;
 
+// A button whose control is gone (its window freed, or its address taken by another control): nothing of ours is there now.
+static void Forget(Btn& b)
+{
+    b.ctl = b.text = 0, b.parent = 0;
+    if (&b == &g_bar)
+        g_barPart = 0, g_barWantFrame = false;
+    else if (&b == &g_opt)
+        g_optShown = false;
+}
+
+// The button's mesh (docs\design\settings.md 5, decision 2): FLvibed's own icon EXE\FLvibedutopilot.3db (tools\build\mk3db.py) when it is
+// installed, named relative to DATA as the game names its meshes (the loader resolves "..\EXE\..." from there: verified
+// 25 Oct 2026 with a copy of a game icon); without the file the button has no mesh and the logic draws the glyph.
+static char g_barMesh[MAX_PATH] = {};
+static void DressBar()
+{
+    // (the engine gives a control's colour only to a material whose name begins with ui_, docs\game\hud.md "Which materials take the holder's
+    // colour": the button's mesh keeps its pale blue, lit or not. So while the logic draws the same picture in the state's colour, it
+    // says so and the mesh goes: barbutton.cpp, ui_buttons.h BarPictureDrawn)
+    const bool off = !g_barMesh[0] || g_bar.drawn;
+    if (!SetMesh(g_bar.ctl, off ? "" : g_barMesh) || !off)
+        return;
+    const u32 none = 0; // (a button with no mesh: its picture record out too, docs\game\menus.md "A mesh-less icon button")
+    Write(g_bar.ctl + kBtnRecord, &none, 4);
+}
 static void ApplyBarState()
 {
     if (!g_bar.ctl)
         return;
+    if (!Ours(g_bar))
+        return Forget(g_bar);
     SetShownMsg(g_bar.ctl, g_bar.shown);
     SetLitMsg(g_bar.ctl, g_bar.lit);
     SetStateBits(g_bar.ctl, g_bar.shown, g_bar.enabled);
 }
 
-// The button's mesh (UI_PLAN 2, decision 2): FLvibed's own icon EXE\FLvibedutopilot.3db (tools\mk3db.py) when it is
-// installed, named relative to DATA as the game names its meshes (the loader resolves "..\EXE\..." from there: verified
-// 25 Oct 2026 with a copy of a game icon); without the file the button has no mesh and the logic draws the glyph.
-static char g_barMesh[MAX_PATH] = {};
 static bool g_barMeshChosen = false;
 static void ChooseBarMesh()
 {
@@ -308,8 +346,8 @@ static void BarAfterLayout(u32 part)
                 logged = true;
         return;
     }
-    g_barPart = part;
-    if (g_bar.parent != window)
+    g_barPart = part, g_barLaid = g_frameNo;
+    if (g_bar.parent != window || (g_bar.ctl && !Ours(g_bar))) // (a new window can stand at the old one's address)
         g_bar.ctl = 0, g_bar.text = 0, g_bar.parent = 0; // a new HUD: the old control died with its window
     if (!g_bar.ctl && g_bar.failedIn != window && g_origMbMessage) // no click route (unresolved) = no dead control
         CreateBarButton(window);
@@ -341,6 +379,12 @@ static void BarAfterLayout(u32 part)
     if (exe::UiColourSelected.ok()) // the layout's msg 0x33 (the colour's address, flag 1 = grey) before the lit state
         SetProp(g_bar.ctl, 0x33, reinterpret_cast<const void*>(exe::UiColourSelected.get()), g_bar.enabled ? 0 : 1);
     SetLitMsg(g_bar.ctl, g_bar.lit);
+    DressBar();
+    if (g_bar.lit) // (the autopilot flies: no maneuver of the game's is lit beside it; the layout says its own again each frame)
+        for (int i = 0; i < 4; ++i)
+            if (const u32 b = R32(window + kMbButtons + 4 * i))
+                if (const bool runs = (R8(b + kBtnFlags) & kLitBit) != 0; runs && !ManeuverLit(runs, true))
+                    SetLitMsg(b, false);
     if (shown)
     {
         const float pos[3] = {maxX + pitch, y, z};
@@ -362,7 +406,7 @@ static void BarAfterLayout(u32 part)
         {
             // what the frame holds after the call counts as ours, not what we asked for: a setter that drops the call
             // leaves our last position there (FLUF suppresses ManeuverFrame and its later siblings while its palette is
-            // open; the owner's attended run 26 Oct 2026: each palette open read our own shift back as the game's new
+            // open; the maintainer's attended run 26 Oct 2026: each palette open read our own shift back as the game's new
             // base and the frame crept right by half a pitch per open, the free-flight button left of it)
             const float np[3] = {want, fp[1], fp[2]};
             float after[3];
@@ -415,9 +459,11 @@ static void ApplyOptState()
 {
     if (!g_opt.ctl)
         return;
+    if (!Ours(g_opt))
+        return Forget(g_opt);
     // the shown message only when it changes: the logic re-applies the state every frame while the Options screen is
     // open, and a shown message each frame kept the game from ever hovering the button - no highlight, no mouse click
-    // (the owner on the disc install, 26 Oct 2026; the harness's native clicks never needed the hover). The game sends
+    // (the maintainer on the disc install, 26 Oct 2026; the harness's native clicks never needed the hover). The game sends
     // its own page buttons none per frame.
     if (g_opt.sentCtl != g_opt.ctl || g_opt.sentShown != static_cast<int>(g_opt.shown))
     {
@@ -551,7 +597,7 @@ static int __fastcall PrefsInitElementsHook(u32 self, void* edx, u32 a1, u32 a2)
     return r;
 }
 
-static bool PrefsAlive() { return g_opt.parent && g_opt.ctl && InList(g_opt.ctl); }
+static bool PrefsAlive() { return g_opt.parent && g_opt.ctl && Ours(g_opt) && InList(g_opt.ctl); }
 
 // The screen's own furniture stays while FLvibed's page shows: the background and box, the page buttons and their
 // captions, the close X (the title is handled apart); everything else under NN_Preferences is the current page's
@@ -671,6 +717,9 @@ bool ShowOptionsPage(bool on)
         return false;
     if (on == g_optShown)
         return true;
+    if (on && !uibtnrules::MayCoverGamePage(R8(g_opt.parent + kPrefLeaveAsks) != 0, R8(g_opt.parent + kPrefKeyAsked) != 0,
+                                            R8(g_opt.parent + kPrefSizeAsks) != 0))
+        return false;
     __try
     {
         unsigned content = 0;
@@ -722,133 +771,6 @@ static u32 __fastcall PrefsMessageHook(u32 self, void* edx, u32 msg, u32 id, u32
             ShowOptionsPage(false);
     }
     return g_origPrefsMessage(self, edx, msg, id, param);
-}
-
-// ------------------------------------------------------------------ the pause menu (NN_Pause)
-static InitElementsFn g_origPauseInit = nullptr;
-static MessageFn g_origPauseMessage = nullptr;
-
-static void ApplyPauseState()
-{
-    if (!g_pause.ctl)
-        return;
-    SetStateBits(g_pause.ctl, g_pause.shown, g_pause.enabled);
-    if (g_pause.text)
-        SetStateBits(g_pause.text, g_pause.shown, false);
-}
-
-static void CreatePauseButton(u32 pause)
-{
-    g_pause.failedIn = pause;
-    if (!exe::CreateWireControl.ok() || !exe::CreateTextControl.ok())
-        return;
-    int n = 0;
-    u32 boxes[5] = {}, texts[5] = {};
-    for (int i = 0; i < 5; ++i)
-    {
-        boxes[i] = R32(pause + kPauseBoxes + 4 * i);
-        texts[i] = R32(pause + kPauseTexts + 4 * i);
-        if (boxes[i])
-            n = i + 1;
-    }
-    if (n < 2 || !texts[n - 1])
-    {
-        Log("pause menu button: %d boxes - off", n);
-        return;
-    }
-    float last[3], prev[3], dims[3], tlast[3];
-    if (!ReadVec(boxes[n - 1], kPos, last) || !ReadVec(boxes[n - 2], kPos, prev) || !ReadVec(boxes[n - 1], kBox, dims) ||
-        !ReadVec(texts[n - 1], kPos, tlast))
-        return;
-    const float pitch = prev[1] - last[1];
-    if (pitch <= 0.0001f)
-    {
-        Log("pause menu button: no pitch (%.4f) - off", pitch);
-        return;
-    }
-    // Six slots inside the same frame: the game lays 4 boxes out at (first y 0.1284, pitch 0.0963) and 5 at (0.149,
-    // 0.0825) - one more box moves the first up by 0.0206 and tightens the pitch by 0.0138 (0x4A6D5C..0x4A6D76). The
-    // same step once more gives the 6-slot layout (a box simply appended fell below the frame). The
-    // game's boxes and captions move through their own setters; ours takes the last slot.
-    float first[3], tfirst[3];
-    if (!ReadVec(boxes[0], kPos, first) || !ReadVec(texts[0], kPos, tfirst))
-        return;
-    const float textOff = tfirst[1] - first[1];
-    const float base6 = first[1] + 0.0206f, pitch6 = pitch - 0.0138f;
-    bool moved = true;
-    for (int i = 0; i < n && moved; ++i)
-    {
-        float bp[3], tp[3];
-        if (!ReadVec(boxes[i], kPos, bp) || !ReadVec(texts[i], kPos, tp))
-            moved = false;
-        else
-        {
-            const float nb[3] = {bp[0], base6 - i * pitch6, bp[2]}, nt[3] = {tp[0], base6 - i * pitch6 + textOff, tp[2]};
-            moved = SetPosition(boxes[i], nb) && SetPosition(texts[i], nt);
-        }
-    }
-    if (!moved)
-        Log("pause menu button: the game's boxes could not be re-pitched (a setter unknown): ours below the last one");
-    const float pos[3] = {last[0], moved ? base6 - n * pitch6 : last[1] - pitch, last[2]};
-    const float textY = moved ? pos[1] + textOff : tlast[1] - pitch;
-    // as the game creates PauseButtonBox%d: no sound, the siblings' dimensions, no hardpoint / hint
-    const u32 ctl = exe::CreateWireControl.fn<CreateWireControlFn>()(pause, "PauseButtonBox5", nullptr, pos, dims,
-                                                                       nullptr, 0, 0, 0, 0);
-    if (!ctl)
-    {
-        Log("pause menu button: the factory returned null - off");
-        return;
-    }
-    // the "last box" flag moves from the game's last box to ours
-    u8 f = R8(boxes[n - 1] + kPauseLastFlag);
-    f &= ~1;
-    Write(boxes[n - 1] + kPauseLastFlag, &f, 1);
-    f = R8(ctl + kPauseLastFlag) | 1;
-    Write(ctl + kPauseLastFlag, &f, 1);
-    g_pause.ctl = ctl;
-    g_pause.parent = pause;
-    g_pause.failedIn = 0;
-    ++g_pause.created;
-    const float tpos[3] = {tlast[0], textY, tlast[2]};
-    const u32 text = exe::CreateTextControl.fn<CreateTextControlFn>()(pause, "PauseButtonText5", "ButtonText", tpos, 0,
-                                                                        0.27f, 0.015f, 1.5f, 0, 1, 0, 0);
-    if (text)
-    {
-        g_pause.text = text;
-        if (!SetText(text, L"FLVIBED"))
-            Log("pause menu button: caption text not set (setter unknown)");
-    }
-    ApplyPauseState();
-    Log("pause menu button: created %08X (text %08X) in NN_Pause %08X under %d boxes at y %.4f (pitch %.4f) #%d", ctl,
-        text, pause, n, pos[1], pitch, g_pause.created);
-}
-
-static int __fastcall PauseInitElementsHook(u32 self, void* edx, u32 a1, u32 a2)
-{
-    const int r = g_origPauseInit(self, edx, a1, a2);
-    __try
-    {
-        if (exe::VtPauseMenu.is(Vt(self)))
-        {
-            g_pause.ctl = g_pause.text = 0, g_pause.parent = 0;
-            CreatePauseButton(self);
-        }
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER)
-    {
-        Log("pause menu button: exception 0x%08X creating it", GetExceptionCode());
-    }
-    return r;
-}
-
-static u32 __fastcall PauseMessageHook(u32 self, void* edx, u32 msg, u32 id, u32 param)
-{
-    if (g_pause.ctl && self == g_pause.parent && msg == 0x26 && id == g_pause.ctl)
-    {
-        router::ButtonClicked(kUiBtnPauseFlvibed);
-        return 0;
-    }
-    return g_origPauseMessage(self, edx, msg, id, param);
 }
 
 // ------------------------------------------------------------------ HUD 2's hotspots (HostApi v22)
@@ -1157,25 +1079,22 @@ static Btn* ById(int id)
     {
     case kUiBtnBar: return &g_bar;
     case kUiBtnOptionsPage: return &g_opt;
-    case kUiBtnPauseFlvibed: return &g_pause;
     }
     return nullptr;
 }
 
-void SetUiButton(int id, bool shown, bool lit, bool enabled)
+void SetUiButton(int id, bool shown, bool lit, bool enabled, bool drawn)
 {
     Btn* b = ById(id);
     if (!b)
         return;
-    b->shown = shown, b->lit = lit, b->enabled = enabled;
+    b->shown = shown, b->lit = lit, b->enabled = enabled, b->drawn = drawn;
     if (!b->ctl)
         return;
     if (b == &g_bar)
         ApplyBarState(); // re-applied after the game's layout each frame
-    else if (b == &g_opt)
-        ApplyOptState();
     else
-        ApplyPauseState();
+        ApplyOptState();
 }
 
 bool UiButtonRect(int id, float* cx, float* cy, float* hw, float* hh)
@@ -1183,8 +1102,8 @@ bool UiButtonRect(int id, float* cx, float* cy, float* hw, float* hh)
     const Btn* b = ById(id);
     if (!b || !b->ctl || !b->shown)
         return false;
-    if (b == &g_bar && !g_barWantFrame)
-        return false; // hidden with the bar (no game button shown)
+    if (b == &g_bar && (!g_barWantFrame || !BarLaidOut(g_barLaid, g_frameNo)))
+        return false; // hidden with the bar (no game button shown; no bar at all: HUD 2, a scene, a base, the HUD hidden)
     if (!(R8(b->ctl + kState) & 1))
         return false;
     return Project(b->ctl, cx, cy, hw, hh);
@@ -1192,6 +1111,8 @@ bool UiButtonRect(int id, float* cx, float* cy, float* hw, float* hh)
 
 void OnFrame()
 {
+    if (!++g_frameNo)
+        g_frameNo = 1;
     HotFrame();
     // the Options caption's draw transform follows the window only once it has been placed (the frame after
     // InitElements): re-place it then, outside the UI pass (a transform changed inside the pass crashed the game)
@@ -1202,9 +1123,10 @@ void OnFrame()
             SetPosition(g_opt.text, p);
         g_optPlaced = true;
     }
-    // a window the game destroyed took our control with it: forget it before anything uses the pointer this frame
-    if (g_opt.ctl && !InList(g_opt.ctl))
-        g_opt.ctl = g_opt.text = 0, g_opt.parent = 0, g_optShown = false;
+    // a window the game destroyed took our control with it: forget it before anything uses the pointer this frame (the
+    // address may already hold another control of the game's: Ours)
+    if (g_opt.ctl && (!Ours(g_opt) || !InList(g_opt.ctl)))
+        Forget(g_opt);
     // the Options screen slides its page buttons in from the left (the main menu's entry, ~0.9 s): what it animates is
     // each button's frame translation (vt[0x14] = exe::IconButtonSetFrame with x running -1.256 -> 0 at z -1.0, +0xA8
     // untouched; traced 25 Oct 2026 with a write watch on +0x60), and only on the controls it made itself - ours kept
@@ -1229,10 +1151,8 @@ void OnFrame()
             }
         }
     }
-    if (g_pause.ctl && !InList(g_pause.ctl))
-        g_pause.ctl = g_pause.text = 0, g_pause.parent = 0;
-    if (g_bar.ctl && !InList(g_bar.ctl))
-        g_bar.ctl = 0, g_bar.parent = 0, g_barPart = 0, g_barWantFrame = false;
+    if (g_bar.ctl && (!Ours(g_bar) || !InList(g_bar.ctl)))
+        Forget(g_bar);
 }
 
 bool DebugClick(int id)
@@ -1259,10 +1179,10 @@ std::string Status()
                   cx, cy, hw, hh);
         return std::string(l);
     };
-    std::string s = line(g_bar) + line(g_opt) + line(g_pause);
-    sprintf_s(buf, "options page state=%d (ours shown=%d)\nbar layout: %s\nhooks: layout=%p framesize=%p mbmsg=%p prefsinit=%p prefsmsg=%p pauseinit=%p pausemsg=%p\n",
+    std::string s = line(g_bar) + line(g_opt);
+    sprintf_s(buf, "options page state=%d (ours shown=%d)\nbar layout: %s\nhooks: layout=%p framesize=%p mbmsg=%p prefsinit=%p prefsmsg=%p\n",
               OptionsPageState(), g_optShown, g_lastPlace, router::ManeuverLayoutOriginal(), g_origFrameSize, g_origMbMessage,
-              g_origPrefsInit, g_origPrefsMessage, g_origPauseInit, g_origPauseMessage);
+              g_origPrefsInit, g_origPrefsMessage);
     return s + buf + HotStatus();
 }
 
@@ -1280,19 +1200,12 @@ void InstallBar()
 
 void Install()
 {
-    // PrefsInitElements / PrefsMessage / PauseInitElements: mov eax,fs:[0] / sub esp,144h (6 bytes)
+    // PrefsInitElements / PrefsMessage: mov eax,fs:[0] / sub esp,144h (6 bytes)
     g_origPrefsInit = static_cast<InitElementsFn>(hk::Detour(exe::PrefsInitElements,
                                                              reinterpret_cast<void*>(PrefsInitElementsHook), 6,
                                                              "the FLVIBED page button of the Options screen"));
     g_origPrefsMessage = static_cast<MessageFn>(hk::Detour(exe::PrefsMessage, reinterpret_cast<void*>(PrefsMessageHook), 6,
                                                            "the FLVIBED page button's click and page switch"));
-    g_origPauseInit = static_cast<InitElementsFn>(hk::Detour(exe::PauseInitElements,
-                                                             reinterpret_cast<void*>(PauseInitElementsHook), 6,
-                                                             "the pause menu's FLVIBED button"));
-    // PauseMessage: mov eax,[esp+4]; cmp eax,26h (7 bytes)
-    g_origPauseMessage = static_cast<MessageFn>(hk::Detour(exe::PauseMessage, reinterpret_cast<void*>(PauseMessageHook), 7,
-                                                           "the pause menu's FLVIBED button's click"));
-    Log("UI buttons: layout=%p prefsinit=%p prefsmsg=%p pauseinit=%p pausemsg=%p", router::ManeuverLayoutOriginal(), g_origPrefsInit,
-        g_origPrefsMessage, g_origPauseInit, g_origPauseMessage);
+    Log("UI buttons: layout=%p prefsinit=%p prefsmsg=%p", router::ManeuverLayoutOriginal(), g_origPrefsInit, g_origPrefsMessage);
 }
 } // namespace uibtn

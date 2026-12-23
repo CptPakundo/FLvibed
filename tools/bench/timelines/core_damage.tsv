@@ -1,0 +1,9 @@
+# A gun damaged and destroyed, at the seconds of the mock-up chosen on 11 Dec (signal loss, c1_signal; h2_damage.h): five hits from
+# 1.0 s, destroyed at 9.0 s, what stays of it until 15 s. tools\bench\h2timeline.h's lines.
+clip	15	60
+1.0	weapons.guns[3].health = 0.78
+2.2	weapons.guns[3].health = 0.62
+3.4	weapons.guns[3].health = 0.41
+6.0	weapons.guns[3].health = 0.18
+8.4	weapons.guns[3].health = 0.06
+9.0	weapons.guns[3].health = 0

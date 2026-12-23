@@ -2,31 +2,42 @@
 // guard, the silence and the window title.
 #include "all.h"
 
+#include "clock.h"
+#include "early.h"
 #include "focus.h"
 
 namespace focus
 {
 // ------------------------------------------------------------------ keep running out of focus
-// Freelancer runs its frame only while the byte AppActive is set (0x424F30); the window procedure's WM_ACTIVATE sets
-// it through SetAppActive (0x424C60), which also releases / takes the DirectInput mouse (0x420350). With the option
-// on, the game's own SetAppActive still runs with the real state (the physical mouse goes back to Windows), then the
-// frame gate stays open: the game, the mod and the harness go on in the background. The virtual mouse then answers
+// Two gates stop a game out of focus, both set by the window procedure's WM_ACTIVATEAPP: FramesRun (WinMain steps the game only while it
+// is set; single player alone clears it) and AppActive (0x424F30 draws only while it is set), through SetAppActive (0x424C60), which also
+// releases / takes the DirectInput mouse (0x420350). With the choice run_in_background on and not the exe's own
+// (core\game\choices\rows.h), the game's own SetAppActive still runs with the real state (the physical mouse goes back to Windows), then
+// both gates stay open: the game, the mod and the harness go on in the background. In exclusive fullscreen the first alone: a frame
+// drawn without the device makes the game set its mode again, which takes the focus back. The virtual mouse then answers
 // the game's reads of the unacquired device (dimouse::SetBackground); the physical mouse is not read.
 typedef void(__cdecl* SetAppActiveFn)(bool active);
 static SetAppActiveFn g_origSetAppActive = nullptr;
-static bool g_keepRunning = false;
-static bool g_forceKeepRunning = false; // background test start (FLVIBED_BACKGROUND): on whatever the option says
+static bool g_forceKeepRunning = false; // background test start (FLVIBED_BACKGROUND): on whatever the choice says
 static bool g_appReallyActive = true;
 static HWND g_userWindow = nullptr; // the foreground window when a background start began (another process's)
 static DWORD g_startTick = 0;
 
-static bool g_started = false; // Start went past its gate
-
+static bool Keeps() { return g_forceKeepRunning || chosen::View().ours.count("keep_running") != 0; }
+static bool Fullscreen()
+{
+    constexpr int kFullscreen = 0x25; // (DisplaySettings, flexe.h SetupScreen)
+    return exe::DisplaySettings.ok() && (&Mem<u8>(exe::DisplaySettings))[kFullscreen] != 0;
+}
 static void ApplyKeepRunning()
 {
-    const bool background = g_keepRunning && !g_appReallyActive;
+    const bool background = !g_appReallyActive && Keeps();
     dimouse::SetBackground(background);
-    if (background && exe::AppActive.ok())
+    if (!background)
+        return;
+    if (exe::FramesRun.ok())
+        Mem<u8>(exe::FramesRun) = 1;
+    if (exe::AppActive.ok() && (g_forceKeepRunning || !Fullscreen()))
         Mem<u8>(exe::AppActive) = 1;
 }
 
@@ -58,7 +69,7 @@ static bool NoActivate(HWND h, const char* call, int arg)
     DWORD pid = 0;
     GetWindowThreadProcessId(h, &pid);
     const bool ours = pid == GetCurrentProcessId();
-    const bool block = ours && GetForegroundWindow() != GetAncestor(h, GA_ROOT);
+    const bool block = ours && (engine::On() || GetForegroundWindow() != GetAncestor(h, GA_ROOT));
     static int logged = 0;
     if (ours && logged < 40 && ++logged)
         Log("focus guard: %s(%p, %d) %s", call, h, arg, block ? "made non-activating" : "passed (already foreground)");
@@ -77,8 +88,16 @@ static void SendToBottom(HWND h)
     g_setWindowPos(h, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
+// The silent engine (engine.h, TEST ONLY) never shows a top-level window: the call does nothing ("was hidden").
 static BOOL WINAPI ShowWindowHook(HWND h, int cmd)
 {
+    if (cmd != SW_HIDE && engine::HidesWindow(h))
+    {
+        static int logged = 0;
+        if (logged < 20 && ++logged)
+            Log("engine: ShowWindow(%p, %d) kept hidden", h, cmd);
+        return FALSE;
+    }
     if (NoActivate(h, "ShowWindow", cmd))
     {
         if (TopLevel(h) && cmd != SW_HIDE)
@@ -93,6 +112,8 @@ static BOOL WINAPI ShowWindowHook(HWND h, int cmd)
 
 static BOOL WINAPI SetWindowPosHook(HWND h, HWND after, int x, int y, int cx, int cy, UINT flags)
 {
+    if (engine::HidesWindow(h))
+        flags &= ~SWP_SHOWWINDOW; // the silent engine: size and place, never shown
     if (NoActivate(h, "SetWindowPos", static_cast<int>(flags)))
     {
         flags |= SWP_NOACTIVATE | SWP_NOOWNERZORDER;
@@ -116,6 +137,11 @@ static bool HideNewWindow(DWORD& ex, DWORD& style)
 {
     if (!g_forceKeepRunning || (style & WS_CHILD))
         return false;
+    if (engine::On())
+    {
+        style &= ~WS_VISIBLE; // the silent engine: created hidden, never shown (no ShowNewWindow)
+        return false;
+    }
     DWORD pid = 0;
     GetWindowThreadProcessId(GetForegroundWindow(), &pid);
     if (pid == GetCurrentProcessId())
@@ -168,7 +194,7 @@ static HWND WINAPI SetActiveWindowHook(HWND h)
 }
 
 // `only`: that module alone (a DLL just loaded); none: every module of the process. A walk over every module reads each one's
-// headers, so it must run where no module can unload meanwhile: the start (DllMain, under the loader lock). From any other
+// headers, so it must run where no module can unload meanwhile: the start (under the loader lock). From any other
 // thread a module unloaded between the list and the read was a read of unmapped memory (shdocvw.dll is loaded and freed again
 // in one millisecond at every game load, a movie's DirectShow DLLs at its end): two background test starts died of it.
 static void PatchFocusImports(HMODULE only = nullptr)
@@ -262,7 +288,7 @@ static bool UserAsksForGame()
 
 static LRESULT CALLBACK CbtHook(int code, WPARAM wp, LPARAM lp)
 {
-    if (code == HCBT_ACTIVATE && g_forceKeepRunning && !UserAsksForGame())
+    if (code == HCBT_ACTIVATE && g_forceKeepRunning && (engine::On() || !UserAsksForGame()))
     {
         static int logged = 0;
         if (logged < 10 && ++logged)
@@ -326,6 +352,17 @@ static VOID CALLBACK DllLoaded(ULONG reason, const void* data, void*)
 static void CALLBACK ZOrderEvent(HWINEVENTHOOK, DWORD, HWND h, LONG obj, LONG, DWORD, DWORD)
 {
     static thread_local bool inside = false;
+    if (!inside && engine::On() && obj == OBJID_WINDOW && h && engine::HidesWindow(h) && IsWindowVisible(h) && g_showWindow)
+    {
+        // the silent engine's backstop: a window of ours shown by a path the patches do not see is hidden again at once
+        inside = true;
+        g_showWindow(h, SW_HIDE);
+        inside = false;
+        static int logged = 0;
+        if (logged < 20 && ++logged)
+            Log("engine: window %p shown by an unpatched path - hidden again", h);
+        return;
+    }
     if (inside || !g_forceKeepRunning || obj != OBJID_WINDOW || UserAsksForGame())
         return;
     HWND w = h && h != GetDesktopWindow() ? GetAncestor(h, GA_ROOT) : fl::MainWindow();
@@ -437,7 +474,7 @@ static DWORD WINAPI KeepRunningWatchdog(void*)
         Sleep(100);
         if (quiet && tick == 100)
             Log("background test start: %ld audio buffers silenced so far", g_silencedBuffers);
-        if (!g_keepRunning)
+        if (!Keeps())
             continue;
         if (g_forceKeepRunning)
         {
@@ -445,7 +482,7 @@ static DWORD WINAPI KeepRunningWatchdog(void*)
             // graphics threads appear), then every 10 s. The snapshot lists every thread of the system (~39 ms of CPU
             // each): every 100 ms it took 39 % of a core for the game's whole life (measured 21 Oct 2026 by the freeze
             // watchdog's thread table; the new threads are hooked in DllMain before their first instruction anyway).
-            if (tick % (GetTickCount() - g_startTick < 30000 ? 10 : 100) == 0)
+            if (tick % (flclock::WallMs() - g_startTick < 30000 ? 10 : 100) == 0)
                 HookAllThreads();
             // Backup for the z-order: a game window made topmost by a path the hooks do not see goes back down.
             HWND gw = fl::MainWindow();
@@ -489,7 +526,7 @@ static DWORD WINAPI KeepRunningWatchdog(void*)
                 foreground ? "now the foreground window" : "in the background");
         // Started in the background: whatever activates the game during its start goes back to the user's window
         // (the foreground process may give the foreground away). Later activations are the user's own clicks.
-        if (foreground && !wasForeground && g_userWindow && GetTickCount() - g_startTick < 30000 &&
+        if (foreground && !wasForeground && g_userWindow && flclock::WallMs() - g_startTick < 30000 &&
             IsWindow(g_userWindow) && g_setForeground)
         {
             g_setForeground(g_userWindow);
@@ -504,20 +541,6 @@ static DWORD WINAPI KeepRunningWatchdog(void*)
     }
 }
 
-void SetKeepRunning(bool on)
-{
-    if (!g_started)
-        return; // the Display module is off: the game pauses out of focus, as its own
-    on = on || g_forceKeepRunning;
-    if (on == g_keepRunning)
-        return;
-    g_keepRunning = on;
-    Log("keep running out of focus: %s", on ? "on" : "off");
-    ApplyKeepRunning();
-    if (!on && !g_appReallyActive && exe::AppActive.ok())
-        Mem<u8>(exe::AppActive) = 0; // inactive again: the game pauses as it would have
-}
-
 bool Forced() { return g_forceKeepRunning; }
 
 // `display`: the module that keeps a game running. Without it a player's game keeps nothing running, so only a background test start
@@ -526,27 +549,28 @@ void Start(bool display)
 {
     if (!display && !BackgroundTestStart())
         return;
-    g_started = true;
     g_origSetAppActive =
         static_cast<SetAppActiveFn>(hk::Detour(exe::SetAppActive, SetAppActiveHook, 6, "keep running out of focus"));
     if (g_origSetAppActive && exe::AppActive.ok())
     {
-        // The option from the start (the logic re-applies it every frame): a game started without focus runs too.
         g_forceKeepRunning = BackgroundTestStart();
-        g_keepRunning = g_forceKeepRunning || (display && GetPrivateProfileIntA("Controller", "run_in_background", 0,
-                                                                                   (DllDir() + "FLController.ini").c_str()) != 0);
         if (g_forceKeepRunning) // a test start in the background: the game must not take the user's screen
         {
+            engine::Start(); // the silent engine (TEST ONLY): bound to the bench's process before anything is shown
+            faultwatch::Start(); // the bench's fault watch (TEST ONLY, faultwatch.h): its taps before FLvibed starts a thread
             HookAllThreads(); // the game's main thread (loading FLvibed, it creates the game window) and the others
             Log("focus guard: activation hooks on %u thread(s)", static_cast<u32>(g_cbtHooks.size()));
-            PatchFocusImports(); // before the game creates and shows its window
-            InstallLateGuards(); // modules loaded later (the movie renderer), paths the patches miss
+            {
+                const early::LoaderLock lock; // (a start at the list's end runs outside DllMain)
+                PatchFocusImports();          // before the game creates and shows its window
+                InstallLateGuards();          // modules loaded later (the movie renderer), paths the patches miss
+            }
             HWND fg = GetForegroundWindow();
             DWORD pid = 0;
             GetWindowThreadProcessId(fg, &pid);
             if (fg && pid != GetCurrentProcessId())
                 g_userWindow = fg;
-            g_startTick = GetTickCount();
+            g_startTick = flclock::WallMs();
         }
         if (HANDLE t = CreateThread(nullptr, 0, KeepRunningWatchdog, nullptr, 0, nullptr))
             CloseHandle(t);

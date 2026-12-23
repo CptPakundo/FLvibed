@@ -67,9 +67,10 @@ static void HostFailSafe()
     input::ClearAllHeld();
     input::SteerStop();
     input::SetHudHitSuppression(false, nullptr, 0);
-    router::ApSetGunAim(false, nullptr);
+    router::ApSetGunPoints(nullptr);
     router::SetCursorHidden(false);
     router::SetLoadDraw(nullptr);
+    uihooks::SetDoor(nullptr);
     dimouse::Reset();
 }
 static void HostSetKeyTrace(bool on) { uihooks::TraceKeys(on); }
@@ -78,9 +79,9 @@ static void HostPushEvent(const char* text) { events::Push("%s", text); }
 static void HostIdsText(u32 ids, char* out, int len) { strncpy_s(out, len, events::IdsText(ids).c_str(), _TRUNCATE); }
 
 // ------------------------------------------------------------------ the startup movies: a pad skips them as a key does
-// (the owner, 7 Nov 2026: "Allow controller to skip opening movies, not just keyboard"). Each pass of the movie loop (about 3 a second; the logic does not run
+// (the maintainer, 7 Nov 2026: "Allow controller to skip opening movies, not just keyboard"). Each pass of the movie loop (about 3 a second; the logic does not run
 // yet): A, B or Menu pressed since the last pass - XInput's keystroke queue (xinput1_4 / 1_3, loaded as the logic loads XInput) and the SDL thread's latch,
-// if it runs - ends the movie the way the game ends a finished one (moviehooks::Skip, as movie_skip). A background game ignores the pad (U38).
+// if it runs - ends the movie the way the game ends a finished one (moviehooks::Skip). A background game ignores the pad (U38).
 static void OnMoviePoll()
 {
     using KeystrokeFn = DWORD(WINAPI*)(DWORD, DWORD, XINPUT_KEYSTROKE*);
@@ -98,7 +99,7 @@ static void OnMoviePoll()
     DWORD pid = 0;
     GetWindowThreadProcessId(GetForegroundWindow(), &pid);
     const bool front = pid == GetCurrentProcessId();
-    // the logic starts after the movies, and with it the SDL thread a PlayStation or Switch pad needs (the owner's DualSense Edge skipped nothing,
+    // the logic starts after the movies, and with it the SDL thread a PlayStation or Switch pad needs (the maintainer's DualSense Edge skipped nothing,
     // 7 Nov 2026): started here in the native-only mode (2: those pads alone, as the logic's fallback), stopped when the logic starts (StartLogic)
     if (front && !g_movieSdl && !g_impl)
     {
@@ -197,10 +198,12 @@ static void StopLogic()
     deferred::Drop(); // what the logic queued for the frame's end is the logic's code
     input::ClearAllHeld();
     input::SetSteer(false, 0, 0);
+    input::SetRoll(0); // v60: no roll left standing by gone code
     input::SetHudHitSuppression(false, nullptr, 0);
-    router::ApSetGunAim(false, nullptr); // v28: the guns' aim goes back to the game
+    router::ApSetGunPoints(nullptr); // v28: the guns' aim goes back to the game
     router::SetCursorHidden(false); // v20: the pad screens' cursor hide ends with the logic
     router::SetLoadDraw(nullptr);   // v40: its code goes with the logic
+    uihooks::SetDoor(nullptr); // v54: the same
     dimouse::Reset();
 }
 
@@ -215,6 +218,7 @@ static bool StartLogic(const void* table)
     }
     g_impl = api;
     g_faulted = g_giveBack = false;
+    const double t0 = perf::Now();
     __try
     {
         g_impl->Init(&g_host);
@@ -225,6 +229,7 @@ static bool StartLogic(const void* table)
         Log("FATAL: exception 0x%08X in the logic's Init; logic disabled until reload", GetExceptionCode());
         return false;
     }
+    startclock::Add("controller logic", perf::Now() - t0);
     Log("FLvibed " FLV_VERSION ": logic started (%s)", flv_logic_loader()->Name());
     return true;
 }
@@ -290,6 +295,18 @@ static void UiGenVerb(int, const char*, char* reply, size_t len) { uihooks::Gene
 static void SdlPadVerb(int, const char* cmd, char* reply, size_t len) { sdlpad::Command(cmd + 6, chatlines::Multiplayer(), reply, len); }
 // background test starts only: a device Reset as the game's own
 static void D3dResetVerb(int, const char*, char* reply, size_t len) { router::D3dResetReply(reply, len); }
+// background test starts only: a balanced device reference as another plugin's (audit 340_); `d3dref poison` writes the
+// state blocks it deleted as the heap's reuse would
+static void D3dRefVerb(int, const char* cmd, char* reply, size_t len)
+{
+    router::D3dRefReply(strstr(cmd, "poison") != nullptr, reply, len);
+}
+// the silent engine (TEST ONLY, core\host\engine.h): hold | run | step [n] | size <w> <h> | tap [list] | state
+static void EngineVerb(int, const char* cmd, char* reply, size_t len) { engine::Command(cmd + 6, reply, len); }
+// the bench's virtual clock (TEST ONLY, core\host\clockhost.h): virtual [fps] [imports] | off | state. Needs the frame timer's hook.
+static void WallClockVerb(int, const char* cmd, char* reply, size_t len);
+// the bench's fault watch (TEST ONLY, core\host\faultwatch.h): state | hold on [ms] | hold off | budget <ms> | waits <us> | mark <text> | dump <file> | threads
+static void FaultWatchVerb(int, const char* cmd, char* reply, size_t len) { faultwatch::Command(cmd + 10, reply, len); }
 
 // Every other line: the logic's.
 static void LogicCommand(int, const char* cmd, char* reply, size_t len)
@@ -347,6 +364,7 @@ static void OnModalFrame(double dt)
 {
     if (g_implDepth)
         return;
+    clockhost::Frame(); // a modal loop's frame is a frame of the virtual clock too (TEST ONLY; nothing while it is off)
     if (ShmBlock* s = shm::Get())
         ++s->heartbeat;
     GuardedFrame(dt);
@@ -354,7 +372,7 @@ static void OnModalFrame(double dt)
 
 static bool LogicOnStack() { return g_implDepth != 0; }
 
-// ---- Fixed dt (IDEAS T2, 30 Oct 2026; research\evidence\timing\probe_report.md): TEST ONLY, single player only, set
+// ---- Fixed dt (30 Oct 2026; research\evidence\timing\probe_report.md): TEST ONLY, single player only, set
 // by the debug command `fixeddt` (HostApi v32). The game's frame timer (exe::FrameTimer) waits for 1/[FpsCapF], then
 // writes the clamped dt every reader takes (exe::FrameDt: FrameUpdate, ~90 getter callers, Server.dll's ElapseTime,
 // the pub::SetTimer timers, Cnd_Timer); with fixed dt on, the cap is lifted before it runs (no minimum frame time: the
@@ -367,6 +385,10 @@ static double g_fixedDt = 0; // seconds per frame, 0 = off
 static float g_fpsCapSaved = 0;
 static void __cdecl FrameTimerHook()
 {
+    faultwatch::FrameEnd(); // the bench's fault watch (TEST ONLY, core\host\faultwatch.h): the frame that ran has ended
+    engine::BeforeFrameTimer(PollCommands); // the silent engine's hold (TEST ONLY: core\host\engine.h); nothing in a player's game
+    faultwatch::FrameBegin();
+    clockhost::Frame(); // the bench's virtual clock (TEST ONLY, core\host\clockhost.h): one step per frame, before the game's timer reads it
     const double fixed = g_fixedDt;
     if (fixed > 0)
         Mem<float>(exe::FpsCapF) = 100000.0f;
@@ -453,6 +475,17 @@ static int HostFixedDt(int fps)
     return fps;
 }
 
+// The virtual clock steps from FrameTimerHook: without the hook it would never move, so it is refused.
+static void WallClockVerb(int, const char* cmd, char* reply, size_t len)
+{
+    if (!g_origFrameTimer)
+    {
+        sprintf_s(reply, len, "wallclock: refused (the frame timer's hook is not in)\n");
+        return;
+    }
+    clockhost::Command(cmd + 9, reply, len);
+}
+
 static uintptr_t g_serverClock = 0;
 static double g_clockBefore = 0;
 static bool g_haveClock = false;
@@ -525,6 +558,20 @@ static void GuardedUnderHud()
     }
 }
 
+static void GuardedWorldDone(void* camera, bool third)
+{
+    __try
+    {
+        if (g_impl && !g_faulted && router::D3DDevice())
+            g_impl->OnWorldDone(camera, third ? 1 : 0);
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        HostFailSafe();
+        Log("FATAL: exception 0x%08X in the world pass's drawing; logic disabled until reload", GetExceptionCode());
+    }
+}
+
 
 // ------------------------------------------------------------------ comm player (exe::Comm)
 // A comm starts playing: only remembers the player object.
@@ -588,7 +635,7 @@ void Start(HMODULE)
     static const router::Client events = {BeforeGame,  AfterGame,   OnModalFrame, LogicOnStack,
                                           GuardedOverlay, DeviceLost, DeviceReset,  nullptr,
                                           OnComm,      uibtn::AfterManeuverLayout, nullptr,
-                                          GuardedUnderHud, OnRawKey,  OnUiButton, nullptr, OnMoviePoll};
+                                          GuardedUnderHud, OnRawKey,  OnUiButton, nullptr, OnMoviePoll, GuardedWorldDone};
     router::Register(router::kController, &events);
 
     shm::Init();
@@ -601,6 +648,10 @@ void Start(HMODULE)
         cmd::Add(g_channel, "uigen", false, UiGenVerb);
         cmd::Add(g_channel, "sdlpad", true, SdlPadVerb);
         cmd::Add(g_channel, "d3dreset", false, D3dResetVerb);
+        cmd::Add(g_channel, "d3dref", true, D3dRefVerb);
+        cmd::Add(g_channel, "engine", true, EngineVerb);
+        cmd::Add(g_channel, "wallclock", true, WallClockVerb);
+        cmd::Add(g_channel, "faultwatch", true, FaultWatchVerb);
     }
 
     g_host.dllDir = DllDir().c_str();
@@ -627,7 +678,6 @@ void Start(HMODULE)
     g_host.SetHudHitSuppression = input::SetHudHitSuppression;
     g_host.GetRoomCharacters = router::RoomCharacters;
     g_host.GuardEvade = router::ApGuardEvade;
-    g_host.SetKeepRunning = focus::SetKeepRunning;
     g_host.JumpInCount = router::ApJumpInCount;
     g_host.CommPlayer = HostCommPlayer;
     g_host.MissionObjects = events::MissionObjects;
@@ -657,9 +707,8 @@ void Start(HMODULE)
     g_host.UiGeneration = uihooks::Generation;              // v23: Extended HUD 2
     g_host.ObjectiveText = events::ObjectiveText;        // v24: HUD 2's objective line
     g_host.ObjectiveReread = events::ObjectiveReread;    // v25: the objective a load restores
-    g_host.WindowMode = router::WindowMode;               // v26: who provides borderless (modules\display)
     g_host.RealMouseWheel = dimouse::RealWheel;          // v27: the options page's wheel
-    g_host.SetGunAim = router::ApSetGunAim;              // v28: the guns' aim point (the autopilot in turret view)
+    g_host.SetGunPoints = router::ApSetGunPoints;        // v28: the guns' aim points, the autopilot's
     g_host.DeferToFrameEnd = deferred::Add;              // v29: front-end clicks out of the logic's stack
     g_host.ChatLineAt = chatlines::LineAt;                 // v30: the chat's lines (a server's permission)
     g_host.ServerTag = chatlines::ServerTag;                 // v31: the session's tag line (kept across logic reloads)
@@ -690,6 +739,16 @@ void Start(HMODULE)
     g_host.SetQuietZones = uihooks::SetQuietZones;       // v49: HUD 2's map zones (issue 61)
     g_host.MapZoneEdges = uihooks::MapZoneEdges;         // v49
     g_host.MapZoneIds = uihooks::MapZoneIds;             // v50
+    g_host.ManeuverResult = events::ManeuverResult;      // v51: the game's own end of a maneuver (a disrupted lane)
+    g_host.ObjectiveSince = events::ObjectiveSince;      // v52: every objective step (the split detector)
+    g_host.SetDoor = uihooks::SetDoor;                   // v54: HUD 2's page in a game window's place, asked at its door
+    g_host.PlayerHitsSince = uihooks::PlayerHitsSince;   // v53: every hit report with its source (the threat facts)
+    g_host.InstallWorldPass = router::InstallWorldPass;  // v55: the world pass's return, by its first user
+    g_host.PlayerStats = events::PlayerStats;            // v56: the server's last stats answer (HUD 2's STATUS page)
+    g_host.FlightCameras = router::FlightCameras;        // v57: who holds the flown cameras (modules\display)
+    g_host.CommLinesSince = router::CommLinesSince;      // v58: the radio lines received (a patrol's scan)
+    g_host.SdlPadMotionRead = sdlpad::Motion;            // v59: the gyro
+    g_host.SetRoll = input::SetRoll;                     // v60: the player's roll into the game's own
     // DmgIndSource: sub esp,88h (6 bytes); DmgIndContact: sub esp,3Ch; push esi; mov esi,ecx (6 bytes)
     if (router::ModuleOn(modules::kHud) || router::ModuleOn(modules::kAutopilot))
         uihooks::InstallHits();

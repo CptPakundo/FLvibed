@@ -6,6 +6,7 @@
 #include "game/hudinfo.h"
 #include "game/ini.h"
 #include "game/space.h"
+#include "game/world_objects.h"
 #include "log.h"
 #include "str.h"
 
@@ -71,8 +72,6 @@ struct Api
     u32(__fastcall* archId)(const void* arch, void* edx) = nullptr;       // Archetype::Root::get_id
     u32(__cdecl* createId)(const char* nickname) = nullptr;               // CreateID
     // Walking the ship's equipment for a consumable (UseConsumable)
-    void(__fastcall* traverserCtor)(void* t, void* edx, int classes) = nullptr; // CEquipTraverser(int)
-    void*(__fastcall* traverse)(void* mgr, void* edx, void* t) = nullptr;       // CEquipManager::Traverse
     void*(__cdecl* castCargo)(void* equip) = nullptr;                           // CECargo::cast
     u16(__fastcall* equipId)(const void* equip, void* edx) = nullptr;           // CEquip::GetID
     const void*(__cdecl* getEquipment)(u32 id) = nullptr;                       // Archetype::GetEquipment
@@ -140,9 +139,6 @@ static const Api& GetApi()
         reinterpret_cast<decltype(a.equipArch)>(get(a.common, "?EquipArch@CEquip@@QBEPBUEquipment@Archetype@@XZ"));
     a.archId = reinterpret_cast<decltype(a.archId)>(get(a.common, "?get_id@Root@Archetype@@QBEIXZ"));
     a.createId = reinterpret_cast<decltype(a.createId)>(get(a.common, "?CreateID@@YAIPBD@Z"));
-    a.traverserCtor = reinterpret_cast<decltype(a.traverserCtor)>(get(a.common, "??0CEquipTraverser@@QAE@H@Z"));
-    a.traverse = reinterpret_cast<decltype(a.traverse)>(
-        get(a.common, "?Traverse@CEquipManager@@QAEPAVCEquip@@AAVCEquipTraverser@@@Z"));
     a.castCargo = reinterpret_cast<decltype(a.castCargo)>(get(a.common, "?cast@CECargo@@SAPAV1@PAVCEquip@@@Z"));
     a.equipId = reinterpret_cast<decltype(a.equipId)>(get(a.common, "?GetID@CEquip@@QBEGXZ"));
     a.getEquipment =
@@ -196,7 +192,7 @@ static const uintptr_t kEquipManager = 0xE4, kArchNanobots = 0x140, kArchBatteri
 static const u32 kEquipShield = 1u << 8, kEquipShieldGenerator = 1u << 9,
                  kEquipTractor = 1u << 20; // FLHookSDK EquipmentClass
 // Archetype::AClassType, as Archetype::Root::get_class_type (vtable +0x10) returns it (Common.dll 0x532E0's switch,
-// docs\FREELANCER_RE.md): the consumables the game caps per ship, whatever a mod names them.
+// docs\game\README.md): the consumables the game caps per ship, whatever a mod names them.
 static const int kClassRepairKit = 26, kClassShieldBattery = 27;
 static int ClassOf(const void* arch)
 {
@@ -320,6 +316,79 @@ bool ReadSelf(Self& s)
     return true;
 }
 
+u32 MountedArch(u32 equipClass)
+{
+    const Api& a = GetApi();
+    void* ship = a.common ? PlayerShip() : nullptr;
+    if (!ship || !IsShip(ship) || !a.equipFirst || !a.equipArch || !a.archId)
+        return 0;
+    __try
+    {
+        if (void* e = a.equipFirst(static_cast<u8*>(ship) + kEquipManager, nullptr, equipClass))
+            if (const void* arch = a.equipArch(e, nullptr))
+                return a.archId(arch, nullptr);
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+    }
+    return 0;
+}
+
+bool PowerPlant(float& capacity, float& chargeRate)
+{
+    capacity = chargeRate = 0;
+    using CastFn = void*(__cdecl*)(void*);
+    using FloatFn = float(__fastcall*)(const void*, void*);
+    const Api& a = GetApi();
+    static const CastFn cast = a.common ? reinterpret_cast<CastFn>(GetProcAddress(a.common, "?cast@CEPower@@SAPAV1@PAVCEquip@@@Z")) : nullptr;
+    static const FloatFn cap = a.common ? reinterpret_cast<FloatFn>(GetProcAddress(a.common, "?GetCapacity@CEPower@@QBEMXZ")) : nullptr;
+    static const FloatFn rate = a.common ? reinterpret_cast<FloatFn>(GetProcAddress(a.common, "?GetChargeRate@CEPower@@QBEMXZ")) : nullptr;
+    void* ship = a.common ? PlayerShip() : nullptr;
+    if (!ship || !IsShip(ship) || !a.equipFirst || !cast || !cap || !rate)
+        return false;
+    __try
+    {
+        void* e = a.equipFirst(static_cast<u8*>(ship) + kEquipManager, nullptr, 1u << 18);
+        const void* power = e ? cast(e) : nullptr;
+        if (!power)
+            return false;
+        capacity = cap(power, nullptr), chargeRate = rate(power, nullptr);
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        capacity = chargeRate = 0;
+        return false;
+    }
+    return capacity > 0;
+}
+
+bool ScannerRange(float& range)
+{
+    range = 0;
+    using CastFn = void*(__cdecl*)(void*);
+    using FloatFn = float(__fastcall*)(const void*, void*);
+    const Api& a = GetApi();
+    static const CastFn cast = a.common ? reinterpret_cast<CastFn>(GetProcAddress(a.common, "?cast@CEScanner@@SAPAV1@PAVCEquip@@@Z")) : nullptr;
+    static const FloatFn radar = a.common ? reinterpret_cast<FloatFn>(GetProcAddress(a.common, "?GetRadarRange@CEScanner@@QBEMXZ")) : nullptr;
+    void* ship = a.common ? PlayerShip() : nullptr;
+    if (!ship || !IsShip(ship) || !a.equipFirst || !cast || !radar)
+        return false;
+    __try
+    {
+        void* e = a.equipFirst(static_cast<u8*>(ship) + kEquipManager, nullptr, 1u << 19);
+        const void* scanner = e ? cast(e) : nullptr;
+        if (!scanner)
+            return false;
+        range = radar(scanner, nullptr);
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        range = 0;
+        return false;
+    }
+    return range > 0 && std::isfinite(range);
+}
+
 bool CargoRoom(u32 good, int& room)
 {
     room = -1;
@@ -353,7 +422,7 @@ int UseConsumable(bool battery, int amount)
     const Api& a = GetApi();
     void* iobj = PlayerIObj();
     void* ship = a.common ? PlayerShip() : nullptr;
-    if (amount <= 0 || !iobj || !ship || !IsShip(ship) || !a.traverserCtor || !a.traverse || !a.castCargo ||
+    if (amount <= 0 || !iobj || !ship || !IsShip(ship) || !space::Acc().CanWalk() || !a.castCargo ||
         !a.equipId || !a.equipArch || !exe::UseItem.ok())
         return 0;
     __try
@@ -373,12 +442,11 @@ int UseConsumable(bool battery, int amount)
             }
             return 0;
         }
-        alignas(8) u8 traverser[64] = {};
-        a.traverserCtor(traverser, nullptr, -1); // every class
+        space::EquipWalk walk(ship, -1); // every class
         const int wanted = battery ? kClassShieldBattery : kClassRepairKit;
         for (int guard = 0; guard < 256; ++guard)
         {
-            void* e = a.traverse(static_cast<u8*>(ship) + kEquipManager, nullptr, traverser);
+            void* e = walk.Next();
             if (!e)
                 break;
             void* cargo = a.castCargo(e);
@@ -567,6 +635,140 @@ bool DockInProgress()
     return ReadDockPort(port, index);
 }
 
+// The dock maneuver's path (ai.h DockPath). IBehaviorManager +0xC0 the running behaviour's index (7 = dock), +0x190
+// the DockBehavior (get_docking_port 0x62D4B30 reads both); DockBehavior +0x320 its state, +0x32C its flags (0x80 a
+// lane ring, 0x40 a bay), +0x38C Facing, +0x39C the intercept point, +0x3CC the dock point (Freelancer-Decomp
+// common_dockbehavior.h, offsets asserted against the disassembly; read in game 17 Nov 2026, audit 153_).
+static void FillDockBehavior(const u8* d, ai::DockPathRead& out) // (inside the caller's guard)
+{
+    out.state = *reinterpret_cast<const int*>(d + 0x320);
+    out.flags = *reinterpret_cast<const u32*>(d + 0x32C);
+    out.lane = (out.flags & 0x80) != 0, out.bay = (out.flags & 0x40) != 0;
+    memcpy(out.facing, d + 0x38C, sizeof(out.facing));
+    memcpy(out.intercept, d + 0x39C, sizeof(out.intercept));
+    memcpy(out.dest, d + 0x3CC, sizeof(out.dest));
+    memcpy(out.saved, d + 0x3FC, sizeof(out.saved));
+    out.radius = *reinterpret_cast<const float*>(d + 0x408);
+    out.cap = *reinterpret_cast<const float*>(d + 0x46C);
+    memcpy(out.sp, d + 0x348, sizeof(out.sp));
+}
+
+// ai.h DockMode: the behaviour's index, a Flee's fields (u8 +0x2C / +0x38, int +0x34; common_fleebehavior.h 125-142),
+// the DockBehavior's DockOp.DockObjectId (+0x300: common_dockbehavior.h 766, DirectiveDockOp +0x0C, common_pub.h 959)
+static bool ReadDockBehaviorMode(const u8* m, ai::DockPathRead& out, ai::DockMode& mode, u32 target)
+{
+    __try
+    {
+        mode.index = *reinterpret_cast<const int*>(m + 0xC0);
+        const u8* d = *reinterpret_cast<const u8* const*>(m + 0x190);
+        if (d)
+            mode.dockObject = *reinterpret_cast<const u32*>(d + 0x300);
+        if (mode.index == 4)
+        {
+            const u8* fl = *reinterpret_cast<const u8* const*>(m + 0x184);
+            if (fl)
+            {
+                mode.fleeRunning = fl[0x2C], mode.fleeType = *reinterpret_cast<const int*>(fl + 0x34);
+                mode.fleeFormation = fl[0x38];
+                mode.fleeBound = d && *reinterpret_cast<const u8* const*>(fl + 0x20) == m &&
+                                 *reinterpret_cast<const u8* const*>(fl + 0x40) == d;
+            }
+            mode.viaFlee = mode.fleeBound && mode.fleeRunning != 0 && mode.fleeType == 2 && mode.fleeFormation == 0 &&
+                           (!target || mode.dockObject == target);
+        }
+        if (!d || (mode.index != 7 && !mode.viaFlee))
+            return false;
+        FillDockBehavior(d, out);
+        return true;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        mode.viaFlee = false;
+        return false;
+    }
+}
+
+static bool ReadDockBehavior(const u8* m, ai::DockPathRead& out)
+{
+    __try
+    {
+        if (*reinterpret_cast<const int*>(m + 0xC0) != 7)
+            return false;
+        const u8* d = *reinterpret_cast<const u8* const*>(m + 0x190);
+        if (!d)
+            return false;
+        FillDockBehavior(d, out); // (sp: ICRSplineSegment P0..P3, common_dockbehavior.h, asserted 0x348)
+        return true;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return false;
+    }
+}
+
+bool DockPathRaw(DockPathRead& out)
+{
+    const Api& a = GetApi();
+    u8* m = a.ok ? Manager(a) : nullptr;
+    out = DockPathRead{};
+    return m && ReadDockBehavior(m, out);
+}
+
+bool DockPathRawAt(const void* manager, DockPathRead& out)
+{
+    out = DockPathRead{};
+    return manager && ReadDockBehavior(static_cast<const u8*>(manager), out);
+}
+
+bool DockPathRawAt(const void* manager, DockPathRead& out, DockMode& mode, u32 target)
+{
+    out = DockPathRead{}, mode = DockMode{};
+    return manager && ReadDockBehaviorMode(static_cast<const u8*>(manager), out, mode, target);
+}
+
+bool DockPath(DockPathRead& out)
+{
+    const Api& a = GetApi();
+    u8* m = a.ok ? Manager(a) : nullptr;
+    out = DockPathRead{};
+    // the fields judged as a path (game\dockpath.cpp: unset points zeroed, a unit way for 0xC0, else not a path)
+    return m && ReadDockBehavior(m, out) && JudgeDockPath(out);
+}
+
+// Debug (GitHub 96, the dock ETA's measure): the player's DockBehavior raw, for every dock kind (DockPath answers only
+// lanes and gates). Offsets asserted in Freelancer-Decomp include\common_dockbehavior.h: state +0x320, flags (the
+// target's object type) +0x32C, timer +0x340, intercept +0x39C, dest +0x3CC, saved (mount) +0x3FC, radius +0x408,
+// bay index +0x43C, terminal type +0x440, the speed cap +0x46C.
+static int DockRawFill(const u8* m, char* b, size_t n)
+{
+    __try
+    {
+        if (!m || *reinterpret_cast<const int*>(m + 0xC0) != 7 || !*reinterpret_cast<const u8* const*>(m + 0x190))
+            return 0;
+        const u8* d = *reinterpret_cast<const u8* const*>(m + 0x190);
+        const float* f = reinterpret_cast<const float*>(d);
+        sprintf_s(b, n, "dock state=%d flags=0x%X index=%d term=%d radius=%.1f cap=%.1f timer=%.2f dest=%.0f,%.0f,%.0f "
+                        "intercept=%.0f,%.0f,%.0f saved=%.0f,%.0f,%.0f",
+                  *reinterpret_cast<const int*>(d + 0x320), *reinterpret_cast<const u32*>(d + 0x32C),
+                  *reinterpret_cast<const int*>(d + 0x43C), *reinterpret_cast<const int*>(d + 0x440), f[0x408 / 4],
+                  f[0x46C / 4], f[0x340 / 4], f[0x3CC / 4], f[0x3D0 / 4], f[0x3D4 / 4], f[0x39C / 4], f[0x3A0 / 4],
+                  f[0x3A4 / 4], f[0x3FC / 4], f[0x400 / 4], f[0x404 / 4]);
+        return 1;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return -1;
+    }
+}
+
+static std::string DockRawLine()
+{
+    const Api& a = GetApi();
+    char b[400] = {};
+    const int r = DockRawFill(a.ok ? Manager(a) : nullptr, b, sizeof(b));
+    return r > 0 ? std::string(b) : r == 0 ? std::string("dock -") : std::string("dock unreadable");
+}
+
 bool DockPort(u32& objectId, int& index)
 {
     const void* port;
@@ -582,7 +784,7 @@ bool MissionHolds()
     State s;
     if (!ReadState(s))
         return false;
-    // A mission's Idle (Act_PobjIdle) is a full stop that leaves the player in free flight, free to fly (FREELANCER_RE
+    // A mission's Idle (Act_PobjIdle) is a full stop that leaves the player in free flight, free to fly (docs\game
     // "Server directives"): it reads op freeflight / idle at a priority, unlocked. Not the mission flying the ship (was:
     // M13's launch parks the player under Nomad fire for ~26 s; the autopilot waited and the ship died).
     const bool parked = s.op == OpIdle || s.op == OpFreeFlight || s.op == OpNone;
@@ -1835,6 +2037,8 @@ bool Command(const std::string& cmd, const std::string& rest, std::string* reply
         in >> id;
         *reply = "forced target rc=" + std::to_string(ForceTarget(id)) + " | " + StateLine();
     }
+    else if (sub == "dock") // ai dock: the player's DockBehavior raw (state, flags, points, speed cap)
+        *reply = DockRawLine();
     else if (sub == "dockport") // ai dockport: the docking port the game assigned (object id, index)
     {
         u32 id = 0;

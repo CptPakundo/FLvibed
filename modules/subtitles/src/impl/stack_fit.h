@@ -1,4 +1,4 @@
-// Stack fit (pure; tests\stack_fit_test.cpp; the owner, 1 Nov 2026, for 0.2.0; reworked for 0.2.1 from the owner's play,
+// Stack fit (pure; tests\unit\stack_fit_test.cpp; the maintainer, 1 Nov 2026, for 0.2.0; reworked for 0.2.1 from the maintainer's play,
 // 2 Nov 2026: "too fast and sudden", shrink the older lines, never the newest): when two or more speakers' blocks are
 // stacked, the newest block (the most recently started line) stays at scale 1 and the older ones shrink to one common
 // scale, so the stack's height stays about its tallest block's (at 4:3 and in letterboxed story scenes - M01's Donau - a
@@ -13,7 +13,7 @@
 
 namespace stackfit
 {
-// The scale's time constant (s): gentle - the owner found the display's glide (0.07 s) too sudden for a size change.
+// The scale's time constant (s): gentle - the maintainer found the display's glide (0.07 s) too sudden for a size change.
 constexpr float kTau = 0.5f;
 
 // The target scales, one per block. heights = the main stack's block heights (px: not the Neural Net corner, not lines

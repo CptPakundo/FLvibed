@@ -2,6 +2,9 @@
 #include <winver.h>
 #include "version.h"
 
+// the words of the story's tutorial boxes (core\game\screens\tutorial_model.h)
+TUTORIAL RCDATA "modules\\hud\\data\\tutorial.tsv"
+
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION FLV_VERSION_MAJOR, FLV_VERSION_MINOR, FLV_VERSION_PATCH, FLV_VERSION_BUILD
 PRODUCTVERSION FLV_VERSION_MAJOR, FLV_VERSION_MINOR, FLV_VERSION_PATCH, FLV_VERSION_BUILD

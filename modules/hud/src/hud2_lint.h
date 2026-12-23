@@ -1,21 +1,21 @@
-// HUD 2's layout lint (modules\hud\docs\UI_HUD2_PRESETS.md 6 step 3; docs\research\IDEAS.md U35 / T8): one frame's drawn items,
+// HUD 2's layout lint (modules\hud\docs\UI_HUD2_PRESETS.md 6 step 3; docs\design\hud2.md U35, tools\test\research.md T8): one frame's drawn items,
 // the zones, the bindings' reach, the analog controls and the latched toggles in; findings (FAIL / WARN, rule id, the
 // items, a short reason) and a PASS / WARN / FAIL verdict out. Pure: no game call, no globals, no system headers (core\pre.h
-// / common.h), so tests\hud2_lint_test.cpp runs the same code as the game. The impure adapter (the kit's recording of the
-// last drawn pass, the model, the layout, the bindings) is hud2_lint_live.cpp (debug `hud2 lint`).
+// / common.h), so tests\unit\hud2_lint_test.cpp runs the same code as the game. The impure adapter (the kit's recording of the
+// last drawn pass, the model, the layout, the bindings) is the caller's.
 //
 // The rules are the doc's item 3 as written: FAIL - a plate inside a zone; text under the floor; centre-stack overlaps;
 // one value id visible twice (except declared second channels); a bound action with no reachable prompt / keycap /
 // wheel entry, or a wheel action with no wheel bind; an analog control in use without its readout; a latched toggle
-// without a state word. Plus (UI_HUD2_PRESETS.md 7 A1 / B4-B7) panel.overlap: two drawn items of
+// without a state word. Plus (hud2_presets.md "Decisions", 31 Oct 2026) panel.overlap: two drawn items of
 // one panel that overlap or sit closer than 0.01 H (PanelOverlap below); part.over (GitHub issues 77 / 78): a part drawn
 // over another part's reserved area (hud2_layout.h Reserved). WARN - budgets, prompt counts, the ship
 // keep-out, and title-safe 90 % (U35's rule 1; the presets doc names no severity for it, so WARN). Contrast is not here
 // (it needs frames): the named hook below.
 // Every number carries its source. Units: pixels of the back buffer, H = its height.
 //
-// The numbers are the presets doc's DATA (6 step 1): docs\UI_SPEC.json "hud2_presets" -> core\ui_meta.h uimeta::hud2p
-// (tools\ui_meta.py), each with its section there; nothing here copies one. The aliases below keep the lint's names.
+// The numbers are the presets doc's DATA (6 step 1): docs\data\UI_SPEC.json "hud2_presets" -> core\ui_meta.h uimeta::hud2p
+// (tools\research\ui_meta.py), each with its section there; nothing here copies one. The aliases below keep the lint's names.
 #pragma once
 #include "common.h"
 #include "game/textfit.h"
@@ -25,41 +25,41 @@ namespace hud2lint
 {
 namespace hp = uimeta::hud2p;
 // ---- the numbers (all from ui_meta.h; their sources there and in UI_SPEC.json)
-// Text floor: "floor 0.024 H / 14 px [C]" (1.2 Text) - the same floor core\game\textfit.h MinSize clamps every HUD 2 text
+// Text floor: "floor 0.024 H (14 px)" (hud2_presets.md 1.1 Text) - the same floor core\game\textfit.h MinSize clamps every HUD 2 text
 // to (kMinPx 14). The kit's text size is its em (hud2_kit.h Text), taken as the body height.
 constexpr float kTextFloorH = hp::kTextFloor;
 constexpr float kTextFloorPx = hp::kTextFloorPx;
 // The centre stack's gap (6 step 3 "centre-stack overlaps"; the 0.01 H: controller_ui.md "HUD rules" 8 / U35).
 constexpr float kGapH = hp::kCentreGap;
 // The gap between separate elements inside one panel (panel.overlap): the same rule's "no overlap between HUD boxes, a
-// minimum gap (proposed 0.01 H)" (docs\research\controller_ui.md "HUD rules" 8 / IDEAS U35); the owner, 31 Oct 2026
-// (UI_HUD2_PRESETS.md 7, A1 / B4-B7): "it's not fine for the glyphs to overlap", "HUD elements inside cards [must] not
-// overlap, neither glyphs nor contextual data".
+// minimum gap (proposed 0.01 H)" (docs\research\controller_ui.md "HUD rules" 8 / hud2.md U35); the maintainer's words,
+// 31 Oct 2026: "it's not fine for the glyphs to overlap" (Standard's loadout), "HUD elements inside cards [must] not
+// overlap, neither glyphs nor contextual data" (B4-B7); recorded as hud2_presets.md "Decisions" (no overlaps inside cards), and 2.2.
 constexpr float kPanelGapH = hp::kCentreGap;
 // The boxed area's cap where a preset names none for the context (controller_ui.md "HUD rules" 8 / U35, ~10 %).
 constexpr float kBudget = hp::kBudgetDefault;
 // Title-safe 90 % (6 step 3: WARN; controller_ui.md "HUD rules" 1 / U35).
 constexpr float kTitleSafe = hp::kTitleSafe;
-// The ship keep-out for new text (1.3, WARN).
+// The ship keep-out for new text (UI_SPEC.json hud2_presets "keep_out", WARN).
 constexpr float kKeepX0 = hp::kKeepX0W, kKeepX1 = hp::kKeepX1W, kKeepY0 = hp::kKeepY0, kKeepY1 = hp::kKeepY1;
-// The centre core (1.3 "Inside r 0.045 only native markers").
+// The centre core (hud2_presets.md 1.2 "Inside r 0.045 only native markers").
 constexpr float kCoreR = hp::kCoreR;
 // The lower centre's clear zone (decision 4 - "the very centre bottom clear for aesthetic
-// purposes", UI_HUD2.md 5.20; then 5.23 - "The CRUISE ON text still hides the ship. We should really make sure the lower
+// purposes"; then 31 Oct 2026 - "The CRUISE ON text still hides the ship. We should really make sure the lower
 // center of the screen is devoid of HUD elements (unless they're diegetic like an on-screen ship/solar being a target,
-// etc)"): x 0.40-0.60 W = the ship keep-out's columns (1.3 "Ship keep-out for new text: x 0.40-0.60 W, y 0.63-0.92"; the
+// etc)"): x 0.40-0.60 W = the ship keep-out's columns (UI_SPEC.json "keep_out": new text, x 0.40-0.60 W, y 0.63-0.92; the
 // ship starts at 0.667-0.685 H), from the drawn ring's lowest edge + the centre stack's 0.01 H (hud2_layout.h
-// Out::clearY0: the caller's `clearY0`) to the screen's bottom - 0.85 H until 5.23, which let the reticle lane's CRUISE ON
+// Out::clearY0: the caller's `clearY0`) to the screen's bottom - 0.85 H until 31 Oct 2026, which let the reticle lane's CRUISE ON
 // at 0.692 H pass. Unlike a sightline zone it FAILs ANY recorded HUD 2 item in it (Zone::texts): plates, texts, glyphs,
 // keycaps, icons, arcs and shapes - only the transient overlays (Item::overlay: the 0.3 s hit flash and the missile
-// chevrons at the threat's bearing, 1.3) are let through. Diegetic marks (the game's brackets, its reticle) are the game's
+// chevrons at the threat's bearing, hud2_presets.md 1.2) are let through. Diegetic marks (the game's brackets, its reticle) are the game's
 // own draws: the kit never records them, so they never reach this zone. Every preset; the context lanes stop at its columns.
 constexpr float kBottomX0W = hp::kKeepX0W, kBottomX1W = hp::kKeepX1W;
 constexpr const char* kBottomZone = "bottom";
 // The zone's top when the caller has no layout (clearY0 <= 0): the preset's ring circle at scale 1 + the gap - stricter
 // than any drawn ring (Standard's throttle arc lies below its circle), so a missing layout fails closed.
 inline float FallbackClearY0(const hp::Preset& p, float H) { return H * (0.5f + p.reticleR + kGapH); }
-// hud_preset 0 = Standard (the generator keeps the presets in hud_preset order: tools\ui_meta.py HUD2_PRESET_IDS).
+// hud_preset 0 = Standard (the generator keeps the presets in hud_preset order: tools\research\ui_meta.py HUD2_PRESET_IDS).
 static_assert(hp::kPresetCount == 4 && hp::kPresets[0].index == 0 && hp::kPresets[3].index == 3,
               "uimeta::hud2p::kPresets in hud_preset order");
 inline const hp::Preset& Standard() { return hp::kPresets[0]; }
@@ -96,7 +96,7 @@ inline Limits LimitsOf(const hp::Preset& p, bool combat, bool kbm)
     return l;
 }
 // This package's choice, not the doc's: a copy fading under 10 % alpha does not count as a second visible place (a
-// handover morph, 1.2 / 1.7, crosses both places for a moment).
+// handover morph, hud2_presets.md 1.1 / 1.6, crosses both places for a moment).
 constexpr float kVisibleAlpha = 0.10f;
 // Sub-pixel tolerance for the edges (a box ending exactly on a margin passes).
 constexpr float kEdgePx = 0.5f;
@@ -126,14 +126,14 @@ struct Item
     float w = 0;                                 // clockwise on screen), its width
     float textH = 0;     // text / a keycap's name: the body height (the kit's em)
     float alpha = 1;     // as drawn (0 = not drawn)
-    bool plated = false; // text on a plate (the 1.2 "unplated >= 0.026" rule is [D], not an item-3 rule: not checked)
+    bool plated = false; // text on a plate (the hud2_presets.md 1.1 "unplated text 0.026" rule is [D], not an item-3 rule: not checked)
     bool centre = false; // part of the centre stack (the ring, its numbers, the speed, the reticle lane)
-    // a transient event mark drawn ON TOP of the centre stack, not spaced from it: UI_HUD2_PRESETS.md 1.3 "Where chevrons
+    // a transient event mark drawn ON TOP of the centre stack, not spaced from it: "Where chevrons
     // cross the reticle lane or the throttle word, the chevrons draw on top ... The hit flash draws above the throttle
     // arc" (the missile chevrons, the 0.3 s hit flash at any bearing). centre.overlap skips a pair with one (its "text
     // dims to 30 %" half is not checked here)
     bool overlay = false;
-    bool secondChannel = false; // a declared second channel of a critical state (1.7: the FLARE mirror, the hull flash)
+    bool secondChannel = false; // a declared second channel of a critical state (hud2_presets.md 1.6: the FLARE mirror, the hull flash)
     bool fades = false; // gone from the steady picture: hud_fade takes it out in calm, it stands only while awake
     int unit = 0; // a designed unit (hud2kit::RecUnit: a prompt and its own label, a slot's icon and count): 0 none
     Lane lane = Lane::None;
@@ -147,8 +147,8 @@ struct Zone
     bool circle = false;
     float x0 = 0, y0 = 0, x1 = 0, y1 = 0; // a rectangle
     float cx = 0, cy = 0, r = 0;          // or a circle
-    std::vector<std::string> exempt;      // components exempt by name (1.3 "Exemptions by name"; "x" covers "x.*")
-    bool texts = false;                   // every recorded item inside it fails (the lower centre, 5.23: plates, texts,
+    std::vector<std::string> exempt;      // components exempt by name (hud2_presets.md 1.2 "Exempt by name"; "x" covers "x.*")
+    bool texts = false;                   // every recorded item inside it fails (the lower centre, hud2_flight.md 1.5: plates, texts,
                                           // glyphs, keycaps, icons, arcs, shapes - overlays apart), not only a plate
 };
 // A reserved area of the frame (hud2_layout.h Reserved: what the layout placed for a part this frame and the placers keep
@@ -179,7 +179,7 @@ struct Input
     std::vector<Item> items;
     std::vector<Zone> zones;
     std::vector<Action> actions;
-    bool wheelBound = true; // the action wheel has a binding (ACE has none: UI_HUD2_PRESETS.md 4)
+    bool wheelBound = true; // the action wheel has a binding (ACE has none: hud2_presets.md 4)
     std::vector<Analog> analogs;
     std::vector<Toggle> toggles;
     float budget = kBudget;   // boxed area cap, fraction of the screen
@@ -225,7 +225,9 @@ struct Result
 // Contrast hook (U35 rule 5: 4.5:1 text, 3:1 large text, against the WORST background over frames; UI_HUD2_PRESETS.md 6
 // "Verification"): NOT built - it needs frames (each text rectangle's pixels behind it), which this lint does not see.
 // TODO(contrast): a per-text-item luminance input (WCAG relative luminance of the text colour and of the frame's darkest /
-// brightest pixels in its box) and a rule "contrast" here; until then Lint() reports it n/a.
+// brightest pixels in its box) and a rule "contrast" here; until then Lint() reports it n/a. The design bench answers the
+// rule without frames, as a report: `flbench contrast` (tools\bench\contrast.h) searches every grey backdrop behind
+// each recorded text, its fill against the kit's navy outline and the plates under it.
 constexpr const char* kContrastNa = "needs frames (WCAG 4.5:1 / 3:1 against the worst background, U35 rule 5): not in this lint";
 
 // ---- geometry
@@ -402,20 +404,20 @@ inline float UnionArea(const std::vector<const Item*>& rs, float W, float H)
 
 // ---- the zones: a preset's zone rules (ui_meta.h, from UI_SPEC.json "hud2_presets") placed on the screen and the target
 // card's column (cardX0 / cardX1: the layout's card edges). Standard (2.1 Zones): S1 the sightline field = the centre
-// +- min(0.42, the card's left edge - 0.02 short), narrower than 16:9 0.01 short (1.8: "S1's half-width = the gap from the
+// +- min(0.42, the card's left edge - 0.02 short), narrower than 16:9 0.01 short (UI_SPEC.json "s1_half": "the gap from the
 // centre to the card's left edge - 0.01"; wider, the corners anchor to a centred 16:9 frame, so S1 keeps its 0.42); S2 the
-// right rail from S1's right edge to the card's right edge, empty; the centre core r 0.045 (1.3). Every zone exempts
-// 1.3's names (the alert card, a peek, the subtitles' panel); a zone's keyboard-and-mouse names (S2: the click-pinned
+// right rail from S1's right edge to the card's right edge, empty; the centre core r 0.045 (hud2_presets.md 1.2). Every zone exempts
+// 1.2's names (the alert card, a peek, the subtitles' panel); a zone's keyboard-and-mouse names (S2: the click-pinned
 // contact list, "(S2 only)") when `kbm`.
 // The consumables' cross stacked on the loadout's right end (consX0 / consY0 its
 // plate's left / top edge, 0 = none) lies in the rail's lower end: the rail is then two rectangles - left of the cross
-// as before, above the cross down to its top (the owner put it there; the rail stays empty above it). Every preset gets
-// the lower centre's clear zone (kBottom*: decision 4, 5.23) from `clearY0` (pixels: the layout's Out::clearY0; <= 0 =
+// as before, above the cross down to its top (the maintainer put it there; the rail stays empty above it). Every preset gets
+// the lower centre's clear zone (kBottom*: decision 4, hud2_flight.md 1.5) from `clearY0` (pixels: the layout's Out::clearY0; <= 0 =
 // FallbackClearY0) down, a zone that fails every recorded item, not only plates.
 // The bottom panels that draw this frame (`panels`: the ship panel, the loadout, the cross; nullptr = none given): a panel
-// grown to fit its words into a field ends the field where it starts (the owner, 13 Nov 2026, the lower band's sheet Q4
+// grown to fit its words into a field ends the field where it starts (the maintainer, 13 Nov 2026, the lower band's sheet Q4
 // "the panel grows": the field loses the panel's rectangle and what lies below it, the rest stays). The rail S2 is empty
-// except for the prompt rows the prompt rule places there (Q5, UI_HUD2_PRESETS.md 2.1 Zones): the prompts ("context")
+// except for the prompt rows the prompt rule places there (Q5, hud2_presets.md 2.1): the prompts ("context")
 // are exempt in it.
 inline void CutByPanel(std::vector<Zone>& pieces, const Area& a)
 {
@@ -506,7 +508,7 @@ inline std::vector<Zone> ZonesOf(const hp::Preset& p, float W, float H, float ca
         for (Zone& q : pieces)
             out.push_back(std::move(q));
     }
-    Zone b; // the lower centre's clear zone (decision 4, 5.23)
+    Zone b; // the lower centre's clear zone (decision 4, hud2_flight.md 1.5)
     b.name = kBottomZone, b.texts = true;
     b.x0 = kBottomX0W * W, b.x1 = kBottomX1W * W, b.y0 = clearY0 > 0 ? clearY0 : FallbackClearY0(p, H), b.y1 = H;
     for (int e = 0; e < hp::kZoneExemptCount; ++e)
@@ -548,7 +550,7 @@ inline void Add(Result& r, Sev sev, const char* rule, std::string items, std::st
 }
 inline bool IsPrompt(const Item& it) { return it.kind == Kind::Glyph || it.kind == Kind::Keycap; }
 
-// ---- panel.overlap (UI_HUD2_PRESETS.md 7 A1 / B4-B7; the gap kPanelGapH, U35 / controller_ui
+// ---- panel.overlap (hud2_presets.md "Decisions", 31 Oct 2026; the gap kPanelGapH, U35 / controller_ui
 // "HUD rules" 8). The part an item belongs to: its component's first segment ("card.icons" -> "card"; the threat list is
 // the card's - Focus draws its rows inside the card's plate), each centre-stack component its own ("ring.band",
 // "ring.cruise": centre.overlap spaces them from one another).
@@ -606,8 +608,8 @@ inline Result Lint(const Input& in)
         return r;
     }
     char why[200];
-    // FAIL: a plate inside a zone (UI_HUD2_PRESETS.md 1.3 "a plate inside a zone fails the lint"); in a zone that keeps
-    // everything out (the lower centre, decision 4 / 5.23) any recorded item but a transient overlay
+    // FAIL: a plate inside a zone (hud2_presets.md 1.2 "a plate inside a zone fails the lint"); in a zone that keeps
+    // everything out (the lower centre, decision 4 / hud2_flight.md 1.5) any recorded item but a transient overlay
     if (!Skipped(in, "zone"))
         for (const Item& it : in.items)
         {
@@ -615,7 +617,7 @@ inline Result Lint(const Input& in)
             if (it.alpha <= 0)
                 continue;
             for (const Zone& z : in.zones)
-                // (the targeting display stands where the target does, the 31 Oct rule's diegetic exception, the owner's word: UI_HUD2_SKIN.md 6.10)
+                // (the targeting display stands where the target does, the 31 Oct rule's diegetic exception, the maintainer's word: UI_HUD2_SKIN.md 6.10)
                 if ((plate || (z.texts && !it.overlay)) && !Exempt(it.comp, z.exempt) && it.comp.compare(0, 7, "target.") != 0 && InZone(it, z))
                 {
                     const bool mark = it.kind == Kind::Text || it.kind == Kind::Glyph || it.kind == Kind::Keycap ||
@@ -639,7 +641,7 @@ inline Result Lint(const Input& in)
             }
     }
     // FAIL: centre-stack overlaps - two drawn items of different components, one of them in the centre stack, closer than
-    // 0.01 H (inside one component a label sits on its own arc / glyph by design; an overlay - 1.3's chevrons and hit
+    // 0.01 H (inside one component a label sits on its own arc / glyph by design; an overlay - 1.2's chevrons and hit
     // flash - draws on top instead of keeping the gap)
     if (!Skipped(in, "centre.overlap"))
     {
@@ -654,7 +656,7 @@ inline Result Lint(const Input& in)
                 const Item& b = in.items[j];
                 if (b.alpha <= 0 || !(a.centre || b.centre) || a.comp == b.comp)
                     continue;
-                if (a.overlay || b.overlay) // drawn on top by design (1.3; Item::overlay)
+                if (a.overlay || b.overlay) // drawn on top by design (UI_SPEC.json centre stack "chevrons"; exempt from the clear lower centre: hud2_presets.md 1.2; Item::overlay)
                     continue;
                 // (a cheap reject on the boxes first: the arcs' boxes hold their bands)
                 if (BoxGap(a.x0, a.y0, a.x1, a.y1, b.x0, b.y0, b.x1, b.y1) >= gap)
@@ -729,7 +731,7 @@ inline Result Lint(const Input& in)
         }
     }
     // FAIL: one part drawn over another part's reserved area (GitHub issues 77 / 78: the target's name block over the
-    // weapons, the tractor prompts over the consumables' cross; the owner: "positioning and no overlap rules") -
+    // weapons, the tractor prompts over the consumables' cross; the maintainer: "positioning and no overlap rules") -
     // OwnerOf below. The marks at the object (target.mark: the target's carets and its waypoint diamond) pass behind the
     // panels, which draw over them, and are not weighed; the alert cards have alert.overlap, a prompt on the subtitles
     // prompt.subtitles, the centre stack under a box over the flight (part "dialog") is covered by it. A fading item under
@@ -760,7 +762,7 @@ inline Result Lint(const Input& in)
                 }
             }
         }
-    // WARN: a plate whose content does not sit evenly in it (the owner, 6 Nov 2026: equal space on both axes, none wasted, everywhere): the air on the two sides of an axis apart by more than
+    // WARN: a plate whose content does not sit evenly in it (the maintainer, 6 Nov 2026: equal space on both axes, none wasted, everywhere): the air on the two sides of an axis apart by more than
     // 0.008 H. Text boxes carry the font's line, so a small difference is not read as a fault
     if (in.air && !Skipped(in, "panel.air"))
     {
@@ -788,7 +790,7 @@ inline Result Lint(const Input& in)
             }
         }
     }
-    // FAIL: one value id visible twice (1.7 "one value, one place at a time"), except declared second channels
+    // FAIL: one value id visible twice (hud2_presets.md 1.6 "one value, one place at a time"), except declared second channels
     if (!Skipped(in, "value.twice"))
     {
         std::vector<bool> done(in.items.size(), false);
@@ -826,7 +828,7 @@ inline Result Lint(const Input& in)
             else if (!a.prompt && !a.keycap && !a.wheelEntry)
                 Add(r, Sev::Fail, "action.reach", a.name, "bound, but no prompt, keycap or wheel entry reaches it");
         }
-    // FAIL: an analog control in use without its readout (UI_HUD2_PRESETS.md 4 rule 4)
+    // FAIL: an analog control in use without its readout (hud2_presets.md 4 rule 4)
     if (!Skipped(in, "analog.readout"))
         for (const Analog& a : in.analogs)
             if (a.inUse && !a.readout)

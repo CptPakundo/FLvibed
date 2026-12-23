@@ -1,10 +1,13 @@
-// Borderless windowed when nothing else provides it (winmode.h; decisions in modules\display\src\winmode_rules.h).
+// The borderless window the install has not itself (winmode.h; decisions in modules\display\src\winmode_rules.h).
 #include "winmode.h"
 
 #include "flexe.h"
 #include "hook.h"
 #include "log.h"
 #include "winmode_rules.h"
+
+#include <algorithm>
+#include <utility>
 
 namespace winmode
 {
@@ -17,15 +20,17 @@ WindowStyleFn g_origStyle = nullptr;
 
 constexpr int kSettingsSize = 0x28, kOffW = 8, kOffH = 0xC, kOffFullscreen = 0x25;
 
-int g_setting = 1;
 bool g_testStart = false;
-bool g_styleKnown = false;
-u32 g_gameStyle = 0;
-Provider g_provider = Provider::Undecided;
+bool g_asked = false; // the choice stands on it
+bool g_ours = false;  // ... and FLvibed provides it: both hooks stand
 bool g_bordered = false;   // Alt+Enter's state: the game's bordered window instead of FLvibed's borderless one
 bool g_started = false;    // a display setup succeeded
 bool g_borderless = false; // the setup in progress / last applied asks for the borderless window
-char g_wrapper[MAX_PATH] = {};
+Size g_picked = {0, 0};    // the player's resolution, where this module set the display up at another size
+bool g_first = false;      // the next setup is the first of a display mode just picked
+Size g_back = {0, 0};      // ... or the first after one that went back: at the player's own resolution
+bool g_moved = false;      // FirstWindow moved the window; where it stood
+POINT g_stood = {};
 int g_dpiStart = -1, g_dpiNow = -1; // the process's DPI awareness (-1 unknown, 0 unaware, 1 system, 2 per monitor)
 u32 g_setups = 0, g_rewrites = 0, g_toggles = 0, g_styled = 0;
 
@@ -55,43 +60,6 @@ void LogDpi()
     g_dpiStart = g_dpiNow = DpiAwareness();
     Log("winmode: DPI awareness %d (%s; the exe's own: FLvibed loads after the game window exists)", g_dpiStart,
         g_dpiStart == 0 ? "unaware: the borderless window is scaled by Windows at high DPI" : "aware: physical pixels");
-}
-
-// A Direct3D wrapper owns the device: the d3d8.dll the game loaded is not the system's (HDE's d3d8to9 with DxWrapper,
-// dgVoodoo, ...). Its path in g_wrapper.
-bool WrapperLoaded()
-{
-    g_wrapper[0] = 0;
-    HMODULE m = GetModuleHandleA("d3d8.dll");
-    char path[MAX_PATH] = {}, dir[MAX_PATH] = {}, sys[MAX_PATH] = {}, wow[MAX_PATH] = {};
-    if (!m || !GetModuleFileNameA(m, path, MAX_PATH))
-        return false;
-    strcpy_s(dir, path);
-    if (char* slash = strrchr(dir, '\\'))
-        *slash = 0;
-    GetSystemDirectoryA(sys, MAX_PATH);
-    GetSystemWow64DirectoryA(wow, MAX_PATH);
-    const bool system = (sys[0] && _stricmp(dir, sys) == 0) || (wow[0] && _stricmp(dir, wow) == 0);
-    if (!system)
-    {
-        const char* name = strrchr(path, '\\');
-        sprintf_s(g_wrapper, "%s%s", name ? name + 1 : path,
-                  GetModuleHandleA("dxwrapper.dll") ? " (DxWrapper loaded)" : " in the game folder");
-    }
-    return !system;
-}
-
-Provider DecideNow()
-{
-    const bool wrapper = WrapperLoaded();
-    return Decide(g_setting, g_origSetup && g_origStyle, g_styleKnown, g_gameStyle, wrapper);
-}
-
-void LogProvider(const char* when)
-{
-    Log("winmode: borderless %d (%s) - %s%s%s (%s)", g_setting,
-        g_setting == 0 ? "off" : (g_setting == 1 ? "auto" : "always"), ProviderName(g_provider),
-        g_provider == Provider::Wrapper ? ": " : "", g_provider == Provider::Wrapper ? g_wrapper : "", when);
 }
 
 bool MonitorOf(HWND wnd, RECT& r)
@@ -135,18 +103,96 @@ void MakeBorderless(HWND wnd, int w, int h)
         static_cast<u32>(GetWindowLongA(wnd, GWL_STYLE)), static_cast<int>(cr.right), static_cast<int>(cr.bottom));
 }
 
+// Fullscreen at a size the monitor has no mode of (the size of a borderless window under Windows' scaling, kept in the game's options): the
+// nearest one it has. The game itself falls to 800x600 there.
+void FitMode(HWND wnd, u8* request)
+{
+    MONITORINFOEXA mi = {};
+    mi.cbSize = sizeof(mi);
+    HMONITOR mon = MonitorFromWindow(wnd, MONITOR_DEFAULTTOPRIMARY);
+    DEVMODEA dm = {};
+    dm.dmSize = sizeof(dm);
+    if (!mon || !GetMonitorInfoA(mon, &mi) || !EnumDisplaySettingsA(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm))
+        return;
+    const Size native = {static_cast<int>(dm.dmPelsWidth), static_cast<int>(dm.dmPelsHeight)};
+    const Size seen = {mi.rcMonitor.right - mi.rcMonitor.left, mi.rcMonitor.bottom - mi.rcMonitor.top}; // (as Windows scales it for this game)
+    std::vector<Size> modes;
+    for (DWORD i = 0; EnumDisplaySettingsA(mi.szDevice, i, &dm); ++i)
+        if (dm.dmBitsPerPel == 32)
+            modes.push_back({static_cast<int>(dm.dmPelsWidth), static_cast<int>(dm.dmPelsHeight)});
+    int& w = *reinterpret_cast<int*>(request + kOffW);
+    int& h = *reinterpret_cast<int*>(request + kOffH);
+    const Size to = Nearest(modes, {w, h}, seen, native);
+    if (to.w == w && to.h == h)
+        return;
+    Log("winmode: no fullscreen mode %dx%d on this monitor: %dx%d", w, h, to.w, to.h);
+    w = to.w, h = to.h;
+}
+
+bool Framed() { return exe::WindowedStyle.ok() && (Mem<u32>(exe::WindowedStyle, 1) & WS_CAPTION) == WS_CAPTION; }
+// A framed window to the middle of its monitor's desktop, its title bar never over the edge; where it stood into `from`
+bool Centre(HWND wnd, POINT* from)
+{
+    MONITORINFO mi = {sizeof(mi)};
+    HMONITOR mon = MonitorFromWindow(wnd, MONITOR_DEFAULTTOPRIMARY);
+    RECT r = {};
+    if (!mon || !GetMonitorInfoA(mon, &mi) || !GetWindowRect(wnd, &r))
+        return false;
+    const RECT& free = mi.rcWork;
+    const Rect at = Place(free.left, free.top, free.right - free.left, free.bottom - free.top, r.right - r.left, r.bottom - r.top);
+    if (from)
+        *from = {r.left, r.top};
+    return SetWindowPos(wnd, nullptr, std::max<int>(at.x, free.left), std::max<int>(at.y, free.top), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE) != 0;
+}
+
+// The first window after another mode. A bordered one: the resolution kept is then the whole screen's, and its foot would stand under the
+// screen's edge, so it gets the desktop's free area, in the middle of it. One without a frame (the exe's own borderless): the screen's.
+// A resolution picked later is the player's.
+bool FirstWindow(HWND wnd, u8* request, u8* applied)
+{
+    MONITORINFO mi = {sizeof(mi)};
+    HMONITOR mon = MonitorFromWindow(wnd, MONITOR_DEFAULTTOPRIMARY);
+    RECT frame = {};
+    if (!mon || !GetMonitorInfoA(mon, &mi) || !exe::WindowedStyle.ok() || !AdjustWindowRectEx(&frame, Mem<u32>(exe::WindowedStyle, 1), FALSE, 0))
+        return g_origSetup(wnd, request, applied);
+    int& w = *reinterpret_cast<int*>(request + kOffW);
+    int& h = *reinterpret_cast<int*>(request + kOffH);
+    const RECT &free = mi.rcWork, &all = mi.rcMonitor;
+    const bool framed = Framed();
+    const Size was = {w, h}, room = {free.right - free.left - (frame.right - frame.left), free.bottom - free.top - (frame.bottom - frame.top)};
+    const Size to = framed ? FitWindow(was, room) : Size{all.right - all.left, all.bottom - all.top};
+    w = to.w, h = to.h;
+    if (!g_origSetup(wnd, request, applied))
+        return false;
+    if (framed && (to.w != was.w || to.h != was.h) && Centre(wnd, &g_stood))
+        g_moved = true, Log("winmode: the first window %dx%d instead of %dx%d, in the middle of the desktop's free area", to.w, to.h, was.w, was.h);
+    return true;
+}
+
 bool __cdecl SetupScreenHook(HWND wnd, const u8* request, u8* applied)
 {
-    if (g_provider == Provider::Undecided)
-    {
-        g_provider = DecideNow(); // the d3d8.dll the device comes from is loaded by now
-        LogProvider("at the first display setup");
-    }
     ++g_setups;
-    if (g_provider != Provider::FLvibed || !request)
+    const bool first = g_first;
+    const Size back = g_back;
+    g_first = false, g_back = {0, 0};
+    if (!request)
         return g_origSetup(wnd, request, applied);
     u8 buf[kSettingsSize];
     memcpy(buf, request, sizeof(buf));
+    if (back.w > 0)
+        *reinterpret_cast<int*>(buf + kOffW) = back.w, *reinterpret_cast<int*>(buf + kOffH) = back.h, Log("winmode: the resolution before the last display mode: %dx%d", back.w, back.h);
+    if (!g_ours && !buf[kOffFullscreen] && !first)
+        return g_origSetup(wnd, buf, applied);
+    g_picked = {*reinterpret_cast<int*>(buf + kOffW), *reinterpret_cast<int*>(buf + kOffH)};
+    if (first)
+        chosen::KeepSize(g_picked.w, g_picked.h);
+    if (!g_ours && !buf[kOffFullscreen])
+        return FirstWindow(wnd, buf, applied);
+    if (!g_ours)
+    {
+        FitMode(wnd, buf);
+        return g_origSetup(wnd, buf, applied);
+    }
     Request req = {buf[kOffFullscreen] != 0, *reinterpret_cast<int*>(buf + kOffW), *reinterpret_cast<int*>(buf + kOffH)};
     const bool appliedFull = applied ? applied[kOffFullscreen] != 0 : req.fullscreen;
     RECT mon = {};
@@ -175,46 +221,73 @@ bool __cdecl SetupScreenHook(HWND wnd, const u8* request, u8* applied)
 void __cdecl WindowStyleHook(HWND wnd, bool fullscreen, int w, int h)
 {
     g_origStyle(wnd, fullscreen, w, h);
-    if (g_provider != Provider::FLvibed || fullscreen || !g_borderless || w <= 0 || h <= 0)
+    if (!g_ours || fullscreen || !g_borderless || w <= 0 || h <= 0)
         return;
     MakeBorderless(wnd, w, h);
 }
 } // namespace
 
-void Install(const char* iniPath, bool testStart)
+// Both hooks, once; false: a site is unverified, and neither acts.
+static bool Hooked()
 {
-    g_testStart = testStart;
-    g_setting = static_cast<int>(GetPrivateProfileIntA("Controller", "borderless", 1, iniPath));
-    if (g_setting < 0 || g_setting > 2)
-        g_setting = 1;
-    if (g_setting == 0)
+    static bool tried = false;
+    if (!tried)
     {
-        g_provider = Provider::Off;
-        LogProvider("setting");
-        return;
+        tried = true;
+        // SetupScreen: mov eax, ds:[imm32] (5 bytes, absolute); WindowStyle: mov al,[esp+8]; sub esp,10h (7 bytes)
+        g_origSetup = static_cast<SetupScreenFn>(
+            hk::Detour(exe::SetupScreen, reinterpret_cast<void*>(SetupScreenHook), 5, "borderless windowed"));
+        g_origStyle = static_cast<WindowStyleFn>(
+            hk::Detour(exe::WindowStyle, reinterpret_cast<void*>(WindowStyleHook), 7, "borderless windowed"));
     }
-    g_styleKnown = exe::WindowedStyle.ok();
-    if (g_styleKnown)
-        g_gameStyle = Mem<u32>(exe::WindowedStyle, 1);
-    // SetupScreen: mov eax, ds:[imm32] (5 bytes, absolute); WindowStyle: mov al,[esp+8]; sub esp,10h (7 bytes)
-    g_origSetup = static_cast<SetupScreenFn>(
-        hk::Detour(exe::SetupScreen, reinterpret_cast<void*>(SetupScreenHook), 5, "borderless windowed"));
-    g_origStyle = static_cast<WindowStyleFn>(
-        hk::Detour(exe::WindowStyle, reinterpret_cast<void*>(WindowStyleHook), 7, "borderless windowed"));
-    // A hook without its partner would rewrite a setup without restyling the window (or the reverse): both or neither
-    // act (the provider is Unverified then; the installed one passes through).
-    const Provider tentative = DecideNow();
-    Log("winmode: the game's windowed style 0x%08X%s; Direct3D 8: %s", g_gameStyle,
-        g_styleKnown ? "" : " (site unverified)", g_wrapper[0] ? g_wrapper : "the system's");
-    LogDpi();
-    Log("winmode: at the start the provider would be %s (decided at the first display setup)", ProviderName(tentative));
+    // A hook without its partner would rewrite a setup without restyling the window (or the reverse): both act or neither.
+    return g_origSetup && g_origStyle && exe::WindowedStyle.ok();
 }
 
-const char* ProviderNow(char* detail, int detailLen)
+static bool StartsFullscreen() { return exe::DisplayStart.ok() && *reinterpret_cast<const u8*>(exe::DisplayStart.get()) != 0; }
+
+static void Stand(bool asked)
 {
-    if (detail && detailLen > 0)
-        strcpy_s(detail, static_cast<size_t>(detailLen), g_provider == Provider::Wrapper ? g_wrapper : "");
-    return ProviderName(g_provider);
+    g_asked = asked, g_ours = asked && Hooked();
+    g_started = g_bordered = false; // (the next setup is a first one, no toggle)
+    if (!asked && (g_first || g_back.w > 0 || StartsFullscreen()))
+        (void)Hooked(); // (FirstWindow, FitMode)
+    Log("winmode: %s%s", !asked ? "the display mode is the game's own" : "a borderless window by FLvibed",
+        asked && !g_ours ? ": NOT possible here (a site unverified), the game's own display mode" : "");
+}
+
+void Install(bool asked, bool first, bool testStart)
+{
+    g_testStart = testStart;
+    g_first = first;
+    if (!chosen::SizeBack(g_back.w, g_back.h))
+        g_back = {0, 0};
+    LogDpi();
+    Stand(asked);
+}
+
+void Again(bool asked)
+{
+    Stand(asked);
+    const HWND wnd = Mem<HWND>(exe::MainHwnd);
+    if (!wnd || !exe::SetupScreen.ok() || !exe::DisplaySettings.ok() || !exe::DisplayStart.ok())
+        return Log("winmode: the display NOT set up again: a site unverified; the next start does it");
+    u8* const applied = &Mem<u8>(exe::DisplaySettings);
+    u8 buf[kSettingsSize];
+    memcpy(buf, applied, sizeof(buf));
+    buf[kOffFullscreen] = !asked && StartsFullscreen();
+    if (g_picked.w > 0)
+        *reinterpret_cast<int*>(buf + kOffW) = g_picked.w, *reinterpret_cast<int*>(buf + kOffH) = g_picked.h;
+    const bool moved = std::exchange(g_moved, false);
+    if (moved) // (the game's own setup sets the size alone)
+        SetWindowPos(wnd, nullptr, g_stood.x, g_stood.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE);
+    const bool ok = reinterpret_cast<SetupScreenFn>(exe::SetupScreen.get())(wnd, buf, applied);
+    if (ok && !moved && !asked && !applied[kOffFullscreen] && Framed()) // (the last mode covered the screen: its window would stand at that one's corner)
+        (void)Centre(wnd, nullptr);
+    if (ok && exe::PerfOptionsWrite.ok()) // (as after the start's setup, 0x5B1885: the size in the options is this one)
+        hk::Call<void(__cdecl*)(const char*)>(exe::PerfOptionsWrite, "PerfOptions.ini");
+    Log("winmode: the display set up again: %s, %dx%d %s", ok ? "ok" : "FAILED", Mem<int>(exe::ScreenW), Mem<int>(exe::ScreenH),
+        applied[kOffFullscreen] ? "fullscreen" : "windowed");
 }
 
 void Command(const char* args, char* reply, size_t len)
@@ -225,12 +298,12 @@ void Command(const char* args, char* reply, size_t len)
     {
         // As FLUF's Alt+Enter: a copy of the applied settings, the fullscreen byte flipped, SetupScreen with the game
         // window and the applied settings. Only where FLvibed's rewrite is certain to apply (it never reaches exclusive
-        // fullscreen): a background test start, FLvibed the provider, a setup done, the applied settings readable.
+        // fullscreen): a background test start, the window FLvibed's, a setup done, the applied settings readable.
         HWND wnd = Mem<HWND>(exe::MainHwnd);
-        if (!g_testStart || g_provider != Provider::FLvibed || !g_started || !exe::DisplaySettings.ok() || !wnd)
+        if (!g_testStart || !g_ours || !g_started || !exe::DisplaySettings.ok() || !wnd)
         {
-            sprintf_s(reply, len, "winmode altenter: refused (test start %d, provider %s, started %d, settings %d)",
-                      g_testStart, ProviderName(g_provider), g_started, exe::DisplaySettings.ok());
+            sprintf_s(reply, len, "winmode altenter: refused (test start %d, by FLvibed %d, started %d, settings %d)",
+                      g_testStart, g_ours, g_started, exe::DisplaySettings.ok());
             return;
         }
         u8* applied = &Mem<u8>(exe::DisplaySettings);
@@ -258,12 +331,12 @@ void Command(const char* args, char* reply, size_t len)
     static const auto dpiForWindow =
         reinterpret_cast<DpiForWindowFn>(GetProcAddress(GetModuleHandleA("user32.dll"), "GetDpiForWindow"));
     sprintf_s(reply, len,
-              "winmode: setting %d provider %s%s%s\ngame windowed style 0x%08X (%s)\ndpi start %d now %d (window %u)\n"
+              "winmode: by %s, fullscreen flag %d\ngame windowed style 0x%08X\ndpi start %d now %d (window %u)\n"
               "state: %s, %s; setups %u rewrites %u toggles %u styled %u\n"
               "window (%d,%d %dx%d) client %dx%d style 0x%08X; monitor (%d,%d %dx%d); render %dx%d",
-              g_setting, ProviderName(g_provider), g_provider == Provider::Wrapper ? ": " : "",
-              g_provider == Provider::Wrapper ? g_wrapper : "", g_gameStyle, g_styleKnown ? "verified" : "unverified",
-              g_dpiStart, g_dpiNow, wnd && dpiForWindow ? dpiForWindow(wnd) : 0, g_started ? "started" : "not started",
+              g_ours ? "flvibed" : g_asked ? "the game (FLvibed's borderless not possible)" : "the game",
+              exe::DisplaySettings.ok() ? (&Mem<u8>(exe::DisplaySettings))[kOffFullscreen] : -1,
+              exe::WindowedStyle.ok() ? Mem<u32>(exe::WindowedStyle, 1) : 0, g_dpiStart, g_dpiNow, wnd && dpiForWindow ? dpiForWindow(wnd) : 0, g_started ? "started" : "not started",
               g_bordered ? "bordered" : (g_borderless ? "borderless" : "game's"), g_setups, g_rewrites, g_toggles,
               g_styled, static_cast<int>(wr.left), static_cast<int>(wr.top), static_cast<int>(wr.right - wr.left),
               static_cast<int>(wr.bottom - wr.top), static_cast<int>(cr.right), static_cast<int>(cr.bottom),

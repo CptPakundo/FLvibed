@@ -5,11 +5,7 @@
 namespace autopilot
 {
 
-// Damage taken and repairs (nanobots / shield batteries), every frame in EVERY mode (hull is
-// sacred - M04 objective mode died in `hold` beside capital ships, shield 0.92 -> 0.20 then hull 1.00 -> 0.03 in 6 s,
-// a nanobot and a battery aboard: the repairs ran only inside a fight). Outside one the situation (attackers) is read
-// twice a second here; a fight reads it itself.
-void DamageAndRepairs(float dt, Out& out, ai::Self& self)
+void MeasureDamage(float dt, const ai::Self& self)
 {
     // Damage taken, every frame (was: only while an enemy was selected - between targets, looting and fleeing the
     // pressure stayed at its last value, so repairs saw hits that had stopped and `lost` missed damage):
@@ -45,7 +41,7 @@ void DamageAndRepairs(float dt, Out& out, ai::Self& self)
     // logged to say what hit): a frame-to-frame loss above 20 % of our total names the nearest hostiles - toughness
     // (hull points: fighters ~1-3k, capital ships far more), distance, whether they target us.
     // The explosions that reach us (the M13 burst probe: our torpedo cost us its full 2,424 with its last
-    // live position 80-95 m off - FREELANCER_RE "Explosion damage"): the HUD's damage indicator gets an explosion's
+    // live position 80-95 m off - docs\game\combat.md "Explosion damage"): the HUD's damage indicator gets an explosion's
     // centre (kind 1, host v12 PlayerHit); a round's report lies ~1000 m back along its flight, so a kind-1 point within
     // 300 m is a blast centre - logged with its distance to us and to the target's centre.
     static u32 hitSeq = 0;
@@ -81,7 +77,7 @@ void DamageAndRepairs(float dt, Out& out, ai::Self& self)
     {
         std::vector<space::Contact> nearby;
         for (const space::Contact& c : Contacts())
-            if (c.attitude < -0.1f && c.distance < 5000)
+            if (attitude::Hostile(c.attitude) && c.distance < 5000)
                 nearby.push_back(c);
         std::sort(nearby.begin(), nearby.end(),
                   [](const space::Contact& a, const space::Contact& b) { return a.distance < b.distance; });
@@ -93,8 +89,8 @@ void DamageAndRepairs(float dt, Out& out, ai::Self& self)
                       nearby[i].targetsPlayer ? " on-us" : "");
             who += one;
         }
-        // (and our own last round to end within 0.4 s - g.missiles.ownGone keeps them that long: whose burst it was, WORK_QUEUE
-        // Q4 "the shooter logged at big hits")
+        // (and our own last round to end within 0.4 s - g.missiles.ownGone keeps them that long: whose burst it was: the shooter
+        // logged at big hits)
         const State::OwnGone* own = nullptr;
         for (const State::OwnGone& og : g.missiles.ownGone)
             if (g.time - og.gone <= 0.4f && (!own || og.gone > own->gone))
@@ -107,7 +103,15 @@ void DamageAndRepairs(float dt, Out& out, ai::Self& self)
                      frameLoss, totalHp, self.shield, self.hull, blastToUs, blastAt >= 0 ? g.time - blastAt : -1.0f,
                      ownText, who.c_str());
     }
+}
 
+// Damage taken and repairs (nanobots / shield batteries), every frame in EVERY mode that flies (hull is
+// sacred - M04 objective mode died in `hold` beside capital ships, shield 0.92 -> 0.20 then hull 1.00 -> 0.03 in 6 s,
+// a nanobot and a battery aboard: the repairs ran only inside a fight). Outside one the situation (attackers) is read
+// twice a second here; a fight reads it itself.
+void DamageAndRepairs(float dt, Out& out, ai::Self& self)
+{
+    MeasureDamage(dt, self);
     g.combat.hullRepairTimer -= dt;
     g.combat.shieldRepairTimer -= dt;
     if (g_set.repair && self.hull >= 0)
@@ -195,7 +199,7 @@ void DamageAndRepairs(float dt, Out& out, ai::Self& self)
             potAt = nowMs;
             potential = 0;
             for (const space::Contact& c : Contacts())
-                if (c.ship && c.targetsPlayer && c.attitude <= -0.6f && c.distance < 1200) // within gun range of us
+                if (c.ship && c.targetsPlayer && attitude::Hostile(c.attitude) && c.distance < 1200) // within gun range of us
                     for (const space::Weapon& w : space::ShipWeapons(c.id))
                         if (!w.homing && w.active && w.refire > 0)
                             potential += w.hullDamage / w.refire;
@@ -218,7 +222,7 @@ void DamageAndRepairs(float dt, Out& out, ai::Self& self)
         float missileDmg = 0;
         for (const space::Missile& m : space::Missiles())
             if (m.targetsPlayer && m.closing > 1 && m.distance / m.closing < kHorizon)
-                missileDmg += m.hullDamage;
+                missileDmg += m.what.hull;
         const float expected = std::max(g.stats.lossRate, potential * hitRate) * kHorizon + missileDmg;
         // (the largest hit to expect: the last 2 s's)
         const float bigHit = g.stats.maxHit;
@@ -233,7 +237,7 @@ void DamageAndRepairs(float dt, Out& out, ai::Self& self)
         float missileSoon = 0;
         for (const space::Missile& m : space::Missiles())
             if (m.targetsPlayer && m.closing > 1 && m.distance / m.closing < kReact)
-                missileSoon += m.hullDamage;
+                missileSoon += m.what.hull;
         const float worstSoon = std::max(g.stats.lossRate, potential * hitRate) * kReact + missileSoon + bigHit;
         // The gun rounds already in flight that will hit ("track enemy projectiles, model the damage
         // deterministically"; space::IncomingRounds: paths vs the hull's box, the game's shield damage formula; predicted /
@@ -375,7 +379,7 @@ void DamageAndRepairs(float dt, Out& out, ai::Self& self)
                     // (a static's attitude is the game's, not the contact list's: space::AttitudeToPlayer, as the
                     // objective's fight marks read it - M13's battleship -0.60)
                     float att = 0;
-                    const bool hostileNear = c.distance < 10000 && space::AttitudeToPlayer(c.id, att) && att < -0.3f;
+                    const bool hostileNear = c.distance < 10000 && space::AttitudeToPlayer(c.id, att) && attitude::Hostile(att);
                     if ((std::find(marks, marks + n, c.id) != marks + n || hostileNear) &&
                         !(g.combat.blindOn && g.combat.blindTarget == c.id && g.combat.blindDist < 150))
                         g.combat.bigAhead = true;
@@ -442,7 +446,7 @@ void DamageAndRepairs(float dt, Out& out, ai::Self& self)
                 {
                     float att = 0;
                     if (c.ship || c.maxHit <= 20000 || c.health == 0 || !space::AttitudeToPlayer(c.id, att) ||
-                        att >= -0.3f)
+                        !attitude::Hostile(att))
                         continue;
                     // (ally_kill: the solar the allies kill while we wait at the dock is no fight of ours)
                     if (g_set.allyKill && g_obj.allyKillTarget && c.id == g_obj.allyKillTarget)
@@ -616,8 +620,8 @@ void Countermeasures(float dt, Out& out)
     const float pointsNow = shieldPts + hullPts;
     std::map<u32, std::pair<float, float>> seen; // id -> (damage, our points)
     for (const space::Missile& m : ms)
-        if (m.targetsPlayer && m.homing && m.distance < 1500.0f)
-            seen[m.id] = {m.hullDamage, pointsNow};
+        if (m.targetsPlayer && m.what.Homes() && m.distance < 1500.0f)
+            seen[m.id] = {m.what.hull, pointsNow};
     for (const auto& w : g.missiles.watch)
         if (!seen.count(w.first))
             g.missiles.gone.push_back({g.time, w.second.first, w.second.second, w.first});
@@ -640,16 +644,17 @@ void Countermeasures(float dt, Out& out)
         return;
     const bool fighting = (g.mode == Mode::Combat || g.mode == Mode::Escort) &&
                           (g.tactic == Tactic::Engage || g.tactic == Tactic::Evade || g.tactic == Tactic::Break ||
-                           g.tactic == Tactic::Seek || g.tactic == Tactic::Extend);
+                           g.tactic == Tactic::Seek || g.tactic == Tactic::Extend) ||
+                          (g.mode == Mode::Gunner && g.target);
     float incoming = 0; // predicted damage of what homes on us within reach
     bool cd = false;
     const space::Missile* nearest = nullptr;
     for (const space::Missile& m : ms)
     {
-        if (!m.targetsPlayer || !m.homing || m.closing < -5.0f || m.distance > g_set.cmDistance)
+        if (!m.targetsPlayer || !m.what.Homes() || m.closing < -5.0f || m.distance > g_set.cmDistance)
             continue;
-        incoming += m.hullDamage;
-        cd = cd || m.cruiseDisruptor;
+        incoming += m.what.hull;
+        cd = cd || m.what.cruiseDisruptor;
         // The nearest one times the drops and the dodge (was: the first listed).
         if (!nearest || m.distance < nearest->distance)
             nearest = &m;
@@ -701,7 +706,7 @@ void Countermeasures(float dt, Out& out)
                 g.missiles.dodged.insert(nearest->id);
                 g.missiles.slide = (rand() & 1) ? 1 : 2; // left / right
                 events::Push("autopilot dodge-missile munition=%u dist=%.0f closing=%.0f damage=%.0f shield=%.0f",
-                             nearest->id, nearest->distance, nearest->closing, nearest->hullDamage, shieldPts);
+                             nearest->id, nearest->distance, nearest->closing, nearest->what.hull, shieldPts);
             }
             out.dodgeSlide = g.missiles.slide;
             out.afterburn = true;

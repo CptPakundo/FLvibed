@@ -6,8 +6,9 @@
 // linearly with the size (core\game\render's scaled text, HUD 2's kit), so the fitting size is solved, not searched:
 // w(size) = size * (sum of advances / em + track * (characters - 1)).
 // Pure (no game, no device): the renderers pass each character's advance; results are cached per string, size, floor,
-// box and track (Cache), so a box drawn every frame is measured once. Host-free tests: tests\textfit_test.cpp.
+// box and track exactly (Cache), so a box drawn every frame at the same size is measured once. Host-free tests: tests\unit\textfit_test.cpp.
 #pragma once
+#include <cstring>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -18,7 +19,7 @@ constexpr wchar_t kEllipsis = 0x2026;
 
 // The legibility floor (legible at every font size and resolution) and the fit rule's floor: no
 // text smaller than 0.024 H
-// (HUD 2's text floor) nor than kMinPx pixels, whatever text_size / hud_scale say. 14 px = 0.024 H at 600 lines, the
+// (HUD 2's text floor) nor than kMinPx pixels, whatever text_size says. 14 px = 0.024 H at 600 lines, the
 // smallest screen the game's own resolution list offers (800x600); there Agency FB's bold caps stand ~10 px with the
 // one-pixel outline - the smallest size it stays readable at (judged on the 720p / 4:3 frames of fix_text_2026-10-25).
 constexpr float kMinPx = 14.0f;
@@ -114,9 +115,12 @@ inline float GrowCap(float restW, float baseW, float spaceW, float maxScale, flo
     return cap > maxScale ? maxScale : cap;
 }
 
-// Results per (string, size, floor, box, track, font id), the floats quantised to 1/8 px. References stay valid until
-// Clear / Bound: the owner bounds it at a pass's start (no reference lives across passes) and clears it when its fonts
-// are rebuilt.
+// Results per (string, size, floor, box, track, font id), the floats by their exact bits: a hit is what Fit would
+// return for these very inputs, so a text's size and cut never depend on an earlier frame's (bench U0, audit 276_: the
+// key quantised to 1/8 px returned the size and cut of whichever frame first met a nearby size or box - a text drawn up
+// to 1/16 px larger or smaller, or scrolled as cut where it fit - and a recorded frame then differed from its replay).
+// References stay valid until Clear / Bound: the owner bounds it at a pass's start (no reference lives across passes)
+// and clears it when its fonts are rebuilt.
 class Cache
 {
   public:
@@ -142,11 +146,12 @@ class Cache
         key_ += L'\x1F';
         auto q = [&](float v)
         {
-            const long long i = static_cast<long long>(v * 8.0f + (v >= 0 ? 0.5f : -0.5f));
-            key_ += static_cast<wchar_t>(i & 0xFFFF);
-            key_ += static_cast<wchar_t>((i >> 16) & 0xFFFF);
+            unsigned bits = 0;
+            memcpy(&bits, &v, sizeof bits);
+            key_ += static_cast<wchar_t>(bits & 0xFFFF);
+            key_ += static_cast<wchar_t>(bits >> 16);
         };
-        q(size), q(floor), q(maxW), q(track * 1000.0f);
+        q(size), q(floor), q(maxW), q(track);
         key_ += static_cast<wchar_t>(font & 0xFFFF);
         key_ += static_cast<wchar_t>(font >> 16);
     }

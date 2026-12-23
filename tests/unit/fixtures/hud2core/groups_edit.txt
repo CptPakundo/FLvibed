@@ -1,0 +1,17 @@
+# The weapon groups' editor over lb_fight.txt (h2_model.h GroupEdit; h2_groupedit.h): group 1 shown, the Sunfury not in it, the third gun in hand
+pad.group_edit.open = true
+pad.group_edit.group = 1
+pad.group_edit.with = 3
+pad.group_edit.focus = 2
+pad.group_edit.guns[0].name = "Scrambler 1"
+pad.group_edit.guns[0].on = true
+pad.group_edit.guns[0].can = true
+pad.group_edit.guns[1].name = "Scrambler 1"
+pad.group_edit.guns[1].on = true
+pad.group_edit.guns[1].can = true
+pad.group_edit.guns[2].name = "Scrambler 1"
+pad.group_edit.guns[2].on = true
+pad.group_edit.guns[2].can = true
+pad.group_edit.guns[3].name = "Sunfury 1"
+pad.group_edit.guns[3].on = false
+pad.group_edit.guns[3].can = true

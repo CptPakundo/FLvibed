@@ -1,0 +1,6 @@
+# The pointer resting over the contact list's place with the keyboard and mouse, mouse flight off (h2_sense.h CalmPointer):
+# in calm the list, hidden whole there, shows while the pointer is over it (calm.reveal; the maintainer 12 Dec 21:21).
+# over: its facts in place of the others'
+input.mouse_flight_on = false
+aim.x = 0.08
+aim.y = 0.94

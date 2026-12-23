@@ -1,4 +1,4 @@
-// Movie lines' word timings (pure; tests\movie_words_test.cpp). The review's aligner writes the intro lines into
+// Movie lines' word timings (pure; tests\unit\movie_words_test.cpp). The review's aligner writes the intro lines into
 // word_times.tsv like the dialogue (subtitles\review\FLSubtitles\aligner\align_words.py, movie mode): id = the movie,
 // voice "movie", the line's text hash (FNV-1a of the UTF-8 text field), end_ms and starts_ms on the MOVIE clock
 // (ms from the movie's start; -1 = a word the aligner could not place). movie.cpp finds a line's row by movie + text

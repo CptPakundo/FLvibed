@@ -1,0 +1,7 @@
+# draws: nothing
+# The letterbox (Given::bars): under it HUD 2 draws only the rows marked for it (h2_frame.cpp; h2_elements.cpp: the subtitles,
+# subs) - alone, over calm.txt, nothing. The subtitles' design study's add-on model (flbench core --model <model>+
+# tests\unit\fixtures\hud2core\bars.txt --subtitle-study ..., tools\bench\flight\subtitle_study.cpp): the study draws its lines
+# over that frame, not as an element of it, so the decisions' judge finds no element there: the header above says so. With
+# subs.txt over it, the subtitles' element (scenes.tsv calm+bars+subs)
+given.bars = true

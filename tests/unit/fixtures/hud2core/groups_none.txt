@@ -1,0 +1,5 @@
+# The weapon groups' editor on a ship without a weapon (over noweapons.txt): it opens and says so
+pad.group_edit.open = true
+pad.group_edit.group = 1
+pad.group_edit.with = 0
+pad.group_edit.focus = 0

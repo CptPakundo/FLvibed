@@ -7,10 +7,15 @@
 #include "game/deckmode.h"
 #include "game/fl.h"
 #include "game/flicons.h"
+#include "game/fontsource.h"
+#include "game/fov.h"
 #include "game/gamemode.h"
+#include "game/letterworker.h"
 #include "game/maneuver_watchdog.h"
 #include "game/modslots.h"
+#include "game/render.h"
 #include "game/room.h"
+#include "game/screens/board_screen.h"
 #include "log.h"
 #include "logic/alone.h"
 #include "ui/flufaware.h"
@@ -40,7 +45,8 @@ static void Shutdown()
     alone::Shutdown();
     modslots::Shutdown();
     options_page::Shutdown();
-    hud2kit::Shutdown(), flicons::Shutdown(); // (alone's stop does it too when it ran; both idempotent)
+    boardscreen::Stop(); // (the acceptance answer's receive entry given back: the job board's page writes it whether the controller is on or off)
+    hud2kit::Shutdown(), flicons::Shutdown(), fontsrc::Stop(), letterworker::Stop(); // (alone's stop does it too when it ran; all idempotent)
     modslots::Stop();
     hostcalls::g = {};
 }
@@ -52,6 +58,7 @@ static void OnFrame(double dt)
         coreframe::OnFrame(dt);
         return;
     }
+    render::TakeLetters(); // (as core's frame)
     modslots::GiveBack();
     uiopt::Get().textSize = coreframe::ApplySize(); // (the page's text as core's frame sets it)
     const gamemode::Mode now = gamemode::Detect(nullptr, nullptr);
@@ -62,10 +69,9 @@ static void OnFrame(double dt)
     modslots::Frame(modslots::kSpeedrun, static_cast<float>(dt), mode, fl::GamePaused());
     options_page::Update(dt);
     flufaware::Update(static_cast<float>(dt), coreframe::opts.flufWindows);
-    if (hostcalls::g.SetKeepRunning)
-        hostcalls::g.SetKeepRunning(coreframe::opts.runInBackground);
     if (hostcalls::g.SetRawMouse)
         hostcalls::g.SetRawMouse(coreframe::opts.mouseRaw);
+    fov::Frame();
 }
 
 static void OnOverlay()
@@ -85,6 +91,12 @@ static void OnUnderHud()
         coreframe::OnRenderUnderHud();
     else
         options_page::RenderUnder(hostcalls::g.GetD3DDevice ? hostcalls::g.GetD3DDevice() : nullptr);
+}
+
+static void OnWorldDone(void* camera, int third)
+{
+    if (alone::On())
+        coreframe::OnWorldDone(camera, third != 0);
 }
 
 static bool OnRawKey(int vk, bool down, bool textField)
@@ -109,9 +121,7 @@ static void OnKeyCmd(int cmd, bool down)
 static void OnDeviceLost()
 {
     if (alone::On())
-        coreframe::OnDeviceLost();
-    else
-        hud2kit::OnDeviceLost(); // the options page draws with the kit here too (audit 65e F2)
+        coreframe::OnDeviceLost(); // (else only the kit draws here, and it holds nothing of the device between passes)
 }
 
 static void Command(const char* line, char* reply, int replyLen)
@@ -125,6 +135,6 @@ static void Command(const char* line, char* reply, int replyLen)
     strncpy_s(reply, replyLen, answer.c_str(), _TRUNCATE);
 }
 
-static const CoreImplApi g_api = {kCoreApiVersion, Init, Shutdown, OnFrame, OnOverlay, OnUnderHud, OnRawKey, OnUiButton, Command, OnKeyCmd, OnDeviceLost, coreframe::OnFault};
+static const CoreImplApi g_api = {kCoreApiVersion, Init, Shutdown, OnFrame, OnOverlay, OnUnderHud, OnRawKey, OnUiButton, Command, OnKeyCmd, OnDeviceLost, coreframe::OnFault, OnWorldDone};
 
 extern "C" const void* flv_core_impl_api() { return &g_api; }

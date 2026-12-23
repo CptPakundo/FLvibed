@@ -1,4 +1,4 @@
-// The action wheel (docs\UI_SPEC.json `hud` state `wheel`; UI_PLAN.md 6.4 / 6.5): LB held past the hold threshold
+// The action wheel (docs\data\UI_SPEC.json `hud` state `wheel`; controller.md 6.4 / 6.5): LB held past the hold threshold
 // opens a wheel of the rare, contextual actions - SCAN CARGO, WEAPON GROUP, EDIT GROUPS, CRUISE DISRUPTOR, FORMATION, COMMS, CONTACT
 // FILTER, AUTOPILOT GOALS (with the autopilot module), HUD ALWAYS / FADES (with HUD 2) and ENGINE KILL (with weapon_groups =
 // two groups on the triggers, which unbinds L3) - spread evenly round the ring, slot 0 at the top and clockwise, no fixed
@@ -19,18 +19,15 @@
 namespace wheel
 {
 void Open();
-// LB released: does the highlighted action and closes. Returns the action the CALLER must apply through its own
-// dispatch (presets::Action::WeaponGroup - the active group lives in controller.cpp - Scan, Formation, EngineKill), or
-// Action::None when the wheel did it itself (or nothing was highlighted).
+// The button released: closes, and gives the highlighted plate's action for the caller to apply as any press of it (None: nothing highlighted).
 presets::Action Commit();
+// The contact filter's next step (Action::ContactFilter, whatever press asks for it)
+void CycleFilter();
 void Cancel(); // closes without an action (the mode changed, the device switched)
 bool IsOpen();
 // Once per frame while open: the pad's buttons and the right stick (dead-zoned by the Gamepad).
-void Update(float dt, const bool down[glyphs::COUNT], float rx, float ry);
+void Update(float dt, const bool down[glyphs::kAllCount], float rx, float ry);
 void Render(void* device);
-// The buttons the open wheel owns (hidden from the flight dispatch): the D-pad. LB stays with the dispatch (its release
-// is the commit); the right stick is suppressed by the caller.
-bool OwnsButton(glyphs::Id b);
 // Debug: wheel open|pick <n>|commit|cancel|state
 std::string Command(std::istream& in);
 } // namespace wheel

@@ -1,7 +1,7 @@
-// FLvibed - the play session's mode and the mode of every save (docs\UI_PLAN.md 6.6). The choice is recorded WITHOUT editing a game file: the sidecar
+// FLvibed - the play session's mode and the mode of every save (docs\design\controller.md 6.6). The choice is recorded WITHOUT editing a game file: the sidecar
 // `EXE\FLvibed\saves.ini` maps each save file's name to its mode, the speedrun clock and the checkpoint index at the save, written whenever the game writes a save
 // during a session whose mode is known (a folder change notification, no polling), so the game's own Act_Save checkpoints, the autosave and the player's saves all
-// carry the mode. A loaded save's mode becomes the session's (ASSISTED = the autopilot's competent preset + ap_hints; SPEEDRUN = `ap preset speedrun`, the timer,
+// carry the mode. A loaded save's mode becomes the session's (ASSISTED = the autopilot's competent preset + ap_hints, its role "Only flies" once at New Game; SPEEDRUN = `ap preset speedrun`, the timer,
 // LiveSplit; NORMAL = nothing of the autopilot shows until used); a save without an entry is NORMAL. Core's, so speedrun and the autopilot have it with the
 // controller off; the choice at New Game is the Controller's prompt, or the Speedrun module's on keyboard and mouse. It runs while `Init` ran, in core's frame.
 #pragma once
@@ -52,7 +52,7 @@ struct Choice
 };
 const Choice& ChoiceOf(int mode);
 bool Offered(int mode);
-const wchar_t* DescOf(int mode); // the autopilot's sentence goes with its module
+const wchar_t* DescOf(int mode);
 void Force(Mode m); // tests: the session's mode now
 void Rescan();
 std::string Status();

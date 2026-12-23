@@ -1,7 +1,7 @@
 @echo off
 rem Starts the subtitle review tool: http://127.0.0.1:8765/ (the next free port if that one is busy).
 rem Works from any folder and by double-click. Arguments go to review_server.py:
-rem   review.cmd            the page opens in the browser, no window stays open (owner, 31 Oct 2026: as simple to
+rem   review.cmd            the page opens in the browser, no window stays open (maintainer, 31 Oct 2026: as simple to
 rem                         start and stop as a web page); started again, it shows the running tool's page. The
 rem                         page's Stop button, or closing its last page, stops it (the page plays each clip as it
 rem                         is shown). Output: FLSubtitles\out\review_server.log; a start failure: a message box

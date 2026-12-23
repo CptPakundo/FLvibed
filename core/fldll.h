@@ -30,11 +30,21 @@ inline hk::Virtual ObjGetId{kCommon, kVtIObjInspect, "?get_id@IObjInspectImpl@@U
 // const CObject* cobject() const
 typedef void*(__thiscall* ObjCobjectFn)(const void* self);
 inline hk::Virtual ObjCobject{kCommon, kVtIObjInspect, "?cobject@IObjInspectImpl@@UBEPBUCObject@@XZ"};
+// int get_type(unsigned int&) const: the object's type bits (space::Type; ships 0x10000 and up)
+typedef int(__thiscall* ObjGetTypeFn)(const void* self, u32* out);
+inline hk::Virtual ObjGetType{kCommon, kVtIObjInspect, "?get_type@IObjInspectImpl@@UBEHAAI@Z"};
 // int get_target(IObjRW*&) const / int get_formation_leader(IObjRW*&) const
 typedef int(__thiscall* ObjGetObjFn)(const void* self, void** out);
 inline hk::Virtual ObjGetTarget{kCommon, kVtIObjInspect, "?get_target@IObjInspectImpl@@UBEHAAPAUIObjRW@@@Z"};
 inline hk::Virtual ObjGetFormationLeader{kCommon, kVtIObjInspect,
                                          "?get_formation_leader@IObjInspectImpl@@UBEHAAPAUIObjRW@@@Z"};
+// int get_subtarget(unsigned short&) const: the part a ship chose on its target, a sub-object id (a ship's
+// CShip::get_sub_target; 0 the answer, -3 not a ship); SUBOBJ_ID_NONE: none (Common.dll 0x62C0200)
+typedef int(__thiscall* ObjGetSubtargetFn)(const void* self, u16* out);
+inline hk::Virtual ObjGetSubtarget{kCommon, kVtIObjInspect, "?get_subtarget@IObjInspectImpl@@UBEHAAG@Z"};
+// int scan_cargo(IObjRW* target, EquipDescVector&) const: its scanner's scan of the target (Common.dll 0x62C0C00; never
+// called by FLvibed: it spends the scanner's power - core\game\cargoscan.h keeps what the game's own call found)
+inline hk::Virtual ObjScanCargo{kCommon, kVtIObjInspect, "?scan_cargo@IObjInspectImpl@@UBEHPAUIObjRW@@AAUEquipDescVector@@@Z"};
 // int get_attitude_towards(float&, const IObjInspect*) const
 typedef int(__thiscall* ObjAttitudeFn)(const void* self, float* out, const void* other);
 inline hk::Virtual ObjGetAttitudeTowards{kCommon, kVtIObjInspect,
@@ -103,6 +113,20 @@ inline const BehaviorFields& Behavior()
     return f;
 }
 
+// DACOM.dll (one file in 1.1 and HD Edition, SHA-1 30e031b7...): the loop over dacom.ini [Libraries] (0x65B2EB0) and the parser it
+// asks. The loop's two calls of ReadLine (`call [edx+1Ch]`, the answer 0 ends the list), each with what it does next, and the
+// parser's constructor, whose operand is the vtable the calls go through (docs\game\engine.md "Plugin loading").
+constexpr const char* kDacom = "dacom.dll";
+constexpr const char* kLibrariesFirst = "8B 10 68 04 01 00 00 51 6A 00 55 50 FF 52 1C 85 C0 74 ?? 8A 44 24 14"; // 0x65B2F37
+constexpr int kLibrariesFirstReturn = 15;                                                                       // 0x65B2F46
+constexpr const char* kLibrariesNext = "8B 10 53 51 55 50 47 FF 52 1C 85 C0 0F 85 ?? ?? ?? ??";                 // 0x65B2FCF
+constexpr int kLibrariesNextReturn = 10;                                                                        // 0x65B2FD9
+constexpr const char* kParserVtable = "89 70 08 C7 06 ?? ?? ?? ?? C7 46 04 ?? ?? ?? ?? 8B 4D 08"; // 0x65B47CD: vtable 0x65B7144
+constexpr int kParserVtableAt = 5;
+constexpr int kParserReadLine = 7; // 0x65B44E0: int ReadLine(parser, section, index, buffer, size), stdcall
+constexpr const char* kReadLineCode = // what that slot leads to (GetString, 0x65B4540, differs in its first jump alone)
+    "8B 44 24 08 8B 4C 24 04 56 57 50 83 C1 08 33 F6 E8 ?? ?? ?? ?? 8B C8 85 C9 74 3E";
+
 // Debug: every virtual above with its slot (-1 = unknown), one per line.
 inline std::string Slots()
 {
@@ -114,6 +138,8 @@ inline std::string Slots()
                           &ObjCobject,
                           &ObjGetTarget,
                           &ObjGetFormationLeader,
+                          &ObjGetSubtarget,
+                          &ObjScanCargo,
                           &ObjGetAttitudeTowards,
                           &ObjGetPhysicalRadius,
                           &ObjGetDockHardpoints,

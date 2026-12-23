@@ -1,8 +1,8 @@
 // FLvibed - the raw mouse's per-read decision (setting `mouse_raw`, core\host\dimouse.cpp): which motion one read of the game's DirectInput
 // mouse carries. The game's DirectInput mouse moves its cursor 3-4 px per raw count at slow speed and 5.7-7 at fast speed (measured
-// 14 Nov 2026, docs\FREELANCER_RE.md "## Mouse"); the host's Raw Input listener counts the mouse's own motion, and a read takes those
+// 14 Nov 2026, docs\game\input.md "## Mouse"); the host's Raw Input listener counts the mouse's own motion, and a read takes those
 // counts in place of DirectInput's, 1 raw count = 1 DirectInput count (the game's sensitivity slider stays the scale).
-// Header only and free of system headers: dimouse.cpp includes it, tests\rawmouse_test.cpp tests it host-free.
+// Header only and free of system headers: dimouse.cpp includes it, tests\unit\rawmouse_test.cpp tests it host-free.
 #pragma once
 
 namespace rawmouse

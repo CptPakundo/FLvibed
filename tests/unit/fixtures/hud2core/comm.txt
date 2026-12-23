@@ -1,0 +1,4 @@
+# The comm facts (h2_model.h Comm) added to a flight model (fight.txt+comm.txt): somebody speaks, the head the host's
+# picture 100 (the bench: --picture 100=<png>), 3 s since it came.
+comm.head = 100
+comm.t = 3

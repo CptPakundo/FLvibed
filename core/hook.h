@@ -15,7 +15,7 @@ namespace hk
 //    resolves the Sym (another exe build), none or several leave it unresolved.
 // An unresolved Sym fails closed: Detour() refuses the hook, Call() returns R(), Mem() reads/writes a scratch
 // value, is() is false. Only the feature that needs it stops working, and the module log says which.
-// Signatures come from tools\sigtool (build.cmd sigtool), see docs\FREELANCER_RE.md "Signatures".
+// Signatures come from tools\build\sigtool (build.cmd sigtool), see docs\game\engine.md "Signatures".
 enum SymKind : u8
 {
     Code,
@@ -53,7 +53,7 @@ void ResolveAll(Sym* const* syms, size_t count, const char* who);
 bool Resolve(Sym& s);
 const char* StateName(SymState state);
 
-// The image the symbols are resolved in: Freelancer.exe by default; tools\sigtool points it at a file.
+// The image the symbols are resolved in: Freelancer.exe by default; tools\build\sigtool points it at a file.
 struct Image
 {
     const u8* mem;        // where VA `base` is mapped
@@ -159,6 +159,11 @@ void* AllocExec(size_t len);
 // can later move (AdoptRestoreStyle) without the caller's saved "original" pointer changing.
 // `name` / `feature` only label the log lines.
 void* Detour(uintptr_t target, void* dest, size_t stolen, const char* name = nullptr, const char* feature = nullptr);
+// Retire a hook of this instance (`original`: what its Detour returned) before its code goes (a logic hot reload frees
+// the hook): the JMP stays, its stub now leads straight to the trampoline (the function's own code, or the chain that
+// was there before), so any hook installed over it later still runs. The entry leaves the list (HookReport,
+// AdoptRestoreStyle). False (nothing changed) when `original` is no hook of this instance.
+bool PassThrough(void* original);
 
 // ---- Co-residency with restore-style detours (FLUF) ----
 enum HookMode : u8
@@ -215,9 +220,23 @@ size_t MovableInsnLength(const u8* code, bool* terminal = nullptr);
 // the symbol is unresolved, not code, or its signature does not cover the `stolen` bytes.
 void* Detour(Sym& target, void* dest, size_t stolen, const char* feature);
 
+// The signature's own bytes stand at the symbol's place NOW, no other mod's jump among them (Resolve lets one pass, and looks once, at
+// the start). For what must keep off a place another mod has taken since.
+bool Untouched(Sym& s);
+// The place is an untouched call of `callee`.
+bool Calls(Sym& site, Sym& callee);
+// One call of the game's to one of its functions goes to `fn` instead (same convention). Only while the place is untouched and
+// still calls `callee`; another mod's call stays. False (logged with `feature`): nothing written.
+bool TakeCall(Sym& site, Sym& callee, void* fn, const char* feature);
+
 // Replace one entry of a COM vtable; returns the previous function pointer, or null (logged) when the slot could
 // not be written (the entry is then unchanged: the hook never runs).
 void* PatchVtable(void** vtable, int index, void* fn);
+// Undo a PatchVtable of this instance before its code goes (a logic hot reload frees `mine`): the slot gets `previous`
+// back (what PatchVtable returned) only while it still holds `mine`; the patch leaves the report. False (nothing
+// changed) when the slot holds something else (another mod chained over it: theirs stays, and still calls `mine`),
+// cannot be read or written, or an argument is null.
+bool UnpatchVtable(void** vtable, int index, void* mine, void* previous);
 
 // The import address table slot of `funcName` (imported by name from `dllName`) in `module`, or null.
 void** ImportSlot(HMODULE module, const char* dllName, const char* funcName);

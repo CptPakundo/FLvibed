@@ -1,0 +1,15 @@
+# the pages' views and the skin's primitives they draw with: linked for the pages' layout sweep (tests\unit\pages_sweep_test.cpp)
+# a new page view is listed here (build.cmd no longer compiles views alone)
+modules\hud\src\skinkit.cpp
+modules\hud\src\pages\dealers\inventory_view.cpp
+modules\hud\src\pages\dealers\market_view.cpp
+modules\hud\src\pages\dealers\prices_view.cpp
+modules\hud\src\pages\dealers\repair_view.cpp
+modules\hud\src\pages\dealers\shiptrade_view.cpp
+modules\hud\src\pages\dealers\status_view.cpp
+modules\hud\src\pages\neuronet\board_view.cpp
+modules\hud\src\pages\neuronet\death_view.cpp
+modules\hud\src\pages\neuronet\info_view.cpp
+modules\hud\src\pages\neuronet\mlog_view.cpp
+modules\hud\src\pages\mp\chatwin_view.cpp
+modules\hud\src\pages\mp\chatline_view.cpp

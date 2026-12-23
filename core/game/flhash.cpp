@@ -3,11 +3,13 @@
 
 namespace flhash
 {
-static const u32* Table()
+// Built once, on the first call of any thread (a function-local static's initialisation is thread-safe: worker threads hash
+// too - the look worker's ship outlines, the round tables' load in space_rounds.cpp - and could make that first call while
+// the game's thread does; a plain flag could be seen set before the table was written).
+struct Lookup
 {
-    static u32 t[256];
-    static bool built = false;
-    if (!built)
+    u32 t[256];
+    Lookup()
     {
         for (u32 i = 0; i < 256; ++i)
         {
@@ -16,9 +18,12 @@ static const u32* Table()
                 x = (x & 1) ? (x >> 1) ^ (0xA001u << 14) : x >> 1;
             t[i] = x;
         }
-        built = true;
     }
-    return t;
+};
+static const u32* Table()
+{
+    static const Lookup l;
+    return l.t;
 }
 
 u32 CreateId(const char* nickname)

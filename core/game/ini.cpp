@@ -1,9 +1,11 @@
 // Reader for Freelancer's .ini files, text and binary: ordered sections, repeated keys, DATA paths and field splitting.
 #include "ini.h"
 
+#include "game/choices/choices.h"
 #include "str.h"
 
 #include <fstream>
+#include <sstream>
 
 namespace ini
 {
@@ -105,19 +107,19 @@ static std::vector<Section> ReadBini(const std::vector<char>& b)
 
 std::vector<Section> Read(const std::string& fullPath)
 {
-    std::vector<Section> out;
-    std::ifstream in(fullPath, std::ios::binary);
-    char magic[4] = {};
-    if (in.read(magic, 4) && memcmp(magic, "BINI", 4) == 0)
-    {
-        in.seekg(0, std::ios::end);
-        std::vector<char> b(static_cast<size_t>(in.tellg()));
-        in.seekg(0);
-        in.read(b.data(), static_cast<std::streamsize>(b.size()));
+    std::ifstream in(choices::FileOr(fullPath), std::ios::binary);
+    if (!in)
+        return {};
+    const std::vector<char> b((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    return Parse(b);
+}
+
+std::vector<Section> Parse(const std::vector<char>& b)
+{
+    if (b.size() >= 4 && memcmp(b.data(), "BINI", 4) == 0)
         return ReadBini(b);
-    }
-    in.clear();
-    in.seekg(0);
+    std::vector<Section> out;
+    std::istringstream in(std::string(b.begin(), b.end()));
     std::string line;
     while (std::getline(in, line))
     {

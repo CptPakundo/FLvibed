@@ -1,0 +1,870 @@
+rule.reapproval|Approval rule: every HUD 2 element re-approved by him|decided|OW:1226|EVERYTHING** HUD 2 draws must go through my re-approval, no exceptions.
+rule.guns_ready|Giant GUNS / READY centre tags never approved|gone|OW:1226|I never approved of the giant "GUNS, READY" things in the center.
+rule.layoutfirst|Work order: the layout map of where every flight HUD element lives, then panels 1-5 re-approval|decided|OW:1250|Layout first (Rec.)
+rule.wholehud|One whole: panels, arch, cues context-aware, both views|decided|OW:1225|the entire thing to work in concert and fully context-aware
+rule.holo_language|Every element incl. cursor and button prompts speaks HoloHUD|decided|OW:1233|need to speak the HoloHUD design language
+rule.standalone|HUD 2 stands alone, agnostic of any install, no game-HUD borrowed parts|reference|OW:844|HUD 2 stands alone.
+rule.arch_leads|Arch language becomes the language of the rest of the flight HUD and then HUD 2|reference|OW:652|the design language it speaks becomes the design language for the rest of the flight hud
+rule.flare|Rest of HUD 2 to share a bit more of the arch's flare|reference|OW:608|share just a bit more of the arch's flare
+rule.screenspace|Screen space is sacred; HUD considerate of its other (old) elements|reference|OW:1172|Screen-space is sacred
+rule.oldelements|HUD must respect side chat / prompts not yet overhauled|reference|OW:1173|The HUD must also be considerate of its other elements at all times.
+rule.gpu|All of HUD 2's HUD and UI elements GPU-rasterized|reference|OW:1186|ALL of HUD 2's HUD and UI elements
+rule.gpu_portable|HUD 2 stays portable, hardware accelerated, negligible cost|reference|OW:1170|FLvibed needs to stay portable, HUD 2 must stand alone.
+rule.drawcalls|Fewest draw calls and points while keeping the unique shapes|decided|OW:1224|reduce the draw calls and points as much as possible
+rule.drawonce|A panel re-drawn only if it changes|decided|OW:1220|the panel itself only needs re-drawing if it changes
+rule.mockups_code|HUD 2 code inferred from mock-ups into a generalized implementation|reference|OW:1139|HUD 2's code is meant to be inferred from the mockups
+rule.parity|Parity with mock-ups is the minimum|reference|OW:1138|Achieving parity with the mockups is the minimum acceptable.
+rule.mark_extras|Mark the extras on design sheets|decided|OW:1198|Mark the extras
+rule.sheets|Design sheets must not be bloated or cramped|decided|OW:1238|way too bloated, cramped and busy
+rule.anyres|HUD 2 fits any resolution, more malleable|decided|OW:1223|HUD 2 needs to fit any resolution.
+rule.text20|Text lift 20 percent; panel to screen-edge space minimal|decided|OW:1190|20%. Additionally, keep free space between panels and screen edge minimal by default.
+rule.text_floor_house|Text floor applies after a house's type scale: no house's text under 14 px (LI was 13 px at 800x600)|decided|OW:1278|Floor after house
+rule.nodiary|Superseded design rows are archived; design docs not diaries|reference|OW:1113|Design documents are not diaries
+rule.edges|Corner / edge panel frame lines run to the screen's last pixel|reference|H2:44|it needs to draw till the end of the screen
+rule.corner_frames|Curved corner frames, dropped depth strip archived by PX4|gone|H2:42|archived (PX4's frame: the pointer row)
+rule.no_overlap|No overlaps anywhere: 5:4 arch room, prompts off the arch (INTERIM agent choice)|proposal|H2:37|No overlaps anywhere: 5:4 arch room
+rule.prompts_foot|Prompts fixed to their own panel's foot (INTERIM agent choice)|proposal|H2:41|Prompts fixed to their own panel's foot
+rule.one_value|One value one place at a time|reference|PRE:68|one value, one place at a time.
+rule.hide_unknown|A fact the game has not given draws nothing (no "--", no hollow dashed cells, no label of its own); the frame's report still names it|decided|OW:1280|Hide unknowns
+rule.hide_panel|Hide unknowns everywhere in HUD 2 (the arch's cells and words, the card's range line, ticks and pointer with the range), and an element whose every fact it reads is unknown is not drawn at all: one rule over the rows' reads (h2_frame.cpp Place), the report naming its facts|decided|OW:1300|Hide the panel too
+rule.washout|The wash-out guard darkens only a scene brighter than its navy, everywhere the same: panels, the arch, the dark edges of free words (h2_wash.h)|decided|OW:1723|"Everywhere (Recommended)"
+rule.lowercentre|Lower centre (x 0.40-0.60 W) stays clear of HUD 2: measured from a ring the arch replaced and clashing with the crosshair block, so open|open|PRE:39|devoid of HUD elements (unless they're diegetic)
+rule.flashes_one_meaning|One flash one meaning, never colour alone (the 3 Hz limit on that line is overruled, rule.flashcap)|reference|PRE:25|one flash one meaning
+rule.hit_exempt|Any kind of hit exempt from flash frequency limit|reference|OW:882|ANY kind of hit is exempt from frequency limitations
+rule.flashcap|3 Hz cap was the AI's guideline, blocks nothing|reference|OW:841|the safety limit was your idea, not mine, so it blocks nothing.
+rule.flash.nolimit|No limit on how often anything flashes: a check may tell the number, never fail for it|decided|OW:2357|Nope, that's your invented rule.
+rule.words.short|Every word the player reads is a game's: prompts and descriptions short and standard, no long explanations|decided|OW:2358|avoid "Claudish" (overly verbose explanations, button prompts with long, non-standard text attached)
+rule.rates|Designed rhythms whole numbers or simple fractions|reference|OW:556|Keep to simple fractions or whole numbers only.
+rule.motion|Opacity ease (a panel's size and place: panels.grow)|reference|PRE:27|opacity keeps the single ease
+rule.text_floor|Text floor 0.024 H; long names scroll in a marquee|reference|PRE:31|floor 0.024 H (14 px)
+rule.reveal|Reveal three ways: context, peek, always full (heading of a not-built plan)|proposal|PRE:62|Reveal, three ways back
+rule.prompt_kinds|Prompts: state word, answer, teaching glyph (heading of a not-built plan)|proposal|PRE:52|Prompts and reveal
+rule.combat_layout|Every preset has its own combat layout|reference|PRE:22|Every preset has its own combat layout;
+rule.k_m_aspect|4:3 k=0.8, 16:10 k=0.9, 21:9 anchors to a centred frame|reference|PRE:84|4:3 / 5:4: k = 0.8
+rule.functional_floor|Functional floor, what is not built of it as drawn: hand-back, rear view, turret chip, tractor room, lane disrupted|proposal|PRE:45|Proposals, not built as drawn
+cursor.core|Cursor stays where the guns aim; cursor rests at centre on pad|decided|OW:1227|We're sticking to that.
+cursor.nofixed|No separate fixed crosshair|gone|OW:1227|Why do we need a separate fixed crosshair?
+cursor.motion|Cursor redesign shown in motion first (K3 tick cross, K1 spin gate, K2 reach ring)|open|OW:1238|Show me in motion first
+cursor.firenow|Cursor dynamically reads on target / in range: fire now|decided|OW:1228|you're on target and in-range, fire now!
+cursor.firenow.lights|Fire-now lights on any lead in range|decided|OW:1238|Any lead in range
+cursor.fourarcs|Four fire-now / in-reach arcs go|gone|OW:1228|the four arcs go
+cursor.crosshair_ticks|PX4 crosshair ticks drawn in the mock-up, not in the game|coverage|COV:55|never in the game
+cursor.lead|Game's lead cross replaced; HUD 2 draws all HUD itself|gone|OW:1227|HUD 2 draws all HUD and UI elements on its own.
+cursor.tags|Crosshair weapon-group and launcher-readiness tags: the old GUNS / READY form is replaced by a re-design (his word: Re-design)|decided|OW:1227|Re-design this into something smaller around the cursor
+cursor.tags.history|Earlier word: keep weapon-group and launcher tags visible at the crosshair|reference|OW:1025|are a good idea to keep visible at the crosshair
+cursor.tags.anchor|Tags clear of target anchored on crosshair vs anchored on target|reference|OW:1038|I am of two minds here
+cursor.rows|Crosshair rows (group row, energy bar, launcher row) appear in combat together|decided|OW:1246|In combat, together (Rec.)
+cursor.rows.timing|Crosshair rows show and hide uniformly|decided|OW:1245|Crosshair rows should show up and hide uniformly.
+cursor.readout|Weapon readout: chip strip|decided|OW:1231|B, chip strip
+cursor.groupnums|Group row: every group number|decided|OW:1247|B, every group number (Rec.)
+cursor.groupnums.reach|The chosen group's number: solid while its guns reach the target, hollow when they do not (which is which: the card's words, not his line's)|decided|OW:2325|"Solid or hollow (Recommended)"
+cursor.rowsorder|Group row first, launcher row under it|decided|OW:1235|so it's always weapon group row first, launcher group row under it
+cursor.launcher|One icon per launcher by type, flashes, refills bottom-to-top|decided|OW:1231|One icon per launcher, each icon according to launcher type.
+cursor.lowrounds|Low rounds: red pips|decided|OW:1247|Red pips
+cursor.icons|One simple drawn symbol a kind of launcher, the cruise disruptor its own; no item pictures at the cursor|decided|OW:1653|Back to simple symbols
+cursor.energy|Weapon energy: cursor by default, arch optional, respectable size|decided|OW:1229|Cursor, arch optional.
+cursor.energy.size|Energy bar: try larger than larger; acts as separator|decided|OW:1238|Try larger than larger.
+cursor.energy.holo|Energy bar must meet HoloHUD standard (open)|open|OW:1245|it's not up to HoloHUD standard
+cursor.energy.history|Energy under the aim point by default, arch third band optional (19 Nov)|reference|OW:561|UNDER the aim point as default
+cursor.energy.arch|Arch energy band never hides|decided|OW:1245|keep the energy band as present as the hull and shield bands
+cursor.controller|Controller: cursor snaps onto a target if aim gimbal enabled|decided|OW:1227|snap onto a target if the aim gimbal is enabled
+cursor.bracketrule|Target bracket: corners; the name with the range at its right, then the bars, all above it (not left or right)|decided|OW:2634|Each target has its hull and shield bars appear ABOVE it, with its name at the very top.
+cursor.cruise.mid|Middle cruise words go|gone|OW:1229|the middle words go
+cursor.hitflash.mid|Middle hit flash dropped, others carry|gone|OW:1230|Drop it, others carry.
+bracket.core|Target bracket corners, name and range above|decided|OW:1227|Corners, name and range.
+bracket.bars|Bars on every target, HoloHUD language, not curved|decided|OW:1227|Bars need to speak the updated HoloHUD design language (not curved, though).
+bracket.bars.history|Target bars are important to read at a glance; PX4's bracket draws none (coverage finding)|reference|OW:959|The bars that appear over the target are important for the player to immediately gleam that information
+bracket.bars.arch|Bars over the held target styled like the arch, as wide as the ship; straight|reference|OW:895|The bars look too basic. Look to what the arch is doing nowadays.
+bracket.ring|Target ring: stays while held, deplete downwards, thinner, alternate option|reference|OW:877|Stays while held (Recommended)
+bracket.ring.cap|Ring size cap 260/1080|reference|OW:896|Keep the cap (Recommended)
+edge.arrow|Target edge arrow: keep, clear of panels, name and range|decided|OW:1228|Keep, clear of panels
+edge.arrows.other|Loot and other-player arrows: HUD 2 arrows|decided|OW:1228|HUD 2 arrows
+edge.offscreen_rule|Target not visible: arrow at nearest screen edge, not over HUD elements|reference|OW:1017|without overlapping HUD elements
+edge.arrow.look|Off-screen arrow bigger, brighter, label kept on|reference|OW:1044|Bigger, brighter, label kept on (Recommended)
+edge.arrow.italic|Arrow's label slanted|reference|CARDS:28|the off-screen
+nav.line|Navigation line is the default; HUD 2 arrow in waypoint colour as fallback|decided|OW:1228|is the default option
+nav.line.start|Line starts just outside the camera at the top by default|reference|OW:1059|begin just outside the camera at the top of the screen
+nav.line.shape|Mix of straight segments and curves; bends from our autopilot|reference|OW:1061|intelligent and contextual mix of options 2 and 3
+nav.line.look|N4 Layered, cross-fade 0.3 s, depth-aware, shimmer kept|reference|OW:1090|N4 Layered (Recommended)
+nav.line.ribbon|Ribbon with 3D depth, glow, personality; follows the rail on a trade lane|reference|OW:1058|Follow the rail's track.
+nav.line.radius|Bend radius the ship's real turn, no floor|reference|OW:1084|Real, no floor
+nav.cruiseends|Cruise-ends cue on the arch's speed|reference|OW:1056|Yes, on the arch's speed
+nav.block|Nav block top left; lines by context; radiation sign by HUD 2|decided|OW:1232|Keep, top left
+nav.hint|NN key hint: HoloHUD chip with news dot|decided|OW:1232|Keep, HoloHUD chip
+nav.block.holo|Nav block form: old, no look in the locked base|coverage|COV:67|NONE (P 1.1 names the place only)
+nav.banner|Objective banner: build it, keep it|reference|OW:889|Yes, keep it (Recommended)
+sphere.round|Threat sphere round the ship now, panel later (the panel came: sphere.place)|reference|OW:1227|Round ship, panel later
+sphere.place|The threat scope in the top of the target list's panel is the default, the sphere round the ship the other choice: one HUD parts row, THREAT SPHERE (ABOVE TARGETS, AROUND SHIP, DISABLED; hudparts.h orb, h2_sphere.cpp SphereWorn)|decided|OW:2536|let's keep the scope default instead of the threat sphere that surrounds the ship
+sphere.scope.show|The scope shows while a threat is in range (h2_sphere.cpp ThreatsInRange) and extends and retracts by the panels' one glide; the list never moves|decided|OW:2535|The threat scope shows when there are threats in range.
+sphere.scope.rows|The scope's rows are the target list's own rows, not rows of its own|decided|OW:2537|The list's rows (Recommended)
+sphere.rate|Closing and leaving on each threat's mark: filled arrowheads pointing in while it closes, open chevrons pointing out while it leaves, two when fast, none while it holds its range; a far ship a thin tick, of two that touch only the more urgent, closing white-hot and leaving ice white, the stalk dimmed (h2_sphere.h SphereLook::rate, on)|decided|OW:2519|Right, fix the three (Recommended)
+sphere.carries|Sphere carries tail mark and missile chevrons|decided|OW:1230|Sphere carries it
+sphere.design|Threat sphere: real shots - every shot flies at you from the ship that fired it, a miss dimmer; a missile flashes faster as it nears, then stands white with a closing ring|decided|OW:1724|A: real shots (Recommended)
+sphere.models|A threat on the sphere is the ship's real textured model with its glowing wire over it, the wire's colour its friendliness|decided|OW:1727|should also replace the way we display threats in the threat sphere, too.
+sphere.live|Each threat on the sphere is its live ship as the target card shows it (FrameIn::ships, h2_threatmark.h), no setting of its own; its baked model while the picture loads; about a third of a millisecond a frame in a fight|decided|OW:1812|Real ships, whole-ship flash (Recommended)
+sphere.live.flash|A live mark that launched at us goes white whole, over its paint and wire (ships.tsv pass launch), as strong and as long as the baked mark's white (ThreatMark::Seat)|decided|OW:1812|Real ships, whole-ship flash (Recommended)
+sphere.depth|The sphere's depth (his card of 11 Dec 01:41): the stage's eye nearer and lower (sphere.tsv depth 0.5, lift 20, flat 0.8; each ship seen along its own line of sight: eye_each), ships far away smaller (sphere.size.far), a thin line ties each ship to a small ring on the own level, the ring broken for a hostile (sphere.tsv foot_ring ..)|decided|OW:1756|Yes, all of it (Recommended)
+sphere.size.far|A threat's size falls with its distance off its surface: whole within size_near (sphere.tsv's base rows; its far end sphere.size.edge)|decided|OW:1849|only truly close threats will be as large as they appear on-screen
+sphere.size.edge|Third person: a threat shrinks to size_edge px long (3: a 1-2 px dot) at the game's contact range for it (a ship's the scanner's range), along size_bend|decided|OW:1895|shrink to almost nothing when they're at the very edge of contact range
+sphere.size.stand|Third person: a threat's stalk and its ring on the level shrink with it, by the same size by distance (sphere.size.far; the globe as before)|decided|OW:1915|Shrink with it (Recommended)
+sphere.hoops|The sphere's hoops seen in third person, a frame of reference for the threats round the ship (his words; which hoops he means is his to say: drawn now as the 11 Dec stage's two level rings, h2_sphere.h level_a .., re-approval owed)|decided|OW:1850|hoops that provide context and a frame of reference
+sphere.flash|Sphere flash on the side of a hit: design and show contenders|open|OW:1230|design this and show me your top contenders
+sphere.s2|S2 on stalks, no surface; its wedges gave way to the threats' own models (sphere.models); plus a panel version|reference|OW:1067|S2 wedges on stalks as recommended.
+sphere.nosurface|Around the ship: information itself, minimal backing|reference|OW:1054|something without a surface
+sphere.alwaysall|Sphere shows all threats, no limit|reference|OW:1023|Threat sphere shows all threats.
+sphere.crowd|Crowded arrows keep the most damaging / potential / nearest|reference|OW:1024|Prioritize the threat that does the most damage
+sphere.cues|Cue set B; outline share of screen height; missile 3.4 percent of height; crowds ringed|reference|OW:1162|3.4% of height
+sphere.twodesigns|Two designs: small malleable and a large panel version|reference|OW:1163|a larger, more spacious, dominant and information-rich version
+sphere.missiles|Missile carriers show nothing until launch|reference|OW:579|Nothing until launch
+sphere.readability|Sphere must show firing / hitting / closing / leaving|open|OW:932|I'm struggling to read the threat sphere
+sphere.panel|Large threat panel replacing or beside the target card: the pictured panel was REJECTED (obscene encroachment); sphere.round says panel later; settled small, in the list's panel: sphere.place|reference|OW:1172|obscene encroachment
+sphere.firingat|Firing-at-us cue (hit or miss) in list, sphere (its real shots) and arch|reference|PRE:138|a cue for a ship firing at us, hit or miss
+sphere.firingat.word|Shooters that miss deserve a cue too|reference|OW:1062|We don't have as many cues for something firing at us
+card.target|Target card (name, class, faction, status tablet, range, cells)|coverage|COV:49|OW:1108 "Lock PX4"
+card.topright|Top-right panel is the contextual panel (current target, sub-systems, cargo scan, allies)|reference|OW:652|I can be whatever you want me to be
+card.k1|K1: range on a line vs gun reach, 3 s trend, head shows the side|reference|PRE:161|candidate 3, range + trend
+card.k1.number|K1 number frame-accurate, unsigned, smooth the display|reference|PRE:159|The NUMBER is frame-accurate
+card.k1.spectrum|Closing / leaving as a spectrum, not binary arrows|reference|OW:1031|spectrum of "closing fast
+card.k1.italic|Slanted text for the closing speed|reference|CARDS:28|the closing rate on the target card
+card.k1.numberchurn|Update every frame; accelerate / fade / smooth the digits|reference|OW:1050|Update every frame
+card.range|Surface range for every target with the 3 s trend, one source|reference|OW:1164|Surface range, all
+card.bars.stacked|The target card's shield bar over its hull bar, each the content's full width; the card grows down|decided|OW:2207|I rather the shield bar be on top of the health bar
+card.words.onerow|Under the stacked bars one words row as before: SHIELD 30% left, 74% HULL right|decided|OW:2213|Keep the text of Shield and Hull percentage in one row
+card.noshield.centre|No shield (none: not mounted or its generator shot off): the hull bar centred across the two bar rows, the card's height kept|decided|OW:2214|the health bar can take a centered position between the two rows
+card.k1.trendbar|The card's K1 trend bar drawn (where the range will be in 3 s), in a colour of its own (white-hot) against the reach part's yellow|decided|OW:1281|The trend bar would be a nice addition
+card.status.spacing|The status tablet's (HOSTILE) two lines at an equal distance from its letters, anchored on a flat capital (H: its cap top and baseline; the overshoot of O / S not counted): the top line to the cap top as many pixels as the baseline to the bottom line, every house and size (Look::tabGap; a taller name above shrinks both gaps together)|decided|OW:1295|The lines above and below HOSTILE need to sit at an equal distance to it
+card.live|The target card shows the target's live ship (its textures, guns and damage as they are) under its glowing wire whenever the new HUD is on, no setting of its own; the wire view alone while the ship loads or none can be made (h2_panels_card.cpp CardView, h2_livecells.h)|decided|OW:1788|On with the new HUD (Recommended)
+card.live.colour|The live ship's outline glow in the side's colour (OwnFloor of the standing colour: the game's red for hostile), not the design stills' three side colours (h2_shipcell.cpp SeatAsk)|decided|OW:1789|The name's colour (Recommended)
+card.text.inside|The target card's words keep clear of its outline: its content the panels' spacing inset inside it on every side by the faces' own ink (panel.space; r10's words row 9.6 u over the foot), a cut corner moving a word's end in by its true distance, every house and size|decided|OW:1313|If there's any free space within the panel's outline that can be used to avoid that, we should try doing so.
+panel.space|Every panel in the house's outline (card, list, weapons box) by one spacing rule (h2_elements.h Spacing): its content a block centred in the outline, the same inset from the outline to the nearest ink on every side (a cut corner by its true distance), one gap between rows' ink, the heights following; no mark on the outline (the held row's brackets inside); the values 12 u / 6 u (OW:1334 "a bit more room for their content to breath inside": the text as before, each panel grown by what the room needs, its width by the two insets over its content's room) shown for his approval (lane_scratch\panelpad)|decided|OW:1320|every panel's overall content had equal spacing to the edges
+panel.sides|Every panel's outline by one rule, where it stands: the form for the screen's left edge, its mirror at the right edge, a symmetrical one anywhere else (h2_elements.h PanelSideAt)|decided|OW:1683|that can be put anywhere that isn't the edge of the screen.
+panel.generic|The symmetrical outline of each of the 13 looks (the base and 12 houses), for a panel that stands at no edge|decided|OW:1699|"Yes, all of them.
+panel.edges|Bretonia, Rheinland, Bounty Hunters, The Order: an edge form of their own, their old symmetrical one anywhere else|decided|OW:1706|"Yes, all four (Recommended)"
+panel.tips|Where docked panes stand side by side the tips of their outlines meet|decided|OW:1703|"Yes, let them meet (Recommended)"
+card.exact|Exact shield / hull numbers on the top-right card|reference|OW:985|Keep them (Recommended)
+card.status|Status tablet word between two lit rows, no bed|reference|R10:22|status words are the only tinted words
+card.3dview|Game's 3D target view draws inside PX4's card (borrowed part)|coverage|COV:83|SEEN inside PX4's card
+card.glassbacks|Glass backs under the game's 3D views|gone|OW:1236|Drop it, panel carries (Rec.)
+card.sub_target|Capital fight sub-target row (PART ... 40 %)|reference|PRE:43|a card row "PART Heavy Turret 2
+list.rows|Targets list lower left, rows HELD / SELECTED, n HOSTILE|coverage|COV:51|OW:652 targets panel lower left
+list.primary|Target list is the primary function of the lower-left panel|reference|OW:954|the target list becomes the primary function of the lower left panel
+list.order|The target list stands in the order and at the pace of the installed game's own contact list (nearest first, sorted anew every 1.5 s in HD Edition, 3 in 1.1): what NEXT / PREVIOUS TARGET step through|decided|OW:2821|Like the currently installed game acts
+list.order.picker|The pad's target picker (LB) stands in the target list's order; the ships attacking you no longer come first there|decided|OW:2831|Same as the list (Recommended)
+list.names|Names cut only when the panel would overrun the arch|reference|OW:1157|Cut only when the panel would otherwise overrun the arch.
+list.marquee|Names slowly marquee: overruled, names stand whole on as many lines as they ask (list.names.wrap, OW 2226)|reference|OW:1189|Slowly marquee the names, too.
+list.names.case|Target list names in mixed case, as the game names them (the default; header words TARGETS / n HOSTILE and the card's class and faction stay capitals)|decided|OW:1285|Mixed case
+list.names.wrap|A name wider than its room goes on under itself at the row's own size, on as many lines as it asks, its row that much taller; never cut, smaller or sliding (OW 2226, 2271)|decided|OW:2212|Wrap onto two lines
+list.held.yellow|Your target's row: its bar, arms and right bracket in the group chips' yellow (the white is the hit flash's)|decided|OW:2223|Yellow bracket (Recommended)
+list.selected|The pad-focused row (h2_actions.h Focus) draws SELECTED: a hollow triangle in the marks' column and a thin line under the row|decided|OW:1281|Draw SELECTED, yes.
+list.chev.hot|Firing chevrons plain while a contact only fires at us; while it is hitting us (the hold) glowing stronger and hotter in their own colour (THE look: the old pink line and white-hot ink removed): the chevrons gone from the row since 18 Dec 17:59, their room the names' (list.fire.tiers, OW 2169)|gone|OW:1296|Adopt the glow
+list.fire.tiers|Who fires at us: each of its rounds runs along its row, behind the words and dimmed there; a miss passes out over the panel's edge, a hit bursts outside it at the row's end; no chevrons, no lit row (the two tiers of OW 2169 gone)|decided|OW:2273|A, but make the hit bursts at the row's end more noticeable
+list.meters|Every row of the target list: the outline of that contact's own model as its icon (no mesh, an outline too thin, or not made yet: the mark of its kind), in the row's colour; under its name its shield's meter, under that its hull's, across the whole row; no shield: no shield meter; a value not read: no meter, the report names it|decided|OW:1743|Under: shield above hull, both across the whole row
+list.held|HELD: white-hot bar and triangle; SELECTED: hollow triangle, thin line (designer's drawing); his answer OW 1131 card 7: heavy cut for the held row only (list.heavy)|reference|R10:28|HELD (the card's target)
+list.rowcolour|Targeted enemy row red, neutral white, friendly green|reference|OW:874|targeted enemy's row to be highlighted in red
+list.hitflash|A row that hits us flashes red on a spectrum between friendliness and the act (OW 877), by the damage, on the row's outline only: its light, the line along it, and the frame that grows past the row's ends; nothing over a name, its own or a neighbour's (OW 2294, over 1678's lit row)|decided|OW:2294|Keep it off the name (Recommended)
+list.rows.large|The target list holds one more row at HUD size Large than the 6 shown (8 at Small and Normal), fewer only where the side chat would lose its least lines|decided|OW:2296|"One more row at Large"
+list.meters.lines|A row's shield and hull bars stand on two lines, one over the other|decided|OW:2322|"Two lines, as now"
+bar.patterns|Every other ship's shield and hull bars wear its equipment's picture|decided|OW:2323|"Yes, keep them"
+list.flashscale|Hit flash proportional to damage; every hit flash|reference|OW:901|Every hit flash (Recommended)
+list.sweep|Targets list flash level 3: plus a sweep|reference|OW:884|Level 3: plus a sweep
+list.newhostile|New hostile gets its own moment (OW 956): its row in the list and its ship on the threat sphere flash white-blue once, by one clock|decided|OW:1734|Yes, in both places
+list.firingat|Firing-at-us slot before the range, two chevrons|reference|R10:28|FIRING AT US: a reserved 28 px slot
+list.heavy|Heavy cut for the current target only; list cursor keeps its triangle, in the hostile colour (the game's since OW 2520)|reference|OW:1131|Current target only (Rec.)
+list.contactlist|Contact list truncated vertically first: his own tentative proposal (sounds right?) with no later answer|open|OW:1223|Contact list is probably the easiest thing to truncate vertically
+list.shippanel|Ship panel / escorts: needs a design pass (no home in the look)|open|OW:954|This needs a design pass.
+list.bottomleft|Lower-left ship panel replaced by the list; its functions unplaced|open|OW:953|I'm not sure yet how to retain the ship panel's functionality.
+list.escorts|Escorts' hull: show contenders (rows / panel beside / swap)|open|OW:1232|Show me contenders
+list.ownship|Own ship name, class, picture: contenders if kept|open|OW:1232|IF I chose to keep
+weap.box|Weapons box (group chip, guns, launcher + ammo, key chips)|coverage|COV:52|Panels grow with words
+weap.groupchip|Active group chip a FILLED yellow box, the only filled chip|reference|R10:25|a FILLED yellow box with a dark digit
+weap.consumables|Consumables BAT / NANO / CM / MINE: icons only from the game files|reference|OW:1158|icons only for now
+weap.dpad|D-pad sub-panel for consumables on pad, as a cross, no outline; above and to the right of the weapons box (OW 1148, 1239)|decided|OW:1148|a dpad-looking subpanel above and to the right of the weapons panel
+weap.dpad.noframe|D-pad sub-panel needs no outline, compact, iconography|reference|OW:1152|dpad sub-panel doesn't need an outline
+weap.dpad.bound|The D-pad sub-panel's four slots are the actions the bindings put on the D-pad's directions (a supply: picture and count; another action: its word); a direction not read is empty and named, none read gives the row|decided|OW:1282|it'd need to be generalized and made robust to such changes already now
+weap.keys.chips|The keyboard row shows each supply's key chip from the bindings; a key not read draws no chip and is named|decided|OW:1282|yes, show keys as well
+item.pics.outline|An item's picture (a supply's, a good's, a piece of equipment's) in its own colours, a thin line in the faction's colour round it, a dark edge outside that (Painter::Item, items.tsv)|decided|OW:1714|Outline (Recommended)
+weap.icons.holo|A game's mark (a warning's, the own ship's outline) converted deeper into HoloHUD: light on a ramp, edges as the outline, fill in scan rows, its colour added (Painter::Pic, Look::pic[kPicAsset]; the supplies' pictures too until item.pics.outline; a portrait, the comm head drawn as a mask, by the same conversion softer: comm.head.soft)|decided|OW:1298|Adopt it
+type.base.italic|The base look's Italic roles (the card's closing rate) slant: the label face with GDI's italic flag (h2_paint.cpp FontFor lets the base's Italic through; the game's FontSource::voice, h2_game.cpp); the base's other voices stay Body|decided|OW:1297|Keep Italic
+weap.dpad.spare|A supply the bindings leave off the D-pad keeps its picture and count in a small spare row beside the cross (under the left arm, at the down arm's height, a gap left of the down arm's own mark; part of the one bindings-driven D-pad model; no shipped preset leaves one off since ctrl.ace.cruise)|decided|OW:1314|The spare row under the cross keeping an unbound supply's count: "Approve"
+ctrl.ace.cruise|ACE preset: cruise on R3 tap (ACE's 25 Oct design; rear view stays R3 hold, next enemy stays on RB), D-pad left the countermeasure again (as LB): docs\data\UI_SPEC.json, tests\unit\bindtable_test.cpp|decided|OW:1314|R3 tap (Recommended)
+rule.unknown.standin|A "data unknown" stand-in where a panel shows or unhides: contextual, in each element's own HoloHUD language, shows, flashes a bit and fades; a panel of only unknowns then fades or moves off-screen (its own design unit, not built)|open|OW:1315|you can have a dynamic, contextual and neat looking "data unknown" stand-in for the unknown elements
+weap.keyboard|Keyboard consumables: thin row, icons, legible|reference|OW:1158|Thin row, icons, and make it legible.
+weap.mines|Mines and countermeasures in the row|decided|OW:1231|Yes, in the row
+layout.corners|Corners: targets list lower left, contextual top right, status top left, chat between|reference|OW:652|The side chat needs to fit well between the left two panels
+layout.low|Panels low in the corners beside the arch, every fact kept at every size|reference|OW:1156|Low corners
+layout.noabovearch|No panel starts above the arch (get creative with widths)|reference|OW:1152|No panel starts above the arch.
+layout.compact|Panels more compact without losing legibility|reference|OW:1146|somewhat more compact without losing their legibility
+layout.grow|Panels grow with their words|reference|OW:1142|Panels grow with words (Rec.)
+layout.tops|Top panels each keep their own size|reference|OW:611|each its own size
+layout.draworder|Panels last; in-world marks before them; all panels see-through|reference|OW:1021|All see-through
+layout.warnings.column|Warning cards in one column under the top left Neural Net panel|decided|OW:1241|I'd like to see them in one column, C, under the top left Neural Net panel.
+layout.margin|Margins 3 percent W at the sides, 0.03 H top and bottom; OW 1190: panel-to-screen-edge space minimal by default|reference|PRE:15|Margins 3 % W at the sides
+layout.chat|Side chat between the left panels, not into the centre|reference|OW:652|continue to not encroach on the center of the screen
+layout.typing|Typing line over an open page (docked): move it where fewer obstacles pose an overlap risk|reference|OW:536|where there are fewer obstacles
+layout.subtitles|Subtitles default at the top|reference|OW:1219|when the default is the top
+layout.helpers|Helper homes, map A (edges only, unit 4 card 2): notices under the target card; the prompts' place since 10 Dec: prompt.home; escorts as two more contact-list rows; in calm, the own-ship tag top right|decided|OW:1284|helper homes: "Map A"
+layout.speedrun|Speedrun timer as an extension of the top-left objective / status panel (not the strip above the target card that card 4 proposed)|proposal|OW:1286|why not make it an extension of the top-left objective/status panel?
+goal.arrival|A new objective in calm flight: plain glowing words with a gold marker at the top centre, then a glide into the Neural Net panel; while someone speaks to the player the panel announces it instead|decided|OW:1635|Good as it is (Recommended)
+typing.box|The box the player types into: right above the target list, under the radio chatter, a second row for a long message; small Enter and Esc hints in it for sending and closing|decided|OW:1636|Add key hints
+clock.speedrun|The race clock: the bottom row of the Neural Net panel, the part of the run at the left, the time at the right|decided|OW:1637|Good as it is (Recommended)
+rule.labels14|The smallest labels stay 14 px high on a small screen|decided|OW:1638|Keep them (Recommended)
+tooltip.backing|The flight tooltip's words on a small dark plate, over every panel and the arch: the house's small outline in a thin line, the spacing rule's inset round the words, its strength one number (edges.tsv tip_fill); chosen at OW 1963, the picture approved as the final look|decided|OW:1975|Yes, like that (Recommended)
+layout.centre|At the cursor and the target, card 6's spots: crosshair rows, group row, energy bar and launcher row as one block under the cursor; the tooltip right of the cursor; the bracket's bars under it; a lead mark ahead of the target; the sphere / own-ship room over the arch's crown; the ship picture inside the arch's circle|decided|OW:1287|Card 6 (cursor and target spots): "These spots"
+preset.three|Three presets: Corners (default), Shoulders, Quiet (superseded: Corners only, OW 2135)|gone|OW:1013|Build all three as presets with corners as default.
+preset.drop|Focus, speedrun, guided dropped as presets|reference|OW:973|we should drop focus, speedrun and guided as preset ideas
+preset.corners.ribbon|Corners D1: a ribbon from the ship to the waypoint|reference|PRE:142|a world-space RIBBON
+preset.layoutrow|HUD layout row hidden until the new presets|reference|OW:1012|Hide it until then
+preset.tags_same|Group name plate 4 s (standing tags the same in all three presets: superseded, Corners only, OW 2135)|reference|OW:1027|Show it for 4 s
+preset.corners.only|Corners only: Shoulders and Quiet, parked on 9 Dec (OW 1287), dropped|decided|OW:2135|the Shoulders and Quiet layout presets
+look.base|Base look PX4 locked (29 Nov), re-approval owed|reference|OW:1108|Lock PX4 (Recommended)
+look.projected|Projected look kept, glass rejected|reference|PRE:103|the glass look was
+look.nobed|No backgrounds behind text|reference|OW:1097|not a huge fan of the backgrounds behind text
+look.buttons|Button prompts boxed in the glyph's own colour; shape 1:1 to the real button|reference|OW:1102|I prefer PX's way of showing buttons over PX2
+look.button.shape|Button shape 1:1 the real physical button|decided|OW:1232|Each button's SHAPE must be 1:1
+look.groupfill|Selected / in-range weapon group box filled|reference|OW:1102|I prefer PX's way of filling the box of a selected
+look.calmblue|Calm blue on every panel|reference|OW:1107|Calm blue on every panel (Recommended)
+look.chips|Chips: coloured letter|reference|OW:1106|Coloured letter (Recommended)
+look.brightscene|Status words over a bright planet: ACCEPT as is (no darker body, no blur)|reference|D:99|Status words over a bright planet: ACCEPT as is (no darker body, no blur)
+look.bumps|No small perpendicular ticks on outlines|reference|OW:1036|these small perpendicular bumps on the outlines
+look.assets.holo|Every game asset HUD 2 shows adapted to the HoloHUD language by a painter's rule, never pasted as it is: a mark (warning art, the own ship) as weap.icons.holo, an item's picture as item.pics.outline|decided|OW:1273|the HoloHUD is supposed to adapt in-game assets to HoloHUD design language
+look.wireframes.holo|Wireframes in HUD 2 (target / own-ship views) in the HoloHUD language, by the same asset rule (units 9, 12)|decided|OW:1274|Wireframes displayed in HUD 2 should be shown in HoloHUD design language
+comm.talkinghead|Comm panel (talking heads) stays in HUD 2; HoloHUD-ification limited to how the head and its background are presented|decided|OW:1274|the HoloHUD-ification of it should be limited to how the talking head and its background are presented
+comm.look.conservative|Comm panel's conservative look C1: the game's head and plate as today, a thin HoloHUD outline (looks file edges.tsv: head_form game, the default)|decided|OW:1277|conservative "C1" (the head and plate as today, thin HoloHUD outline)
+comm.look.bold|Comm panel's bold look B2: a free hologram bust of light over a soft emitter, no box; over bright backdrops blended over its own dimmed silhouette (head_form light, bust_core 0.7)|decided|OW:1277|bold "B2, fix bright" (the free hologram bust; fix how it reads over bright backdrops)
+comm.place|Comm panel at P1, top centre (its right edge 300 u left of the middle, the subtitles' top panel's left end)|decided|OW:1277|spot "P1 top centre"
+comm.place.always|The comm window goes to the top whether or not subtitles are on: no subtitles-off home in the top-left column (beside the spoken line where one is drawn, else alone at comm.place)|decided|OW:1284|it's ok if we make sure the comm window goes to the top whether or not subtitles are on
+comm.head.soft|Comm portrait softer than an icon: the bust by the portrait set (h2_paint.h PicLook, kPicPortrait; h2_comm.cpp PaintHead), the texture the game renders each frame carrying the ink and the scan bands in its vertices; its value: comm.head.medium; the framed head: comm.head.own|decided|OW:1320|Softer HoloHUD
+comm.head.medium|The portrait's set at medium (h2_paint.h PortraitLook, the default): B2's light head|decided|OW:1338|Medium
+comm.head.own|C1's head in its own colours by the plain set (PicKind kPicOwn, h2_paint.h PlainLook): its colours and the game's plate behind it as the game gives them, only the outline HoloHUD (the ring's shadow, glows and the wash-out pass lie under the head's draw)|decided|OW:1338|only the outline of the comm panel gets a HoloHUD treatment
+look.holo|More holographic: translucent glass, neon gradients, slightly unstable|reference|OW:1036|ever-so-slightly unstable combination of translucent glass
+look.parts|Base named parts: frame, fringe, emitter, raster, body, tablet, words, chip, cells, marks, K1, life|reference|R10:15|Part
+look.life|Calm life A (breathing, swell; its row slip moves words: left to the glitching unit), back by his word of 10 Dec|decided|OW:1677|Calm life
+look.redfamily|Red family: move the neighbours (the r11 colour pass) was REJECTED; PX4's own r10 palette stands as locked|gone|D:102|PX4's own r10 palette stands as locked
+look.colourpass|Colour pass r11 rejected as over-separated|gone|OW:1109|I hate this.
+look.colourshare|Colour sharing between HUD parts allowed where separating drifts from intuitive colours|reference|OW:1110|allowing some color clashes/sharing
+look.spectra|Spectra: calm blue, strong red damage, weaker combat red, orange danger, green good, full RGB autopilot (OW 1078); each arrives with its show|decided|OW:1677|Danger and combat shows
+look.spectra.calm|Calm spectrum conservative, fast showy transition to news / danger / combat|reference|OW:1064|Calm color gradience can have a relatively conservative spectrum
+look.spectra.new|Good green, travel cyan, scanned violet, weapon tag yellow (OW 1089)|decided|OW:1677|Green, cyan, violet
+look.autopilot|Autopilot: full RGB on each element separately (OW 1089)|decided|OW:1677|Autopilot colours
+look.autopilot.own|The autopilot's colours only while our own autopilot flies, never the game's Goto, Dock or Formation|decided|OW:1735|Only our autopilot
+look.sweep|The colours change by one rule, one wave over the whole screen: a situation growing worse from its centre outwards|decided|OW:1731|start from the center of the screen and move outwards
+look.sweep.down|... one easing from the screen's edges inwards, calm too (no longer at once)|decided|OW:1732|start from the screen edges, and move inwards
+look.life.strength|How strong and how fast the life, the waves and the glow are: a sliding scale by how hectic the flight is (OW 1749), weakest at rest, strongest in a fight, smooth between; the same scale with more movement in the middle and at the top (h2_hectic.h the table of what counts, h2_life.cpp kForces)|decided|OW:1766|Stronger in fights
+look.wordcolour|Words two-tier; bed against bright objects native to the panel|reference|OW:1072|Two-tier
+look.hostilemarks|Hostile marks under fire: Flash - each new shot of a hostile that fires on you lights its mark white, falling through the threats' orange and the alarm red to the game's hostile colour in 0.35 s; its colour alone, never its shape (h2_marks.cpp FireMarks; the look row mark_fire_flash)|decided|OW:2523|"Flash"
+look.colourblind|Colour-blind options wait until the HUD is locked|reference|OW:1072|Let's wait before trying to do something for color-blind players
+look.instab|Instability spectrum: level 1 calm, escalates with events|reference|OW:1066|spectrum of instability that contextually and dynamically changes
+look.instab.default|Less-than-safe tier is the default and affects text|reference|OW:1073|Less-than-safe as default, not opt-in.
+look.instab.strength|Strength: past published threshold, then back off from too much|reference|OW:1095|Too much, back off
+look.scars|Scars until repaired; obliterate the HUD part of a destroyed ship part|reference|OW:1073|Yes, until repaired.
+look.sputter|Damaged part sputters then settles after about 10 s|reference|OW:1088|Settle after ~10 s (Recommended)
+look.lost|Thing-destroyed text at the destroyed thing's text position; gun lost names the item|reference|OW:1088|make sure the "thing destroyed" text position reflects
+look.lostname|One gun of a group destroyed shows the item's own name|reference|OW:1095|The item's own name (Recommended)
+look.warning|Photosensitivity warning at first start; one switch to the safe tier|reference|OW:1074|Default on + warning (Recommended)
+look.strobe|Strobing stops with the last hit; levels 6+ deeper red|reference|OW:1095|Stop with the last hit (Recommended)
+look.hits_separate|Hit flashes stay separate flashes|reference|OW:1073|Keep separate flashes
+look.instab.dropout|No readout spared from dropout|reference|OW:1088|No exceptions.
+look.warnings.cards|Warning cards: dark cells, beating frame and main text|reference|OW:574|Dark cells, beating frame and main text.
+look.warnings.holo|Warning cards must be HoloHUD, reuse game assets (radiation, missile), ideally modded|open|OW:1243|incorporate them into the HoloHUD way of doing things
+look.warnings.design|Current warning card design is not good|gone|OW:1242|Not good.
+look.arch_kept|The arch (19l-19p) survives every preset and personality|reference|PRE:117|The arch is kept
+look.icons.shapes|Icons drawn as shapes in code for now: superseded by icons read from the game files (OW 1158, OW 1247)|gone|OW:870|Drawn as shapes in code for now
+look.colourtext|Coloured text / context colour parked until the base is locked|reference|OW:1099|Remember how you parked them just recently?
+look.glass.lifeless|Glass look lifeless or too slab-y|gone|OW:1096|lifeless or too slab-y
+look.liquidglass|Liquid glass too close to its inspiration|gone|OW:1091|TOO much like its inspiration
+arch.home|Arch: keep, bottom middle, one home of own shield and hull, both views|decided|OW:1232|Keep, bottom middle
+arch.calm|Arch fades in calm; lit in a fight, low shield / hull, missile|decided|OW:1232|Fades in calm
+arch.shape|Concave arch touching the screen bottom at its edges, Mass Effect as visual idea|reference|OW:547|Have it fully touch the bottom of the screen at its edges.
+arch.size|Arch larger, wider, flatter; curvature not changing early|reference|OW:551|don't change the curvature at the end so early
+arch.size2|Arch slightly larger and wider for room below|reference|OW:609|ever so slightly larger and wider
+arch.size3|Larger step; thicker cells with the bigger arch|reference|OW:635|thicker cells
+arch.ends|Outlines curve to the bottom; no filling meter clips it|reference|OW:566|make sure no part of a filling meter actually clips the bottom of the screen
+arch.ends.hug|Edge cells hug the bottom with nothing clipping or overflowing|reference|OW:569|make the edge cells cleanly hug the screen bottom
+arch.cells.edge|Only the last cell of each meter skewed to the bottom; every cell reads identically|reference|OW:577|only the very last cell of each meter skewed
+arch.cells.count|Shield and hull cells: ten on each|reference|OW:593|A: ten on each
+arch.cells.thick|Cell thickness x1.5|reference|OW:669|A: x1.5 (Recommended)
+arch.pattern.source|Every meter cell carries the ship's own equipment's effect as a legible pattern, modded ones too (OW 559)|decided|OW:1697|come from the relevant equipment's own VFX assets, and show up as legible patterns.
+arch.pattern.colour|Every pattern whole (100 %) in its picture's own colour, made only as light as reads on a lit cell; one strength in every look|decided|OW:1720|"Middle: 100 %, soft (Recommended)"
+arch.pattern.glow|A glow (the Guardian's) is drawn as the game's own picture with its own soft fall of light, never a flat disc|decided|OW:1720|it fades out like the game's own picture
+arch.pattern.files|Patterns drawn from the installed game's files, visible and legible|reference|OW:1145|We draw the patterns from the installed game's own files, modded or otherwise
+arch.pattern.blob|Shapeless picture traced to a blob draws the soft glow|reference|OW:1159|Soft glow fallback
+arch.pattern.long|Long shapes laid along the cell and stretched; compact ones stay small marks|reference|OW:1160|Long shapes along the cell
+arch.pattern.faithful|Faithful to the original pattern first, legibility second|reference|OW:1168|First priority is remaining faithful to the original pattern
+arch.pattern.distinct|Look-alikes (hexagon vs ring) must stay distinct|reference|OW:1161|Accurate distinction is a bit more important
+arch.pattern.anim|Pattern animation: slow slide at rest, chaotic bloom on damage, calmer refill|reference|OW:562|they can slowly translate to the side
+arch.pattern.refill|Idle flow inwards from outside in, stops after a few seconds|reference|OW:563|inwards flow from outside in
+arch.pattern.hull|Hull meter shares the hull-damage VFX; pattern at rest kept|reference|OW:569|hull pattern at rest keep
+arch.pattern.afterburner|Afterburner and cruise meter reflect the engine VFX, true to the game|reference|OW:552|Can the afterburner meter also more accurately reflect the afterburner VFX
+arch.pattern.recognise|VFX patterns recognisable, better scaled and positioned in all meters|reference|OW:558|allow each VFX's unique pattern to be more visible
+arch.pattern.shield|Shield bar mimics the ship's shield VFX, calm compromise|reference|OW:555|mimic the VFX of shields being lit up with damage
+arch.pattern.underfire|Under fire keep the equipment tone, hold cells blue with a wide band|reference|OW:1121|Wide band (Recommended)
+arch.pattern.underfire.ask|Less pronounced way of holding the cells blue under fire|reference|OW:1119|less pronounced way of holding the cells blue under fire
+arch.pattern.parity|Parity with the mock-ups for shield band colours: the bench and the game must match or surpass them; equipment tones come from the game files|reference|OW:1136|We need the bench and in-game implementations to achieve parity with our mockups, or even surpass them.
+arch.pattern.motifs|Cell motifs / lit finish bench only, not in the game|coverage|COV:97|bench only
+arch.circle|Ship circle: keep, HUD 2 draws it, in the arch's middle|decided|OW:1232|Keep, HUD 2 draws it
+arch.circle.glow|The ship circle's rim has its own glow: the arch's rim's light, in the state's colour|decided|OW:1651|I'd like the rim of the circle to also have its own glow
+arch.circle.cut|No meter cell's outline, fill or glow inside the ship circle: cut clean at its rim, one rule for every look|decided|OW:1651|completely cut off the outlines of meter cells that intersect with it
+arch.ship|The ship in the circle is the hull: its fill empties from top to bottom with the hull and turns from the HUD's colour to red|decided|OW:2346|I recall asking for its fill color to deplete from top to bottom as the hull goes down
+arch.ship.news|The ship in the circle flashes or glitches by what happens: hits, what the HUD does, a low hull|decided|OW:2346|have the ship drawn in that circle also flash or glitch in a fitting way
+arch.ship.seen|The ship in the circle by the hull, the circle round it by the shield, and the generator's end (the shield's row burns out, the rim, the sparks), right as shown|decided|OW:2355|"Right (Recommended)"
+arch.glitch|The HUD's glitching under fire, as in the two clips of 20 Dec: mostly right, his wishes beside it are arch.lowflash, arch.ship and arch.ship.news|decided|OW:2346|This looks mostly right.
+arch.lowflash|A hull or shield meter flashes red when low, faster the nearer it is to empty|decided|OW:2346|flash red at an increasing frequency the closer it is to depletion
+arch.lowflash.rate|How fast a low meter flashes: 1.5 a second at 24 percent, 2 at 17, 3 at 10, 4 at 5, 6 at 2|decided|OW:2361|"Faster (Recommended)"
+arch.lowflash.energy|Weapon energy and afterburner fuel flash when low too, weaker, in a colour between their own and red|decided|OW:2356|Energy and fuel may flash, but weaker
+look.meterglow|A bit of glow on every hull and shield meter, the arch's at a level of its own (how strong: look.glow.setting)|decided|OW:2356|just a bit of glow for all health and shield meters
+look.glow.setting|A setting for the glow of the whole HUD and UI: None, Some, More (OW 2366, over the four names of OW 2360), the same balance everywhere; Some and More stronger than first shown|decided|OW:2370|Some and More need to be stronger. Keep Some balanced between None and More, but definitely up the glow all around.
+look.light.deep|A light is deeper in its colour than the line it comes from, so lights that meet stay the house's colour; the target list's bars shine less into the names; the frames' bright core and top edge in the house's colour|decided|OW:2822|B, the bolder one (Recommended)
+look.word.light|No word has a ground of its own, light or dark: its light and, in a panel, its dark edge follow its letters; the glass between words even|decided|OW:2822|the dark follows the letters themselves instead of sitting in boxes behind them
+look.name.floor|Every standing's colour of a name at least as light as 0.42 in its own hue (h2_model.h kNameFloorL): hostile names a clearer red; a colour-blind preset's stay as far apart in lightness as it sets them (StandingName); marks and ship outlines keep the game's colour (OwnFloor)|decided|OW:2822|enemy names are a clearer red
+look.hand|The one in hand, in every list and menu: a gold edge and bar, gold light inward from the edge over the house's own colour (C2), a gold name; a verdict's word as in every other row|decided|OW:2858|C2, about halfway (Recommended)
+sign.size|Every button's sign, a key's and a pad button's, one height a HUD size, in flight, docked, in menus, on the older pages and the classic HUD: 26 / 30 / 39 px of 1080 (core\game\signsize.h); what is part of a drawing (the controller's picture, the crosshair's group digit) is none|decided|OW:2833|can every single instance of a button prompt/glyph have identical size across the entire game?
+sign.group|What belongs to a sign goes with it: the word beside it the size of its letters, its picture, its count, the gaps (Painter::LabelPx, GroupU); longer reading (a weapon's name, a tutorial, a setting) keeps its size|decided|OW:2844|should also include a respective size change with the other elements they're a part of
+sign.drawer|LB's actions beside the target card stand one under another, button, picture, name, on every screen (the maintainer, 23 Dec 2026); where who speaks would lie over them, spoken or not, in the place of the ship's picture, last without their small pictures; no panel moves|decided|OW:2845|rearrange the drawer to compensate, only when that's needed
+look.meterglow.more|Every hull and shield meter glows a bit more than the other meters (h2_paint.h kGlow.meter)|decided|OW:2642|Hull and Shield meters as a whole could glow a bit more.
+cursor.glow|The crosshair, its lead marks and the rows under it glow less than the panels (middle.tsv line_glow, block_glow)|decided|OW:2633|The glow is a little too strong on the crosshair and its accompanying HUD elements.
+arch.glass|The glass behind the arch's cells: clear (0.16 dark) with the panels' fine scan lines and faint light|decided|OW:1737|"C: scan lines (Recommended)"
+arch.rim.wide|The rim line 3.7 px at 1080 (arch.tsv rim_px); a hit's stroke as before, the recharge's line widened with the rim (OW 1896)|decided|OW:1878|Wider rim line
+arch.rim.place|The wider rim moved outward, its gap to the cells the old one, and the ship circle's line as thick as the rim's (arch.tsv rim_px is both)|decided|OW:1903|B: both (Recommended)
+arch.circle.split|Split the arch with no gap, cells curve round the circle|reference|OW:667|leave no gap between the ship circle and the first cells
+arch.circle.drain|Circle drains downwards, blue to red from half; hull white to red|reference|OW:668|A: red from half (Recommended)
+arch.circle.icon|Ship icon in the circle in the look, a hole in the game|coverage|COV:96|hole (reticle_view.h:11, :23
+arch.plate|Number plate: when low or hit; SHIELDS DOWN while down|decided|OW:1232|Keep, when low or hit
+arch.plate.shape|One plate curved with its text along the arch|reference|OW:671|One plate, curve it and its text along the arch.
+arch.plate.wide|Plate widened to carry shield states|reference|OW:892|the curved shields/hull pill above the arch should probably be widened
+arch.plate.clear|Panels keep off the arch's plate over the crown, shown or not (h2_kinds.h Size::over / overW: h2_frame.cpp Overlap / Clear, h2_lb.cpp)|decided|OW:1395|Only panels themselves must steer clear of each other. That includes the arch.
+arch.words.curve|The plate's words over the arch (SHIELD / HULL and their values, SHIELDS DOWN) run along its curve; the row under the arch stays straight, its n % and its two-row wrap as before|decided|OW:1769|"That row straight"
+arch.speedrow|Speed row on the arch, keep both|decided|OW:1232|Keep both, on arch
+arch.units|Units never give way in the speed row|reference|OW:620|Units should not give way.
+arch.engineword|THROTTLE n percent, ENGINE KILL when killed|decided|OW:1244|THROTTLE n%, and I insist we use ENGINE KILL
+arch.afterburner|BOOST becomes AFTERBURNER n percent; REV becomes REVERSE THRUST|decided|OW:1232|REV turns into REVERSE THRUST
+arch.throttle|Throttle in the afterburner / cruise meter with reverse, number always shown|reference|OW:870|B, number always shown (Recommended)
+arch.throttle.ask|Large throttle indicator, thin bars not enough|reference|OW:670|neither horizontal nor vertical thin bars are good enough
+arch.boost.room|BOOST word room at 1280x800 / 1024x768; the word is now AFTERBURNER n percent (OW 1232)|reference|OW:902|S: BOOST in front (Recommended)
+arch.cruise|Cruise seconds on the arch with the end flash; DISRUPTED carried by the arch|decided|OW:1229|Arch, with the seconds.
+arch.cruise.place|Cruise words in the same slot as AFTERBURNER / ENGINE KILL / REVERSE THRUST|decided|OW:1234|Same place where the words AFTERBURNER
+arch.cruise.flash|Cruise end flash: meter sweep|decided|OW:1245|F1, meter sweep (Rec.)
+arch.cruise.twice|Cruise state drawn twice (ring word and arch word)|coverage|COV:61|TWICE: OLD words + the arch's CRUISE word and charge meter
+arch.disrupted|CRUISE DISRUPTED as a warning card: top contenders owed; reuse of game assets (radiation, missile) is the warning-card R&D, look.warnings.holo|open|OW:1234|I need you to show me top contenders of your ideas for this.
+arch.shielddown.card|The SHIELD FAILING card disappears at once when shields go down (OW 552); the card flashes faster, bloom out|reference|OW:552|Shields down should mean the shields failing card immediately disappears
+arch.shielddown.card.pos|Warning card further from the very centre (superseded by the one column under the Neural Net panel, OW 1241)|reference|OW:550|try to keep it further out from the very center of the screen
+arch.shielddown.blink|SHIELDS DOWN blinks in a lull; rim blinks immediately; text blinks in colour|reference|OW:649|Blinks in a lull
+arch.shielddown.rim|Rim starts blinking at once; recharge blue transitioned from the red blinking|reference|OW:910|The recharge blue needs to be transitioned into from the red blinking.
+arch.shielddown.state|Failed: meter still seen, emptied-looking; destroyed: row dead, arch pulled back|reference|OW:893|shields only just fail, we need to still see the meter
+arch.shielddown.red|Red stays for shields down; destroyed is red-amber unstable plus attention cues|reference|OW:897|stick with the existing red for shields down
+arch.shielddown.cues|Destroyed cues: sparking stumps, row tries to return, alarm waves; keep glitching|reference|OW:903|A: sparking stumps
+arch.shielddown.noshield|NO SHIELD word kept|reference|OW:924|Keep NO SHIELD (Recommended)
+arch.shielddown.slow|Shield-break effects too slow and calm; fizzling cells preferred|reference|OW:933|The shields breaking visuals are STILL too slow and too calm.
+arch.break|Shield break stands out much more than a hit|reference|OW:874|stand out MUCH more than just taking a hit
+arch.break.destroyed|Visible difference between shields failing and shields DESTROYED (generator lost)|reference|OW:884|a visible difference between shields simply failing and shields being DESTROYED
+arch.break.curve|Flying-off outline keeps the radial curve to the screen bottom|reference|OW:938|continue the radial curve of the flying-off outline all the way to the bottom of the screen
+arch.break.colour|Outline, break VFX flash between blue and red|reference|OW:945|flash between blue and red
+arch.break.fade|Break 1 s with one shared fade (19l approved)|reference|OW:977|Approve 19l (Recommended)
+arch.break.cells|Cell VFX explodes with the arch's radial curve|reference|OW:982|same radial curve as the arch itself
+arch.break.burst|One-shot burst stronger, scaled by the hit; keep emptied-shield cell burst|reference|OW:565|Can we scale the burst up the stronger the hit we took?
+arch.lightning.gone|No lightning at shields down|gone|OW:995|Remove them from shields down
+arch.battery|Battery supercharge: horizontal lightning across the shield meter|reference|OW:995|horizontal lightning that
+arch.battery.size|Supercharge needs bigger visual impact on the whole meter|reference|OW:1009|it needs to more strongly affect the look of the entire shield meter
+arch.battery.19p|19p approved as is; effects may go over the ship|reference|OW:1046|it's fine if the effects go over the ship
+arch.flash.language|Flash language: red means bad, white / blue means new or good|reference|OW:623|Red flashing means "bad", white/blue flashing means "new/good".
+arch.flash.red|Stronger red glow; hull hit hot red; sparkle redder as shields fall|reference|OW:645|Stronger red glow
+arch.flash.refill|Refill blue: ice blue and dark blue|reference|OW:648|A combination of ice blue and dark blue, perhaps?
+arch.flash.recharge|Recharge tail glows blue contextual to the shield colour|reference|OW:617|Maybe it can glow a shade of blue?
+arch.hit|Each hit flashes the rim; hit flash snaps and eases back|decided|OW:1232|Keep, each hit flashes
+arch.rim.fire|Rim hot while hits keep coming, then a slow ease back to calm once they stop (OW 1285); the hold and the ease by the hits' strength, a cue of their severity: the recent shield + hull share lost through the arch's one hit curve, weak 0.5 s hold + 1.5 s ease .. strong 1.5 s + 4 s, a weak hit never shortening a strong hit's fade; a hit in the fade is hot again; the hit flash (arch.hit) over it unchanged|decided|OW:1290|The heat can cooldown faster if the hits we took were weak, and slower if the hits we took were strong.
+arch.hit.snap|Hit flash snap and ease back, reads too calm|reference|OW:880|reads too calm.
+arch.hit.scale|Hit flash proportional to damage percentage|reference|OW:898|Make it proportional to the percentage of damage each hit caused our ship.
+arch.hit.big|Big shield hits go full|reference|OW:904|Big shield hits go full (Recommended)
+arch.hit.exempt|Each hit its own flash, exempt from frequency cap|reference|OW:881|each hit is its own flash
+arch.hit.chip|Chip damage mirrored on both draining ends; hit light both ends only|reference|OW:561|hit light both ends only
+arch.events.keep|Arch events kept: shield break burst and dead row beating red (11b); supercharge wave and blue restore wash (11c); the rim hit flash is arch.hit (11a)|decided|OW:1232|shield break burst + dead row beating red (11b) "Keep"
+arch.shield.thick|Shields up thick; down slim and hull thick; hull damage pulses thickness|reference|OW:521|If shields are up, have them be thick
+arch.bar.readable|Remaining value readable at a glance in every bar|reference|OW:540|tell at a glance how much of that bar they have remaining in reality
+arch.launch|Launch flash in the launcher's colour; launchers flash only the outline of the energy meter, not its content|reference|HRT:29|launchers only flash the outline of the energy meter, not its content
+arch.energy.guns|Energy meter shows guns as coloured and sized pulses for the latest or hungriest gun (chosen over stacked lanes)|reference|HRT:29|guns as "colored and sized pulses" for the latest or the hungriest gun
+arch.energy.rest|Idle gun lanes hidden (19 Nov): reversed for the arch band by OW 1245 (as present as the others); the cursor block still fades after calm (OW 1246)|reference|OW:564|idle guns hidden
+arch.energy.segmented|Energy meter less segmented|reference|OW:562|a bit too segmented
+arch.setting|Arch setting name hud_arch|reference|OW:991|New name, e.g. hud_arch
+arch.body|Arch body in the game lacks motifs and lit finish; look approved with 19p|coverage|COV:58|still has a way to go before it meets the mockups'
+arch.polish|Arch still short of the mock-ups' polish and cool-factor|open|OW:1225|still has a way to go before it meets the mockups
+arch.house|Personality may dress the arch, boldly, keeping function|reference|OW:1102|Allow the personality of each HUD preset to affect the arch
+arch.house.bold|Arch personality go bolder|reference|OW:1117|Go bolder
+arch.house.boldness|Families' arch boldness at this level|reference|OW:1119|Yes, this level (Recommended)
+arch.house.conservative|Personalities applied to the arch were too conservative|reference|OW:1112|What I saw so far was fairly conservative.
+arch.circle.ref|Ship in a centre circle with shield and hull rings (inspiration image)|reference|OW:638|a similar looking ship circle
+arch.energy.band|Energy as a third band: arch option|reference|OW:558|a third meter on the arch
+arch.inner|Throttle inside the arch / a ring of its own replaced by the arch|reference|OW:598|A: arch replaces it
+arch.hullpattern|Hull meter same as shield with hull pattern|reference|OW:566|hull meter works like the shield meter
+house.concept|Houses / factions each get a personality; deeper research into lore and data|reference|OW:1100|do a deeper dive into the various houses
+house.origin|Origin: adapt presets to Houses, factions, engine VFX|reference|OW:1097|adapt different variations and personality traits of HUD presets
+house.further|Personality may go further than the first proposal|reference|OW:1100|Further
+house.unknown|Unknown ships: determine from every source; recognise the mod, read data|reference|OW:1100|Recognize the mod, know its lore, read all the data you can
+house.unknown.base|An unknown ship from another mod wears the base look|decided|OW:1431|Base look (Recommended)
+dock.page.sides|A dealer's page: your ship or hold left, the item in hand in the middle, the dealer right|decided|OW:1628|"Side by side"
+dock.page.room|Behind a docked page: the room, dimmed|decided|OW:1629|"The room, dimmed (Recommended)"
+dock.page.rows|A docked page's rows: larger pictures, about 9 or 10 goods in view|decided|OW:1630|"Larger rows"
+dock.page.cells|A docked list's entries: each in its own cut cell, the one in hand gold round it (look.hand)|decided|OW:1977|"C, own cells (Recommended)"
+dock.page.cures|An empty hardpoint says what fits it, nine goods at 1920x1080, the action and its price larger at the middle panel's foot, every other number lit, a picked entry's corner filled, the side not in hand brighter|decided|OW:1978|"All of them (Recommended)"
+dock.page.purse|Over the item's action: the credits you have, and what is left after it or after all picks; how much is missing, in red|decided|OW:1996|"Yes, like that (Recommended)"
+dock.page.compare|The gun the numbers are against is marked VS in your list; an arrow beside each number, up better, down worse|decided|OW:1997|"Yes, like that (Recommended)"
+dock.page.dim|The list not in hand dims, mildly: its words and pictures, its tabs and lines; its cells keep a darker ground of their own and are not dimmed (since OW 2137: dock.page.ground)|decided|OW:2008|it's not just dimming the other side that would fit
+dock.page.grow|The list in hand grows by 10 percent and the other shrinks, in 0.18 s|decided|OW:2022|"10 percent (Recommended)"
+dock.page.place|One button on a thing you buy, hold or have mounted opens a mode in which the D-pad, the left stick, the keys or the mouse walk the hardpoints that take it and, last, your hold|decided|OW:2014|one button upon that selection puts you in the "choose destined hardpoint" selection mode
+dock.page.words|The dealers' prompts: ADD TO CART, SELL, CHECKOUT|decided|OW:2015|"Add to cart, Sell, Checkout (Recommended)"
+dock.page.own|On your own ship's side A moves a thing and X sells it|decided|OW:2025|"A moves, X sells (Recommended)"
+dock.page.breath|While a place is being chosen, the thing it is chosen for breathes in its list: a soft fill, slow, never dark|decided|OW:2024|like a breathing highlight?
+dock.page.button|The item's action at the card's foot is a button: the device's glyph and the word in a cut plate, lit under the mouse's pointer, more and a pixel down pressed, the plate what a click presses; CHECKOUT the same; a pad player's idle cursor lights nothing|decided|OW:2137|1 Add-to-cart button
+dock.page.ground|On the side not in hand each cell keeps a darker ground of its own; only its words and pictures dim|decided|OW:2137|2 Cells keep ground
+dock.page.cart|One fixed cart line at YOUR SHIP's foot: how many the cart holds and their sum, and CHECKOUT with its glyph; the same line while a place is chosen|decided|OW:2137|3 One cart line
+dock.page.yellow|Yellow only for the row in hand; a carted row keeps its white name, its corner filled and a chip of how many of it the cart holds|decided|OW:2137|4 Yellow = row in hand
+dock.page.was|The checkout's credits read before > after ("$500,000 > $499,250")|decided|OW:2138|Before > after (Recommended)
+dock.popup|The dealers' basket: its pop-up ONE box, the lists inside it, confirm or cancel; leaving with picks asks once (a third verb)|decided|OW:1760|"Yes, build it (Recommended)"
+dock.page.text|The docked pages in the flight's text sizes, each panel as large as what it holds|decided|OW:2334|"Right as shown (Recommended)"
+dock.page.grow.middle|The middle panel moves with the lists as the one in hand grows|decided|OW:2336|"Keep it (Recommended)"
+dock.entries|Every list's entries each on a plate of their own, readable at every size: LOG, the load page, any other|decided|OW:2348|need to have their various entries properly plated at all sizes
+dock.notes|STATUS and LOG get back what the old pages had and they lacked, and something is done about their empty space (what is the builder's)|decided|OW:2309|Add back anything missing, and also consider how to handle this.
+dock.ships|The ship dealer's page, right as shown|decided|OW:2358|"Right as shown
+dock.ships.frame|The ship being looked at stands in a panel with an outline, as every docked page's middle|decided|OW:2349|was without an outline, which is an outlier given all our other docked screens
+dock.nohold|Buying and taking a job are asked in a question box, never held|decided|OW:2358|I don't want hold to buy/accept job
+ask.box|The question's box (who asks, his words, the time left, the answers with their buttons), the pattern of every question of the game's|decided|OW:2340|"Right (Recommended)"
+ask.enter|Enter cancels a pirate's demand, as Escape does|decided|OW:2341|"Enter cancels"
+pad.keyboard|The pad's on-screen keyboard in HUD 2's own design, as everything of the HUD and the menus|decided|OW:2618|completely replace anything HUD or UI related with our new designs
+binds.page|The bindings screen: the list left, the controller right, what is in hand named below it|decided|OW:2347|"Names below (Recommended)"
+binds.pad|The drawn controller has the real one's shape, the size and place of its buttons too|decided|OW:2364|I'd like the controller's shape to match the actual controller itself
+menu.pause|The pause menu and the load page, the ship's picture beside the chosen save|decided|OW:2352|"Right as shown (Recommended)"
+menu.load.ask|Loading another save while playing asks first|decided|OW:2353|"Ask first (Recommended)"
+hud.scale|The HUD scale setting in percent|gone|OW:2326|"Yes, remove it (Recommended)"
+house.docked.owner|A docked menu wears the look of the faction that owns the base|decided|OW:1632|determined by the faction that owns that base
+house.docked.companies|The companies' bases wear Civilian|decided|OW:1643|"Civilian (Recommended)"
+house.docked.zoners|The Zoners' bases wear Border Worlds|decided|OW:1644|"Border Worlds (Recommended)"
+house.unknown.method|Designer's proposal (faction round 1): unknown ships fail closed: nickname prefix, data file, neutral default|proposal|FAC:34|fails closed
+house.spectra|Personality may modify colour spectra; happy medium|reference|OW:1103|allow house personality to modify the color spectra in a way that suits it
+house.spectra.leeway|Leeway with colours: spectra not single values|reference|OW:1101|A spectrum of colors, not a single color value
+house.civilians|Civilian ships have their own art style|reference|OW:1105|Civilian ships?
+house.families8|Eight separate non-House families|reference|OW:1117|Eight separate
+house.rows|House rows mixed per designer|reference|OW:1119|Mixed, per designer (Recommended)
+house.liberty|Liberty indigo; Bretonia candle brass; Blood Dragons pale gold|reference|OW:1119|Candle brass (Recommended)
+house.kusari|Kusari calm copper vs blue and Rheinland greens: draw both (drawn; the bold copper calm became the default, house.KU.calm)|reference|OW:1104|Draw both options (Recommended)
+house.corsairs|Corsairs' calm: Murex magenta|reference|OW:1131|Murex magenta (Rec.)
+house.corsairs.old|Corsairs' calm verdigris or sea teal, try again: superseded by murex magenta (D:125)|gone|OW:1121|Try again
+house.underfire|Under-fire hold: Wide band (duplicate of arch.pattern.underfire; the rule is house.underfire.rule)|reference|OW:1121|Wide band (Recommended)
+house.typeface.far|Typefaces: go far and wide, lore and inspiration|reference|OW:1117|Go far and wide, deep research into the typefaces.
+house.typeface.separate|Shared families get separate faces; two candidates each; Bretonia both|reference|OW:1120|Separate faces (Recommended)
+house.typeface.list|Typefaces per house: LI Big Shoulders; BR Cabin Condensed; KU Saira ExtraCondensed; RH DINish; CV Barlow Condensed; BW Asap Condensed; PI Big Shoulders Stencil; OR Sofia Sans Extra Condensed; BH League Gothic; CO Economica; BD Antonio; NO Yanone Kaffeesatz (D:115-124)|reference|OW:1122|Blood Dragons "Antonio (Recommended)"
+house.typeface.rule|One typeface per faction; italics / bold / narrow contextual, not per faction|reference|OW:1122|make it contextual for the HUD elements, rather than a set thing for each faction
+house.scheme5|Five-style type scheme accepted (Quiet, Body, Loud, Italic, Wide)|reference|OW:1131|the five-style scheme "Accept (Rec.)"
+house.slant|Slanted text only for closing speed, the off-screen arrow's label and notices / countdowns (READY at the old crosshair tag is gone)|reference|OW:1131|Keep, those only (Rec.)
+house.smalllabels|Small labels in the medium cut, dimmed|reference|OW:1131|Yes, the rule (Rec.)
+house.bretonia|Bretonia's Loud: Cabin Bold wider (same card as house.card.bretonia, not a conflict)|reference|OW:1131|Bold, wider (Rec.)
+house.nomads|Nomads: Yanone Kaffeesatz|reference|OW:1131|Yanone Kaffeesatz (Rec.)
+house.heavy|Heavy cut for the current target only (duplicate of list.heavy)|reference|OW:1131|Current target only (Rec.)
+house.typesteps|Type size steps kept, all lifted|reference|OW:1140|Keep the steps, lift all (Rec.)
+house.card.scheme|Card 1: one type scheme for every faction, five voices|reference|CARDS:16|the same five "voices" everywhere
+house.card.slant|Card 2: slanted text only for closing rate, the off-screen arrow's label and notices / countdowns (READY at the old crosshair tag is gone)|reference|CARDS:28|only the closing rate on the target card
+house.card.labels|Card 3: labels under 12 px capitals in the Body cut dimmed|reference|CARDS:39|is drawn in the Body cut, dimmed
+house.card.bretonia|Card 4: Bretonia's Loud Cabin Bold at normal width|reference|CARDS:48|Cabin Bold at normal width
+house.card.nomads|Card 5: Nomads typeface (A Yanone Kaffeesatz safe pick)|reference|CARDS:56|The SAFE pick, not a creative one.
+house.axes|Designer's proposal (faction round 1): personality on seven axes: material, outline shape, arch trim, idle life, calm palette|proposal|FAC:54|personality on seven axes
+house.common|Designer's proposal (faction round 1): common to all, never varied: layout, what is shown, floors, colour model, arch structure (arch structure never varied was overruled by D:105)|proposal|FAC:55|Common, never varied
+house.ship.read|Designer's proposal (faction round 1): the ship's House is read at SETSHIELD / SETSHIPARCH when docked, never in flight|proposal|FAC:38|never in flight
+house.process|Personalities closed 30 Nov (no more mock-ups); finish personalities before base work|reference|OW:1126|Finish personalities first
+house.personas|House personalities were R&D, not decided on PX4 (28 Nov); closed by the cards of 29-30 Nov (D:106-126)|reference|PRE:114|R&D on PX4, NOT decided
+house.first|Finish personalities first, then base PX4 + Corners|reference|OW:1126|Finish personalities first
+alert.cards|Alert cards (SHIELD FAILING, MISSILE INCOMING, HULL CRITICAL), old form|coverage|COV:68|NONE in r10
+alert.cards.beat|Warning cards beat on one clock, 3 Hz and 1.5 Hz (INTERIM agent choice)|proposal|H2:48|beat on one clock
+alert.words|Warning words lowest light 0.75 (INTERIM agent choice)|proposal|H2:49|Lowest light 0.75
+alert.cardcolour|Each card's words take the colour of its plate (INTERIM agent choice)|proposal|H2:50|take the colour of the plate they stand in
+alert.keep|Warning cards: keep, with the answer; one column|decided|OW:1232|Keep, with the answer
+alert.rates|Warning and danger rhythms designed; mirror events at the game's rate|reference|H2:47|a cue that mirrors a game event
+alert.closing|Quiet: alert when an enemy starts closing fast|reference|OW:1030|Yes, alert (Recommended)
+notice.flight|Flight notice: keep payouts and loot; short notices with it|decided|OW:1232|Keep, payouts and loot
+notice.home|Flight notice home: show contenders|open|OW:1232|Show me contenders
+notice.plate|Each notice line on its own plate, its outline in its kind's family (a gain and its loot the frame's, a hold full / tractor failure / mission lock ICE); words and order as before; the light inside a plate a quarter of a panel's (the lead's number, not the maintainer's: its words at least 4.5:1 on every family)|decided|OW:2213|Each notice gets its own plate
+notice.shine|A notice's plate has a little of a panel's shine, one notch more than first shown|decided|OW:2295|"One notch more"
+prompt.context|Context prompts: by context in HoloHUD language, shapes 1:1|decided|OW:1232|by context, in HoloHUD design language
+prompt.home|Context prompts' home: left of the weapons box where they fit between it and the arch, else above it|decided|OW:1662|Left of the weapons if there's room between the weapons panel and the arch, above it if there isn't.
+prompt.mirror|Context prompts split by kind: the movement lane's (CtxSide 0: REVERSE, CRUISE, CANCEL CRUISE, DOCK, GOTO, STOP, the aborts) right of the target list, the use lane's (TURRET VIEW, TRACTOR, TRACTOR ALL, TARGET, TARGETS) left of the weapons, three each, each risen off the arch only as it needs by the one slide|decided|OW:2215|Split by kind (Recommended)
+prompt.rest|The context prompts fade, with a setting that keeps them (a few seconds after they came, shown again when something happens: the card's words, not his line's)|decided|OW:2324|"Fade, with an option (Recommended)"
+prompt.old|Context prompts, LB hints, comm caption, glass backs, flight notice still old form|coverage|COV:71|older elements like the side chat or prompts were rendered in overlap
+prompt.lb|LB: targets / contacts list button; held becomes the modifier replacing the action wheel|decided|OW:1232|holding LB becomes the new modifier button
+prompt.lb.overlist|LB held: its actions open over the contact list; the side chat stands under the Neural Net panel, so nothing of it moves (OW 2271, over 1287's push up): its oldest lines give way while they show, 3 stay|decided|OW:1287|just remember to dynamically push up (and temporarily truncate if needed) the side-chat feed if you pop up LB actions over the target list
+prompt.lb.each|Each LB action is placed on its own, asked one by one with the lead's take (homes: prompt.lb.scan .. prompt.lb.hudfade)|decided|OW:1287|I think you should ask me for each one of the LB actions where they should be placed
+prompt.lb.scan|LB action scan cargo: at the target card (an extra row or a pop-down under it)|decided|OW:1288|Scan cargo: "At target card"
+prompt.lb.weapons|LB actions weapon group, edit groups and cruise disruptor: at the weapons box (LB held marks the box; editing opens a small editor above it)|decided|OW:1288|Weapon group, edit groups, cruise disruptor: "At weapons box"
+prompt.lb.formation|LB action formation (join): at the target card|decided|OW:1288|the formation join button only EVER works when you target a ship, so it should sit at the target card.
+prompt.lb.comms|LB action comms (hail the target): at the target card, not the comm window's spot|decided|OW:1288|Hailing a target is a target action, so I think the target panel is the safe choice.
+prompt.lb.filter|LB action contact filter: at the list header, cycling next to TARGETS|decided|OW:1289|Contact filter: "List header"
+prompt.lb.autopilot|LB action autopilot goals: tried at top centre; the prompt's rim cycles RGB like the autopilot-mode mock-up for all panels|decided|OW:1289|We can try top center... And the prompt's rim itself can even cycle RGB like how we mocked up autopilot mode for all panels.
+prompt.lb.hudfade|LB action HUD always / fades: a toggle chip on the Neural Net panel|decided|OW:1289|HUD always / fades: "Neural Net panel"
+prompt.lb.order|LB + right stick click: the autopilot's order on the target does whatever fits it, again takes it back; its hint names which (its place, first in the target card's row, is the builder's: not asked)|decided|OW:1938|Whatever fits the target (Recommended)
+prompt.lbhints|LB hints show whenever no target is selected; re-decided OW 1232: LB is the list button, holding LB is the modifier|reference|PRE:21|The LB hints show whenever no target is selected
+enemies.nearby|ENEMIES NEARBY / TARGET NEAREST: keep, top right|decided|OW:1232|Keep, top right
+prompt.guns|READY / empty / reload tags at the crosshair: old form not approved; launcher readiness lives on in the launcher row (OW 1231)|coverage|COV:54|NOT APPROVED as drawn
+hit.mid|Middle hit flash dropped (duplicate of cursor.hitflash.mid)|gone|OW:1230|Drop it, others carry.
+sub.dock|DOCK vs HOLD under a subtitle panel: find room for both|reference|OW:581|Find room for both
+comm.window|Comm window and objective banner: HUD 2's own (the head: h2_comm.h; the banner: the edges' objective line), the game's own when that part failed (rule.hud2.ownparts)|coverage|COV:80|GAME (kept
+mod.speedrun|Speedrun timer: another module's old art, placed by the OLD card's rect|coverage|COV:78|views::HudTargetCardAnchor
+cue.reticlepulse|Reticle pulse and shield cue (screen-edge vignette): module forms, no look|coverage|COV:76|Reticle pulse (rings at the centre)
+cue.shield|Shield cue edge vignette / hull damage edge|coverage|COV:76|shield cue (screen-edge vignette
+hud.default|By shipped default every HoloHUD row is old form (hud_panels / hud_arch default 0)|coverage|COV:28|Both default to 0
+hud.twice|Cruise state drawn twice; PX4 under-ring duplicates|coverage|COV:106|Drawn twice
+hud.shippanel.under|Old ship panel with the game's ship view draws under PX4's list|coverage|COV:70|draws under it
+hud.arrows.off|Game waypoint / loot / player arrows off under PX4 with nothing in place|coverage|COV:86|OFF under PX4
+hud.unidentified|Unidentified white corner brackets at several objects|coverage|COV:88|Unidentified: white corner brackets at several objects
+hud.view|Nothing reads third-person vs cockpit view|coverage|COV:42|NOTHING in modules\hud\src reads it
+hud.ribbon.unbuilt|Closing-fast alert, firing-at-us, bars at target: not built (the guide ribbon is: nav.line)|coverage|COV:101|Guide ribbon (navline N4)
+hud.cursor.old|Cursor / fire reticle: old skin drawing, no look yet|coverage|COV:75|OLD (the skin's drawing)
+hud.energyold|Weapon energy arc at the aim point: old form, no look|coverage|COV:66|under 99.5 %, not in cruise
+hud.reach.arcs|In-reach arcs (old form, no look); the four arcs go (cursor.fourarcs)|coverage|COV:62|In-reach arcs (4 arcs on r 0.10 H)
+hud.tail|Tail mark: only the old centre form is gone; the sphere carries the information (sphere.carries)|coverage|COV:64|Tail mark (red arc)
+hud.chevrons|Missile chevrons: only the old centre form is gone (a question, no approval); the sphere carries the information (sphere.carries)|coverage|COV:65|what's the purpose of the red chevrons in the center
+hud.sphere.glow|Hit flash arc at the hit bearing: old centre form, no look (the sphere flash is open, sphere.flash)|coverage|COV:63|Hit flash (amber arc at the hit's bearing)
+arch.target.ring|Target mark (filed under arch): holo ring encompasses the ship, thinner, relegated to alternate|reference|OW:877|it needs to encompass the entire target ship
+arch.target.new|Target mark (filed under arch): holo bars over the ship styled like the arch|reference|OW:877|Holo bars over the ship, styled like the arch.
+arch.threat.tail|Sphere loudness (filed under arch): loudness relative for all threats at once|reference|OW:575|Let's keep loudness relative for all threats at once
+rule.faction_patterns|The faction variants of the HoloHUD AND the meter patterns on the arch and OTHER bars are binding design decisions that the bench must carry (patterns are not arch-only)|decided|OW:1251|the faction variants of the HoloHUD, as well as the meter patterns on the arch and other bars
+rule.gaps_covered|Other gaps like this must be found and covered: no design decision may simply be forgotten|decided|OW:1251|See to it that other gaps like this are covered, it's not productive to just forget design decisions.
+rule.usage|He complained that a reviewer had started three sub-agents on its own, each on the costliest model: Usage is just no concern, huh? (so: no self-started sub-agents)|decided|OW:1252|So... Usage is just no concern, huh?
+rule.real_arch|Every design round draws the real 19p arch, never a simplified stand-in (the 4 Dec plain-cells frame broke this)|reference|D:91|every round draws the real 19p arch (not a simplified stand-in)
+rule.parked_carry|A design round that changes the material shows the parked parts on it or says which it left out|reference|D:92|A design round that changes the material shows these on it (or says which it left out)
+arch.intricate.kept|The arch's intricate design must not be lost in any preset, material or House personality|reference|OW:1098|it has a very intricate design that I hope won't be completely lost on the various new HUD presets
+arch.house.patterns|In-cell patterns are the flown ship's own equipment effects; that is already an earlier design decision about personality, so every personality keeps them|reference|OW:1117|the patterns inside each cell already are dependant on ship equipment, so that's an earlier design decision about personality already
+arch.house.patterns.equipment|The in-cell patterns are the player ship's own equipment effects (several equipment looks shown, not one)|reference|D:105|the in-cell patterns are the player ship's own equipment effects
+arch.house.footprint|Arch cells may LEAVE their old footprint (drawn anew per personality); colours, count and meaning kept|reference|D:105|cells may LEAVE their old footprint (drawn anew per personality), colours / count / meaning kept
+arch.house.scope|A personality may dress the arch itself: rim and segment material, outline, cell shape, rim line colour, its life, how bursts and the supercharge read, keeping its function|reference|D:104|rim and segment material, outline, cell shape, the rim line's colour, its life, how bursts and the battery supercharge read
+arch.house.rim|The arch's rim line keeps the personality's calm colour in every state (panels differ by 0; only the arch tile differs)|reference|H/personas_r4/HANDOFF.md:18|the arch's rim line keeps the calm colour in
+house.rows.values|Arch row form per House: broken for Liberty, Kusari, Bretonia; closed for Rheinland; the families' boldness is the level|reference|D:106|Houses' rows broken for Liberty, Kusari, Bretonia, closed for Rheinland
+house.calm.bold|The House colour carries the calm where only bold reaches it; bold becomes the default where medium does not read as the House|reference|OW:1117|If only bold actually gets close to house colors, then I believe we need to go bold.
+house.calm.bold.d105|House colour carries the calm; bold default where medium does not read as the House|reference|D:105|bold becomes the default where medium does not read as the House
+house.drastic|The personality modifier makes drastic changes by design|reference|OW:1107|the personality modifier that we parked until this is done will make some drastic changes (by design)
+house.typeface.unique|Each faction's typeface unique, recognizable as that faction, and legible|reference|OW:1122|try to keep each faction's typeface unique, recognizable as that faction, but also maintain legibility
+house.idlelife|House idle life was visible but too much|reference|OW:1100|Visible, too much.
+house.underfire.rule|Under-fire hold for EVERY personality and equipment look = EDGE BAND at the Houses' WIDE width; calm untouched|reference|D:111|the under-fire hold for EVERY personality and equipment look = EDGE BAND at the Houses' WIDE
+house.underfire.band|Edge band: shield blue (94,140,234), band to 3 px inside the outline's inner edge, gated by the cell's own body colour (0 on a blue cell)|reference|D:112|shield blue (94,140,234), band to 3 px inside the outline's inner edge
+house.underfire.undrawn|The hold was never drawn for five families (Civilian, pirates, Nomad, the Order, Bounty Hunters); no 1024 under-fire frame exists|open|H/personas_r3/families/HANDOFF.md:87|the hold on Civilian, pirates, Nomad, the Order, Bounty Hunters
+house.underfire.width.motion|Motion clips (Liberty, Blood Dragons) matched the band width within the measure; which band width the build uses is open (one figure from the cell boundary recommended)|open|H/personas_motion/README.md:85|Which width is "the Houses' wide width"?
+house.underfire.doublewall|Closed rows double the band on shared walls and read heavier; draw it once or accept: decide on the bench|open|H/personas_motion/README.md:88|Closed rows (Blood Dragons, Rheinland, any touching cells) double the band on shared walls and read heavier than
+house.underfire.red|Band red channel follows the cell body under it (85 % lay); accept or lay at 100 %|open|H/personas_motion/README.md:91|The band's red channel follows the cell body under it (section 3).
+house.underfire.1024|At 1024x768 the band on Liberty's small chevrons is hard to see; a 2 px floor may be needed; check on the bench|open|H/personas_motion/README.md:93|At 1024x768 the band on Liberty's small chevrons is hard to see at 1:1
+house.underfire.motion.notdrawn|The hold in motion exists only as two clips (Liberty LIx, Blood Dragons); the other seven families use the same rule but were never drawn with it|coverage|H/personas_motion/README.md:114|The band match was measured on ONE family (Blood Dragons) and one look (E).
+house.underfire.equipment|Equipment tone is KEPT under fire (pattern and body); the band only turns the outline blue, so the shield cells still read blue|reference|D:106|equipment tone KEPT under fire, but find a subtler way to keep shield cells reading blue under fire
+house.proposal.footprint|Footprint envelope: Y from -63.5 px (hull band inner edge) up to +12 px outside the rim at 1920x1080; no outward growth under 13 degrees (plate); trims past +12 open|proposal|H/personas_r3/houses/FOOTPRINT_RULE.md:15|Move them inside the ENVELOPE: Y from -63.5 (the hull band's old inner edge; the inner meter is never touched) up
+house.footprint.stays|Ten cells per side per meter filled from the ship circle outward; fills keep their meaning (shield blue, hull red); no lightning at shields down|proposal|H/personas_r3/houses/FOOTPRINT_RULE.md:24|TEN cells per side per meter, filled from the ship circle outward, the last lit cell filled in part
+house.footprint.nofillrecolour|A personality never recolours a fill; the equipment may tone cell pattern and rim|proposal|H/personas_r3/houses/FOOTPRINT_RULE.md:27|PATTERN and cell rim take the flown ship's equipment tone
+house.footprint.1024|At 1024x768 the cells keep the screen's scale, not the rim's; envelope Y -33 px up to +6.2 px outside the rim; proven for the Houses' eight rows|proposal|H/personas_r3/houses/FOOTPRINT_RULE.md:37|## 1024 x 768 (measured and proven for the Houses' eight rows, 29 Nov, second pass)
+house.footprint.open|Open in the footprint rule: Liberty's second line at +14, Rheinland's step line past +12, Shoulders' strips never drawn against it|open|H/personas_r3/houses/FOOTPRINT_RULE.md:67|## What is open
+look.part.cells|Cells part: the block's shape (slant, rounds, the arch's ring motif at larger sizes) may be swapped by a personality|reference|R10:26|the block's shape (slant, rounds, the arch's ring motif at larger sizes)
+look.part.archdress|Arch dress part: a personality keeps the arch's structure, segments, bursts, battery effect, plate; no lightning at shields down|reference|R10:31|the arch's structure, segments, bursts, battery effect, plate; no lightning at shields down
+house.family.CV|Civilian (ge_ / cv_ ships) is its own personality: warm grey and khaki panels, X-braced plates, hazard stripes, teal-cyan glows|reference|D:98|Civilian (ge_ / cv_ships: warm grey and khaki panels
+house.family.BW|Border Worlds is its own personality (not a variant), from its own measured art|reference|D:98|Border Worlds, Corsair, pirate (Rogues / Mollys), Order, Bounty Hunters, Blood Dragons, Nomad
+house.family.CO|Corsairs are their own personality (no longer a Kusari variant), from their own measured art|reference|D:98|Border Worlds, Corsair, pirate (Rogues / Mollys), Order, Bounty Hunters, Blood Dragons, Nomad
+house.family.PI|Pirates (Rogues / Mollys) are their own personality, from their own measured art|reference|D:98|Border Worlds, Corsair, pirate (Rogues / Mollys), Order, Bounty Hunters, Blood Dragons, Nomad
+house.family.OR|The Order is its own personality, from its own measured art|reference|D:98|Border Worlds, Corsair, pirate (Rogues / Mollys), Order, Bounty Hunters, Blood Dragons, Nomad
+house.family.BH|Bounty Hunters are their own personality (no longer a Liberty variant), from their own measured art|reference|D:98|Border Worlds, Corsair, pirate (Rogues / Mollys), Order, Bounty Hunters, Blood Dragons, Nomad
+house.family.BD|Blood Dragons are their own personality (no longer a Kusari variant), from their own measured art|reference|D:98|Border Worlds, Corsair, pirate (Rogues / Mollys), Order, Bounty Hunters, Blood Dragons, Nomad
+house.family.NO|Nomad is its own personality, from its own measured art|reference|D:98|Border Worlds, Corsair, pirate (Rogues / Mollys), Order, Bounty Hunters, Blood Dragons, Nomad
+house.LI.face|Liberty typeface: Big Shoulders (card answer 29 Nov; the study's base-face recommendation was overruled)|reference|D:115|LI Big Shoulders
+house.BR.face|Bretonia typeface: Cabin (Condensed)|reference|D:115|BR Cabin (Condensed)
+house.KU.face|Kusari typeface: Saira (ExtraCondensed); the scheme's weights are Regular / SemiBold / ExtraBold, not the Light drawn earlier|reference|D:115|KU Saira
+house.RH.face|Rheinland typeface: DINish (Condensed)|reference|D:116|RH DINish
+house.CV.face|Civilian typeface: Barlow (Condensed)|reference|D:116|CV Barlow (Condensed)
+house.BW.face|Border Worlds typeface: Asap (Condensed), Bold Italic cut for the Italic role (needs the italic flag in the font raster)|reference|D:116|BW Asap (Condensed)
+house.PI.face|Pirates typeface: Big Shoulders Stencil|reference|D:116|PI Big Shoulders Stencil
+house.OR.face|The Order typeface: Sofia Sans (Extra Condensed)|reference|D:116|OR Sofia Sans (Extra
+house.BH.face|Bounty Hunters typeface: League Gothic (one weight; Loud and Quiet fall back to Body)|reference|D:117|BH League Gothic
+house.CO.face|Corsairs typeface: Economica|reference|D:117|CO Economica
+house.BD.face|Blood Dragons typeface: Antonio|reference|D:117|BD Antonio
+house.NO.face|Nomad typeface: Yanone Kaffeesatz (static Regular / SemiBold / Bold); Grenze runner-up, Karantina out|reference|D:124|Nomads = Yanone Kaffeesatz (static Regular / SemiBold / Bold)
+house.NO.face.old|Nomad typeface was open: "Try something creative" (since answered by card 5: Yanone Kaffeesatz)|gone|D:117|NO: "Try something creative" (open)
+house.BR.loud|Bretonia's Loud = Cabin Bold at normal width|reference|D:124|Bretonia's Loud = Cabin Bold (normal width)
+house.face.shared|LI and PI both draw from Big Shoulders: keep them told apart (the stencil is the Pirates')|reference|D:120|LI and PI both draw from Big Shoulders: keep them told apart (the stencil is PI's).
+house.face.rule|Italic, bold, narrow and light are CONTEXTUAL per HUD element, one scheme for every faction, drawn from each faction's family|reference|D:118|light are NOT per faction: they are CONTEXTUAL per HUD element
+type.scheme.accepted|The role scheme (Quiet / Body / Loud / Italic / Wide by HUD role) accepted for every faction; Wide is the first to drop if the file count matters|reference|D:121|the type SCHEME (personas_r4\type\SCHEME.md) accepted: Quiet / Body / Loud / Italic /
+type.scheme.body|Body = SemiBold narrow upright: what is read in normal flow (names, ranges, weapon rows); the size anchor|reference|H/personas_r4/type/SCHEME.md:10|what is read in normal flow: names, ranges, weapon rows
+type.scheme.quiet|Quiet = Regular narrow upright: labels, units, class lines, panel titles; Quiet words under about 12 px capitals take the Body cut dimmed|reference|H/personas_r4/type/SCHEME.md:11|secondary data that is looked up, not watched: labels, units, class lines, panel titles
+type.scheme.loud|Loud = ExtraBold narrow upright: what is acted on NOW or is urgent (held / selected row, target name, status and warning words, counts that run out)|reference|H/personas_r4/type/SCHEME.md:12|what is acted on NOW or is urgent: the held / selected row, the target's name, status and warning words, counts that run out
+type.scheme.italic|Italic = Body's weight italic: motion and passing states only; a standing fact is never italic|reference|H/personas_r4/type/SCHEME.md:13|motion and passing states only: a rate, a state that will change by itself (READY, QUEUED), a target off camera
+type.scheme.wide|Wide = Loud's weight one width step wider: the few headline numbers (speed, ammunition, the plate's per cents)|reference|H/personas_r4/type/SCHEME.md:14|the few headline numbers read at a glance where there is room: speed, ammunition, the plate's per cents
+type.scheme.sub.italic|No italic file the raster can reach: Body slanted by the raster itself (about 18.7 degrees); the mod passed no italic then, so italic roles need that flag (HUD 2 core passes it now: type.base.italic)|reference|H/personas_r4/type/SCHEME.md:73|by the raster itself. GDI does this when the italic flag is set and no italic file answers
+type.scheme.sub.weights|A family without a heavier weight keeps Loud = Body (colour, tablet and marks carry the urgency); no lighter weight: Quiet = Body dimmed; no wider cut: Wide = Loud|reference|H/personas_r4/type/SCHEME.md:75|Colour, tablet and marks
+type.scheme.sub.never|Weight is never the ONLY difference of a held / selected row: bracket, bar and brightness carry it in every faction|reference|H/personas_r4/type/SCHEME.md:88|Weight is never the ONLY difference of a held / selected row
+type.scheme.size|ONE size scale per faction, set so Body's capitals are the study's GDI share of the base's (LI 101, BR 82, KU 100, RH 90, CV 91, BW 89, PI 100, OR 101, BH 100, CO 94, BD 102, Nomads 104 percent)|reference|H/personas_r4/type/README.md:24|ONE size scale per faction
+type.role.modifiers|Each house keeps its face; italic, weight and other modifiers are chosen by the text's role (content and placement), never by the house: type_scheme.tsv role rows, h2 Look::role|decided|OW:1281|context-sensitive, fitting the content and placement that's using the font
+type.study.proposal|The typeface study's own first recommendations (Liberty, Nomad on the base face; Border Worlds DINish; Blood Dragons Saira) were overruled by the 29 Nov card answers|proposal|H/typeface_rnd/README.md:22|stay on the base face
+type.study.gdi|Decide sizes from the GDI column (the mod's real raster), about 5 points below FreeType; Bretonia's Cabin costs 18 percent of capital height|coverage|H/typeface_rnd/README.md:39|### 1a. CORRECTION: the same numbers through GDI (the mod's real raster) are about 5 points lower
+type.study.italic|The mod's font call passes 0 for italic (core fontraster.cpp:17), so any italic role needs an italic flag through the raster (HUD 2 core's Italic voice passes it: type.base.italic)|coverage|H/typeface_rnd/README.md:64|the mod's call passes 0 for italic
+house.LI.calm|Liberty calm = indigo (70,84,255)-(98,84,255) (README personas_r3 houses :16); 19 degrees from the base instead of 7, scanned moves to 270-292|reference|D:106|calms: Liberty indigo, Bretonia candle brass, Blood Dragons pale-gold line
+house.BR.calm|Bretonia calm = candle brass (238,200,122)-(244,214,152) (README personas_r3 houses :17); against Blood Dragons' pale gold CIELAB 20.9, told apart by body not line|reference|D:106|calms: Liberty indigo, Bretonia candle brass, Blood Dragons pale-gold line
+house.BD.calm|Blood Dragons calm line = pale gold (238,219,180)-(243,229,199) on a red lacquer body (HANDOFF personas_r2 families :20); ivory and gold lines dropped|reference|D:106|calms: Liberty indigo, Bretonia candle brass, Blood Dragons pale-gold line
+house.KU.calm|Kusari calm = copper (226,150,96)-(232,170,120) bold (README personas_r3 houses :18); danger moves to amber (255,176,16)-(255,150,0), hue 38, with a second line round each panel (README personas_r1 houses :79); copper to danger CIELAB 41|reference|D:97|for Kusari (copper / orange = danger orange)
+house.RH.calm|Rheinland calm = sea-green (40,228,168)-(44,224,200) bold (README personas_r3 houses :19); good moves to lime-white, travel to ice|reference|D:97|Rheinland (green / yellow near good-green and the weapon yellow)
+house.CO.calm|Corsairs' calm = murex magenta (255,16,248)-(252,56,232); chartreuse runner-up not chosen; the arch rim line keeps the calm colour in every state|reference|D:125|calm = murex magenta (255,16,248)-(252,56,232)
+house.CO.calm.rejected|Corsairs' calm: verdigris and sea teal rejected ("Try again"); rose-copper and blue also left behind by the murex answer|gone|D:113|Corsairs' calm: neither verdigris nor sea teal
+house.CV.calm|Civilian calm = teal-leaning blue, hue 210 (README personas_r2 families :149)|decided|OW:1642|"All four fit (Recommended)"
+house.BW.calm|Border Worlds calm = slate, hue 216 (designer's value, never asked of him)|proposal|H/personas_r2/families/README.md:150|slate 216
+house.PI.calm|Pirates calm = dusty, hue 239, bone body and oxide patch (README personas_r2 families :151)|decided|OW:1642|"All four fit (Recommended)"
+house.NO.calm|Nomad calm = violet, hue 256, rim (206,120,255) (README personas_r2 families :152)|decided|OW:1642|"All four fit (Recommended)"
+house.OR.calm|The Order calm = dark, hue 238, lavender-grey wash (designer's value, never asked of him)|proposal|H/personas_r2/families/README.md:153|dark 238
+house.BH.calm|Bounty Hunters calm = pale steel (128,178,236)-(152,188,240), hue 214 (README personas_r2 families :154)|decided|OW:1642|"All four fit (Recommended)"
+house.LI.row|Liberty arch row BROKEN: ten detached chevrons opening AWAY from the ship, hull = short leaning dashes (README personas_r2 houses :81); cell pattern = the ship's equipment effect|reference|D:106|Houses' rows broken for Liberty, Kusari, Bretonia, closed for Rheinland
+house.BR.row|Bretonia arch row BROKEN: free-standing lancets, a tall light through the rim and a low narrow side light in turn, a stud over each side light, hull = lozenge panes (README personas_r2 houses :82); pattern = the equipment|reference|D:106|Houses' rows broken for Liberty, Kusari, Bretonia, closed for Rheinland
+house.KU.row|Kusari arch row BROKEN: an opened fan of blunt ribs, long and short in turn leaning away from the ship, hull = small pointed leaves (README personas_r2 houses :83); pattern = the equipment|reference|D:106|Houses' rows broken for Liberty, Kusari, Bretonia, closed for Rheinland
+house.RH.row|Rheinland arch row CLOSED: a battlement of cast blocks (merlon and low block in turn), hull = lugged blocks with a square notch; the rim steps over each merlon (README personas_r2 houses :43); pattern = the equipment|reference|D:106|Houses' rows broken for Liberty, Kusari, Bretonia, closed for Rheinland
+house.arch.cells.shapes|Broken-row shapes as built: BRx lozenges, KUx pointed leaves, RHx square nuts (the hull marks); LIx chevrons open away from the ship, KUx ribs blunt, no blades|reference|H/personas_r2/houses/HANDOFF.md:51|Broken rows: `BRx` lozenges, `KUx` pointed leaves, `RHx` square nuts.
+house.CV.row|Civilian arch cells: stamped octagon plates 4 px taller than the row, one pressed brace line; the families' boldness is the level (README personas_r2 families :55); pattern = the equipment|reference|D:106|the families' arch boldness is the level
+house.BW.row|Border Worlds arch cells: daggers, thin, leaning 15 px, pointed both ends, lying over the neighbour (README personas_r2 families :56); pattern = the equipment|reference|D:106|the families' arch boldness is the level
+house.PI.row|Pirates arch cells: scrap plates of unequal width, height, tilt and offset with a cut corner, three in ten bolted patch plus an oxide patch (README personas_r2 families :57); pattern = the equipment|reference|D:106|the families' arch boldness is the level
+house.NO.row|Nomad arch cells: pods of unequal size on one membrane line through the whole row, soft edges (README personas_r2 families :58); pattern = the equipment|reference|D:106|the families' arch boldness is the level
+house.OR.row|The Order arch cells: keystones, trapezoids turned in turn, locked together with a hairline (README personas_r2 families :59); pattern = the equipment|reference|D:106|the families' arch boldness is the level
+house.BH.row|Bounty Hunters arch cells: a target bracket round a pip, the bracket 5 px taller than the row (README personas_r2 families :60); pattern = the equipment|reference|D:106|the families' arch boldness is the level
+house.CO.row|Corsairs arch cells: claws wide at the ship's side swept 17 px to a point at the rim, each lying over the next, a copper edge on the leading side (README personas_r2 families :61); pattern = the equipment|reference|D:106|the families' arch boldness is the level
+house.BD.row|Blood Dragons arch cells: scales square at the rim and round toward the ship, 2 px wider than the pitch, shield row over hull row, gold lace knot and edge (README personas_r2 families :62); pattern = the equipment|reference|D:106|the families' arch boldness is the level
+house.LI.hold|Liberty under fire: EDGE BAND at the Houses' wide width; drawn on sheet_hold_LI.png (r3 houses) and the clip hold_LIx_1920.mp4|reference|D:111|the under-fire hold for EVERY personality and equipment look = EDGE BAND at the Houses' WIDE
+house.BR.hold|Bretonia under fire: EDGE BAND at the Houses' wide width; drawn on sheet_hold_BR.png (r3 houses); no clip|reference|D:111|the under-fire hold for EVERY personality and equipment look = EDGE BAND at the Houses' WIDE
+house.KU.hold|Kusari under fire: EDGE BAND at the Houses' wide width; drawn on sheet_hold_KU.png (r3 houses); no clip|reference|D:111|the under-fire hold for EVERY personality and equipment look = EDGE BAND at the Houses' WIDE
+house.RH.hold|Rheinland under fire: EDGE BAND at the Houses' wide width; drawn on sheet_hold_RH.png (r3 houses); no clip|reference|D:111|the under-fire hold for EVERY personality and equipment look = EDGE BAND at the Houses' WIDE
+house.CO.hold|Corsairs under fire: EDGE BAND (families' blend); drawn on sheet_hold_under_fire.png (r3 families), 51 percent red-over-blue|reference|D:111|the under-fire hold for EVERY personality and equipment look = EDGE BAND at the Houses' WIDE
+house.BD.hold|Blood Dragons under fire: EDGE BAND (families' blend); drawn on sheet_hold_under_fire.png (r3 families) and the clip hold_BD_1920.mp4|reference|D:111|the under-fire hold for EVERY personality and equipment look = EDGE BAND at the Houses' WIDE
+house.BW.hold|Border Worlds under fire: EDGE BAND (families' blend); drawn on sheet_hold_under_fire.png (r3 families); reads better than HEART on its narrow blades|reference|D:111|the under-fire hold for EVERY personality and equipment look = EDGE BAND at the Houses' WIDE
+house.CV.hold|Civilian under fire: EDGE BAND by the rule; NEVER drawn for this family|reference|D:111|the under-fire hold for EVERY personality and equipment look = EDGE BAND at the Houses' WIDE
+house.PI.hold|Pirates under fire: EDGE BAND by the rule; NEVER drawn for this family|reference|D:111|the under-fire hold for EVERY personality and equipment look = EDGE BAND at the Houses' WIDE
+house.NO.hold|Nomad under fire: EDGE BAND by the rule; NEVER drawn for this family|reference|D:111|the under-fire hold for EVERY personality and equipment look = EDGE BAND at the Houses' WIDE
+house.OR.hold|The Order under fire: EDGE BAND by the rule; NEVER drawn for this family|reference|D:111|the under-fire hold for EVERY personality and equipment look = EDGE BAND at the Houses' WIDE
+house.BH.hold|Bounty Hunters under fire: EDGE BAND by the rule; NEVER drawn for this family|reference|D:111|the under-fire hold for EVERY personality and equipment look = EDGE BAND at the Houses' WIDE
+house.final.pictures|The FINAL per-House pictures are round 4's type sheets and frames (personas_r4 type: sheet_faction_<KEY>.png, frames <KEY>_calm_1920 / _fire_1920 / _calm_1024), NOT the faction round 1 pictures|reference|H/personas_r4/type/README.md:61|`sheet_faction_<KEY>.png` (BASE, LI, BR, KU, RH, CV, BW, PI, OR, BH, CO, BD, **NO, NOK, NOG**)
+house.final.limits|The r4 frames of the Houses and of CV, BW, PI, OR, BH, CO, BD do not carry the rim fix (only NO, NOK, NOG, COm, COc do); the edge band is not drawn in r4 at all|coverage|H/personas_r4/type/README.md:128|NOT rim-fixed: the Houses (LI, BR, KU, RH, BRw) and CV, BW, PI, OR, BH, CO, BD
+house.final.bandpictures|The under-fire band's pictures are round 3's (sheet_hold_LI, _BR, _KU, _RH .png, sheet_house_vs_family.png, sheet_hold_under_fire.png) and the two motion clips|coverage|H/personas_r4/type/README.md:152|The under-fire hold (edge band) was not drawn.
+house.LI.picture|Liberty's whole look, of the first five approved (OW 1359: fix, mirror the panels; then yes; drawn after personas_r4 type sheet_faction_LI.png and LI_calm_1920.png; arch cells from r3 houses LIx)|decided|OW:1369|Approve, two notes
+house.BR.picture|Bretonia's whole look, of the first five approved (OW 1359, then yes; drawn after personas_r4 type sheet_faction_BR.png, lower blocks: Loud = Cabin Bold at normal width, and BR_calm_1920.png)|decided|OW:1369|Approve, two notes
+house.KU.picture|Kusari's whole look, of the first five approved (OW 1359, then yes; drawn after personas_r4 type sheet_faction_KU.png and KU_calm_1920.png; arch cells from r3 houses KUs / KUx)|decided|OW:1369|Approve, two notes
+house.RH.picture|Rheinland's whole look, of the first five approved (OW 1359, then yes; drawn after personas_r4 type sheet_faction_RH.png and RH_calm_1920.png; arch cells from r3 houses RHd)|decided|OW:1369|Approve, two notes
+house.CV.picture|Civilian's whole look, approved on live frames (drawn after personas_r4 type sheet_faction_CV.png and CV_calm_1920.png)|decided|OW:1640|ticked all four (Civilian, Pirates, Bounty Hunters, Nomads)
+house.BW.picture|Border Worlds final picture: personas_r4 type sheet_faction_BW.png and frames BW_calm_1920.png|reference|H/personas_r4/type/README.md:61|`sheet_faction_<KEY>.png` (BASE, LI, BR, KU, RH, CV, BW, PI, OR, BH, CO, BD, **NO, NOK, NOG**)
+house.PI.picture|Pirates' whole look, approved on live frames (drawn after personas_r4 type sheet_faction_PI.png and PI_calm_1920.png)|decided|OW:1640|ticked all four (Civilian, Pirates, Bounty Hunters, Nomads)
+house.OR.picture|The Order's whole look, of the first five approved (OW 1359, then yes; drawn after personas_r4 type sheet_faction_OR.png and OR_calm_1920.png)|decided|OW:1369|Approve, two notes
+house.BH.picture|Bounty Hunters' whole look, approved on live frames (drawn after personas_r4 type sheet_faction_BH.png and BH_calm_1920.png; the cell a plate with corner brackets)|decided|OW:1640|ticked all four (Civilian, Pirates, Bounty Hunters, Nomads)
+house.CO.picture|Corsairs final picture: personas_r4 type sheet_faction_CO.png (murex and chartreuse candidates, frames COm / COc) and families_open sheet_corsairs_states_r4.png; murex chosen|reference|H/personas_r4/type/README.md:63|`sheet_faction_CO.png`, lower blocks
+house.BD.picture|Blood Dragons final picture: personas_r4 type sheet_faction_BD.png and frames BD_calm_1920.png|reference|H/personas_r4/type/README.md:61|`sheet_faction_<KEY>.png` (BASE, LI, BR, KU, RH, CV, BW, PI, OR, BH, CO, BD, **NO, NOK, NOG**)
+house.NO.picture|Nomads' whole look, approved on live frames (drawn after personas_r4 type sheet_faction_NO.png, Yanone Kaffeesatz, and NO_calm_1920.png; sheet_nomads.png shows the three faces)|decided|OW:1640|ticked all four (Civilian, Pirates, Bounty Hunters, Nomads)
+house.motion.clips|Motion for the personalities exists only as two hold clips (Liberty LIx, Blood Dragons); no arch-per-personality clip was rendered (the chain was stopped, design moves to the bench)|coverage|H/personas_motion/README.md:17|NOT rendered (the chain was stopped before them)
+arch.equipment.looks|Five REAL shield looks by shield class (A rings 1-2, B planetflare 3-4, C lightning 5-6, D smokecard 7-8, E hexagon 9-10; one hull effect on all ships); tones #8787FF #C6B2FF #FFB76B #B4FF2A #FF6A6A|reference|H/personas_r2/houses/README.md:114|FIVE shield effects, by shield class, not by House
+arch.equipment.tonecollision|Equipment tones C (orange), D (lime), E (red) sit on danger, good and damage colours; row 108 gives the equipment the rim and pattern only|coverage|H/personas_r2/houses/README.md:149|A finding for the DESIGN, not this round: tones C (orange), D (lime) and E (red) sit on danger, good and damage.
+centre.redesign|The centre of the screen as it looks now does not pass: redesign it fundamentally, explicitly not implicitly|decided|OW:1223|the center of the screen as it looks right now does not pass
+centre.questions|Centre redesign starts from: which elements have the centre as home, which show contextually, how do they overlap and relate|open|OW:1223|What are the current elements that have the center of the screen as their home?
+centre.redesign.history|Earlier (28 Nov): the centre pass meant fundamentally changing what is displayed at the centre, not fading the old elements|reference|OW:929|we actually need to FUNDAMENTALLY CHANGE what we display at the center of the screen
+rule.sizes_pass|Every time the HUD's design changes, do a pass on how Large, Normal and Small look; choose the largest HUD size that allows no overlap|decided|OW:1207|every time the HUD's design changes we do a pass on how Large, Normal and Small look for it
+rule.hudsize|HUD size is the size of the text and of what hangs on it (prompts, icons beside words, rows); panels widen a bit with it; the arch, the sphere, the crosshair and the marks in the world keep their size|decided|OW:2028|Yes, and panels widen a bit (Recommended)
+panels.fixed|A panel (arch, target card, contact list, weapons box, supplies, Neural Net) stands in its corner at every screen, HUD size and state, never slid, never hidden for want of room; what meets it gives way|decided|OW:1986|must NEVER move or give way to something else
+panels.symmetry|The same room left and right inside a panel; no room added to match another panel's width|decided|OW:2027|it cannot mean we're adding wasted space to a panel
+weap.keyboard.pairs|Keyboard and mouse: the four supplies two by two above the weapons box, not one row over the arch (the list of changes the maintainer answered with panels.symmetry; the lead's reading: it adds no empty room); never picked by the maintainer (his 20:21 answer was the symmetry rule, OW 2026): the coming design pass shows it to him|proposal|OW:2027|3: Supplies two by two
+nn.place.time|The speedrun time on the place's line in the Neural Net, at today's width (as weap.keyboard.pairs: the lead's reading); never picked by the maintainer (his 20:21 answer was the symmetry rule, OW 2026): the coming design pass shows it to him|proposal|OW:2027|4: Time beside the place
+rule.limits.ratchet|Ceiling for all of HUD 2: target the mock-ups' footprint; today's numbers a temporary limit that may only go down|decided|OW:1193|Ratchet down to mock-ups
+rule.limits.onlyyou|Agents may lower any screen-space or performance limit freely; raising one needs the maintainer's card|decided|OW:1193|Only you
+rule.cost_ms|All of HUD 2 with PX4 at most about 0.5 ms per frame in game on this PC, measured in a quiet window; vertex counts only a bench proxy|decided|OW:1194|In-game ms, ~0.5 ms
+rule.overlap_check|List an overlap as a known bug now and make the screen-space check FAIL on any overlap once the fix lands|decided|OW:1192|Both
+rule.drawonce.method|Draw-once method: stored shapes first (static vertex buffers); render-to-texture only if the bench shows it is not enough|decided|OW:1220|Stored shapes first
+rule.gpu.moving|Moving parts on the GPU, not readouts updated less often|decided|OW:1220|Moving parts on the GPU
+rule.wholehud.first|The overhaul order: whole HUD first (what is shown and where it lives, duplicates cut, every element's new form on the bench as data)|decided|OW:1225|Whole HUD first
+rule.flight_one_thing|The flight HUD is treated as a single thing, without a separation from the arch|decided|OW:1225|treating the flight HUD as a single thing,
+rule.twoviews|Two views, third person (ship near the arch top) and cockpit; always taken into consideration|decided|OW:1225|We must always take this into consideration.
+rule.bench_scratch|The bench should be able to generate the HoloHUD flight HUD from the ground up, never as a stop-gap frame question|decided|OW:1248|The bench should be able to generate it from the ground up
+rule.bench_judged_interior|The judged interior for now: the pixels a replayed draw covers are left out of the bench's judgement (to be fixed: rule.bench_render_all)|decided|OW:1287|Judged interior (leave out the pixels a replayed draw covers): "Leave them out for now
+rule.bench_render_all|The bench must render everything: the judged interior's left-out pixels drawn and judged too|open|OW:1287|but this must be fixed - the bench must render everything.
+rule.drift_guards|Six drift guards: the bench refuses old parts; a hook before every card; the target beside every picture; STOPGAPS rows; an outside review now and after each compaction; never ask what the repo can answer|decided|OW:1249|All of them (Rec.)
+rule.screenshots|Test screenshots and videos only if needed, never a bloat of them kept|decided|OW:1237|I only mind a huge bloat of them being kept when they're not needed.
+rule.digits|Distances use fixed-width digits|decided|OW:1224|Fixed-width digits
+rule.pixelsteps|One to two pixel steps are fine; reduce draw calls and points while keeping the unique shapes|decided|OW:1224|1-2 steps is fine
+rule.mockups_current|Mock-ups must draw from the current HUD 2, not an outdated version|decided|OW:1239|The mockups shown here are drawing from an outdated version of HUD 2.
+cursor.launcher.lockline|Launcher shows a missile lock line as suggested|decided|OW:1231|Missile lock line as suggested
+cursor.launcher.lockflash|The whole launcher icon flashes once when locked and ready to fire|decided|OW:1231|entire icon flashes once when locked and ready to fire
+cursor.launcher.fired|Icon flashes when fired, then goes dim while reloading (refills bottom-to-top)|decided|OW:1231|Icon flashes when fired, then goes dim when it's reloading (it refills bottom-to-top).
+cursor.launcher.red|Launcher goes red when ammunition runs out (his words: runs one)|decided|OW:1231|Launcher goes red when ammunition runs one.
+cursor.launcher.destroyed|A launcher physically destroyed on the ship blows up and disappears|decided|OW:1231|disappears if launcher physically destroyed on ship
+cursor.launcher.separate|Launcher icon logic is separate from the active weapon group; every launcher keeps its icon as if active|decided|OW:1231|launcher icon logic is separate of active weapon group logic
+cursor.launcher.reach|A target beyond a launcher's reach: the icon says it (needs a new reader)|decided|OW:1231|Yes, icon says it
+cursor.rows.small|Weapon tags re-designed into something smaller around the cursor, only when a target is selected (timing since changed to in-combat)|decided|OW:1227|Re-design this into something smaller around the cursor
+cursor.launcher.many|The launcher readout accommodates several launcher types and instances dynamically|decided|OW:1227|This needs to accomodate them all dynamically.
+cursor.readout.bracketrule|Readout bracket rule: it stays at the cursor|decided|OW:1235|Stays at cursor (Rec.)
+cursor.bracketrule.wordless|Bracket rule for wordless shapes and a passing cursor: show both options|open|OW:1231|Show me how it'd look with either option.
+bracket.stack|Target stack, one block above the bracket: the name with the range at its right, the shield's bar, the hull's, an additional readout if so chosen (bracket.readout.extra); the crosshair never moves or hides it|decided|OW:2634|never disappear when my crosshair overlaps
+bracket.speaks|A selected target that speaks shows the talking mark, at its bracket and at its edge arrow|decided|OW:2646|I noticed a selected target doesn't show its "talking" extra HUD element.
+bracket.nosides|Neither name nor range left or right of the brackets: anything around the brackets is above or below|decided|OW:1227|Neither name nor range should be to the left or right of the brackets
+bracket.readout.extra|Additional readout in the target's block above the bracket, if so chosen (none chosen yet)|decided|OW:1231|additional readout if so chosen
+cursor.grouprow.rnd|Weapon-group row above the launcher row with its unique functionality: R&D with top contenders|open|OW:1235|R&D this and show me top contenders
+cursor.icons.looks|Equipment icon looks: contenders were asked, then answered on 10 Dec: simple symbols (cursor.icons)|reference|OW:1235|alternate contenders that manage to read as
+cursor.lastrounds.contenders|Last-rounds warning contenders were asked, then answered Red pips (OW 1247)|reference|OW:1235|Last rounds warning: "Show me contenders"
+edge.arrow.colour|The off-screen waypoint arrow is contextual and dynamic in colour (a waypoint-appropriate colour)|decided|OW:1228|the arrow should be contextual and dynamic with its color choice
+cursor.rotates|The original game's aim cursor also rotates: show top contenders for the fire-now redesign|open|OW:1228|The original game also has it rotating
+cursor.energy.both|Both energy options (cursor, arch) must read correctly as HoloHUD; the cursor's bar respectably visible|decided|OW:1229|Make sure both options read correctly as HoloHUD.
+prompt.lb.rnd|LB modifier actions: R&D pass on context-awareness, intuitiveness and ergonomics, all in the HoloHUD language, top contenders (each action's home: prompt.lb.scan .. prompt.lb.hudfade, OW 1288-1289)|open|OW:1232|This requires an R&D pass, focused on context-awareness, intuitiveness and ergonomics.
+arch.words.wrap|Long state words wrap into two small rows if space is lacking|decided|OW:1232|word wrap this into two small rows if space is lacking
+arch.energy.band.form|Arch energy band form: E2, cell band (hide-when-full later overruled by OW 1245)|decided|OW:1234|E2, cell band
+arch.speedrow.right|Throttle percentage and speed go right of the state-word slot so the row stays symmetric|decided|OW:1234|throttle percentage and speed can go right
+weap.box.rows|The weapons box gives every weapon and launcher its own row, always, like guns too|decided|OW:2018|One row per gun
+weap.box.compact|Short of room, like guns share a row: superseded by a row a gun, always (weap.box.rows)|gone|OW:1520|Right as built (Recommended)
+weap.damage|A damaged weapon's row (a lone mine or counter-measure dropper: its D-pad cell) loses its signal: lines missing and strips shifted by its health, torn and scanned again at a hit, squeezed to one bright line when it is destroyed|decided|OW:1750|Signal loss (Recommended)
+weap.damage.settle|A hit leaves the row restless; it settles and its missing lines stay|decided|OW:1088|Settle after ~10 s (Recommended)
+weap.damage.words|What stays of a destroyed weapon: its name red with a line through it where it stood, no word, no button prompt, no group number|decided|OW:1751|Red and crossed out: the name stays red with a line through it, without the extra word
+weap.damage.name|One gun of several lost: its own name on its own row|decided|OW:1095|The item's own name (Recommended)
+weap.damage.health|A damaged weapon's health: a thin meter under its name, below its descenders, never a number; the launcher's count always stands, the box never changes size|decided|OW:1810|A: thin meter under (Recommended)
+weap.damage.room|The weapons box as wide as its rows: no spare room kept after a gun's name (it was the per cent's); the meter takes none, a hit never widens the box|decided|OW:1820|Narrow it (Recommended)
+bracket.bars.rows|The target's bars over the bracket: two rows (shield, hull)|decided|OW:1464|B, two rows (Recommended)
+edge.arrow.seek|The edge arrow seeks the screen's edge, clear of the HUD, and always points directly at the target|decided|OW:1465|always points directly at the target
+nav.line.world|The navigation line behaves as a thing in 3D space: hidden only by what it passes through|decided|OW:1470|behave like it exists in 3D space
+nav.marks.colour|Marks and arrows in the game's own colours: friendly, neutral, hostile, waypoint|decided|OW:1469|The game clearly defines colors
+hit.flash.arc|The side a hit came from: an arc on the ring|decided|OW:1478|C, arc on the ring (Recommended)
+prompt.lb.look|The LB modifier's look while held: each action in place|decided|OW:1474|A, in place (Recommended)
+prompt.lb.hold|The hold mark: the word HOLD before its button|decided|OW:1519|Reads right (Recommended)
+chat.place|The side chat right under the Neural Net panel, growing down; short of room its oldest lines give way, 3 always stay (OW 2271, over 1529's free space)|decided|OW:2271|have the chat start right under the Neural Net panel, and it can then grow downwards
+chat.rail|The side chat's form: lines on a thin lit rail|decided|OW:1584|Lines on a thin lit rail (Recommended)
+names.standing|A speaker's and a ship's name in its standing's colour|decided|OW:1585|Name in standing color
+spoken.box|The line spoken to the player: a framed box|decided|OW:1586|Framed box
+subs.own|The subtitles are an element of their own, bare by default, a box as their other form|decided|OW:1832|Subtitles are a thing of their own - they can come without a background box or with one. The default is with no background box at all.
+subs.look|The subtitles in the HUD's lettering, light and glow, the name in its colour, in over an eighth, out over a quarter|decided|OW:1859|Yes, build it
+subs.withhud|The new subtitles come with the new HUD; the classic HUD keeps the old ones|decided|OW:1880|With the new HUD
+subs.word|The spoken word brightens in the new subtitles, on the old pop's timing; it never grows|decided|OW:1920|Brighten only (Recommended)
+subs.word.look|The spoken word's letters half way to white, a soft light in the words' glow colour behind it|decided|OW:1922|Yes, this is it
+alert.red|Every danger in the one alarm red|decided|OW:1484|One alarm red (Recommended)
+alert.gauge|A warning stands at the gauge it is about (over the column under the Neural Net panel, OW 1241)|decided|OW:1607|At each gauge
+sense.bracket|Something entering sensor range: a bracket at it and a bare list row|decided|OW:1609|how about a bracket and a bare list row?
+arch.slot.placeholder|A placeholder word at the state slot when no word shows (maybe just ENGINE): he wants a well-reasoned take|open|OW:1234|Maybe just ENGINE? I need a well-reasoned take here.
+alert.stacking|Warning cards need a way to cycle through them when they stack up, and consistency with the other cards|open|OW:1234|know how to cycle throw them when they stack up
+look.state.calm|Calm frame ends (30,120,255)-(78,112,255), hue 221|reference|R10:83|(30,120,255)-(78,112,255)
+look.state.autopilot|Autopilot: the whole colour wheel across each element, saturation 0.62|reference|R10:84|the whole wheel across each element, saturation 0.62
+look.state.travel|Travel frame ends (40,214,255)-(36,150,255), hue 199|reference|R10:85|(40,214,255)-(36,150,255)
+look.state.scanned|Scanned frame ends (120,96,255)-(190,84,255), hue 266|reference|R10:86|(120,96,255)-(190,84,255)
+look.state.danger|Danger frame ends (255,132,26)-(255,88,36), hue 22|reference|R10:87|(255,132,26)-(255,88,36)
+look.state.combat|Combat frame ends (226,84,96)-(210,74,140), hue 336|reference|R10:88|(226,84,96)-(210,74,140)
+look.state.damage|Damage frame ends (253,62,34)-(252,56,40), the arch's red, hue 2|reference|R10:89|(253,62,34)-(252,56,40)
+look.state.good|Good frame ends (70,255,120)-(176,255,84), hue 120|reference|R10:90|(70,255,120)-(176,255,84)
+look.state.news|News: the card's frame turns (170,214,255)-(232,244,255); the list keeps calm|reference|R10:91|(170,214,255)-(232,244,255)
+look.collisions|Flagged colour collisions kept by design: combat frame vs hostile pink, damage frame vs status salmon, danger vs damage, Y chip vs group yellow, calm vs travel|open|R10:99|combat frame (336) against hostile marks (340)
+look.leftout|Left out of the stress sheet: firing-at-us on sphere and arch, navline, sphere panel version, closing-fast alert, flow runner-up, REDUCED tier, transitions, autopilot share, reactive levels 2+|open|R10:130|Left out of the stress sheet
+cursor.flight.d1|Skin doc: for flight four arcs on the axes with the game's dot (the four arcs go, OW 1228)|reference|HS:214|for flight four arcs on the axes with the game's
+cursor.hide|The game's cursor hides after 3 s without mouse input in flight|reference|HF:82|The game's cursor hides after 3 s without mouse input in flight
+cursor.groupcue.states|Group cue row above the ring, one mark per weapon group; states group, selected, in reach, locked, reloading, no rounds (6 Nov grammar)|reference|HF:131|a row of marks above the ring, one per weapon group
+weap.launcher.locked|Weapon marks hidden while a launcher is LOCKED|reference|PRE:199|hidden while LOCKED
+bracket.fixed|Keep both name and bars fixed; scrutinize if and when centre elements show at all|reference|OW:908|Keep both name and bars fixed.
+bracket.range.both|The held target's range both over the ship and in the row (compare OW 1231 name and range above)|reference|OW:993|Both
+bracket.carets|Settled target worn by the ship: four attitude carets on its diagonals pointing in|reference|HF:162|four attitude carets on its diagonals pointing in
+bracket.closeships|Each other ship takes the richest mark form that touches nothing|reference|HF:163|each other ship takes the richest form that
+bracket.waypoint|A waypoint target stays its type; being the waypoint adds a small diamond round the caret|reference|HF:163|being the waypoint adds a small diamond round the
+bracket.waypoint.once|A waypoint that is the target has its distance written once, with the bracket's words; under its diamond only when the bracket has no room for its words. A waypoint that is not the target keeps its own|decided|OW:1944|Once, above (Recommended)
+bars.failing|A bar never changes colour (conflicts with the circle drain blue to red, arch.circle.drain)|reference|HF:166|A bar never changes colour
+cursor.aimarrows|Aim arrows until the sphere exists|reference|OW:611|Arrows until the sphere (Recommended)
+sphere.cockpit|Cockpit-view threat instrument: a small globe between the aim point and the arch; nothing when calm|reference|HRT:63|A small instrument between the aim point and the
+sphere.nohoop|Threat sphere without the upright hoop (21 Nov card; the level's rings are sphere.hoops)|reference|OW:606|No hoop (Recommended)
+sphere.darts|Every loud ship has fire darts: gave way to its real shots (sphere.design)|gone|HRT:73|Every loud ship has darts
+sphere.bigship|A ship that fills the camera: the small sphere over the arch too, one picture for all|reference|HRT:75|the small sphere over the arch too, one picture
+sphere.readers|Build both threat readers|reference|OW:955|Build both readers (Recommended)
+sphere.brightsky|Fix the sphere's cues over a bright sky|reference|OW:1171|Yes, + fix cues (Recommended)
+sphere.r7|The r7 sphere look is rejected: redesign in the new language|gone|D:62|its current look (r7 sphere_r7.png) is rejected:
+nav.line.shown|Navigation line shown any time there is a waypoint|reference|OW:1058|Any time with a waypoint
+nav.line.avoid|Plan round death zones and big bodies by hand too|reference|OW:1084|Yes (Recommended)
+nav.line.bank|The ribbon gets 3D depth and banks and tilts with the ship's abilities|reference|D:78|the ribbon gets 3D depth and banks / tilts /
+nav.line.shimmer|The line's shimmer along its own bends on by default, strong enough to see, near or km off; none while still|decided|OW:1821|On, stronger
+nav.line.path|The line is a fixed path like a monorail track: the way flown kept, only the join near the ship moves, the path drifts back to a strayed ship|decided|OW:1960|Switch it on (Recommended)
+man.oneline|The maneuver row for the mouse is one line wherever the top edge's free span between the panels holds it now (not the least span it ever had)|decided|OW:1847|it could've been one wide row
+man.keys|The maneuver row's key boxes the size of its small names (superseded: every button's sign one size and the names with it, sign.size, sign.group)|gone|OW:1921|Keys shrink to match
+icons.key.place|Under a button's icon its key stands left of its name where the row has the room, else below it|decided|OW:1912|Either to the left of the name, or below it.
+icons.names|The name under a button's icon is short and small (GOTO, SHIPS); the game's full words are the hover help's|decided|OW:1913|A: short, small
+icons.which|Beside the buttons the mouse already clicks, the pad's left-shoulder words and the Neural Net's five get their icons too|decided|OW:1914|Both
+nn.windows|The Neural Net panel with keyboard and mouse: the game's five buttons (Log, Map, Inventory, Status, Info; five in multiplayer too) under its title, each clickable, its name under its icon and its own key under that; a controller keeps the View chip and the small panel; switching device switches the panel; chosen at OW 1965, the picture approved as the final look|decided|OW:1983|now shows the five icons, each with its name and its own key, and you can click them
+icons.window.tabs|The docked windows' tabs (the base's rooms, the Neural Net's, a dealer's filters) are the game's own button pictures over their names|decided|OW:1882|with the name kn text in a small row just under the icon
+man.room|The builder's rule round it, not his word: where the span cannot hold one line, as few lines as fit, as even as they come, moved aside into the span; while the pointer is on it, it neither widens nor moves (only narrows or slides when a panel beside it widens)|proposal|PRE:83|held under the pointer
+list.tabs|With keyboard and mouse the contact list has a row of the game's five filter tabs (Important, Ships, Stations, Loot, All) under its header; a click sets the filter through the pad's LB filter chord's own action (h2_actions.h Filter)|decided|OW:1882|K&M should get the row of all tabs, like vanilla FL
+list.tabs.icons|Each tab is its game button's own icon (the picture the game draws for its HUD_contact*.3db: its button tile, else the model's; a mod's art in them shows) with its name in a small row of text under it, in the HoloHUD look|decided|OW:1882|with the name kn text in a small row just under the icon
+list.tabs.pick|The picked filter is yellow whole (its icon, its name, the line under it) as on every other tab; the names keep their larger size|decided|OW:1966|Left names, yellow pick (Recommended)
+list.tabs.look|The builder's look round it, not his word: the tabs not picked dimmer; the list at its full width while the tabs stand; outside calm a picked filter with no row keeps header and tabs|proposal|PRE:82|header, 5 filters
+list.tabs.small|Every tab keeps its whole name at every size, its icon its size; where the five names do not fit the row (800x600) they are smaller, the largest whole px at which they fit; one rule at every screen size (the builder's means, the lead's rule: the names' type role "Filter tab name" has its own smallest, 13 u, under the 14 px text floor)|decided|OW:1899|All names, smaller
+list.tabs.two|Where the five names do not fit one line even at their role's smallest (Bretonia's wide face at 4:3), they stand whole under their icons on two lines by turns: Important, Stations, All over Ships, Loot (the builder's means)|proposal|OW:1899|All names, smaller
+list.width|The contact list as wide as what it holds: its header, the filter tabs where they stand, LEINENBACH and NORDLANDER whole as the least, and every listed contact's name whole, up to the layout's width (380 u of room) and the room beside the arch; the same in calm and in a fight; only past those a name is cut (the builder's means)|proposal|OW:1157|Cut only when the panel would otherwise overrun the arch
+list.close|Where the arch leaves too little room for a name of ten letters (4:3 screens), a contact row stands closer and the panel does not move: the firing chevrons in its icon's place, its range's column as wide as a range, its names smaller where that keeps them whole; TARGETS goes where the hostile count needs its room (the builder's means)|proposal|OW:1986|must NEVER move or give way to something else
+list.tabs.calm|In calm the list hides whole, header and tabs with it, so nothing is there to click (as with no filter picked before)|decided|OW:1900|Hide it all
+list.tabs.calm.picked|A picked filter's rows hide in calm too, on every device (the mouse's tab and the pad's LB filter chord alike), as the new HUD hid them before|decided|OW:1901|Hide in calm
+comm.turn|A new character in the comm panel: the last one fades out whole, then the new one in, by the panel's own times, the panel open; the same one's next page keeps his face (0.25 s for every fade was asked in the same line and taken back the same day)|decided|OW:2835|a fade out and then fade in whenever a comm panel switches characters
+panels.grow|A panel that changes its size or its place goes there in a glide, as the subtitles' panel does (about 0.2 s, growing and shrinking alike), what stands on it with it; at once with the motion setting reduced or off|decided|OW:1932|I want panels growing and shrinking as a transition, much like how we handles subtitles and the comm panel.
+calm.reveal|With the keyboard and mouse an element hidden in calm (asleep, or the contact list hidden whole) fades in while the pointer is over its outline and out when it leaves, by the panels' one fade, no dwell; the pad never|decided|OW:1902|fade in HUD elements when we hover the mouse over where they would be, and then fade them out if we move the mouse away
+calm.reveal.steer|The reveal acts only while the mouse does not steer: the game's own mouse flight off (its toggle action at once; its hold once the game engages it, past its own 0.25 s - the builder's reading of "holds left mouse click": a shorter press is a click, so a click on a revealed tab works)|decided|OW:1907|Only if the player holds left mouse click or presses space to toggle mouse flight
+calm.reveal.free|With the new flight HUD a free mouse move wakes nothing in calm: the arch comes when the pointer is over it, and by steering with the mouse as before; the old HUD, which has no hover, keeps its wake by any mouse move|decided|OW:1931|Only when hovered (Recommended)
+calm.chat.stays|With the keyboard and mouse the chat and the typing box keep one place all through calm: under the Neural Net panel (chat.place), never past the target list's place at its most rows, however many contacts it holds, the list hidden, fading or shown; nothing else gives way to a list not shown|decided|OW:1930|Chat keeps its spot (Recommended)
+nav.dockqueue|Trade lane, jump, dock approach: the nav bar shows a queue; a lone NPC holding the terminal gives one countdown|reference|HF:221|a lone NPC holding the terminal: its release and
+nav.tradelane.hide|What to do with the cues on a trade lane: let the design pass suggest|open|OW:961|Let the design pass suggest what to do here.
+alert.d6|Cards stay for dangers with a cure|reference|HF:102|Cards stay for dangers with a cure
+alert.dpadslot|The D-pad slot an alert names lights while its condition holds|reference|HF:100|The D-pad slot an alert names lights while its
+arch.bloomouts|Four arch bloom-outs kept: shield break, hits plus shield back, low-hull heartbeat, afterburner plus cruise|reference|OW:874|1 Shield break,2 Hits + 3 shield back,4 Low-hull
+arch.flash.hull|Hull flash in a contrasty shade of blue (not the shield's)|reference|OW:624|flash it a contrasty shade of blue (not shield's
+arch.rest.alive|Arch alive always as a setting, otherwise still when at rest|reference|OW:550|Alive always as a setting, otherwise: Still when
+arch.calm.speed|Speed fades with the rest of the arch in calm|reference|OW:603|Speed fades too (Recommended)
+arch.pattern.round6|Embers larger and fire-coloured|reference|OW:561|embers larger and fire-coloured
+arch.pattern.engine.true|Afterburner true to the game; blue engines real blue|reference|OW:555|afterburner true to the game; blue engines: real blue
+arch.cells.partial|The cell the value ends in lights only up to the value (95 percent reads 95, not full)|reference|HRT:12|The cell the value ends in lights only up to the value
+arch.quarterticks|The quarter ticks stay at the shield's 25 / 50 / 75 percent|reference|HRT:23|the quarter ticks stay at the shield's 25 / 50 / 75 %
+list.heldrow|Held row always shown|reference|OW:896|Always show it (Recommended)
+list.header|List header follows the rows|reference|OW:904|Header follows the rows (Recommended)
+card.topright.compete|The top-right panel competing uses need a design pass|open|OW:958|Needs a design pass
+rule.font.base|Ship the base face Agency FB anyway|reference|OW:870|Ship Agency FB anyway
+rule.combat_start|Combat also starts on a real hit (defines In combat for the crosshair rows)|reference|PRE:29|Combat also starts on a real hit
+rule.symmetry|Equal air on both axes, symmetrical prompts (bears on the arch word slot, OW 1234)|reference|H2:122|equal air on both axes, symmetrical prompts
+rule.nevermixed|Classic HUD and HUD 2 are never mixed|reference|H2:90|Classic HUD and HUD 2 are never mixed
+rule.bench_only|No further mock-up rounds: everything from here is judged on the bench|reference|D:126|No further mock-up rounds: everything from here
+look.violet_reserved|Calm is ONE calm blue gradient on every panel; violet reserved for scanned|reference|D:100|calm is ONE calm blue gradient on every panel
+rule.hud2.ownparts|The game parts still borrowed in flight (brackets, off-screen arrows, lead marker, objective banner, comm window, chat box) become HUD 2's own|reference|H2:101|the game parts still borrowed in flight (brackets, off-screen arrows, lead marker,
+ptr.hf.hold|Pointer: the HOLD ring grammar (a hold shows as a broken ring)|reference|HF:26|a hold shows as a broken ring
+ptr.hf.size|Pointer: size by importance, only as big as they need to be|reference|HF:33|only as big as they need to be, and only as big as their importance
+ptr.hf.prompts|Pointer: prompts never marquee|reference|HF:68|Prompts never marquee
+ptr.hf.handheld|Pointer: handheld mode on by itself at exactly 1280x800|reference|HF:74|1280x800 is a handheld
+ptr.hf.chat|Pointer: prompts under the chat use the empty room below the side chat|reference|HF:89|I see some empty room below the side chat, why not make use of that?
+ptr.hf.once|Pointer: a notice once per session, then mark (not built)|reference|HF:106|Once per session, then mark
+ptr.hf.wrap|Pointer: notice wrap, wait for room|reference|HF:119|Wait for room
+ptr.hf.full|Pointer: a line at the ship's limit says FULL|reference|HF:120|Any item at its limit
+ptr.hf.tractor|Pointer: tractor prompt shows name and range|reference|HF:135|name and range
+ptr.pre.letterbox|Pointer: under the letterbox only subtitles and the Neural Net's line show (OW 1794, 2266)|reference|PRE:49|Letterbox, hidden HUD: only
+letterbox.subtitles|Under the game's letterbox the flight HUD stands aside whole: only subtitles show|decided|OW:1794|Hide all but subtitles
+ptr.pre.km|Pointer: K&M keeps the click-pinned contact list and the clickable maneuver row|reference|PRE:82|K&M keeps the click-pinned contact list
+ptr.pre.glyphs|Pointer: glyphs from the live table every frame|reference|PRE:169|Glyphs from the live table
+ptr.pre.readings|Pointer: a needed reading never disappears behind a preset's quietness|reference|PRE:171|A needed reading never disappears behind a preset's quietness
+ptr.h2.principles|Pointer: HUD design principles: minimise eye travel, brief flashes, subtle colour cues|reference|H2:120|HUD design principles: minimise eye travel, brief flashes and subtle colour cues
+ptr.h2.banner|Pointer: objective banner is HUD 2's own, an upside-down arch at the top centre|reference|H2:152|Objective banner:
+ptr.hs.alert|Pointer: alert grammar: what happened, what it costs, what to do|reference|HS:48|what happened, what it costs, what to do, in that order
+ptr.hs.nn|Pointer: the flight label NEURAL NET, no classic remnant under HUD 2|reference|HS:284|the flight label NEURAL NET
+ptr.ow.574|Pointer: warnings dark cells, beating frame and main text (19 Nov)|reference|OW:574|Dark cells, beating frame and main text.
+ptr.ow.1075|Pointer: glass and projected look too similar, colour cue leads from HUD 2 events|reference|OW:1075|Lead from HUD 2 events (Recommended)
+ptr.d.65|Pointer: what shows through a panel is held until the holographic R&D is back|open|D:65|Q4 what shows through a panel: held until the holographic R&D is back
+look.part.frame|Frame part (locked base): a personality may swap the silhouette (corners, cuts), line weight, inner line, corner treatment and its own place in each situation's spectrum|reference|R10:17|the silhouette (corners, cuts), line weight, inner line, corner treatment
+look.part.fringe|Fringe and glint part: a personality may swap fringe on / off and the glint's shape and speed; no hue of another situation in a frame|reference|R10:18|fringe on / off, glint shape and speed
+look.part.emitter|Emitter part: a personality may swap where the light comes from (top, side, corner) and its flare; text stays the brightest thing inside|reference|R10:19|where the light comes from (top, side, corner), its flare
+look.part.raster|Raster part: a personality may swap the pattern (rows, dots, weave, none); it never crosses a word's strokes deeper than the base|reference|R10:20|the pattern (rows, dots, weave, none)
+look.part.body|Body part: a personality may swap the dim, a texture, a material; it stays see-through with no bed behind words|reference|R10:21|the dim, a texture, a material
+look.part.tablet|Tablet part: a personality may swap the rows' shape and the tint's place in its spectrum; status words stay the only tinted words|reference|R10:22|the rows' shape (brackets, underline only), the tint's place in its spectrum
+look.part.words|Words part: a personality may swap the typeface, the outline's weight, the glow; white names and numbers, floors 4.5 / 3, sizes stay|reference|R10:23|the typeface, the outline's weight, the glow
+look.part.chip|Chip (key prompt) part: a personality may swap the box's shape; the glyph's own colour stays and a key chip is never filled|reference|R10:24|the box's shape
+look.part.groupchip|Group chip part: filled, yellow, the only filled chip on screen; a personality may swap only its shape|reference|R10:25|filled, yellow, the only filled chip on screen
+look.part.marks|Marks part: hostile triangle, target bracket, edge arrow, sphere wedges in hostile pink (255,64,128)-(255,70,150); a personality may swap shapes, one hostile colour stays|reference|R10:27|one hostile colour, apart from the frame's reds
+look.part.listmarks|List marks part: HELD, SELECTED, FIRING AT US (a reserved 28 px slot, two chevrons); a personality may swap the marks' drawing|reference|R10:28|the marks' drawing
+look.part.k1|K1 part: range against reach, 3 s trend, unsigned number; a personality may swap line style and caret shape|reference|R10:29|line style, caret shape
+look.part.crosshairtags|Crosshair tags part as drawn (group chip + GUNS, RB chip + READY) is the old form he never approved|gone|R10:30|bars, placement offset
+look.part.life|Life part: calm life A, each panel breathes on its own phase, a swell, a row slip; a personality may swap the whole motion character|reference|R10:32|the whole motion character
+look.pic.cellrings|Locked pictures (PX4 rest and alarm, LI, KU) show equipment ring motifs in every arch cell (blue shield, red hull rings); no row said the picture shows them or gave the per-equipment pattern set|coverage|RC:98|Arch cell ring motifs (blue shield, red hull rings in every cell)
+look.pic.rimdress|The arch's rim as a light in every look (the locked pictures: glow out of the stroke, hot toward the crown; calm in the look's colour, red in alarm)|decided|OW:1640|missing VFX work, like bloom and glow from the arch
+look.rolloff|Every glow rolls off to nothing, in the base as in every house|decided|OW:1370|They all need a fully transparent rolloff.
+look.pic.quarterticks|Locked pictures show white quarter ticks on the rim (rule row arch.quarterticks)|coverage|RC:100|White quarter ticks on the rim
+look.pic.cruisecells|Locked pictures show slanted afterburner and cruise cells under the ship circle, each side of the speed|coverage|RC:101|Slanted afterburner / cruise cells under the ship circle
+look.pic.speedorder|Locked pictures draw the speed row as 60 percent left and 312 m/s centre; OW 1234 moves throttle and speed to the right of the word slot|coverage|RC:102|Speed row order as drawn
+look.pic.plate|Locked pictures show the plate with HULL dimmed, always shown at rest, while arch.plate says low-or-hit only (OW 1232)|coverage|RC:103|with HULL dimmed, always shown at rest
+look.pic.alarm|Alarm picture: red-filled shield cells next to the circle and a red rim, the under-fire cell state as pictured|coverage|RC:104|Alarm: red-filled shield cells next to the circle, red rim
+look.pic.rangeright|Locked picture draws the target range to the RIGHT of the bracket, breaking OW 1227 (above or below only)|coverage|RC:105|Target bracket range drawn to the RIGHT of the bracket
+look.pic.sphereheads|Sphere wedges with white-hot arrow heads (hitting) vs outlined; what the white heads mean has no row (sphere.firingat is a wish)|coverage|RC:106|Sphere wedges with white-hot arrow heads (hitting) vs outlined
+look.pic.edgearrow|Edge arrow form in the pictures: triple chevron in PX4 and LI, one solid triangle in KU|coverage|RC:107|Edge arrow form (triple chevron in PX4 / LI, one solid triangle in KU)
+look.pic.chips|LB chip in the list header and RT / RB chips in the weapons box: chips inside panels have no row|coverage|RC:108|LB chip in the list header, RT / RB chips in the weapons box
+look.pic.consumables|Weapons box consumables pictured as WORDS plus counts (BAT 15 ...), against weap.consumables (icons only)|coverage|RC:109|Weapons box consumables as WORDS + counts (BAT 15 ...)
+look.pic.liku|LI and KU pictures: held and selected rows as red filled bands, boxed tags, KU's swept corner cutting the LB chip (a defect per its README)|coverage|RC:110|LI / KU: held and selected rows as red filled bands
+look.pic.round1|The LI and KU pictures are faction round 1 (arch cells not restyled), older than the decided r2-r4 looks; the final per-House pictures are r4 (house.final.pictures)|coverage|RC:110|Both pictures are faction round 1 (arch cells not restyled, README:85)
+look.pic.signed|Card rate signed -10 m/s in the LI and KU pictures vs unsigned in PX4 (card.k1.number covers the rule, not the stale picture)|coverage|RC:111|Card rate signed "-10 m/s" in LI / KU vs unsigned in PX4
+ptr.norow.list|Elements the design docs name that have no row: maneuver chip, lag word, action wheel / LB picker / autopilot panel, TURRET / REAR VIEW chip, protected-ship row, mission timer, YOU HAVE CONTROL, new-target mini card, torpedo row, RT / LT group rows, cargo-demand dialog|coverage|RC:118|Elements the design docs name that have no row at all
+type.ship.failclosed|The text raster refuses GDI's silent substitute (GetTextFaceW), so a personality whose font file is absent falls back to the base face on purpose|coverage|H/typeface_rnd/README.md:328|It fails closed on a missing face
+type.ship.hardwired|HUD 2 hard-wires the base face at weight 700 for its two sizes; a per-personality face needs a face name AND a weight per personality, and a personality change is a font rebuild|coverage|H/typeface_rnd/README.md:332|HUD 2 hard-wires that face and weight 700
+type.ship.cost|Shipping the faces costs about 1.1-1.6 MB of font files (14 files for the nine first recommendations) plus licence texts; one more atlas pair per personality in use|coverage|H/typeface_rnd/README.md:375|The nine recommendations, one or two cuts each, variable files as downloaded
+type.ship.nomad|The Nomads' pick ships as three upstream static files (Yanone Kaffeesatz Regular for Quiet, SemiBold for Body and Italic, Bold for Loud and Wide), OFL, no reserved name; listed, not downloaded, GDI names unverified|coverage|H/personas_r4/families_open/README.md:96|YanoneKaffeesatz-Regular.ttf
+type.ship.untested|Variable font files under GDI before Windows 10 1709, Wine and Proton: not tested|coverage|H/personas_r4/type/README.md:153|Variable files under GDI before Windows 10 1709, Wine / Proton: not tested.
+house.unknown.fallback|Unknown or modded ship with no art library at all: Civilian (ge_ ships are flown by 15+ factions); designer's proposal, his word is to read every source rather than a bare default|proposal|H/personas_r1/families/README.md:310|with no library at all, **Civilian**
+house.r1.questions|Round-1 House questions still open: Kusari idle life visible but not too much; how bold the arch may go; Bretonia lantern and Rheinland stepped bursts; the supercharge readable on Kusari|open|H/personas_r1/houses/README.md:442|**Is Kusari's idle life right now: clearly visible, not too much?**

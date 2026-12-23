@@ -1,6 +1,6 @@
 // FLvibed - the BEST PRICES page's view (the HUD 2 page framework, audit 70b F3a; basepage.cpp's DrawPrices moved unchanged):
 // the window's rows in the order that answers the question, the highest first, under the window's own column words; on the
-// right the two answers named (sell it highest at, buy it cheapest at) and what the difference brings. It lists the bases the
+// right the two answers named (best to sell at, best to buy at) and what the difference brings. It lists the bases the
 // player has been to. Draws its model (core\game\screens\prices_model.h) and nothing of the game. Declared in prices_page.h.
 #include "../page_kit.h"
 #include "../page_view.h"
@@ -20,6 +20,7 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
     out.holes = Holes();
     if (!top)
         Title(f, L"BEST PRICES");
+    RecordTag("list.rows"); // (the layout sweep's owners, hud2_sweep.h: a tag's first word)
     const float x0 = f.left, x1 = 0.66f * W, rx0 = 0.685f * W, rx1 = f.right;
     float y = (top ? top : f.top) + 0.024f * H;
     const std::vector<screens::Quote>& quotes = m.quotes;
@@ -52,6 +53,7 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
     if (l.count > l.rows)
         skinkit::ScrollBar(x1 + 0.006f * H, y, y + l.rows * pitch, static_cast<float>(l.first) / l.count, static_cast<float>(l.rows) / l.count);
     // the answers
+    RecordTag("deals.card");
     float ry = (top ? top : f.top) + 0.024f * H;
     Heading(rx0, rx1, ry, H, L"BEST DEALS", L"");
     ry += 0.046f * H;
@@ -61,7 +63,7 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
         ry += 0.034f * H;
         if (at < 0)
         {
-            Text(rx0, ry, L"NO BASE KNOWN YET", 0.028f * H, Argb(kDim, 1));
+            Text(rx0, ry, L"NO KNOWN BASES", 0.028f * H, Argb(kDim, 1));
             ry += 0.052f * H;
             return;
         }
@@ -73,8 +75,8 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
         Text(rx0, ry, q.system, 0.024f * H, Argb(kChrome, 1));
         ry += 0.050f * H;
     };
-    block(L"SELL IT HIGHEST AT", picks.sell, kFriend);
-    block(L"BUY IT CHEAPEST AT", picks.buy, kActive);
+    block(L"BEST TO SELL AT", picks.sell, kFriend);
+    block(L"BEST TO BUY AT", picks.buy, kActive);
     if (picks.sell >= 0 && picks.buy >= 0 && quotes[picks.sell].price > quotes[picks.buy].price)
     {
         const long long each = quotes[picks.sell].price - quotes[picks.buy].price;
@@ -82,13 +84,15 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
         skinkit::Row(rx0, rx1, ry, 0.036f * H, L"Profit each", Money(each));
         ry += 0.036f * H;
         if (m.cargo && m.cap > 0)
-            skinkit::Row(rx0, rx1, ry, 0.036f * H, L"Your hold full", Money(each * m.cap));
+            skinkit::Row(rx0, rx1, ry, 0.036f * H, L"Full hold", Money(each * m.cap));
     }
     if (!in.pad)
     {
-        ChipAt(in, out, x0, in.laneY, in.laneH, L"CLOSE", kActClose, 0);
+        LaneRow row; // (page_kit.h: closed up or a row up while the chat line shares the lane)
+        row.Chip(LaneRow::At, x0, L"CLOSE", kActClose);
         if (l.count > l.rows)
-            Text(0.358f * W, in.laneMid, L"WHEEL SCROLLS", 0.026f * H, Argb(kChrome, 1));
+            row.Words(LaneRow::At, 0.358f * W, L"WHEEL: SCROLL", 0, "lane.chips");
+        DrawLane(in, out, row);
     }
 }
 } // namespace pricespage

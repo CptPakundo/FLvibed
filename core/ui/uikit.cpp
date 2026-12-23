@@ -1,6 +1,7 @@
 // The row kit of FLvibed's own screens: fonts by screen height, one input over pad, keys and cursor, row renderers.
 #include "ui/uikit.h"
 
+#include "game/coreframe.h"
 #include "game/fl.h"
 #include "game/gamefont.h"
 #include "game/glyphset.h"
@@ -15,26 +16,10 @@ namespace uikit
 {
 // ------------------------------------------------------------------ fonts
 static Fonts g_fonts;
-static std::wstring g_chars; // the characters the fonts hold (glyphset::Base + what a row met since)
-
-// The set, with what the drawing met since it was last asked. Called before a pass begins: a rebuild frees the atlases.
-static void GrowChars()
-{
-    static size_t seen = 0;
-    if (g_chars.empty())
-        g_chars = glyphset::Base();
-    const std::wstring& met = render::Unmet();
-    for (; seen < met.size(); ++seen)
-        if (g_chars.find(met[seen]) == std::wstring::npos)
-            g_chars += met[seen];
-}
-
 const Fonts& FontsFor(int sh, int percent)
 {
     percent = std::clamp(percent, 50, 200);
-    GrowChars();
-    if (g_fonts.ok && g_fonts.sh == sh && g_fonts.percent == percent && g_fonts.floorH == textfit::g_floorH && g_fonts.label.texture &&
-        g_fonts.chars == g_chars.size())
+    if (g_fonts.ok && g_fonts.sh == sh && g_fonts.percent == percent && g_fonts.floorH == textfit::g_floorH && g_fonts.label.texture)
         return g_fonts;
     const float k = percent / 100.0f;
     int titlePx = std::max(8, static_cast<int>(sh * 0.028f * k + 0.5f));
@@ -48,17 +33,16 @@ const Fonts& FontsFor(int sh, int percent)
     const bool game = gamefont::Load();
     const wchar_t* labelFace = gamefont::LabelFace(); // (the game's face from its files or Windows, else Segoe UI)
     const int labelWeight = game ? 400 : 600;
-    bool ok = render::BuildFont(g_fonts.title, labelFace, titlePx, labelWeight, g_chars) &&
-              render::BuildFont(g_fonts.label, labelFace, labelPx, labelWeight, g_chars);
+    bool ok = render::BuildFont(g_fonts.title, labelFace, titlePx, labelWeight, glyphset::Base()) &&
+              render::BuildFont(g_fonts.label, labelFace, labelPx, labelWeight, glyphset::Base());
     if (!ok && game) // the face did not resolve: Segoe UI
-        ok = render::BuildFont(g_fonts.title, L"Segoe UI", titlePx, 600, g_chars) &&
-             render::BuildFont(g_fonts.label, L"Segoe UI", labelPx, 600, g_chars);
-    ok = ok && (render::BuildFont(g_fonts.body, gamefont::TextFace(), bodyPx, 400, g_chars) ||
-                render::BuildFont(g_fonts.body, L"Segoe UI", bodyPx, 400, g_chars));
+        ok = render::BuildFont(g_fonts.title, L"Segoe UI", titlePx, 600, glyphset::Base()) &&
+             render::BuildFont(g_fonts.label, L"Segoe UI", labelPx, 600, glyphset::Base());
+    ok = ok && (render::BuildFont(g_fonts.body, gamefont::TextFace(), bodyPx, 400, glyphset::Base()) ||
+                render::BuildFont(g_fonts.body, L"Segoe UI", bodyPx, 400, glyphset::Base()));
     g_fonts.sh = sh;
     g_fonts.floorH = textfit::g_floorH;
     g_fonts.percent = percent;
-    g_fonts.chars = g_chars.size();
     g_fonts.ok = ok;
     if (ok)
         Log("uikit: fonts %ls %d / %d px, body %d px (H %d, %d %%)", g_fonts.label.face.c_str(), titlePx, labelPx,
@@ -74,8 +58,7 @@ const Fonts& PageFontsFor(int sh, int percent)
 {
     percent = std::clamp(percent, 50, 200);
     Fonts& p = g_pageFonts;
-    GrowChars();
-    if (p.ok && p.sh == sh && p.percent == percent && p.floorH == textfit::g_floorH && p.label.texture && p.chars == g_chars.size())
+    if (p.ok && p.sh == sh && p.percent == percent && p.floorH == textfit::g_floorH && p.label.texture)
         return p;
     const float k = percent / 100.0f;
     const int minPx = static_cast<int>(textfit::MinSize(static_cast<float>(sh)) + 0.5f);
@@ -84,8 +67,8 @@ const Fonts& PageFontsFor(int sh, int percent)
     const wchar_t* face = gamefont::LabelFace();
     const auto build = [&](const wchar_t* name, int weight)
     {
-        return render::BuildFont(p.title, name, px(0.024f), weight, g_chars) && render::BuildFont(p.label, name, px(0.032f), weight, g_chars) &&
-               render::BuildFont(p.body, name, px(0.030f), weight, g_chars) && render::BuildFont(p.big, name, px(0.040f), weight, g_chars);
+        return render::BuildFont(p.title, name, px(0.024f), weight, glyphset::Base()) && render::BuildFont(p.label, name, px(0.032f), weight, glyphset::Base()) &&
+               render::BuildFont(p.body, name, px(0.030f), weight, glyphset::Base()) && render::BuildFont(p.big, name, px(0.040f), weight, glyphset::Base());
     };
     bool ok = build(face, game ? 400 : 600);
     if (!ok && game)
@@ -93,7 +76,6 @@ const Fonts& PageFontsFor(int sh, int percent)
     p.sh = sh;
     p.percent = percent;
     p.floorH = textfit::g_floorH;
-    p.chars = g_chars.size();
     p.ok = ok;
     if (!ok)
         Log("uikit: page fonts FAILED (%ls, H %d)", face, sh);
@@ -180,13 +162,45 @@ void Input::Init()
         pad_ = views::device.NewPad();
 }
 
+static std::vector<std::string> g_testPresses; // (TakeTest)
+static u32 g_polledAt = 0;                     // the frame a page last read its input
+
 void Input::Reset()
 {
     keys_.clear();
     memset(keyDown_, 0, sizeof(keyDown_));
     for (float& r : repeat_)
         r = 0;
-    prevClick_ = true; // the click that opened the page is not a click inside it
+    prevClick_ = prevPad_ = true; // the click or press that opened the page is none inside it
+    g_testPresses.clear();
+}
+
+bool Input::TestPress(const std::string& name)
+{
+    if (coreframe::g_frame - g_polledAt > 1)
+        return false;
+    g_testPresses.push_back(name);
+    return true;
+}
+void Input::TakeTest(UiInput& in)
+{
+    for (const std::string& p : g_testPresses)
+    {
+        if (p == "up") in.up = true;
+        else if (p == "down") in.down = true;
+        else if (p == "left") in.left = true;
+        else if (p == "right") in.right = true;
+        else if (p == "a" || p == "accept") in.accept = true;
+        else if (p == "b" || p == "back") in.back = true;
+        else if (p == "lb") in.tabPrev = true;
+        else if (p == "rb") in.tabNext = true;
+        else if (p == "pgup") in.pageUp = true;
+        else if (p == "pgdn") in.pageDown = true;
+        else if (p == "x" || p == "d") in.defaultKey = true;
+        else if (p == "y" || p == "c") in.cancelKey = true;
+        in.anyKey = true;
+    }
+    g_testPresses.clear();
 }
 
 static bool NavKey(int vk)
@@ -204,7 +218,7 @@ bool Input::PushKey(int vk, bool down, bool capturing)
 {
     if (vk <= 0 || vk >= 256)
         return false;
-    const bool pageKey = pageKeys_ && (vk == 'Q' || vk == 'E' || vk == 'D' || vk == 'C');
+    const bool pageKey = pageKeys_ && (vk == 'Q' || vk == 'E' || vk == 'D' || vk == 'C' || (resetKey_ && vk == 'R'));
     if (!capturing && !NavKey(vk) && !pageKey)
         return false;
     keys_.push_back({vk, down});
@@ -216,11 +230,16 @@ bool Input::PadConnected() const { return pad_ && views::device.Connected && vie
 UiInput Input::Poll(float dt, bool capturing)
 {
     UiInput in;
+    g_polledAt = coreframe::g_frame;
+    const bool opening = prevPad_; // (the open's own frame, whether its pad is read then or only later)
+    prevPad_ = false;
     // the pad (its own reader: controller.cpp's g_pad is private to the flight code; the virtual pad is merged by both)
     if (pad_ && views::device.Poll)
     {
         PadRead p;
         views::device.Poll(pad_, dt, p);
+        if (opening)
+            p.accept = p.back = p.tabPrev = p.tabNext = p.pageUp = p.pageDown = false;
         in.anyPad = p.anyPad;
         in.accept |= p.accept;
         in.back |= p.back;
@@ -267,6 +286,7 @@ UiInput Input::Poll(float dt, bool capturing)
         case 'E': in.tabNext = true; break;
         case 'D': in.defaultKey = true; break;
         case 'C': in.cancelKey = true; break;
+        case 'R': in.resetKey = true; break;
         case VK_RETURN: case VK_SPACE: in.accept = true; break;
         case VK_ESCAPE: case VK_BACK: in.back = true; break;
         case VK_PRIOR: in.pageUp = true; break;
@@ -297,7 +317,7 @@ UiInput Input::Poll(float dt, bool capturing)
 }
 
 // ------------------------------------------------------------------ row renderers
-// The Options screen's columns at 4K (FREELANCER_RE "Options screen"): label x 1619 with the panel's left edge at
+// The Options screen's columns at 4K (docs\game\menus.md "Options screen"): label x 1619 with the panel's left edge at
 // ~1520; toggle centre 3082 (half 42), ENABLED text ending ~3010; slider centre 2781 half 351 x 27 with its caption to
 // the left; the picker box 2458..3140. As fractions of H (2160) from the control column's right edge (controlRight =
 // the toggle box's right edge, 3124): ENABLED ends at controlRight - 0.052 H, the slider track runs from controlRight -
@@ -395,7 +415,7 @@ void RowPicker(const Fonts& f, const RowGeom& g, const RowStyle& s, const std::w
     const float room = a.w - cell - g.sh * 0.02f;
     const textfit::Result w = uidraw::FitText(f.label, word, room, Floor(f)); // a long word: the fit rule
     const float x = s.bare ? g.controlRight - w.width : a.x + (a.w - cell - w.width) * 0.5f;
-    uidraw::TextShadowFit(x, TextY(f.label, g), f.label, w, ValueColor(s), std::max(1.0f, g.sh * 0.001f));
+    uidraw::TextShadowFit(x, TextY(f.label, g), f.label, w, s.greyValue ? uidraw::kDisabled : ValueColor(s), std::max(1.0f, g.sh * 0.001f));
     Note(f, g, s, a.x - g.sh * 0.015f);
 }
 

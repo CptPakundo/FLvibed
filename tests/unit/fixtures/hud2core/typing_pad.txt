@@ -1,0 +1,10 @@
+# Typed with the pad, over fight.txt+talk.txt: the letter block (keyboard and pills) at the right, over the supplies, where the game
+# draws it: its box as core\ui\typeblock.h Pad gives it beside this fight's panels at 1920x1080 and text size 100 (at 800x600: 0.6504,
+# 0.1910, 0.9875, 0.6473); beside it the typing box has no key hints, the block's pills say them (modules\hud\src\h2_gamefin.h Fill).
+# over: its facts in place of the others'
+edges.typing.x0 = 0.7889
+edges.typing.y0 = 0.2093
+edges.typing.x1 = 0.9906
+edges.typing.y1 = 0.6083
+edges.typing.send.key = none
+edges.typing.close.key = none

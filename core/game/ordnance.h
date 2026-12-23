@@ -1,10 +1,10 @@
-// FLvibed - our own ordnance: a homing round's flight, where it bursts and where we are then (WORK_QUEUE Q4 slice 1; the
-// owner's rule of 29 Oct 2026, modules\autopilot\docs\AUTOPILOT.md "DECISION (the owner, 29 Oct 2026 ~21:45)": full DPS always,
+// FLvibed - our own ordnance: a homing round's flight, where it bursts and where we are then (the
+// maintainer's rule of 29 Oct 2026, modules\autopilot\docs\AUTOPILOT.md "DECISION (the maintainer, 29 Oct 2026 ~21:45)": full DPS always,
 // splash avoided by WHERE we fire from, never by holding fire). Header-only and host-free: the game's ray test comes in
-// as a callback, so the unit tests (tests\ordnance_test.cpp) run the same code as the game. Shared by every module
+// as a callback, so the unit tests (tests\unit\ordnance_test.cpp) run the same code as the game. Shared by every module
 // (core\game); no system headers here (core\pre.h / common.h have them).
 //
-// Game facts used (docs\FREELANCER_RE.md "Missile launch speed", "Proximity fuse"): the round starts at the ship's
+// Game facts used (docs\game\combat.md "Missile launch speed", "Proximity fuse"): the round starts at the ship's
 // velocity + the muzzle velocity along the nose, coasts through its motor delay, accelerates for the burn, then coasts
 // (no drag); a seeker turns at most max_angular_velocity rad/s; the proximity fuse is a physics sphere of
 // detonation_dist round the round (Server.dll arms it at launch), so a round bursts once a hull comes within that
@@ -349,7 +349,7 @@ inline float StationTravelTime(float dist, float gain = 0.4f, float maxSpeed = 6
     return std::log(dist / arrive) / gain;
 }
 
-// The firing position's timing (the owner's rule 3: the ship moves between the ranges as the weapons need, timed to the
+// The firing position's timing (the maintainer's rule 3: the ship moves between the ranges as the weapons need, timed to the
 // launchers' refire, so no salvo waits): go to the firing site when a launcher's refire is due by the time we are there.
 // travel < 0: no site.
 inline bool ShouldGoToSite(float travel, float refireLeft)

@@ -22,13 +22,13 @@ struct HudLayout
     u32 frame;     // the publisher's frame counter (the reader compares it with its own sightings: stale = absent)
     u8 active;     // 1 while HUD 2 replaces the game's HUD (the game's panels hidden), 0 = the game's HUD shows
     u8 kbm;        // 1 when HUD 2 is in its keyboard-and-mouse form (keycaps instead of pad glyphs)
-    u8 alerts;     // 1 while HUD 2's alert cards are on (hud_alerts): the subtitles' Neural Net column leaves out the lines
-                   // HUD 2 shows as alerts (shield failed / destroyed, hull breach, incoming missile / torpedo, cruise
-                   // disrupted) - one place per event (was reserved: older publishers write 0)
-    u8 feed;       // reserved, written 0: it carried HUD 2's comm feed through an in-flight cutscene (0.2.7 to 0.4.6); since
-                   // 0.4.7 a cutscene shows only the subtitles (issues 12 and 92), so no publisher sets it and no reader uses it
+    u8 alerts;     // reserved, 0 (hud_alerts until 12 Dec; the subtitles read core\ui\talk.h Box::shows)
+    u8 feed;       // 1 (with active 0): docked with HUD 2 wanted, the comm feed's band in `chatFree` and nothing else of the layout
+                   // (audit 310_, logic interface 14: the maintainer's "Feed's flight spot"); 2: the same band held - the cards wait
+                   // unseen (a room button's action under way: a board's window comes, 310_ FIX 4). 0.2.7 to 0.4.6 it carried the feed through an
+                   // in-flight cutscene; since 0.4.7 a cutscene shows only the subtitles (issues 12 and 92) and never sets it
     float alpha;   // 0..1: HUD 2's fade (the transition between the game's HUD and HUD 2 takes a few frames)
-    float scale;   // hud_scale / 100
+    float scale;   // reserved, 1 (the setting hud_scale until 19 Dec)
     HudRect nav;      // top-left: objective, maneuver chip, NeuroNet chip
     HudRect target;   // top-right: the target card (+ the threat list under it in combat)
     HudRect ship;     // bottom-left: the ship panel
@@ -40,6 +40,8 @@ struct HudLayout
     HudRect chatFree; // left-middle: where the chat column may go (below nav, above the ship panel)
     HudRect held[2];  // the older alert cards a newer one pushed down a place, still drawn (empty: none); `alert` is the newest,
                       // through its fade-out: the comm feed keeps clear of all three (audit 109_ 2a)
+    u8 fitOnly;       // 1 while the player types (the band kept off the game's chat rows and the line, flight and docked): a feed
+                      // card that does not fit `chatFree` waits, the newest too (audit 310_ VERIFIER 4 T1; logic interface 14)
 };
 
 // What the subtitles logic publishes back (every frame it lays out in flight).
@@ -51,7 +53,7 @@ struct HudSubtitles
                       // shows: HUD 2's reserved area AChat); without HUD 2 the column's estimated place
 };
 
-// The pad's prompt lane on docked screens (bus version 2, 25 Oct 2026; modules\hud\docs\UI_HUD2_EXTENDED.md 13): the controller logic
+// The pad's prompt lane on docked screens (bus version 2, 25 Oct 2026; docs\design\hud2_skin.md 5): the controller logic
 // publishes, every frame its prompt bar has prompts on a docked non-modal screen while the pad is the device, the
 // rectangle its pills take at the bottom (the row's band, or the column right of a window) - whether the pills show or
 // have faded (stable per screen). The subtitles keep their lowest row above `rect.y0`. Stale (no publish within two of the
@@ -66,7 +68,7 @@ struct HudLane
     HudRect rect;  // the pills' area (fractions of the back buffer)
 };
 
-// The open windows' floor on a docked screen (bus version 3, 25 Oct 2026; modules\hud\docs\UI_HUD2_EXTENDED.md 13 rule 5): the
+// The open windows' floor on a docked screen (bus version 3, 25 Oct 2026; docs\design\hud2_skin.md 5 rule 6): the
 // controller logic publishes, every frame its prompt bar runs while the pad is the device, the lowest bottom edge of the
 // keep-outs uiskin's geometry pass collected (every open window's plates - modal ones too -, the room bar, its sub-row, the
 // NeuroNet box, the tabs) per vertical slice of the screen: slice i covers x in [i / count, (i + 1) / count) of W. The
@@ -122,14 +124,14 @@ struct HudFluf
     u8 count;      // windows below
     u8 kinds;      // bit (1 << kind) for every kind open (after the policy)
     u8 policy;     // `fluf_windows` as set (0 ignore, 1 player windows, 2 all)
-    u8 palette;    // FLUF's command palette is open (whatever the policy: it takes every key like a chat box, the owner)
+    u8 palette;    // FLUF's command palette is open (whatever the policy: it takes every key like a chat box, the maintainer)
     u8 reserved[1];
     HudFlufWindow win[kHudFlufMax];
     char build[24];  // "nightly-2026-10-16", "2.0.0", "unknown", "" (none)
     char status[112]; // one line for the logs (what was detected, what is adapted, why not)
 };
 
-// Bus version 5 (the owner's attended run): what each window of HudFluf::win is, by index - its ImGui name
+// Bus version 5 (the maintainer's attended run): what each window of HudFluf::win is, by index - its ImGui name
 // (logged: which window a palette command opened), whether it takes the player's input (FLUF's click rule and not
 // ImGuiWindowFlags_NoMouseInputs: a pass-through overlay does not own the pad), whether ImGui's keyboard focus is on it
 // and where its title bar's close button is (fractions of the back buffer; -1 = none: no title bar, no close button,
@@ -187,7 +189,7 @@ struct HudBus
     void (*NoteTractorFail)(int reason);
     u32 (*ReadTractorFail)(int* reason, u32* ageMs);
     // loot a ship's tractor took into its hold, as the game tells its client (core\host\events.cpp,
-    // the exe's Client slot 64; docs\FREELANCER_RE.md "Loot into the hold"). Every ship the client hears of: the reader
+    // the exe's Client slot 64; docs\game\hud.md "Loot into the hold"). Every ship the client hears of: the reader
     // keeps its own. LootSerial = the newest record's serial (0 = none yet); ReadLoot copies the record with that serial,
     // false when it is not kept (the last kHudLootKept) or not written yet.
     void (*NoteLoot)(u32 loot, u32 ship, u32 units);

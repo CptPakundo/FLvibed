@@ -1,0 +1,31 @@
+{
+  "_about": "The Order (or_ ships), engineered, austere (personas_r2 families: fam.py FAMS 'OR' arch cells2 'or', arch2.py s_or): KEYSTONES - trapezoids turned in turn, locked together like arch stones, in both rows; the half width hw - 0.5 k + flip 5 k (y / hh), the height hh + 1.5 k (k = hh / 12); the cell's own body, its edge at its colour x 0.7 + 0.3 white, the unlit outline at the meter's colour x 0.3. Mock-up px (1920: shield cell 36.6 px pitch, half height 11.5; hull 10.5) turned into pitch shares and HUD 2's band half-widths. The equipment's motif as the families drew it (the pattern x lum x 0.80 over the body).",
+  "name": "The Order, keystones (families r2 OR)",
+  "glassRim": [86, 94, 240],
+  "hold": {"gate": "fire", "bandPx": 3, "alpha": 0.85, "rgb": [94, 140, 234], "edgeWhite": 0.30, "lumMin": 0.75},
+  "rows": [
+    {
+      "meter": "shield",
+      "shapes": [[-0.356, -1.125, 0.356, -1.125, 0.618, 1.125, -0.618, 1.125],
+                 [-0.618, -1.125, 0.618, -1.125, 0.356, 1.125, -0.356, 1.125]],
+      "gapPx": 0,
+      "body": [94, 140, 234], "bodyAlpha": 0.95, "shadeIn": 0.62, "shadeOut": 0.95, "bodyLight": 0.06,
+      "unlit": [16, 20, 48], "unlitAlpha": 0.92, "outline": [94, 140, 234], "outlineAlpha": 0.35,
+      "rimPx": 1.6, "rimWhite": 0.30, "rimAlpha": 0.85, "glowPx": 0, "glowAlpha": 0,
+      "motifs": [
+        {"count": 1, "size": 2.0, "alpha": 0.80, "white": 0.0, "gain": 3.0, "floor": 0.2},
+        {"tex": "kioncanring", "count": 2, "spread": 0.22, "size": 1.7, "alpha": 0.80, "white": 0.0, "gain": 5.0, "floor": 0.30}
+      ]
+    },
+    {
+      "meter": "hull",
+      "shapes": [[-0.356, -1.125, 0.356, -1.125, 0.618, 1.125, -0.618, 1.125],
+                 [-0.618, -1.125, 0.618, -1.125, 0.356, 1.125, -0.356, 1.125]],
+      "gapPx": 0,
+      "body": [205, 80, 82], "bodyAlpha": 0.95, "shadeIn": 0.62, "shadeOut": 0.95, "bodyLight": 0.06,
+      "unlit": [30, 14, 24], "unlitAlpha": 0.92, "outline": [205, 80, 82], "outlineAlpha": 0.35,
+      "rimPx": 1.6, "rimWhite": 0.30, "rimAlpha": 0.85, "glowPx": 0, "glowAlpha": 0,
+      "motifs": [{"count": 1, "size": 1.6, "alpha": 0.55, "white": 0.0, "gain": 3.0, "floor": 0.3}]
+    }
+  ]
+}

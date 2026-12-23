@@ -57,7 +57,7 @@ float JumpSeconds(u32 gate)
     return secs;
 }
 
-// The mission's own lane permission (Content.dll; docs\FREELANCER_RE.md "Lane permission"): the game's lane request
+// The mission's own lane permission (Content.dll; docs\game\flight.md "Lane permission"): the game's lane request
 // handler (found by its signature) looks up the mission's per-player state by ship id and asks it about (ring,
 // toward ring); 1 or 2 = it answers the request "denied". Both helpers are taken from the handler's own call
 // instructions, so they follow the DLL build. Content.dll is reloaded after a death: re-resolved per module base.
@@ -194,10 +194,9 @@ void* TargetIObj()
 // Transform (Common.dll): 3x3 rotation, then the position.
 constexpr int kTransformPos = 9;
 
-std::vector<DockBay> TargetDockBays()
+static std::vector<DockBay> BaysOf(void* target)
 {
     std::vector<DockBay> out;
-    void* target = TargetIObj();
     const auto dock = dll::ObjGetDockHardpoints.get<dll::ObjDockPointsFn>(target);
     if (!target || !dock)
         return out;
@@ -219,6 +218,10 @@ std::vector<DockBay> TargetDockBays()
     }
     return out;
 }
+
+std::vector<DockBay> TargetDockBays() { return BaysOf(TargetIObj()); }
+
+std::vector<DockBay> DockBaysOf(void* iobj) { return iobj ? BaysOf(iobj) : std::vector<DockBay>{}; }
 
 static bool CallRadius(dll::ObjRadiusFn fn, void* obj, float* radius, float* center)
 {
@@ -286,10 +289,9 @@ int CallLaneStart(dll::ObjLaneStartFn fn, void* self, void* other, const void** 
     }
 }
 
-bool TargetLaneStart(float start[3], float dir[3], u32& next)
+static bool LaneStartAt(void* ring, float start[3], float dir[3], u32& next)
 {
     void* me = PlayerIObj();
-    void* ring = TargetIObj();
     const auto ls = dll::ObjGetLaneStart.get<dll::ObjLaneStartFn>(me);
     if (!me || !ring || !ls)
         return false;
@@ -299,6 +301,8 @@ bool TargetLaneStart(float start[3], float dir[3], u32& next)
     next = ObjId(const_cast<void*>(n));
     return std::fabs(dir[0]) + std::fabs(dir[1]) + std::fabs(dir[2]) > 0.5f;
 }
+
+bool TargetLaneStart(float start[3], float dir[3], u32& next) { return LaneStartAt(TargetIObj(), start, dir, next); }
 
 static int CallLaneDirection(dll::ObjLaneDirectionFn fn, void* ring, const float* transform)
 {
@@ -335,20 +339,18 @@ int TargetLaneSide()
     return CallLaneDirection(fn, ring, t);
 }
 
-bool TargetLaneStartToward(u32 toward, float start[3], float dir[3], int& side)
+// The start of the ride from `ring` towards `toward` (0: the way the ship's side gives). `other`: not the way
+// get_lane_start answers for the side the ship is on now
+static bool LaneStartToward(void* ring, u32 toward, float start[3], float dir[3], bool& other)
 {
     u32 next = 0;
-    if (!TargetLaneStart(start, dir, next))
-        return false;
-    // get_lane_start answered for the side the ship is on now: that side value means this direction.
-    side = TargetLaneSide();
-    if (side < 0)
+    other = false;
+    if (!LaneStartAt(ring, start, dir, next))
         return false;
     if (!toward || next == toward)
         return true;
-    side = 1 - side;
+    other = true;
     // The other way: the other lane hardpoint, the direction reversed - if `toward` is the ring that way.
-    void* ring = TargetIObj();
     const auto hp = dll::ObjGetHardpoint.get<dll::ObjHardpointFn>(ring);
     float ringPos[3] = {}, towardPos[3] = {};
     if (!hp || !Location(GetApi(), ObjId(ring), ringPos) || !Location(GetApi(), toward, towardPos))
@@ -371,5 +373,26 @@ bool TargetLaneStartToward(u32 toward, float start[3], float dir[3], int& side)
         }
     }
     return false;
+}
+
+bool TargetLaneStartToward(u32 toward, float start[3], float dir[3], int& side)
+{
+    bool other = false;
+    if (!LaneStartToward(TargetIObj(), toward, start, dir, other))
+        return false;
+    // get_lane_start answered for the side the ship is on now: that side value means its direction.
+    side = TargetLaneSide();
+    if (side < 0)
+        return false;
+    if (other)
+        side = 1 - side;
+    return true;
+}
+
+bool LaneStartOf(u32 ring, u32 toward, float start[3], float dir[3])
+{
+    bool other = false;
+    void* const r = ring && toward ? hk::Call<void*(__cdecl*)(u32, int)>(exe::FindObject, ring, 0) : nullptr;
+    return r && ObjId(r) == ring && LaneStartToward(r, toward, start, dir, other);
 }
 } // namespace space

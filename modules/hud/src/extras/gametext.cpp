@@ -1,8 +1,9 @@
-// The game's own text, larger - see gametext.h, core\game\fontscale.h and docs\FREELANCER_RE.md "The game's text size is its
+// The game's own text, larger - see gametext.h, core\game\fontscale.h and docs\game\windows.md "The game's text size is its
 // font's". Fails closed: a file not found or a table that does not match it changes nothing and says so in the log.
 #include "gametext.h"
 
 #include "flexe.h"
+#include "game/choices/choices.h"
 #include "game/fontscale.h"
 #include "hook.h"
 #include "log.h"
@@ -31,15 +32,15 @@ std::string ReadFile(const char* name)
     strcat_s(path, "\\..\\DATA\\FONTS\\");
     strcat_s(path, name);
     FILE* f = nullptr;
-    if (fopen_s(&f, path, "rb") || !f)
+    if (fopen_s(&f, choices::FileOr(std::string(path)).c_str(), "rb") || !f)
         return "";
-    std::string s;
+    std::vector<char> bytes;
     char buf[1024];
     size_t n;
     while ((n = fread(buf, 1, sizeof(buf), f)) > 0)
-        s.append(buf, n);
+        bytes.insert(bytes.end(), buf, buf + n);
     fclose(f);
-    return s;
+    return fontscale::Text(bytes); // (vanilla 1.1's are binary BINI)
 }
 
 // The fonts.ini table in memory: a list, its head at exe::FontList, an entry at node + 8 (nickname + 8, fixed_height + 0xD0).
@@ -148,9 +149,9 @@ void Apply(int percent)
 }
 } // namespace
 
-void Frame(int percent, bool menu)
+void Frame(int percent, bool now)
 {
-    if (menu && percent != g_applied)
+    if (now && percent != g_applied)
         Apply(percent);
 }
 

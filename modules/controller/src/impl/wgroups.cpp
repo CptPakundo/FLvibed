@@ -1,6 +1,8 @@
 // The weapon group editor: a pad-native list of the ship's guns for the active group, with toggles and group changes.
 #include "wgroups.h"
 
+#include "game/hudsize.h"
+#include "clock.h"
 #include "game/events.h"
 #include "ui/flightmodal.h"
 
@@ -20,7 +22,9 @@ struct Row
     bool on = false;
 };
 
+static_assert(kGroups == padboxes::kGroupsShown, "HUD 2 shows these groups");
 static bool g_open = false;
+static padboxes::Turn g_turn; // whose the drawing is
 static Edges g_edges;
 static std::vector<Row> g_rows;
 static int g_focus = 0;
@@ -32,7 +36,7 @@ static void Read()
     g_rows.clear();
     for (const hudinfo::WeaponInfo& w : hudinfo::Weapons())
         if (!w.launcher)
-            g_rows.push_back({w.slot >= 1 && w.slot <= 10 ? w.slot : 0, w.name.empty() ? L"GUN" : Upper(w.name), w.on});
+            g_rows.push_back({w.slot >= 1 && w.slot <= 10 ? w.slot : 0, w.name.empty() ? L"Gun" : w.name, w.on});
     g_focus = std::clamp(g_focus, 0, std::max(0, static_cast<int>(g_rows.size()) - 1));
 }
 
@@ -70,6 +74,7 @@ void Open()
     if (g_open)
         return;
     g_open = true;
+    g_turn.Open(flclock::WallMs64());
     g_focus = 0;
     g_edges.Reset();
     Read();
@@ -86,13 +91,7 @@ void Close()
 
 bool IsOpen() { return g_open; }
 
-bool OwnsButton(glyphs::Id b)
-{
-    return g_open && (b == glyphs::A || b == glyphs::B || b == glyphs::LB || b == glyphs::RB || b == glyphs::DU ||
-                      b == glyphs::DD);
-}
-
-void Update(float dt, const bool down[glyphs::COUNT])
+void Update(float dt, const bool down[glyphs::kAllCount])
 {
     if (!g_open)
         return;
@@ -125,11 +124,27 @@ unsigned GroupsWithGuns()
     return mask;
 }
 
+bool Snapshot(padboxes::GroupsView& out)
+{
+    out = {};
+    if (!g_open)
+        return false;
+    out.group = Active(), out.with = GroupsWithGuns(), out.focus = g_focus;
+    for (const Row& r : g_rows)
+        out.guns.push_back({r.name, r.on, r.toggle != 0});
+    return true;
+}
+
 void Render(void* device)
 {
     g_lastVisible = 0;
     if (!g_open)
         return;
+    if (g_turn.Hud2(padboxes::Says(padboxes::hud.groupsMay), padboxes::Says(padboxes::hud.groupsDrew), flclock::WallMs64()))
+    {
+        g_lastVisible = padboxes::Says(padboxes::hud.groupsDrew) ? static_cast<int>(g_rows.size()) : 0;
+        return views::SetPrompts("flight.wgroups", nullptr, 0, true, kBarPriority); // (the drawer says its own buttons)
+    }
     Screen s;
     if (!BeginScreen(device, s))
         return;
@@ -146,17 +161,18 @@ void Render(void* device)
     render::SetFont(f.label);
     float nameW = static_cast<float>(render::TextWidth(f.label, L"NO GUNS MOUNTED"));
     for (const Row& r : g_rows)
-        nameW = std::max(nameW, static_cast<float>(render::TextWidth(f.label, r.name)));
+        nameW = std::max(nameW, static_cast<float>(render::TextWidth(f.label, Upper(r.name))));
     render::SetFont(f.title);
     const std::wstring title = L"WEAPON GROUPS";
-    const float gh = headH * 0.55f, titleW = static_cast<float>(render::TextWidth(f.title, title));
+    const float gh = hudsize::SignH(H), titleW = static_cast<float>(render::TextWidth(f.title, title));
     const float w = std::min(W * 0.45f, std::max(pad * 3.2f + box + pad + nameW, titleW + pad * 4));
     const float h = headH * 2 + std::max(n, 1) * pitch + pad * 2.5f;
     const float x1 = W - W * 0.02f, x0 = x1 - w;
     float y0 = H * 0.5f - h * 0.5f;
     if (y0 + h > barTop - H * 0.01f)
         y0 = barTop - H * 0.01f - h;
-    uidraw::HudPanel(x0, y0, w, h, 0.92f, H, GetTickCount64() / 1000.0);
+    uidraw::HudPanel(x0, y0, w, h, 0.92f, H, flclock::WallMs64() / 1000.0);
+    Stands(x0, y0, x1, y0 + h);
     float y = y0 + pad;
     uidraw::TextShadow(x0 + (w - titleW) * 0.5f, y + (headH - f.title.lineHeight) * 0.5f, title, Argb(kHud, 0.95f),
                        std::max(1.0f, H * 0.001f));
@@ -187,7 +203,7 @@ void Render(void* device)
         if (i == g_focus)
             uidraw::FocusFrame(x0 + pad * 0.7f, ry, w - pad * 1.4f, pitch, H, Argb(uidraw::kFrame & 0xFFFFFF, 0.9f));
         uidraw::Checkbox(bx, ry + (pitch - box) * 0.5f, box, r.on, r.toggle != 0);
-        uidraw::TextShadow(tx, ry + (pitch - f.label.lineHeight) * 0.5f, Fit(f.label, r.name, x1 - pad * 1.6f - tx),
+        uidraw::TextShadow(tx, ry + (pitch - f.label.lineHeight) * 0.5f, Fit(f.label, Upper(r.name), x1 - pad * 1.6f - tx),
                            Argb(r.on ? kWhite : kDim, 0.95f), std::max(1.0f, H * 0.001f));
         ++g_lastVisible;
     }

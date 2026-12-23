@@ -1,5 +1,5 @@
 // FLvibed - the one focus gate for the physical pad (U38; a game in the background ignores pad
-// input, as is standard). Header only; unit test tests\focus_gate_test.cpp.
+// input, as is standard). Header only; unit test tests\unit\focus_gate_test.cpp.
 //
 // Both pad readers (the flight pad, controller.cpp; the menus' and the options page's, uikit.cpp) ask the same question
 // through gamepad.cpp: while the game is not the foreground window the physical pad is ignored, in flight and menus

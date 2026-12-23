@@ -1,0 +1,137 @@
+# The Neural Net's spoken lines as the game draws them, in the game's own frames: `flbench world <this file> --instance <n>`,
+# run from the folder the pictures go to (the paths below are relative to it). With HUD 2 the lines
+# stand in its Neural Net panel under the place name, one at a time (the maintainer, 12 Dec 18:27; core\ui\talk.h Box::nnCore).
+# A held world has no
+# sound, so no line ever starts there; `subs <k> soundstart <id>` starts the line as the game's Neural Net player does
+# (QueueNN's player -> PlayArchetype -> the subtitles' sound start: docs\game\audio.md "Neural Net voice";
+# modules\subtitles\src\impl\impl.cpp OnSoundStart), and everything from there on is the game's own path. Nothing composited.
+# The ids are the Neural Net's alone (an id another voice shares is looked up without its voice there and may not be the Neural
+# Net's line). The game's queue starts a line only when the one before it has ended (audio.md "The Neural Net queue's step"):
+# a second line is started a second after the first, its frame between them. Both the panel's line and the column's age on the
+# world's clock (flclock::WallSec, virtual in a held world): 1/60 s a stepped frame, so `step 0 60` is one second; `subs <k>
+# pages` beside each frame says both (`soundstart` replies `dropped (<why>)` when the line is not shown), `read <k> hud2 core
+# talk` the panel's slot. Before each frame HUD 2's worker is let finish (`until ... why=""`): a frame read while it still makes
+# one has no HUD 2 in it, and `frame` refuses it.
+# Places: SaveC702 free flight (Fort Bush targeted), SaveG004 a fight (the nearest enemy targeted). One world per size (a frame's
+# read-back forbids a later resize).
+
+# ---- 1920 x 1080, free flight
+live 0 SaveC702 1920x1080
+until 0 6000 drawn=[1-9] hud2 core status
+read 0 settarget 2661040712
+step 0 60
+read 0 targetinfo
+subs 0 soundstart cargo_jettisoned
+step 0 60
+until 0 600 why="" hud2 core status
+frame 0 nn_calm_short_1920x1080.png
+subs 0 pages
+read 0 hud2 core talk
+subs 0 clear
+step 0 100
+until 0 600 why="" hud2 core status
+frame 0 nn_none_calm_1920x1080.png
+subs 0 soundstart info_out_of_area
+step 0 60
+until 0 600 why="" hud2 core status
+frame 0 nn_calm_long_1920x1080.png
+subs 0 pages
+read 0 hud2 core talk
+# (the column's second page stood at 5.3 s: the same moment)
+step 0 258
+until 0 600 why="" hud2 core status
+frame 0 nn_calm_long_page2_1920x1080.png
+subs 0 pages
+read 0 hud2 core talk
+subs 0 layout
+
+# ---- 1920 x 1080, a fight
+live 0 SaveG004 1920x1080
+until 0 6000 drawn=[1-9] hud2 core status
+read 0 tap USER_NEXT_ENEMY
+step 0 3
+read 0 tap USER_NEXT_ENEMY
+step 0 10
+read 0 targetinfo
+until 0 600 why="" hud2 core status
+frame 0 nn_none_fight_1920x1080.png
+subs 0 soundstart weapon_destroyed
+step 0 60
+until 0 600 why="" hud2 core status
+frame 0 nn_fight_short_1920x1080.png
+subs 0 pages
+read 0 hud2 core talk
+subs 0 clear
+step 0 100
+subs 0 soundstart info_incoming_hostiles
+step 0 60
+until 0 600 why="" hud2 core status
+frame 0 nn_fight_two_first_1920x1080.png
+subs 0 pages
+read 0 hud2 core talk
+subs 0 soundstart info_ship_destroyed
+step 0 60
+until 0 600 why="" hud2 core status
+frame 0 nn_fight_two_1920x1080.png
+subs 0 pages
+read 0 hud2 core talk
+subs 0 layout
+stop 0
+
+# ---- 800 x 600 (a second world: a stopped world does not start again in the same run)
+live 1 SaveC702 800x600
+until 1 6000 drawn=[1-9] hud2 core status
+read 1 settarget 2661040712
+step 1 60
+read 1 targetinfo
+subs 1 soundstart cargo_jettisoned
+step 1 60
+until 1 600 why="" hud2 core status
+frame 1 nn_calm_short_800x600.png
+subs 1 pages
+read 1 hud2 core talk
+subs 1 clear
+step 1 100
+until 1 600 why="" hud2 core status
+frame 1 nn_none_calm_800x600.png
+subs 1 soundstart info_out_of_area
+step 1 60
+until 1 600 why="" hud2 core status
+frame 1 nn_calm_long_800x600.png
+subs 1 pages
+read 1 hud2 core talk
+step 1 258
+until 1 600 why="" hud2 core status
+frame 1 nn_calm_long_page2_800x600.png
+subs 1 pages
+read 1 hud2 core talk
+subs 1 layout
+live 1 SaveG004 800x600
+until 1 6000 drawn=[1-9] hud2 core status
+read 1 tap USER_NEXT_ENEMY
+step 1 3
+read 1 tap USER_NEXT_ENEMY
+step 1 10
+read 1 targetinfo
+subs 1 soundstart weapon_destroyed
+step 1 60
+until 1 600 why="" hud2 core status
+frame 1 nn_fight_short_800x600.png
+subs 1 pages
+read 1 hud2 core talk
+subs 1 clear
+step 1 100
+subs 1 soundstart info_incoming_hostiles
+step 1 60
+until 1 600 why="" hud2 core status
+frame 1 nn_fight_two_first_800x600.png
+subs 1 pages
+read 1 hud2 core talk
+subs 1 soundstart info_ship_destroyed
+step 1 60
+until 1 600 why="" hud2 core status
+frame 1 nn_fight_two_800x600.png
+subs 1 pages
+read 1 hud2 core talk
+subs 1 layout
+stop 1

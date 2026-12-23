@@ -12,6 +12,10 @@
 
 namespace nnpage
 {
+// The Neural Net's world pause (the maintainer, 5 Nov, issue 25): in single player, in space, the setting on, no autopilot steering
+// under it, the host able to pause, and the page not waiting on the server (the pause stops it). This shell's pages and HUD 2's own
+// docked pages standing in flight (h2_dock.cpp) both ask it
+bool WorldPauseRule(bool waiting);
 // Once a frame: which page stands, the flight lock, its reads. `pad`: the pad's prompts are in the lane; else the page says what the mouse does.
 void Update(float dt, bool pad);
 // Over the game's UI, under the strip.

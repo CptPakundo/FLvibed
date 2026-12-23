@@ -6,6 +6,7 @@
 #pragma once
 #include "common.h"
 #include "compare_model.h"
+#include "final_rules.h"
 #include "screen_rules.h"
 #include "game/equip_rules.h"
 
@@ -37,6 +38,25 @@ enum Deal
     kDealHigh,
     kDealLow,
 };
+// ... in the player's words, on the dealer's list or (`selling`) the player's
+inline const wchar_t* DealWord(int d, bool selling)
+{
+    switch (d)
+    {
+    case kDealGood: return selling ? L"GOOD OFFER" : L"GOOD PRICE";
+    case kDealFair: return L"FAIR";
+    case kDealHigh: return L"HIGH PRICE";
+    case kDealLow: return L"LOW OFFER";
+    default: return L"";
+    }
+}
+
+// The inventory's five filters: each one's button, and the picture NN_Inventory's build 0x4781D7 names for it itself (pushed at
+// 0x478B96..0x478D51; no data names them)
+inline constexpr const char* kFilterControl[5] = {"Filter_Weapons", "Filter_Ammo", "Filter_Equipment", "Filter_CargoBay", "Filter_Commodity"};
+inline constexpr const char* kFilterPicture[5] = {"DATA\\Interface\\NeuroNet\\Inventory\\weaponsicon.3db", "DATA\\Interface\\NeuroNet\\Inventory\\ammo.3db",
+                                                  "DATA\\Interface\\NeuroNet\\Inventory\\equipmenticon.3db", "DATA\\Interface\\NeuroNet\\Inventory\\cargobay.3db",
+                                                  "DATA\\Interface\\NeuroNet\\Inventory\\commodities.3db"};
 
 // The page's actions (market_screen.cpp's table: each the windows' own button or handler) and its clicks that need the model
 // (the page's own: market_page.cpp Hit).
@@ -128,6 +148,7 @@ struct Model
     int tradeIn = 0;
     bool canBuyFinal = false, back = false, routes = false; // BUY SHIP may go; BACK TO SHIPS stands; BEST PRICES stands
     std::wstring why;                                        // the game's refusal of the ship (ShipBuyProblem)
+    finalrules::Deal deal; // what BUY SHIP's purchase reads (the two windows' lists valued, the credits, the gate): its May (final_rules.h)
 
     bool Final() const { return mode == kFinal; }
     int Filters() const { return Final() ? 5 : 4; } // (the final stage has the inventory's five, the equipment dealer's window four)

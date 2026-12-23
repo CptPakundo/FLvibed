@@ -1,0 +1,6 @@
+# An ally held as the target (edges.txt's second), three ships and more listed: his row stands under the ships', in the place of none.
+# over: its facts in place of the others'
+target.id = 302
+target.name = "Liberty Navy Patriot"
+target.faction = "NAVY"
+target.attitude = 2

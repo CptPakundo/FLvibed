@@ -7,6 +7,8 @@
 #include "../page_view.h"
 #include "game/screens/repair_model.h"
 
+#include <algorithm>
+
 namespace repairpage
 {
 using namespace pagekit;
@@ -20,6 +22,7 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
     GroundBut(0, top, W, H, in.holes);
     out.holes = Holes();
     const float x0 = f.left, x1 = 0.60f * W, rx0 = 0.625f * W, rx1 = f.right;
+    RecordTag("list.rows"); // (the layout sweep's owners, hud2_sweep.h: a tag's first word)
     float y = top + 0.024f * H;
     const int n = static_cast<int>(mm.rows.size());
     Heading(x0, x1, y, H, L"DAMAGED ITEMS", n ? std::to_wstring(n) + (n == 1 ? L" ITEM" : L" ITEMS") : L"");
@@ -70,14 +73,16 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
     by += 0.006f * H;
     skinkit::Row(x0, x1, by, 0.036f * H, L"Total cost", Money(mm.total));
     by += 0.036f * H;
-    skinkit::Row(x0, x1, by, 0.036f * H, L"Credits after", Money(mm.credits - mm.total));
+    skinkit::Row(x0, x1, by, 0.036f * H, L"Balance", Money(mm.credits - mm.total));
     by += 0.040f * H;
     if (!in.pad && n)
     {
-        const float cx = ChipAt(in, out, x0, by, 0.048f * H, L"TICK ALL / NONE", kActAll, 0);
+        const bool every = std::all_of(mm.rows.begin(), mm.rows.end(), [](const repairscreen::Row& r) { return r.ticked; });
+        const float cx = ChipAt(in, out, x0, by, 0.048f * H, every ? L"DESELECT ALL" : L"SELECT ALL", kActAll, 0); // (SELECT: OW 18 Dec)
         ChipAt(in, out, cx, by, 0.048f * H, L"REPAIR", kActRepair, 0, mm.canMend);
     }
     // the right: what is in focus, what it is and what it can do
+    RecordTag("card.focus");
     float ry = top + 0.024f * H;
     HitAt(out, rx0, ry, rx1, f.bottom, -1, 0); // (the card's box: the mouse there is on no row)
     if (n && !mm.rows[mm.sel].hull)
@@ -106,8 +111,10 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
     }
     if (!in.pad)
     {
-        ChipAt(in, out, x0, in.laneY, in.laneH, L"CLOSE", kActClose, 0);
-        Text(0.358f * W, in.laneMid, L"CLICK A ROW TO TICK IT", 0.026f * H, Argb(kChrome, 1));
+        LaneRow row; // (page_kit.h: closed up or a row up while the chat line shares the lane)
+        row.Chip(LaneRow::At, x0, L"CLOSE", kActClose);
+        row.Words(LaneRow::At, 0.358f * W, L"CLICK TO SELECT", 0, "lane.chips");
+        DrawLane(in, out, row);
     }
 }
 } // namespace repairpage

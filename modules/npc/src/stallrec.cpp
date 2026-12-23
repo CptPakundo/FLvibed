@@ -1,6 +1,7 @@
 // The NPC stall recorder: stallrec.h says what it records and why.
 #include "stallrec.h"
 
+#include "game/attitude.h"
 #include "game/events.h"
 #include "game/ai.h"
 #include "game/hostcalls.h"
@@ -20,7 +21,7 @@
 // (ASCII only: the build reads the sources as cp1252, so non-ASCII text goes in as \u escapes)
 namespace stallrec
 {
-constexpr float kRangeM = 6000, kHostile = -0.6f, kSampleSec = 0.5f, kNearM = 2500;
+constexpr float kRangeM = 6000, kSampleSec = 0.5f, kNearM = 2500;
 constexpr int kMaxRecords = 200;
 
 static stallwatch::Watch g_watch;
@@ -148,7 +149,7 @@ void Update(float dt, const char* mode, bool paused)
     static std::vector<stallwatch::Sample> ships;
     ships.clear();
     for (const space::Contact& c : all)
-        if (c.ship && c.attitudeAsked && c.attitude <= kHostile && c.distance <= kRangeM && !c.lane && !c.jumping && c.health > 0)
+        if (c.ship && c.attitudeAsked && attitude::Hostile(c.attitude) && c.distance <= kRangeM && !c.lane && !c.jumping && c.health > 0)
         {
             stallwatch::Sample s;
             s.id = c.id;

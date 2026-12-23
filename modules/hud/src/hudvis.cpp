@@ -1,15 +1,19 @@
 // The native HUD switch: hides and restores the game's flight HUD panels by their root controls while HUD 2 shows.
 #include "hudvis.h"
 
+#include "game/contactlist.h"
 #include "game/fl.h"
+#include "game/gamemode.h"
 #include "flexe.h"
 #include "game/hostcalls.h"
 #include "game/hudinfo.h"
 #include "game/indicators.h"
-#include "hud2_roots.h"
+#include "ui/hud2_roots.h"
+#include "hudparts_off.h"
 #include "log.h"
 #include "pages/pagerun.h"
 #include "safemem.h"
+#include "ui/winplates.h"
 #include "ui/ui.h"
 
 #include <algorithm>
@@ -48,8 +52,8 @@ static bool CruiseDisruptedNow(const Root&)
 {
     static bool cache = false;
     static DWORD at = 0;
-    const DWORD now = GetTickCount();
-    if (now != at) // (once a tick, about a frame: at 10 Hz the line came and went up to 6 frames late - "frame-perfect", the owner, 7 Nov 2026)
+    const DWORD now = flclock::WallMs();
+    if (now != at) // (once a tick, about a frame: at 10 Hz the line came and went up to 6 frames late - "frame-perfect", the maintainer, 7 Nov 2026)
         at = now, cache = hudinfo::CruiseDisrupted(1.0e6f);
     return cache;
 }
@@ -61,6 +65,24 @@ static bool CruiseDisruptedNow(const Root&)
 // the root is a stale pointer: a save load rebuilds the HUD, and with the new root at the old one's address the root
 // passes Valid while its buttons' blocks hold anything, a set bit 1 among it - the classic NeuroNet
 // box beside HUD 2 after a load (not reproduced in 44 harness loads; the line below names the button if it comes back).
+// A real switch shown with no window draws its own icon (0x45CA00): one icon above the target card after a load from the
+// pause menu, shown by FLvibed's bar button through an address the new switch had taken (fixed in uibtn.cpp, audit 282_).
+// A closing window keeps the box too: its slides step only in the box's visible update (0x45C8C0), and its switch, whose
+// icon HideClosingIcon hides, no longer shows.
+constexpr u32 kOpenSwitch = 0x3A8, kClosingSwitch = 0x50C; // NN_MainButton: the open window's switch; the closing one's, until its last slide ends
+
+// The switch button of the window that is closing, when it is one of the box's cached switches; 0 none.
+static uintptr_t ClosingSwitch(const Root& r)
+{
+    u32 c = 0;
+    if (!safemem::Read(r.ctl + kClosingSwitch, &c, 4) || !c)
+        return 0;
+    for (int i = 0; i < r.nAux; ++i)
+        if (r.aux[i] == c)
+            return c;
+    return 0;
+}
+
 static bool NeuroNetWindowOpen(const Root& r)
 {
     static uintptr_t logged = 0;
@@ -81,6 +103,8 @@ static bool NeuroNetWindowOpen(const Root& r)
             return true;
         }
     }
+    if (ClosingSwitch(r))
+        return true;
     logged = 0;
     return false;
 }
@@ -98,10 +122,9 @@ static void FindNeuroNetButtons(Root& r)
         char n[33] = {};
         if (safemem::Read(c + kName, n, 32))
         {
-            const size_t len = strlen(n);
-            if (len > 8 && strncmp(n, "NN", 2) == 0 && strcmp(n + len - 6, "Button") == 0)
+            if (hudroots::NNSwitchName(n))
                 r.aux[r.nAux++] = c;
-            else if (r.nArt < 8 && (strcmp(n, "NNBackground") == 0 || (len > 10 && strcmp(n + len - 10, "ButtonRoot") == 0)))
+            else if (r.nArt < 8 && hudroots::NNArtName(n))
                 r.art[r.nArt++] = c;
         }
         if (!safemem::Read(c + kSibling, &c, 4))
@@ -109,22 +132,32 @@ static void FindNeuroNetButtons(Root& r)
     }
 }
 
-// The chat window (MsgWin) stays shown while the player types into it (the chat input CTID shown; looked up once a tick:
-// it exists only while open).
-static bool ChatInputOpen(const Root&)
+// The cached buttons are still the box's: each under the root with its kind's name. A load from the pause menu builds the new box
+// in the old one's blocks, the root itself at its old address too (its vtable and name pass Valid), so the cached addresses
+// can hold the new box's other children: a cached switch read "NNNavmapButtonRoot is open" (instance 12, 21 Nov 2026), which
+// kept the box with its real art shown. Eleven guarded reads a frame; a mismatch finds the buttons again at once.
+static bool NeuroNetCacheHolds(const Root& r)
 {
-    static bool cache = false;
-    static DWORD at = 0;
-    const DWORD now = GetTickCount();
-    if (now != at) // (once a tick, about a frame: at 4 Hz the chat window came up to 15 frames after the typing started)
-    {
-        at = now;
-        u8 st = 0;
-        const uintptr_t c = ui::FindControl("CTID");
-        cache = c && safemem::Read(c + kState, &st, 1) && (st & 2);
-    }
-    return cache;
+    char n[33] = {};
+    u32 parent = 0;
+    for (int i = 0; i < r.nAux; ++i)
+        if (!safemem::Read(r.aux[i] + kParent, &parent, 4) || parent != r.ctl || !safemem::Read(r.aux[i] + kName, n, 32) ||
+            !hudroots::NNSwitchName(n))
+            return false;
+    for (int i = 0; i < r.nArt; ++i)
+        if (!safemem::Read(r.art[i] + kParent, &parent, 4) || parent != r.ctl || !safemem::Read(r.art[i] + kName, n, 32) ||
+            !hudroots::NNArtName(n))
+            return false;
+    return true;
 }
+
+// The chat window (MsgWin) stays shown while the player types into it (ui::ChatInputShown), unless S2's switch says
+// otherwise (hudroots::ChatKept; off by default).
+static bool g_chatHideTyping = false;
+void SetChatHideTyping(bool on) { g_chatHideTyping = on; }
+bool ChatHideTyping() { return g_chatHideTyping; }
+
+static bool ChatInputOpen(const Root&) { return hudroots::ChatKept(ui::ChatInputShown(), g_chatHideTyping); }
 
 // (The game's hover help, the mouse-over label Rollover and box ToolTip, is not a root of this switch: the extras' rule hides it on both interfaces,
 // modules\hud\src\extras\extras.h HoverHelp.)
@@ -133,10 +166,12 @@ static bool ChatInputOpen(const Root&)
 static bool g_menuOver = false;
 static u32 g_menuFrames = 0;
 void SetMenuOver(bool on) { g_menuOver = on; }
+static Word (*g_word)(const char* label) = nullptr; // (SetWord)
+void SetWord(Word (*word)(const char* label)) { g_word = word; }
 // The comm window under a HUD 2 page (a NeuroNet page or a base page) goes as under a modal menu: the page's holes for the
 // game's icons and text let the speaker's head through where HUD 2's slot puts it (GitHub issue 89, INVENTORY's first
 // row); the subtitles' panel, drawn over the page, still names the speaker and shows the line
-static bool CommKept(const Root&) { return !pagerun::Standing(); }
+static bool CommKept(const Root&) { return hudroots::CommKept(pagerun::Standing()); }
 
 static Root g_roots[] = {
     {"ManeuverButton0", "maneuvers"},
@@ -148,9 +183,9 @@ static Root g_roots[] = {
     // the cruise engine's line under the reticle ("CRUISE ENGINE CHARGING - WEAPONS OFFLINE - n%" while it charges):
     // its own top-level control HUD_CruiseProgress, which draws its text child itself (0x4D5EB0)
     {"HUD_CruiseProgress", "cruise", CruiseDisruptedNow},
-    // the chat window (the round 3 critique: its lines at ~10 px from the edge beside HUD 2's comm feed - two comm
-    // surfaces at once): the subtitles module draws the chatter in HUD 2's band while HUD 2 shows (display.cpp
-    // DrawHud2Feed); the window itself returns with the game's HUD, and while the player types
+    // the chat window: HUD 2's side chat shows its lines, what is said (core\ui\talk.h) and what is written (h2_chatfeed.h: the
+    // game's own chat log); the window itself returns with the game's HUD, and while the player types where HUD 2's typing box
+    // does not stand (hud2.cpp kCarried)
     {"MsgWin", "chat", ChatInputOpen},
     // the game's damage arcs (~0.22 H around the reticle; the round 3 critique: they compete with the ring): HUD 2 shows a
     // hit's side itself (the amber flash at 0.13 H from the same hit, host v12 PlayerHit)
@@ -164,22 +199,32 @@ static Root g_roots[] = {
     {"RadiationAlert", "radiation", nullptr, true},
     {"TrailAlert", "tail", nullptr, true},
     {"LagAlert", "lag", nullptr, true},
-    // the game's comm window (HUD_Receiver: the portrait, its outline, the caption): HUD 2 keeps it, only a modal menu over the
-    // flight hides it - its pieces stood bare around the pause menu with no plate (UI_HUD2.md 5.34) - and a page (CommKept)
-    {"CommText", "comm", CommKept},
+    // the game's comm window (HUD_Receiver: the portrait, its outline, the caption), found by its generic icon's button, its
+    // child from the HUD's making on (docs\game\hud.md; the caption comes with the first window): the old HUD 2 keeps it, only a
+    // modal menu over the flight hides it - its pieces stood bare around the pause menu with no plate - and a page (CommKept);
+    // the new flight HUD hides it whole (SetWord) and draws the head itself. Hidden, it ticks on: voice and head
+    {"LowEndCommButton", "comm", CommKept},
 };
 static DWORD g_lastFind = 0, g_lastNameCheck = 0;
 static u32 g_finds = 0, g_drops = 0;
 
-// The system arrival line (NN_ArrivalText, one per showing, exe::ArrivalText): hidden only when HUD 2 says it shows
-// the same line (SetHideArrival) - its "..., Liberty Space." and its showing at a launch are not in HUD 2's place line.
-struct Arrival
+// The game's lines that stand for a moment, one control per showing, deleted when done, its address in a cell of the game's:
+// - the system arrival line (NN_ArrivalText): hidden only when HUD 2 says it shows the same line (SetHideArrival) - its "...,
+//   Liberty Space." and its showing at a launch are not in HUD 2's place line;
+// - the objective banner (MissionObjectiveWindow): hidden on the word Hide for "banner" (SetWord), by bit 1 alone: bit 0 keeps
+//   its update, which times and deletes it (docs\game\ui.md "What a hidden root loses").
+struct Passing
 {
-    bool want = false;   // HUD 2 asked for it to be hidden
-    uintptr_t ctl = 0;   // the instance last hidden
+    hk::Sym& cell;
+    u8 bits;           // the state bits cleared to hide it
+    uintptr_t ctl = 0; // the instance last hidden
     u8 saved = 0;
     u32 hides = 0;
-} g_arrival;
+};
+static Passing g_arrival{exe::ArrivalText, 3}, g_banner{exe::ObjectiveBanner, 2};
+static bool g_hideArrival = false; // SetHideArrival
+static bool g_holdBanner = false, g_holdArrival = false; // HoldLines
+static bool g_carryBanner = false;                       // CarryBanner
 
 static bool ReadState(uintptr_t ctl, u8& state) { return safemem::Read(ctl + kState, &state, 1); }
 
@@ -242,17 +287,78 @@ static void Find(Root& r)
     ++g_finds;
 }
 
+// The cached art control is still the box's art (under the root, an art name: NeuroNetCacheHolds' rule for one).
+static bool ArtHolds(const Root& r, uintptr_t c)
+{
+    u32 parent = 0;
+    char n[33] = {};
+    return safemem::Read(c + kParent, &parent, 4) && parent == r.ctl && safemem::Read(c + kName, n, 32) && hudroots::NNArtName(n);
+}
+
 // A kept root's art, hidden by bit 1 alone, every frame: the game shows it again by itself, and bit 0 carries the box's update.
 static void HideKeptArt(Root& r)
 {
     for (int i = 0; i < r.nArt; ++i)
     {
         u8 st = 0;
-        u32 parent = 0;
-        if (safemem::Read(r.art[i] + kParent, &parent, 4) && parent == r.ctl && ReadState(r.art[i], st) && (st & 2))
+        if (ArtHolds(r, r.art[i]) && ReadState(r.art[i], st) && (st & 2))
             WriteState(r.art[i], static_cast<u8>(st & ~2));
     }
     r.artHidden = r.nArt > 0;
+}
+
+// A window's close runs two slides: its background shrinks (+0x350), then its switch button flies back to the box (the box's draw
+// 0x45CA00 skips the closing switch only during the first, so in the second it draws by its own icon). With the box's art hidden that
+// icon stood alone above the target card after every close (audit 282_). Hidden by bit 1 alone, as the art, every frame while the box
+// is kept for it; never the open window's switch. The last slide's end clears its bits anyway (0x45D5A0), so nothing is given back.
+static void HideClosingIcon(const Root& r)
+{
+    const uintptr_t c = ClosingSwitch(r);
+    u32 open = 0;
+    u8 st = 0;
+    if (c && safemem::Read(r.ctl + kOpenSwitch, &open, 4) && open != c && ReadState(c, st) && (st & 2))
+        WriteState(c, static_cast<u8>(st & ~2));
+}
+
+// The first slide's art: each slide builds a child "ScaledBackground" of the box from the window's own .cmp at +0x508 (0x45D770) and
+// scales it between the window's place and the box; the slide's end frees it (0x45D5A0, 0x45CEF0). On a close it shrank toward the
+// centre for the slide time after HUD 2's page had gone (audit 301_; on an open HUD 2's page covers it). Hidden by bit 1 alone while
+// the box is kept, only when it hangs under the box with that name; freed by the game, so nothing is given back.
+constexpr u32 kSlideBackground = 0x508;
+static void HideSlideBackground(uintptr_t box)
+{
+    u32 c = 0, parent = 0;
+    char n[33] = {};
+    u8 st = 0;
+    if (safemem::Read(box + kSlideBackground, &c, 4) && c && safemem::Read(c + kParent, &parent, 4) && parent == box &&
+        safemem::Read(c + kName, n, 32) && strcmp(n, "ScaledBackground") == 0 && ReadState(c, st) && (st & 2))
+        WriteState(c, static_cast<u8>(st & ~2));
+}
+
+// Docked the box is the game's (shown under HUD 2's skin, which hides its art: UI_HUD2_SKIN.md row 27) and no root of this switch is
+// looked up, but its slides are the same: a window's close drew the shrinking background there too (audit 304_). The box from the
+// manager's own pointer (exe::NNManager, the box itself), refused unless its vtable is the box's; only that background is touched.
+// The close's second slide docked: the closing switch flew back from the centre to the box by its own icon over the room (audit 308_ A2,
+// the maintainer's case), the docked twin of HideClosingIcon. With no cached switches docked, the switch must hang under the box with a
+// switch's name and not be the open window's; bit 1 alone, every frame of the slide, nothing given back (the slide's end clears its bits).
+static void HideDockedClosingIcon(uintptr_t box)
+{
+    u32 c = 0, open = 0, parent = 0;
+    char n[33] = {};
+    u8 st = 0;
+    if (safemem::Read(box + kClosingSwitch, &c, 4) && c && safemem::Read(box + kOpenSwitch, &open, 4) && open != c &&
+        safemem::Read(c + kParent, &parent, 4) && parent == box && safemem::Read(c + kName, n, 32) && hudroots::NNSwitchName(n) &&
+        ReadState(c, st) && (st & 2))
+        WriteState(c, static_cast<u8>(st & ~2));
+}
+
+static void HideDockedSlideBackground()
+{
+    if (!exe::NNManager.ok() || !exe::VtNNMainButton.ok() || gamemode::Detect(nullptr, nullptr) != gamemode::Mode::Docked)
+        return;
+    u32 box = 0, vt = 0;
+    if (safemem::Read(exe::NNManager.get(), &box, 4) && box && safemem::Read(box, &vt, 4) && exe::VtNNMainButton.is(vt))
+        HideSlideBackground(box), HideDockedClosingIcon(box);
 }
 
 static void RestoreKeptArt(Root& r)
@@ -263,10 +369,26 @@ static void RestoreKeptArt(Root& r)
     for (int i = 0; i < r.nArt; ++i)
     {
         u8 st = 0;
-        u32 parent = 0;
-        if (safemem::Read(r.art[i] + kParent, &parent, 4) && parent == r.ctl && ReadState(r.art[i], st) && (st & 1) && !(st & 2))
+        if (ArtHolds(r, r.art[i]) && ReadState(r.art[i], st) && (st & 1) && !(st & 2))
             WriteState(r.art[i], static_cast<u8>(st | 2));
     }
+}
+
+// The contact list lays out its filter buttons and the formation list's title ("FORMATION", its child FormationTitle) only when
+// the target panel's mode changes: its render 0x4D0170 keeps the last mode at window + 0x40C (0x4D01B0), and the game's own hide
+// writes -1 there (0x4D018A) so that the next showing lays them out again. Hidden by this switch, the list's inactive update
+// 0x4D3DD0 shows the root with every child (0x5A0C30(0) at 0x4D3E08), the title among them, and the render, its mode unchanged,
+// never hid it again: after a live switch to the classic HUD the title stood over the buttons (audit 239_formlabel). Given back the way
+// the game's hide leaves it. Refused unless the root is that window (its vt[0x34] the list's draw, as core\game\contactlist.cpp Window).
+// (Guarded reads and writes through safemem, as the screens' writes: core\game\screens\inventory_screen.cpp.)
+static void ForgetContactListMode(uintptr_t window)
+{
+    u32 vt = 0, draw = 0;
+    if (!exe::ContactListDraw.ok() || !safemem::Read(window, &vt, 4) || !safemem::Read(vt + 0x34, &draw, 4) ||
+        !exe::ContactListDraw.is(draw))
+        return;
+    for (u32 i = 0; i < 4; ++i) // -1, byte by byte
+        safemem::Write(window + 0x40C + i, 0xFF);
 }
 
 static void Restore(Root& r)
@@ -278,64 +400,85 @@ static void Restore(Root& r)
     // (not an alert: it blinks, so the game's next tick shows it anyway, and a scene that stops the tick - the death -
     // kept the restored icons standing over it)
     if (!r.self && Valid(r, true) && ReadState(r.ctl, st))
+    {
         WriteState(r.ctl, static_cast<u8>(st | r.saved));
+        if (strcmp(r.label, "contactlist") == 0)
+            ForgetContactListMode(r.ctl);
+    }
     r.hidden = false;
 }
 
-// ---- the arrival line
-static uintptr_t ArrivalNow()
+// ---- the passing lines (the arrival line, the objective banner)
+static uintptr_t Standing(const Passing& l)
 {
-    if (!exe::ArrivalText.ok())
-        return 0;
     u32 p = 0;
-    safemem::Read(exe::ArrivalText.get(), &p, 4);
+    if (l.cell.ok())
+        safemem::Read(l.cell.get(), &p, 4);
     return p;
 }
 
-static void RestoreArrival()
+static void RestoreLine(Passing& l)
 {
-    if (!g_arrival.ctl)
+    if (!l.ctl)
         return;
     u8 st = 0;
-    if (ArrivalNow() == g_arrival.ctl && ReadState(g_arrival.ctl, st)) // still the one hidden (it is deleted when done)
-        WriteState(g_arrival.ctl, static_cast<u8>(st | g_arrival.saved));
-    g_arrival.ctl = 0;
+    if (Standing(l) == l.ctl && ReadState(l.ctl, st)) // still the one hidden (it is deleted when done)
+        WriteState(l.ctl, static_cast<u8>(st | l.saved));
+    l.ctl = 0;
 }
 
-static void ApplyArrival(bool hide)
+static void ApplyLine(Passing& l, bool hide)
 {
-    const bool want = g_arrival.want || g_menuOver || hudinfo::DebugProbe().mode == 4; // research: `hudinfo probe 4`
-    if (!hide || !want)
+    if (!hide)
     {
-        RestoreArrival();
+        RestoreLine(l);
         return;
     }
-    const uintptr_t a = ArrivalNow(); // one guarded read a frame; 0 almost always
-    if (a != g_arrival.ctl)
-        g_arrival.ctl = 0; // the one hidden is gone (deleted with its line)
+    const uintptr_t a = Standing(l); // one guarded read a frame; 0 almost always
+    if (a != l.ctl)
+        l.ctl = 0; // the one hidden is gone (deleted with its line)
     u8 st = 0;
-    if (!a || !ReadState(a, st) || !(st & 3))
+    if (!a || !ReadState(a, st) || !(st & l.bits))
         return;
-    g_arrival.saved = st & 3;
-    if (WriteState(a, static_cast<u8>(st & ~3)))
-        g_arrival.ctl = a, ++g_arrival.hides;
+    l.saved = st & l.bits;
+    if (WriteState(a, static_cast<u8>(st & ~l.bits)))
+        l.ctl = a, ++l.hides;
 }
 
-void SetHideArrival(bool hide) { g_arrival.want = hide; }
+// The banner cut short under a page (HoldLines): its window told so, as its own update (0x4BB390) does under a window of the game's, so the objective
+// stays queued and is shown again after the page (core\host\input.cpp holds the next one back meanwhile)
+// (the byte "cut short" of the objective banner's window: its update 0x4BB390 compares it at 0x4BB3D3 and 0x4BB5CA and sets it to 1 at
+// 0x4BB4EB; those instructions read the same, at the same addresses, in HD Edition's exe, the official 1.1's and Frontier Space's)
+constexpr u32 kBannerCutShort = 0x338;
+static void KeepQueued()
+{
+    const uintptr_t w = Standing(g_banner);
+    if (!w)
+        return;
+    __try
+    {
+        *reinterpret_cast<volatile u8*>(w + kBannerCutShort) = 1;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+    }
+}
 
-// ---- the game's 3D views without their panels (docs\FREELANCER_RE.md "UI", "HUD 2: the 3D views")
-// The target panel's owner (the root control - 0x38) draws its 3D view in its vt[0x38] = exe::TargetViewDraw: the
-// object its watch holder (+0x398) refers to, through its view camera (+0x3A0 / +0x3B8), into its rectangle (+0x4B4
-// centre x, y, z = -1 in UI camera space, +0x4C0 / +0x4C4 half extents; 0x4E70E0 builds the viewport from them every
-// draw) - only while its view mode (+0x648, the game's setter 0x4E5460) is 1. The panel's own draw calls it after its
-// background child; called directly on the owner while the panel is hidden, it draws the view alone.
-// ONE mechanism for both views on every build (FIX-VIEWS): the target's view = that draw as the panel has
-// it; the player's ship = the same draw on the same owner with the status panel's own watch holder (its +0x398: the
-// player's ship, kept by the game on every build - HDE's HudStatus.dll draws its ship view from it; vanilla's status slot
-// is the empty stub 0x401E90). For each draw the owner's holder, view mode (1), selected subtarget (+0x534 = the game's
-// SUBOBJ_ID_NONE for the ship) and rectangle are written, the draw called, and every field put back before anything else
-// runs: the panel keeps its own state. Vanilla's target view stayed empty because its mode was 0 (the game sets 1 only
-// when the player picks a target in the contact list, 0x4CFE76) - the draw itself returned at once.
+static void ApplyLines(bool hide)
+{
+    if (g_holdBanner)
+        KeepQueued();
+    ApplyLine(g_arrival, g_holdArrival || (hide && (g_hideArrival || g_menuOver || hudinfo::DebugProbe().mode == 4))); // research: `hudinfo probe 4`
+    ApplyLine(g_banner, g_holdBanner || g_carryBanner || (hide && g_word && g_word("banner") == Word::Hide));
+}
+
+static void RestoreLines() { RestoreLine(g_arrival), RestoreLine(g_banner); }
+
+void SetHideArrival(bool hide) { g_hideArrival = hide; }
+
+void CarryBanner(bool on) { g_carryBanner = on; }
+void HoldLines(bool banner, bool arrival) { g_holdBanner = banner, g_holdArrival = arrival; }
+
 static Root* RootByLabel(const char* label)
 {
     for (Root& r : g_roots)
@@ -344,33 +487,17 @@ static Root* RootByLabel(const char* label)
     return nullptr;
 }
 
-constexpr u32 kOwner = 0x38, kViewDraw = 0x38, kViewRect = 0x4B4; // owner = root - 0x38; vt slot; centre + halves
-static u16 g_shipPart = 0;
-constexpr u32 kHolder = 0x398, kViewMode = 0x648, kSubTarget = 0x534;
+// ---- the game's 3D view of the player's ship without its panel (docs\game "UI", "HUD 2: the 3D views")
+// owner = the status panel's root - 0x38; its watch holder; its rectangle in UI camera space (centre x, y, z = -1, the half extents)
+constexpr u32 kOwner = 0x38, kHolder = 0x398, kViewRect = 0x4B4;
 struct View
 {
-    const char* root;      // the root whose watch holder it shows (the draw is always the target panel's owner)
-    bool want = false;     // requested this frame (SetViewRect with show)
-    float px[4] = {};      // the requested rectangle: centre x, y, half w, half h (pixels)
+    float px[4] = {};     // the rectangle last asked: centre x, y, half w, half h (pixels)
+    u16 part = 0;         // the equipment the view pulses
     u32 draws = 0, refused = 0, faults = 0;
-    bool shown = false;    // drawn by the last Apply
-    const char* why = "";  // the last refusal
+    const char* why = ""; // the last refusal
 };
-static View g_views[2] = {{"status"}, {"target"}};
-
-// The game's "no subobject" id (Common.dll's exported SUBOBJ_ID_NONE), read once; false when not found.
-static bool SubobjNone(u16& v)
-{
-    static const u16* p = nullptr;
-    static bool looked = false;
-    if (!looked)
-    {
-        looked = true;
-        if (HMODULE c = GetModuleHandleA("common.dll"))
-            p = reinterpret_cast<const u16*>(GetProcAddress(c, "?SUBOBJ_ID_NONE@@3GB"));
-    }
-    return p && safemem::Read(reinterpret_cast<uintptr_t>(p), &v, 2);
-}
+static View g_shipView;
 
 static bool UiCam(float& cx, float& cy, float& kx, float& ky)
 {
@@ -393,21 +520,6 @@ static bool WriteFloats(uintptr_t a, const float* v, int n)
     {
         return false;
     }
-}
-
-// The target panel's owner when its view slot is the game's target view (signed); 0 otherwise: never called.
-static uintptr_t TargetViewOwner(uintptr_t& fn)
-{
-    const Root* t = RootByLabel("target");
-    fn = 0;
-    if (!t || !t->ctl || !exe::TargetViewDraw.ok())
-        return 0;
-    const uintptr_t owner = t->ctl - kOwner;
-    u32 vt = 0, slot = 0;
-    if (!safemem::Read(owner, &vt, 4) || !safemem::Read(vt + kViewDraw, &slot, 4) || slot != exe::TargetViewDraw.get())
-        return 0;
-    fn = slot;
-    return owner;
 }
 
 // The ship view: the status panel's own view (its watch holder +0x398 = the player's ship, its scene +0x3A0 and camera
@@ -435,6 +547,9 @@ static void DrawShipView(View& v, uintptr_t owner, float cx, float cy, float kx,
         ++v.refused, v.why = "not the layout measured";
         return;
     }
+    // pixels -> UI camera space at the view's depth (pixel = centre + k * xy / -z). The viewport the game builds from the
+    // rectangle (0x4E70E0) sits 0.0125 x the screen width left of it (its argument -0.0125 x the width, measured 48 px at
+    // 3840): the centre is moved right by as much so the view lands where asked.
     const float z = saveRect[2], shift = 0.0125f * 2.0f * cx;
     const float want[5] = {(v.px[0] + shift - cx) / kx * -z, (v.px[1] - cy) / ky * -z, z, fabsf(v.px[2] / kx * -z),
                            fabsf(v.px[3] / ky * -z)};
@@ -449,7 +564,7 @@ static void DrawShipView(View& v, uintptr_t owner, float cx, float cy, float kx,
             WriteFloats(owner + kViewRect, want, 5);
             reinterpret_cast<void(__thiscall*)(uintptr_t, int, float)>(exe::ViewSetViewport.get())(owner, 1, -0.0125f);
             // the part the game pulses in this view (0x4E6EC0: the equipment whose id is the short at +0x3B4, its own subsystem highlight)
-            *reinterpret_cast<u16*>(owner + 0x3B4) = g_shipPart;
+            *reinterpret_cast<u16*>(owner + 0x3B4) = v.part;
             reinterpret_cast<void(__thiscall*)(uintptr_t)>(exe::ViewPrepare.get())(owner);
             const uintptr_t w = holder - 8;
             const u32 vt = *reinterpret_cast<const u32*>(w);
@@ -478,146 +593,22 @@ static void DrawShipView(View& v, uintptr_t owner, float cx, float cy, float kx,
     {
     }
     if (ok)
-        ++v.draws, v.shown = true, v.why = "";
+        ++v.draws, v.why = "";
     else if (!v.faults)
         ++v.refused, v.why = vpSaved ? "no engine object" : "viewport unreadable";
-}
-
-// One view: the target owner's draw with `holder` (the object to show) at the requested rectangle; all its fields back
-// afterwards (also after a fault).
-static void DrawView(View& v, bool hide)
-{
-    Root* r = RootByLabel(v.root);
-    const bool on = hide && v.want && r && r->ctl && r->hidden;
-    v.want = false; // a request holds for one frame
-    v.shown = false;
-    if (!on)
-        return;
-    auto refuse = [&](const char* why)
-    {
-        ++v.refused;
-        v.why = why;
-    };
-    float cx, cy, kx, ky;
-    if (!UiCam(cx, cy, kx, ky))
-        return refuse("no UI camera");
-    if (&v == &g_views[0]) // the ship: the status panel's own view
-    {
-        if (!ShipViewSymbols())
-            return refuse("view routines unsigned");
-        return DrawShipView(v, r->ctl - kOwner, cx, cy, kx, ky);
-    }
-    uintptr_t fn = 0;
-    const uintptr_t owner = TargetViewOwner(fn);
-    if (!owner)
-        return refuse("no target view draw");
-    const uintptr_t src = r->ctl - kOwner; // the target's own holder
-    u32 holder = 0, saveHolder = 0, saveMode = 0;
-    u16 saveSub = 0, none = 0;
-    float saveRect[5] = {};
-    if (!safemem::Read(src + kHolder, &holder, 4) || !holder)
-        return refuse("no object in the panel's holder");
-    if (!safemem::Read(owner + kHolder, &saveHolder, 4) || !safemem::Read(owner + kViewMode, &saveMode, 4) ||
-        !safemem::Read(owner + kSubTarget, &saveSub, 2) || !safemem::Read(owner + kViewRect, saveRect, sizeof(saveRect)))
-        return refuse("owner unreadable");
-    if (saveRect[2] > -0.01f || saveMode > 8)
-        return refuse("not the layout measured"); // (z = -1, a small mode): leave it alone
-    const bool other = src != owner;
-    if (other && !SubobjNone(none))
-        return refuse("SUBOBJ_ID_NONE not found");
-    // pixels -> UI camera space at the view's depth (pixel = centre + k * xy / -z). The viewport the game builds from the
-    // rectangle (0x4E70E0) sits 0.0125 x the screen width left of it (its argument -0.0125 x the width, measured 48 px at
-    // 3840): the centre is moved right by as much so the view lands where asked.
-    const float z = saveRect[2];
-    const float shift = 0.0125f * 2.0f * cx;
-    const float want[5] = {(v.px[0] + shift - cx) / kx * -z, (v.px[1] - cy) / ky * -z, z, fabsf(v.px[2] / kx * -z),
-                           fabsf(v.px[3] / ky * -z)};
-    const u32 mode1 = 1;
-    bool ok = false;
-    __try
-    {
-        *reinterpret_cast<volatile u32*>(owner + kHolder) = holder;
-        *reinterpret_cast<volatile u32*>(owner + kViewMode) = mode1;
-        if (other)
-            *reinterpret_cast<volatile u16*>(owner + kSubTarget) = none;
-        WriteFloats(owner + kViewRect, want, 5);
-        reinterpret_cast<void(__thiscall*)(uintptr_t)>(fn)(owner);
-        ok = true;
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER)
-    {
-        ++v.faults;
-    }
-    __try
-    {
-        *reinterpret_cast<volatile u32*>(owner + kHolder) = saveHolder;
-        *reinterpret_cast<volatile u32*>(owner + kViewMode) = saveMode;
-        *reinterpret_cast<volatile u16*>(owner + kSubTarget) = saveSub;
-        WriteFloats(owner + kViewRect, saveRect, 5);
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER)
-    {
-    }
-    if (ok)
-        ++v.draws, v.shown = true, v.why = "";
-}
-
-void SetViewRect(int which, float cx, float cy, float halfW, float halfH, bool show)
-{
-    if (which < 0 || which > 1)
-        return;
-    View& v = g_views[which];
-    v.want = show && halfW > 0 && halfH > 0;
-    v.px[0] = cx, v.px[1] = cy, v.px[2] = halfW, v.px[3] = halfH;
 }
 
 // The ship's own view at any size, right now, over what is drawn (a NeuroNet page: the pass under the UI lies beneath its ground). False: no panel to draw from.
 bool DrawShipAt(float cx, float cy, float halfW, float halfH, u16 part)
 {
-    g_shipPart = part;
-    View& v = g_views[0];
-    Root* r = RootByLabel(v.root);
+    View& v = g_shipView;
+    const Root* r = RootByLabel("status");
     float ucx, ucy, kx, ky;
     if (!r || !r->ctl || !ShipViewSymbols() || !UiCam(ucx, ucy, kx, ky))
         return false;
-    v.px[0] = cx, v.px[1] = cy, v.px[2] = halfW, v.px[3] = halfH;
+    v.px[0] = cx, v.px[1] = cy, v.px[2] = halfW, v.px[3] = halfH, v.part = part;
     DrawShipView(v, r->ctl - kOwner, ucx, ucy, kx, ky);
     return true;
-}
-
-bool ViewShown(int which) { return which >= 0 && which <= 1 && g_views[which].shown; }
-
-// The object the target panel's 3D view shows: the owner's +0x398 holds the panel's watched object (0x4E4007: the
-// pointer - 8 + 0xC, its +4 = the CSimple), the CSimple's id at +0xB0 (0x4D4C70). 0 none / unreadable.
-u32 TargetViewObject()
-{
-    const Root* r = RootByLabel("target");
-    if (!r || !r->ctl)
-        return 0;
-    u32 p = 0, obj = 0, id = 0;
-    if (!safemem::Read(r->ctl - kOwner + 0x398, &p, 4) || !p || !safemem::Read(p + 8, &obj, 4) || !obj ||
-        !safemem::Read(obj + 0xB0, &id, 4))
-        return 0;
-    return id;
-}
-
-// Lets the target panel run its frame with its own logic (its bits as the game wants them) until the next Apply hides
-// it again before anything draws: the panel builds its 3D view for a new target only while it is shown.
-void PulseTargetPanel()
-{
-    Root* r = RootByLabel("target");
-    u8 st = 0;
-    if (r && r->ctl && r->hidden && Valid(*r, false) && ReadState(r->ctl, st))
-        WriteState(r->ctl, static_cast<u8>(st | r->saved));
-}
-
-static void DrawViews(bool hide)
-{
-    const hudinfo::Probe& p = hudinfo::DebugProbe(); // research: `hudinfo probe 2|3 cx cy hw hh` (pixels)
-    if (p.mode == 2 || p.mode == 3)
-        SetViewRect(p.mode - 2, p.v[0], p.v[1], p.v[2], p.v[3], true);
-    for (View& v : g_views)
-        DrawView(v, hide);
 }
 
 // The roots still the controls they were (revalidated, rediscovered at 2 Hz while one is missing).
@@ -633,7 +624,7 @@ static void Revalidate(DWORD now)
             Drop(r);
         if (!r.ctl)
             missing = true;
-        else if (nameCheck && r.keep == NeuroNetWindowOpen) // (a root that outlived a rebuild: its buttons found again)
+        else if (r.keep == NeuroNetWindowOpen && (nameCheck || !NeuroNetCacheHolds(r))) // (a root that outlived a rebuild: its buttons found again)
             FindNeuroNetButtons(r);
     }
     if (missing && now - g_lastFind > 500) // the HUD is being built: look again twice a second
@@ -645,15 +636,20 @@ static void Revalidate(DWORD now)
     }
 }
 
-// The game steps its Neural Net queue from an update that stops with the NeuroNet box (exe::NNPump, its one caller): with
-// the box hidden the first line played and stayed at the head, so every later one waited, voice and subtitle, until the
-// box opened (GitHub issue 8). Stepped here instead while the box is hidden. Not in a cutscene, under a modal menu or in a
-// pause: a line asked to play in a cutscene plays nothing and would be dropped; the queue waits for them.
+// The game steps its Neural Net queue and its objective banner from the NeuroNet box's update (0x45C8C0, the one caller of exe::NNPump and
+// exe::ObjectiveBannerPump), which stops with the box: with the box hidden the first line played and stayed at the head, so every later one
+// waited, voice and subtitle, until the box opened (GitHub issue 8), and no banner was ever made in flight: neither the redisplay key nor the
+// mission's repeat showed the objective. Both stepped here instead while the box is hidden. Not in a cutscene, under a modal menu or in a pause: a
+// line asked to play in a cutscene plays nothing and would be dropped; the queues wait for them.
 static void StepNeuralNet()
 {
     __try
     {
-        if (exe::NNPump.ok() && exe::IsPlayerInCutscene.ok() && !hk::Call<int(__cdecl*)()>(exe::IsPlayerInCutscene))
+        if (!exe::IsPlayerInCutscene.ok() || hk::Call<int(__cdecl*)()>(exe::IsPlayerInCutscene))
+            return;
+        if (exe::ObjectiveBannerPump.ok())
+            hk::Call<void(__cdecl*)()>(exe::ObjectiveBannerPump);
+        if (exe::NNPump.ok())
             hk::Call<void(__cdecl*)(float)>(exe::NNPump, 0.0f);
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
@@ -663,7 +659,7 @@ static void StepNeuralNet()
 
 // The throttle keys only set a rate (HUD_Maneuvers part + 0x3E8, per second); the game adds it to the throttle in the maneuver bar's own
 // update (0x4D85C0), which stops with the bar: with the bar hidden the keys did nothing, and the ship kept the throttle it had. Applied
-// here instead while the bar is hidden, under the same rules as the Neural Net above. docs\FREELANCER_RE.md "Flight".
+// here instead while the bar is hidden, under the same rules as the Neural Net above. docs\game\flight.md "Flight".
 static void StepThrottleKeys()
 {
     __try
@@ -680,124 +676,23 @@ static void StepThrottleKeys()
     }
 }
 
-// The contact list's rows are built in its draw, and a hidden root does not draw: under HUD 2 the list stayed empty, so the native target
-// keys found nothing. Built here instead while the list is hidden, as often as its draw does. Refused unless the root is that window.
-static void StepContactList(uintptr_t window)
-{
-    static float due = 0;
-    __try
-    {
-        due -= static_cast<float>(Mem<double>(exe::FrameDt));
-        u8* dirty = reinterpret_cast<u8*>(window + 0x404);
-        if ((due > 0 && !*dirty) || !exe::ContactListBuild.ok() || !exe::ContactListDraw.ok() ||
-            !exe::ContactListDraw.is(*reinterpret_cast<const u32*>(*reinterpret_cast<const uintptr_t*>(window) + 0x34)))
-            return;
-        due = 1.5f;
-        *dirty = 0;
-        hk::Call<void(__thiscall*)(uintptr_t)>(exe::ContactListBuild, window - 0x38);
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER)
-    {
-    }
-}
-
-// ---- the radiation art beside the nav's line (UI_HUD2_SKIN.md 6.8): the game's own control, moved there and held steady, so nothing of the game
-// ships. Its place goes back when the line goes. Fails closed: a slot that is not the signed setter leaves the line without its art.
-struct RadiationArt
-{
-    bool want = false;
-    float px = 0, py = 0;
-    uintptr_t ctl = 0; // the control moved
-    u32 setter = 0;     // its signed vt[0x14]
-    float home[3] = {}; // its own place, as that setter takes it
-    bool shown = false;
-    const char* why = "not asked"; // `hud2 state`: what the last frame decided
-} g_radArt;
-
-const char* RadiationArtWhy() { return g_radArt.why; }
-
-void SetRadiationArt(float px, float py, bool show)
-{
-    g_radArt.want = show, g_radArt.px = px, g_radArt.py = py;
-}
-
-static void CallSetPosition(u32 setter, uintptr_t ctl, const float* pos)
-{
-    __try
-    {
-        reinterpret_cast<void(__thiscall*)(u32, const float*)>(setter)(static_cast<u32>(ctl), pos);
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER)
-    {
-    }
-}
-
-static void RadiationArtBack()
-{
-    RadiationArt& a = g_radArt;
-    if (a.ctl)
-    {
-        const Root* r = RootByLabel("radiation");
-        if (r && r->ctl == a.ctl)
-        {
-            CallSetPosition(a.setter, a.ctl, a.home);
-            u8 st = 0;
-            if (a.shown && ReadState(a.ctl, st)) // (dark: the game's next blink shows it if the zone still bites)
-                WriteState(a.ctl, static_cast<u8>(st & ~3));
-        }
-    }
-    a.ctl = 0, a.shown = false;
-}
-
-// True: the control stands at the line this frame, shown.
-static bool RadiationArtStep(Root& r)
-{
-    RadiationArt& a = g_radArt;
-    const auto no = [&a](const char* why) { a.why = why; return false; };
-    // (the flag first: this step forces the control shown, so the control itself can no longer say the zone ended)
-    if (!a.want)
-        return no("not asked");
-    if (!r.ctl || !exe::RadiationZone.ok())
-        return no("unsigned");
-    u32 vt = 0, slot = 0;
-    float cx, cy, kx, ky, pos[3] = {};
-    if (!safemem::Read(r.ctl, &vt, 4) || !safemem::Read(vt + 0x14, &slot, 4))
-        return no("unreadable");
-    if (!exe::ImageSetPosition.is(slot))
-        return no("another setter");
-    // an image control's art stands at +0x60 + the offset the constructor kept at +0xA8 (0x588540): for the alerts +0x60 is
-    // zero and the whole place is the offset, the depth in it
-    float off[3] = {};
-    if (!safemem::Read(r.ctl + 0x60, pos, sizeof(pos)) || !safemem::Read(r.ctl + 0xA8, off, sizeof(off)))
-        return no("unreadable");
-    const float depth = pos[2] + off[2];
-    if (depth > -0.01f)
-        return no("no depth");
-    if (!UiCam(cx, cy, kx, ky))
-        return no("no camera");
-    if (a.ctl != r.ctl)
-        a.ctl = r.ctl, a.setter = slot, a.home[0] = pos[0], a.home[1] = pos[1], a.home[2] = pos[2];
-    const float want[3] = {(a.px - cx) / kx * -depth - off[0], (a.py - cy) / ky * -depth - off[1], pos[2]};
-    if (fabsf(want[0] - pos[0]) > 1e-5f || fabsf(want[1] - pos[1]) > 1e-5f) // (a move marks the art for rebuilding)
-        CallSetPosition(slot, r.ctl, want);
-    u8 st = 0;
-    if (ReadState(r.ctl, st) && (st & 3) != 3)
-        WriteState(r.ctl, static_cast<u8>(st | 3));
-    r.hidden = false;
-    a.shown = true;
-    a.why = "shown";
-    return true;
-}
+// THE CONTACT LIST GOES ON (core\game\contactlist.h): its rows are built in its draw, and a hidden root does not draw: under HUD 2 the list
+// stayed empty, so the native target keys found nothing. Stepped here while the list does not draw.
+// (Does not draw, not "hidden by this switch": the game shows the list only once the target panel's own update has opened that panel - its
+// mode 0x4E5470 says 3 until the byte +0x4D0 - and a target panel hidden from the flight's first frame never opens, so the game left the
+// list unshown for the whole flight, nothing was there to hide, and the keys stayed on one object.)
+static int g_listFilter = 0;
+void SetListFilter(int filter) { g_listFilter = filter; }
 
 bool AlertSeen(int which)
 {
     static const char* const kLabels[] = {"radiation", "tail", "lag"};
     if (which < 0 || which >= 3)
         return false;
-    if (which == kRadiation && exe::RadiationZone.ok()) // the game's own flag: the art's forced show would latch the control's word
+    if (which == kRadiation && exe::RadiationZone.ok()) // the game's own flag: the control says only its blink's tick
         return Mem<u8>(exe::RadiationZone) != 0;
     const Root* r = RootByLabel(kLabels[which]);
-    return r && r->ctl && r->seenAt && GetTickCount() - r->seenAt < kAlertHoldMs;
+    return r && r->ctl && r->seenAt && flclock::WallMs() - r->seenAt < kAlertHoldMs;
 }
 
 // The game's top-level controls against the registry: a shown root with no row stays shown and gets one line, once per name. On the hide's start and
@@ -816,7 +711,7 @@ static void AuditRoots()
         char n[33] = {};
         safemem::Read(node + 8, &c, 4), safemem::Read(node + 4, &next, 4);
         if (c && safemem::Read(c + kParent, &parent, 4) && parent == 0 && ReadState(c, st) && (st & 2) && safemem::Read(c + kName, n, 32) && n[0] &&
-            !hudroots::Find(n) && std::find(logged.begin(), logged.end(), n) == logged.end() && logged.size() < 64)
+            !hudroots::Find(n) && std::none_of(winplates::g_wins.begin(), winplates::g_wins.end(), [&](const winplates::Win& w) { return w.root == c; }) && std::find(logged.begin(), logged.end(), n) == logged.end() && logged.size() < 64)
         {
             safemem::Read(c, &vt, 4);
             logged.push_back(n);
@@ -835,7 +730,9 @@ struct BracketOff
     bool on = false;
 } g_bracket;
 bool g_formWanted = false;
+static bool g_sceneMarks = false;
 
+void HoldMarks(bool on) { g_sceneMarks = on; }
 void SetTargetForm(bool want) { g_formWanted = want; }
 bool TargetFormOn() { return g_bracket.on; }
 
@@ -892,21 +789,104 @@ static void BracketStep(bool hide)
     }
 }
 
+// ---- the part switches (hudparts_off.h): the hats and the off-screen arrows with their bars by nulling their records, while HUD 2's own marks draw
+// (hud2.cpp; the TEST ONLY verb `hudoff`). Applied only while the switch hides the panels.
+struct PartsMem
+{
+    bool Read(uintptr_t a, u32& v) { return safemem::Read(a, &v, 4); }
+    void Write(uintptr_t a, u32 v) { WriteField(a, v); }
+};
+static partsoff::State g_parts;
+static u32 g_partsWant = partsoff::kDefaultGroups;
+void SetPartsOff(u32 groups) { g_partsWant = groups & (partsoff::kHats | partsoff::kArrows); }
+u32 PartsOff() { return g_partsWant; }
+
+static void PartsBack()
+{
+    PartsMem mem;
+    partsoff::Back(g_parts, indicators::Object(), mem);
+}
+
+static void PartsStep(bool hide)
+{
+    if (!hide || !g_partsWant)
+    {
+        if (g_parts.held)
+            PartsBack();
+        return;
+    }
+    PartsMem mem;
+    partsoff::Step(g_parts, indicators::Object(), g_partsWant, mem);
+}
+
+// ---- the game's lead crosses (SetLeadCrossesOff): their draw is a function of its own, hooked at the first ask, a pass-through while not asked
+typedef void(__fastcall* CrossDrawFn)(void* self, void* edx);
+static CrossDrawFn g_crossDraw = nullptr; // the game's
+static bool g_crossTried = false, g_crossesOff = false;
+static void __fastcall CrossDrawHook(void* self, void* edx)
+{
+    if (!g_crossesOff)
+        g_crossDraw(self, edx);
+}
+void SetLeadCrossesOff(bool off)
+{
+    if (off && !g_crossTried) // (once: a refusal is logged by Detour and the game's crosses stay)
+    {
+        g_crossTried = true;
+        // SUB ESP,3C; PUSH EBX; PUSH EBP (5 bytes, no relative addressing)
+        g_crossDraw = reinterpret_cast<CrossDrawFn>(hk::Detour(exe::LeadCrossDraw, reinterpret_cast<void*>(&CrossDrawHook), 5, "the game's lead crosses hidden (HUD 2)"));
+    }
+    g_crossesOff = off && g_crossDraw;
+}
+bool LeadCrossesOff() { return g_crossesOff; }
+
+// ---- the game's small boxes on the contacts in view (SetMarksOff): the same way
+typedef void(__stdcall* BoxDrawFn)(const void* rec, const u32* colour, int hostile, int watched);
+static BoxDrawFn g_boxDraw = nullptr; // the game's
+static bool g_boxTried = false, g_marksOff = false;
+static void __stdcall BoxDrawHook(const void* rec, const u32* colour, int hostile, int watched)
+{
+    if (!g_marksOff)
+        g_boxDraw(rec, colour, hostile, watched);
+}
+void SetMarksOff(bool off)
+{
+    if (off && !g_boxTried)
+    {
+        g_boxTried = true;
+        // SUB ESP,A8 (6 bytes, no relative addressing)
+        g_boxDraw = reinterpret_cast<BoxDrawFn>(hk::Detour(exe::ContactBoxDraw, reinterpret_cast<void*>(&BoxDrawHook), 6, "the game's small boxes hidden (HUD 2)"));
+    }
+    g_marksOff = off && g_boxDraw;
+}
+bool MarksOff() { return g_marksOff; }
+
+void StopHooks()
+{
+    SetLeadCrossesOff(false), SetMarksOff(false);
+    for (void* f : {reinterpret_cast<void*>(g_crossDraw), reinterpret_cast<void*>(g_boxDraw)})
+        if (f)
+            hk::PassThrough(f);
+    g_crossDraw = nullptr, g_boxDraw = nullptr, g_crossTried = g_boxTried = false;
+}
+
 static bool g_holdChat = false; // HoldChat
 static void HideChat();
 
 void GiveBack()
 {
+    g_sceneMarks = false;
     BracketBack();
-    RadiationArtBack();
+    PartsBack();
+    contactlist::Release();
     for (Root& r : g_roots)
         Restore(r);
-    RestoreArrival();
+    RestoreLines();
 }
 
 void Apply(bool hide)
 {
-    const DWORD now = GetTickCount();
+    const DWORD now = flclock::WallMs();
     const bool menu = g_menuOver;
     hide = hide || menu;
     if (menu)
@@ -918,17 +898,18 @@ void Apply(bool hide)
     if (started)
         g_lastFind = 0;
     wasHide = hide;
-    ApplyArrival(hide);
-    BracketStep(hide);
+    ApplyLines(hide);
+    BracketStep(hide || g_sceneMarks);
+    PartsStep(hide || g_sceneMarks);
     if (!hide)
     {
-        RadiationArtBack();
-        DrawViews(false);
+        contactlist::Release();
         for (Root& r : g_roots)
             if (!g_holdChat || strcmp(r.label, "chat") != 0)
                 Restore(r);
         if (g_holdChat)
             HideChat();
+        HideDockedSlideBackground();
         return;
     }
     Revalidate(now);
@@ -941,45 +922,49 @@ void Apply(bool hide)
     {
         // under a modal menu no keep rule of the flight holds (an open NeuroNet window, the disrupted cruise line, the chat
         // input go under the scrim with the rest)
-        if (r.ctl && !menu && r.keep && r.keep(r))
+        const Word word = g_word && !menu ? g_word(r.label) : Word::Rule;
+        if (r.ctl && word == Word::Show)
+        {
+            Restore(r); // (with its art: the game's piece whole)
+            continue;
+        }
+        if (r.ctl && !menu && word == Word::Rule && r.keep && r.keep(r))
         {
             Restore(r);
             if (r.nArt && !menu) // (a kept root loses its art all the same: 3.1's rule)
                 HideKeptArt(r);
+            if (r.keep == NeuroNetWindowOpen)
+                HideClosingIcon(r), HideSlideBackground(r.ctl);
             continue;
         }
         RestoreKeptArt(r); // (only a kept root hides art: a hidden root takes it with it)
         u8 st = 0;
         if (!r.ctl || !ReadState(r.ctl, st))
             continue;
-        const bool radiation = strcmp(r.label, "radiation") == 0;
-        if (st & 3)
-            r.seenAt = now;
-        if (radiation)
-        {
-            if (RadiationArtStep(r))
-                continue;
-            if (g_radArt.ctl)
-                RadiationArtBack();
-        }
         if (!(st & 3))
             continue;
+        r.seenAt = now;
         if (r.hidden)
             ++r.rewrites;
         r.saved = st & 3; // what the game wants it to be (it showed it)
         if (WriteState(r.ctl, static_cast<u8>(st & ~3)))
             r.hidden = true;
     }
-    DrawViews(!menu); // no 3D view under the menu (its requests lapse: the game's rectangles go back)
     const Root* nn = RootByLabel("neuronet");
     if (!menu && nn && nn->hidden && !fl::GamePaused())
-        StepNeuralNet();
+        StepNeuralNet(), ApplyLines(hide); // (a banner made this moment: hidden from its first frame)
     const Root* bar = RootByLabel("maneuvers");
     if (!menu && bar && bar->hidden && !fl::GamePaused())
         StepThrottleKeys();
     const Root* list = RootByLabel("contactlist");
-    if (!menu && list && list->hidden && list->ctl && !fl::GamePaused())
-        StepContactList(list->ctl);
+    u8 listState = 0;
+    if (list && list->ctl && ReadState(list->ctl, listState))
+    {
+        if (listState & 2) // (the game draws it: through the player's own filter)
+            contactlist::Release();
+        else if (!menu && !fl::GamePaused())
+            contactlist::Step(g_listFilter);
+    }
 }
 
 void HoldChat(bool on)
@@ -991,7 +976,7 @@ void HoldChat(bool on)
 
 static void HideChat()
 {
-    Revalidate(GetTickCount());
+    Revalidate(flclock::WallMs());
     Root* r = RootByLabel("chat");
     if (!r || !r->ctl)
         return;
@@ -1013,14 +998,13 @@ static void HideChat()
 void Invalidate()
 {
     BracketBack();
-    RadiationArtBack();
     for (Root& r : g_roots)
     {
         Restore(r);
         if (r.ctl)
             Drop(r);
     }
-    RestoreArrival();
+    RestoreLines();
     g_lastFind = 0;
 }
 
@@ -1048,16 +1032,17 @@ std::string Status()
         o << line;
     }
     char line[160];
-    sprintf_s(line, "  arrival      want=%d now=%08X hidden=%08X hides=%u%s\n", g_arrival.want ? 1 : 0,
-              static_cast<u32>(ArrivalNow()), static_cast<u32>(g_arrival.ctl), g_arrival.hides,
-              exe::ArrivalText.ok() ? "" : " (symbol unresolved)");
-    o << line;
-    for (const View& v : g_views)
+    for (const Passing* l : {&g_arrival, &g_banner})
     {
-        sprintf_s(line, "  view %-7s draws=%u refused=%u%s%s faults=%u rect=(%.0f %.0f %.0f %.0f)\n", v.root, v.draws,
-                  v.refused, *v.why ? " last: " : "", v.why, v.faults, v.px[0], v.px[1], v.px[2], v.px[3]);
+        sprintf_s(line, "  %-12s want=%d now=%08X hidden=%08X hides=%u%s\n", l == &g_arrival ? "arrival" : "banner",
+                  (l == &g_arrival ? g_hideArrival : g_word && g_word("banner") == Word::Hide) ? 1 : 0, static_cast<u32>(Standing(*l)),
+                  static_cast<u32>(l->ctl), l->hides, l->cell.ok() ? "" : " (symbol unresolved)");
         o << line;
     }
+    const View& v = g_shipView;
+    sprintf_s(line, "  view status draws=%u refused=%u%s%s faults=%u rect=(%.0f %.0f %.0f %.0f)\n", v.draws, v.refused, *v.why ? " last: " : "", v.why,
+              v.faults, v.px[0], v.px[1], v.px[2], v.px[3]);
+    o << line;
     return o.str();
 }
 static void Walk(uintptr_t c, int depth, std::ostringstream& o, int& budget)

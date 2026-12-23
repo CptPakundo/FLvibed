@@ -1,4 +1,4 @@
-// The input-device service (docs\UI_PLAN.md 6.2, the UI build record 1, private): which device the player used last, Pad or keyboard
+// The input-device service (docs\design\controller.md 6.2, the UI build record 1, private): which device the player used last, Pad or keyboard
 // and mouse, so the whole controller UI swaps in one frame and the game's own UI returns on a mouse move or a key.
 // Last valid input wins: pad = any button, the D-pad, a trigger past 0.5, a stick past its dead zone (the Gamepad's
 // values are dead-zoned, so drift never counts; the harness's virtual pad counts as the pad); keyboard and mouse = a

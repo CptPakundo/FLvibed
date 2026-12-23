@@ -1,9 +1,9 @@
 // FLvibed - when HUD 2's context prompts show (0.2.1, "like the Focus preset's elements that
 // disappear when not needed"). Setting hud_prompts: 0 = always shown (0.2.0's behaviour); 1 = in flight the prompt lanes
 // appear when their content changes (a prompt added or removed, a label changed: the prompt set's signature) or right
-// after a player action (goto, dock, formation, free flight, cruise, a target switch / clear, the wheel's actions), stay
+// after a player action (what a shown prompt names; goto, dock, formation, free flight, cruise, a target switch / clear, the wheel's actions), stay
 // kHoldS, then fade out (the caller's ease: HUD 2's context fade). A prompt that waits on the player is never hidden.
-// Pure: no game, no clock - the caller passes dt. Unit test: tests\promptshow_test.cpp.
+// Pure: no game, no clock - the caller passes dt. Unit test: tests\unit\promptshow_test.cpp.
 #pragma once
 #include <string>
 

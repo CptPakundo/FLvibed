@@ -1,12 +1,13 @@
-// The objective-kind coverage table (IDEAS A41, the A37 plan's 1 "A41", private): every kind of task the game
+// The objective-kind coverage table (docs\design\autopilot_behaviour.md A41, the A37 plan's 1 "A41", private): every kind of task the game
 // generates -> the goal type the autopilot treats it as, and what handles it today. Data only (pure; the situation
-// assessor names a step's kind through it, tests\objective_kinds_test.cpp checks it against the install: every Cnd_ a
+// assessor names a step's kind through it, tests\unit\objective_kinds_test.cpp checks it against the install: every Cnd_ a
 // story script uses and every vignetteparams.ini objective_text kind has a row, the uses column equals the install's
 // count, an unknown name has none). The measure of "handles every task": a row whose `today` says "none" is a gap.
 #pragma once
 #include "common.h"
 
 #include <cstring>
+#include <string>
 
 namespace objkinds
 {
@@ -159,6 +160,13 @@ inline bool EqualsNoCase(const char* a, const char* b)
         if (low(*a) != low(*b))
             return false;
     return *a == *b;
+}
+
+// A job's *_dont_kill_ships step: no ship may be attacked.
+inline bool NeverAttack(const std::string& job)
+{
+    constexpr size_t n = 16;
+    return job.size() > n && job.compare(job.size() - n, n, "_dont_kill_ships") == 0;
 }
 
 // The row of a Cnd_ / job kind name (any case), null when the table has none (the coverage test fails on that).

@@ -1,0 +1,20 @@
+# The items' pictures' look: how a good's, a piece of equipment's or a supply's own picture is shown (modules/hud/src/h2/
+# h2_itemlook.h; read by h2_lookfile.h: cells by TAB).
+# look <key> [<from-key>|-] [<note>]   a new look (from: a copy of a look before it)
+# set <key> <field> <value>            one of its numbers (h2_paint.h ItemPic):
+#   ramp        the picture's own colours, their brightness ^ ramp (below 1: the dim parts lifted)
+#   line, key   the line in the faction's colour round it and the dark edge outside that: shares of its side
+#   least       the line's least width, px on the screen (a small HUD's, 800x600)
+#   white       the line's way from the faction's colour to white (x the letters')
+#   glow_u, glow  the faint glow under it: its blur, its strength (x a word's)
+# THE LOOK IS outline (the file's first): "Outline" (the maintainer, 10 Dec 2026 17:58; docs/OWNER_WORDS.md).
+# SHIPPED: the game reads EXE/FLvibed/looks/items.tsv once (modules/hud/src/h2_game.cpp Looks). Missing or refused: no item
+# picture is drawn (a supply says its word), and `hud2 core status` says why.
+look	outline	-	its own colours, a thin line in the faction's colour round it, a dark edge outside that
+set	outline	ramp	0.85
+set	outline	line	0.035
+set	outline	key	0.03
+set	outline	least	1
+set	outline	white	0.3
+set	outline	glow_u	5
+set	outline	glow	1

@@ -10,7 +10,7 @@
 // function is simply a new field, called without a version check.
 
 // Logic DLL API version, checked by the host when loading the logic DLL (v5: OnHudPart, v6: OnManeuverLayout).
-constexpr u32 kImplApiVersion = 6;
+constexpr u32 kImplApiVersion = 7;
 
 struct HostApi
 {
@@ -41,9 +41,13 @@ struct HostApi
     // column, the objective banner and the arrows keep clear; the logic answers with where its panel landed.
     const HudBus* (*GetHudBus)();
     // v9: how many games were loaded since the start: every game load (a save, New Game, the load after a death) loads
-    // a fresh Content.dll (docs\FREELANCER_RE.md "The client's copy of the objectives and save loads"); its loader
+    // a fresh Content.dll (docs\game\missions.md "The client's copy of the objectives and save loads"); its loader
     // notification counts one. The first game after the start reuses the Content.dll loaded at the start (no count).
     u32 (*GameLoads)();
+    // The cinematic aspect handed back to its owner, the Display module's view fit (core\host\router.h CinemaRefit): true
+    // when it wrote it for the current resolution, false when it does not fit the views (the cutscene bars put back the
+    // value they found). A new field (no version check): a host without it leaves it null.
+    bool (*CinemaRefit)();
 };
 
 // A comm (radio message) as Freelancer.exe receives it at 0x4CE000: a voice and up to 16 line ids.
@@ -54,7 +58,7 @@ struct CommInfo
     u32 lines[16]; // msg ids
     int count;
     const void*
-        record; // the raw record (the offsets read: impl.cpp CommWord / OnComm; ..\..\docs\FREELANCER_RE.md "Comms")
+        record; // the raw record (the offsets read: impl.cpp CommWord / OnComm; ..\..\docs\game\multiplayer.md "Comms")
 };
 
 struct ImplApi
@@ -90,6 +94,8 @@ struct ImplApi
     // v6: the game has just laid the maneuver bar out (exe::ManeuverLayout, every frame in flight): the logic may
     // rescale it now, before it is drawn (space_narrow 4).
     void (*OnManeuverLayout)();
+    // v7: the player's skip key has just marked the running scenes it skips (exe::SceneKey returned true): their lines go.
+    void (*OnSceneSkip)();
 };
 
 typedef const ImplApi*(__cdecl* GetImplApiFn)();

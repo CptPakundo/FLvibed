@@ -4,7 +4,7 @@ Research for the letterbox decision (user, 21 Oct 2026: "compare with other game
 subtitle features - how do they do it, how does it look, how much control, what defaults"). Sources are web pages
 (no video playback) plus frames from the silent Star Wars Outlaws clip already in `research\videos\subtitles`
 (`outlaws_letterbox\`). Where a source did not state a default, it says so. See also `DISPLAY_PLAN.md` (the look and
-motion study of 19 Oct 2026) and `..\..\docs\kb\display.md` (what FLvibed measured).
+motion study of 19 Oct 2026) and `docs\game\engine.md` (what FLvibed measured).
 
 ## 1. The guidelines
 | Rule | Game Accessibility Guidelines | Xbox Accessibility Guidelines 104 (v3.2) | Ian Hamilton's "10 golden rules" (80.lv) | Netflix Timed Text Style Guide |
@@ -53,7 +53,7 @@ XAG) a **preview** of the current configuration.
   whether bars exist.
 - **The guidelines' only relevant rule** is "bottom, and not overlapping other UI / on-screen text" (GAG, XAG, Netflix).
 
-**FLvibed today** (measured 21 Oct 2026, `..\..\docs\kb\display.md`): bars 0.140 H; the stack ends 0.025 H above the
+**FLvibed today** (measured 21 Oct 2026, `docs\game\engine.md`): bars 0.140 H; the stack ends 0.025 H above the
 bottom, *inside the bar* by design; a name row + 1 row fits; a name row + 2 rows tops the bar by 0.03 H; a second
 speaker stacks over the picture with its navy backing. So FLvibed sits between the two conventions: it aims for the bar
 but keeps the flight design's two-speaker queue and backing, which only make sense over a picture.
@@ -68,7 +68,7 @@ flight keeps the current design. Two coherent options:
   (bottom at 0.86 H), the soft backing kept (it sits over the picture). Closest to the current look.
 
 **Built 21 Oct 2026** (user: a mod may remove the bars, so nothing may assume them): `letterbox_mode` 0 = bar, 1 =
-picture, `cinematic_single_speaker` on; the bar height is the game's own computation read live (`..\..\docs\kb\
+picture, `cinematic_single_speaker` on; the bar height is the game's own computation read live (`docs\game\
 display.md`: amount x cinematic aspect, JFLP included; no bars = plain placement). Verified in Juni's scene at 4K
 (`research\experience\runs\display_subs_1021\lbmodes\`): bar mode puts "Liberty Diplomat: Juni, / the environment has
 changed." at 0.88-0.975 H inside the bar with nothing over the picture; picture mode rests the name row + text + panel
@@ -97,3 +97,7 @@ and a "hearing" preset. None of these bear on the letterbox decision.
 - https://support.insomniac.games/hc/en-us/articles/46730041467027, https://caniplaythat.com/?p=7730 (Horizon),
   https://caniplaythat.com/?p=3475 (Ghost of Tsushima), https://purexbox.com/news/2024/05/hellblade-2-will-display-with-black-bars-outside-of-ultrawide-mode
 - Outlaws frames: `research\videos\subtitles\outlaws_letterbox\` (from the silent clip Lvgb0rSWDQw, 228-290 s)
+
+## Decisions
+
+In `docs\design\subtitles.md` ("Decisions").

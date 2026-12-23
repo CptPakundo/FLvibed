@@ -236,7 +236,7 @@ void ObjectiveSupervise()
         ObjectiveStep st = {};
         const u32 seq = HostObjectiveNow(&st);
         const u32 key = st.textId * 2654435761u ^ (st.refCount ? st.refs[0] : 0) ^
-                        static_cast<u32>(st.hasNav ? st.nav[0] * 7 + st.nav[2] * 13 : 0);
+                        static_cast<u32>(st.hasNav ? static_cast<i32>(st.nav[0] * 7 + st.nav[2] * 13) : 0);
         // ...unless the mission's marks changed with it: a step set and replaced by a placeholder in the same instant
         // (s12d M04: "Destroy the Rheinland Assault Wing" -> "Awaiting" at once, the wing marked) is a new step
         // (the host's marks alone - not our script marks nor range-dependent refs -, and only marks added count: a marked

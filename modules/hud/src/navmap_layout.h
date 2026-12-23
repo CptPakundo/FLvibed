@@ -1,6 +1,6 @@
 // HUD 2's NeuroNet screens, pure: where the strip of words stands, and how the nav map and its panels share the screen (modules\hud\docs\
 // UI_HUD2_SKIN.md 6.1, "Changed 6 Nov 2026"). Fractions of H unless named; pixels in the rectangles. Text widths come in through a functor,
-// so tests\navmap_layout_test.cpp walks the display matrix with no game and no font.
+// so tests\unit\navmap_layout_test.cpp walks the display matrix with no game and no font.
 #pragma once
 #include <algorithm>
 
@@ -21,6 +21,12 @@ constexpr float kWordGap = 0.030f; // between words, at its widest
 constexpr float kWordGapMin = 0.016f;
 constexpr float kStripPad = 0.014f;
 constexpr int kMaxTabs = 7;
+
+// The docked strip's foot (nnstrip.cpp DrawRoom), pixels: under the game's room bar `bar` and the NeuroNet's icons `nn`
+// (each already with its margin), and never higher than its row of words takes (`size` the words' em, a chip 1.7 em tall,
+// `pad` above and under it): where the game's interface stands taller than the screen (vanilla 1.1 wider than 4:3,
+// core\ui\uiscale.h) its room bar lies above the screen's top, and the words stood half off the screen.
+inline float StripFoot(float bar, float nn, float size, float pad) { return std::max(std::max(bar, nn), size * 1.7f + 2 * pad); }
 
 struct StripIn
 {
@@ -184,4 +190,40 @@ inline float Grid(const Rect& panel, float H, float y, int n, int cols, Rect* ou
 }
 // Keeps a panel of this height on the screen, its bottom at or above `limit`, its top where it can stand: it moves, it never clips.
 inline float PanelTop(float top, float height, float limit) { return std::max(0.0f, std::min(top, limit - height)); }
+// Where a box of `column`'s width and this height stands, from `column`'s top down: under every keep-out it would meet (the panels' cards, the prompts:
+// the map's labels give way to the same list, navmap_labels.h Declutter), `gap` below each. It moves, never clips: the caller draws it only when the
+// result fits its column (GitHub 94: the influence legend stood on the open LAYERS card).
+inline float ClearTop(const Rect& column, float height, float gap, const Rect* keep, int nKeep)
+{
+    float y = column.y0;
+    for (bool moved = true; moved;)
+    {
+        moved = false;
+        const Rect box = {column.x0, y, column.x1, y + height};
+        for (int i = 0; i < nKeep; ++i)
+            if (keep[i].x1 > keep[i].x0 && keep[i].y1 > keep[i].y0 && box.Overlaps(keep[i]) && keep[i].y1 + gap > y)
+            {
+                y = keep[i].y1 + gap;
+                moved = true;
+            }
+    }
+    return y;
+}
+
+// Where a box whose lines want `want` wide stands in `column` (ClearTop's rule for its top): the column's width grown rightwards just enough, never past
+// `edge` (the screen's narrowest margin), `grownH` tall at that width; the column's own width, `columnH` tall (its lines wrapped), when the grown box would
+// stand lower than that one (a keep-out in the grown part) or not fit. The caller measures both heights and draws it only when it fits its column
+// (GitHub 94: the influence legend's first rule was cut at 4K).
+inline Rect GrowOrWrap(const Rect& column, float want, float edge, float grownH, float columnH, float gap, const Rect* keep, int nKeep)
+{
+    const float x1 = std::max(column.x1, std::min(column.x0 + want, edge));
+    const float yC = ClearTop(column, columnH, gap, keep, nKeep);
+    if (x1 > column.x1)
+    {
+        const float yG = ClearTop({column.x0, column.y0, x1, column.y1}, grownH, gap, keep, nKeep);
+        if (yG <= yC && yG + grownH <= column.y1)
+            return {column.x0, yG, x1, yG + grownH};
+    }
+    return {column.x0, yC, column.x1, yC + columnH};
+}
 } // namespace navlayout

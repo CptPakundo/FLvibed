@@ -1,0 +1,1507 @@
+# The pad's layouts as flown, and the dispatcher's events over them (flbench binds, tools\bench\binds.cpp): the
+# tables, the button an action is found on, the layout card's lines; events as their count and hash.
+flight0.A	context formation none
+flight0.B	free_flight reverse none
+flight0.X	tractor turret none
+flight0.Y	weapon_group cruise none
+flight0.LB	target_picker action_wheel none
+flight0.RB	missile torpedo none
+flight0.LT	afterburner none none
+flight0.RT	fire none none
+flight0.LS	throttle none none
+flight0.RS	steer none none
+flight0.L3	engine_kill none none
+flight0.R3	target_smart rear clear_target
+flight0.DU	nanobot none none
+flight0.DD	battery none none
+flight0.DL	cm none none
+flight0.DR	mine none none
+flight0.VIEW	hub autopilot none
+flight0.MENU	pause none none
+flight0.find	fire=RT.0 missile=RB.0 torpedo=RB.1 cruise=Y.1 afterburner=LT.0 reverse=B.1 steer=RS.0 throttle=LS.0 context=A.0 free_flight=B.0 tractor=X.0 turret=X.1 formation=A.1 engine_kill=L3.0 target_picker=LB.0 action_wheel=LB.1 target_smart=R3.0 clear_target=R3.2 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=DL.0 mine=DR.0 weapon_group=Y.0
+flight0.card	RT: Fire | LT: Afterburner | RB: Missile; hold: torpedo | LB: Target list; hold: action wheel | A: Dock / Go to; hold: formation | B: Free flight; hold: reverse | X: Tractor; hold: turret view | Y: Next weapon group; hold: cruise | RS: Steer; click: target ahead; hold: rear view; double tap: clear target | LS: Throttle; click: engine kill | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+flight0.held.press.A	9 28283c57d1014116
+flight0.held.press.B	11 267bca8ad9d69473
+flight0.held.press.X	11 fa8c476595b97da3
+flight0.held.press.Y	9 fc613a13b7b617e5
+flight0.held.press.LB	11 0d24517109bddc22
+flight0.held.press.RB	18 5878a2060f1c306f
+flight0.held.press.LT	18 70b9a8cb40ed40fd
+flight0.held.press.RT	18 fe7108f301ff8789
+flight0.held.press.LS	9 8233d17f138b66f2
+flight0.held.press.RS	9 da63eee3cc30791b
+flight0.held.press.L3	9 461f9108bab8899b
+flight0.held.press.R3	8 6d3ba9d3d888c114
+flight0.held.press.DU	9 1834acf445f943e5
+flight0.held.press.DD	9 84dd91bc9f2dedb4
+flight0.held.press.DL	9 53c22b30ffc79929
+flight0.held.press.DR	9 975cc05308c25a44
+flight0.held.press.VIEW	9 724885aceac421f6
+flight0.held.press.MENU	9 916408caceb179b4
+flight0.held.play.1	4900 0b2501cfe6ae9859
+flight0.held.play.2	4896 5a7047ad580bc4e1
+flight0.held.play.3	4918 d8c03baefff844c2
+flight0.held.play.4	4857 611ad5b6c9d400e0
+flight0.toggle.press.A	9 28283c57d1014116
+flight0.toggle.press.B	9 8dce9ee0876b38ee
+flight0.toggle.press.X	11 fa8c476595b97da3
+flight0.toggle.press.Y	9 fc613a13b7b617e5
+flight0.toggle.press.LB	11 0d24517109bddc22
+flight0.toggle.press.RB	18 5878a2060f1c306f
+flight0.toggle.press.LT	9 4655b902b171a828
+flight0.toggle.press.RT	18 fe7108f301ff8789
+flight0.toggle.press.LS	9 8233d17f138b66f2
+flight0.toggle.press.RS	9 da63eee3cc30791b
+flight0.toggle.press.L3	9 461f9108bab8899b
+flight0.toggle.press.R3	7 20d218284845fa31
+flight0.toggle.press.DU	9 1834acf445f943e5
+flight0.toggle.press.DD	9 84dd91bc9f2dedb4
+flight0.toggle.press.DL	9 53c22b30ffc79929
+flight0.toggle.press.DR	9 975cc05308c25a44
+flight0.toggle.press.VIEW	9 724885aceac421f6
+flight0.toggle.press.MENU	9 916408caceb179b4
+flight0.toggle.play.1	4780 9586fc01a66b4716
+flight0.toggle.play.2	4785 a37050d2d12ab8dd
+flight0.toggle.play.3	4787 ec136ae7eeceb094
+flight0.toggle.play.4	4740 a7cecb6d8969f37b
+flight1.A	fire none none
+flight1.B	missile torpedo none
+flight1.X	context goto none
+flight1.Y	target_nearest target_picker none
+flight1.LB	cm none none
+flight1.RB	next_enemy next_part none
+flight1.LT	reverse none none
+flight1.RT	throttle afterburner none
+flight1.LS	steer none none
+flight1.RS	strafe_ud none none
+flight1.L3	engine_kill cockpit none
+flight1.R3	cruise rear none
+flight1.DU	nanobot none none
+flight1.DD	battery none none
+flight1.DL	cm none none
+flight1.DR	mine none none
+flight1.VIEW	hub autopilot none
+flight1.MENU	pause none none
+flight1.find	fire=A.0 missile=B.0 torpedo=B.1 cruise=R3.0 afterburner=RT.1 reverse=LT.0 steer=LS.0 throttle=RT.0 strafe_ud=RS.0 context=X.0 goto=X.1 engine_kill=L3.0 target_picker=Y.1 target_nearest=Y.0 next_enemy=RB.0 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=LB.0 mine=DR.0 cockpit=L3.1 next_part=RB.1
+flight1.card	RT: Throttle; hold: afterburner | LT: Reverse | RB: Next enemy; hold: next part | LB: Countermeasure | A: Fire | B: Missile; hold: torpedo | X: Dock / Go to; hold: go to | Y: Closest enemy; hold: target list | RS: Strafe; click: cruise; hold: rear view | LS: Steer; click: engine kill; hold: cockpit view | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+flight1.held.press.A	18 3416b868e4c04419
+flight1.held.press.B	18 0ad018bf794a0c51
+flight1.held.press.X	9 f8b4b58962f32577
+flight1.held.press.Y	9 e2f0ffff638ec2c3
+flight1.held.press.LB	9 79096e05838550ef
+flight1.held.press.RB	9 5b9194f1a532d90c
+flight1.held.press.LT	18 b804b1648c6b1a8d
+flight1.held.press.RT	11 45f87f6da4d3ea1a
+flight1.held.press.LS	9 b0e532bbab79bf71
+flight1.held.press.RS	9 778fd45c673cb7af
+flight1.held.press.L3	9 1ec6149498e7e0da
+flight1.held.press.R3	11 c6493ac128515c52
+flight1.held.press.DU	9 1834acf445f943e5
+flight1.held.press.DD	9 84dd91bc9f2dedb4
+flight1.held.press.DL	9 53c22b30ffc79929
+flight1.held.press.DR	9 975cc05308c25a44
+flight1.held.press.VIEW	9 724885aceac421f6
+flight1.held.press.MENU	9 916408caceb179b4
+flight1.held.play.1	4850 ab3bcd778a478cf7
+flight1.held.play.2	4837 30debb78403df397
+flight1.held.play.3	4879 74e1fda01988d745
+flight1.held.play.4	4813 b0ea3f8db01a0225
+flight1.toggle.press.A	18 3416b868e4c04419
+flight1.toggle.press.B	18 0ad018bf794a0c51
+flight1.toggle.press.X	9 f8b4b58962f32577
+flight1.toggle.press.Y	9 e2f0ffff638ec2c3
+flight1.toggle.press.LB	9 79096e05838550ef
+flight1.toggle.press.RB	9 5b9194f1a532d90c
+flight1.toggle.press.LT	9 203d39cb7e8681aa
+flight1.toggle.press.RT	9 b321b3257fbdc4a1
+flight1.toggle.press.LS	9 b0e532bbab79bf71
+flight1.toggle.press.RS	9 778fd45c673cb7af
+flight1.toggle.press.L3	9 1ec6149498e7e0da
+flight1.toggle.press.R3	9 f1cf0f69c83af71b
+flight1.toggle.press.DU	9 1834acf445f943e5
+flight1.toggle.press.DD	9 84dd91bc9f2dedb4
+flight1.toggle.press.DL	9 53c22b30ffc79929
+flight1.toggle.press.DR	9 975cc05308c25a44
+flight1.toggle.press.VIEW	9 724885aceac421f6
+flight1.toggle.press.MENU	9 916408caceb179b4
+flight1.toggle.play.1	4725 12efcb1ae0d387df
+flight1.toggle.play.2	4715 c3a6bede7d4de440
+flight1.toggle.play.3	4744 456d5928e689f76d
+flight1.toggle.play.4	4695 117d00b83171c28e
+flight2.A	context formation none
+flight2.B	free_flight reverse none
+flight2.X	tractor turret none
+flight2.Y	weapon_group cruise none
+flight2.LB	target_picker action_wheel none
+flight2.RB	missile torpedo none
+flight2.LT	afterburner none none
+flight2.RT	fire none none
+flight2.LS	throttle none none
+flight2.RS	steer none none
+flight2.L3	engine_kill none none
+flight2.R3	target_smart rear clear_target
+flight2.DU	nanobot none none
+flight2.DD	battery none none
+flight2.DL	cm none none
+flight2.DR	mine none none
+flight2.VIEW	hub autopilot none
+flight2.MENU	pause none none
+flight2.find	fire=RT.0 missile=RB.0 torpedo=RB.1 cruise=Y.1 afterburner=LT.0 reverse=B.1 steer=RS.0 throttle=LS.0 context=A.0 free_flight=B.0 tractor=X.0 turret=X.1 formation=A.1 engine_kill=L3.0 target_picker=LB.0 action_wheel=LB.1 target_smart=R3.0 clear_target=R3.2 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=DL.0 mine=DR.0 weapon_group=Y.0
+flight2.card	RT: Fire | LT: Afterburner | RB: Missile; hold: torpedo | LB: Target list; hold: action wheel | A: Dock / Go to; hold: formation | B: Free flight; hold: reverse | X: Tractor; hold: turret view | Y: Next weapon group; hold: cruise | RS: Steer; click: target ahead; hold: rear view; double tap: clear target | LS: Throttle; click: engine kill | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+flight2.held.press.A	9 28283c57d1014116
+flight2.held.press.B	11 267bca8ad9d69473
+flight2.held.press.X	11 fa8c476595b97da3
+flight2.held.press.Y	9 fc613a13b7b617e5
+flight2.held.press.LB	11 0d24517109bddc22
+flight2.held.press.RB	18 5878a2060f1c306f
+flight2.held.press.LT	18 70b9a8cb40ed40fd
+flight2.held.press.RT	18 fe7108f301ff8789
+flight2.held.press.LS	9 8233d17f138b66f2
+flight2.held.press.RS	9 da63eee3cc30791b
+flight2.held.press.L3	9 461f9108bab8899b
+flight2.held.press.R3	8 6d3ba9d3d888c114
+flight2.held.press.DU	9 1834acf445f943e5
+flight2.held.press.DD	9 84dd91bc9f2dedb4
+flight2.held.press.DL	9 53c22b30ffc79929
+flight2.held.press.DR	9 975cc05308c25a44
+flight2.held.press.VIEW	9 724885aceac421f6
+flight2.held.press.MENU	9 916408caceb179b4
+flight2.held.play.1	4900 0b2501cfe6ae9859
+flight2.held.play.2	4896 5a7047ad580bc4e1
+flight2.held.play.3	4918 d8c03baefff844c2
+flight2.held.play.4	4857 611ad5b6c9d400e0
+flight2.toggle.press.A	9 28283c57d1014116
+flight2.toggle.press.B	9 8dce9ee0876b38ee
+flight2.toggle.press.X	11 fa8c476595b97da3
+flight2.toggle.press.Y	9 fc613a13b7b617e5
+flight2.toggle.press.LB	11 0d24517109bddc22
+flight2.toggle.press.RB	18 5878a2060f1c306f
+flight2.toggle.press.LT	9 4655b902b171a828
+flight2.toggle.press.RT	18 fe7108f301ff8789
+flight2.toggle.press.LS	9 8233d17f138b66f2
+flight2.toggle.press.RS	9 da63eee3cc30791b
+flight2.toggle.press.L3	9 461f9108bab8899b
+flight2.toggle.press.R3	7 20d218284845fa31
+flight2.toggle.press.DU	9 1834acf445f943e5
+flight2.toggle.press.DD	9 84dd91bc9f2dedb4
+flight2.toggle.press.DL	9 53c22b30ffc79929
+flight2.toggle.press.DR	9 975cc05308c25a44
+flight2.toggle.press.VIEW	9 724885aceac421f6
+flight2.toggle.press.MENU	9 916408caceb179b4
+flight2.toggle.play.1	4780 9586fc01a66b4716
+flight2.toggle.play.2	4785 a37050d2d12ab8dd
+flight2.toggle.play.3	4787 ec136ae7eeceb094
+flight2.toggle.play.4	4740 a7cecb6d8969f37b
+flight3.A	context formation none
+flight3.B	free_flight reverse none
+flight3.X	tractor turret none
+flight3.Y	weapon_group cruise none
+flight3.LB	target_picker action_wheel none
+flight3.RB	missile torpedo none
+flight3.LT	afterburner none none
+flight3.RT	fire none none
+flight3.LS	throttle none none
+flight3.RS	steer none none
+flight3.L3	engine_kill none none
+flight3.R3	target_smart rear clear_target
+flight3.DU	nanobot none none
+flight3.DD	battery none none
+flight3.DL	cm none none
+flight3.DR	mine none none
+flight3.VIEW	hub autopilot none
+flight3.MENU	pause none none
+flight3.find	fire=RT.0 missile=RB.0 torpedo=RB.1 cruise=Y.1 afterburner=LT.0 reverse=B.1 steer=RS.0 throttle=LS.0 context=A.0 free_flight=B.0 tractor=X.0 turret=X.1 formation=A.1 engine_kill=L3.0 target_picker=LB.0 action_wheel=LB.1 target_smart=R3.0 clear_target=R3.2 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=DL.0 mine=DR.0 weapon_group=Y.0
+flight3.card	RT: Fire | LT: Afterburner | RB: Missile; hold: torpedo | LB: Target list; hold: action wheel | A: Dock / Go to; hold: formation | B: Free flight; hold: reverse | X: Tractor; hold: turret view | Y: Next weapon group; hold: cruise | RS: Steer; click: target ahead; hold: rear view; double tap: clear target | LS: Throttle; click: engine kill | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+flight3.held.press.A	9 28283c57d1014116
+flight3.held.press.B	11 267bca8ad9d69473
+flight3.held.press.X	11 fa8c476595b97da3
+flight3.held.press.Y	9 fc613a13b7b617e5
+flight3.held.press.LB	11 0d24517109bddc22
+flight3.held.press.RB	18 5878a2060f1c306f
+flight3.held.press.LT	18 70b9a8cb40ed40fd
+flight3.held.press.RT	18 fe7108f301ff8789
+flight3.held.press.LS	9 8233d17f138b66f2
+flight3.held.press.RS	9 da63eee3cc30791b
+flight3.held.press.L3	9 461f9108bab8899b
+flight3.held.press.R3	8 6d3ba9d3d888c114
+flight3.held.press.DU	9 1834acf445f943e5
+flight3.held.press.DD	9 84dd91bc9f2dedb4
+flight3.held.press.DL	9 53c22b30ffc79929
+flight3.held.press.DR	9 975cc05308c25a44
+flight3.held.press.VIEW	9 724885aceac421f6
+flight3.held.press.MENU	9 916408caceb179b4
+flight3.held.play.1	4900 0b2501cfe6ae9859
+flight3.held.play.2	4896 5a7047ad580bc4e1
+flight3.held.play.3	4918 d8c03baefff844c2
+flight3.held.play.4	4857 611ad5b6c9d400e0
+flight3.toggle.press.A	9 28283c57d1014116
+flight3.toggle.press.B	9 8dce9ee0876b38ee
+flight3.toggle.press.X	11 fa8c476595b97da3
+flight3.toggle.press.Y	9 fc613a13b7b617e5
+flight3.toggle.press.LB	11 0d24517109bddc22
+flight3.toggle.press.RB	18 5878a2060f1c306f
+flight3.toggle.press.LT	9 4655b902b171a828
+flight3.toggle.press.RT	18 fe7108f301ff8789
+flight3.toggle.press.LS	9 8233d17f138b66f2
+flight3.toggle.press.RS	9 da63eee3cc30791b
+flight3.toggle.press.L3	9 461f9108bab8899b
+flight3.toggle.press.R3	7 20d218284845fa31
+flight3.toggle.press.DU	9 1834acf445f943e5
+flight3.toggle.press.DD	9 84dd91bc9f2dedb4
+flight3.toggle.press.DL	9 53c22b30ffc79929
+flight3.toggle.press.DR	9 975cc05308c25a44
+flight3.toggle.press.VIEW	9 724885aceac421f6
+flight3.toggle.press.MENU	9 916408caceb179b4
+flight3.toggle.play.1	4780 9586fc01a66b4716
+flight3.toggle.play.2	4785 a37050d2d12ab8dd
+flight3.toggle.play.3	4787 ec136ae7eeceb094
+flight3.toggle.play.4	4740 a7cecb6d8969f37b
+ap.A	accept none none
+ap.B	handback none none
+ap.X	tractor turret none
+ap.Y	cruise none none
+ap.LB	target_picker action_wheel none
+ap.RB	missile torpedo none
+ap.LT	afterburner none none
+ap.RT	fire none none
+ap.LS	handback none none
+ap.RS	handback none none
+ap.L3	none none none
+ap.R3	target_smart rear clear_target
+ap.DU	nanobot none none
+ap.DD	battery none none
+ap.DL	cm none none
+ap.DR	mine none none
+ap.VIEW	hub autopilot none
+ap.MENU	pause none none
+ap.find	fire=RT.0 missile=RB.0 torpedo=RB.1 cruise=Y.0 afterburner=LT.0 tractor=X.0 turret=X.1 target_picker=LB.0 action_wheel=LB.1 target_smart=R3.0 clear_target=R3.2 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=DL.0 mine=DR.0 handback=B.0 accept=A.0
+ap.card	RT: Fire | LT: Afterburner | RB: Missile; hold: torpedo | LB: Target list; hold: action wheel | A: Accept | B: Take control | X: Tractor; hold: turret view | Y: Cruise | RS: Take control; click: target ahead; hold: rear view; double tap: clear target | LS: Take control | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+ap.held.press.A	9 49ce207d655d6f2c
+ap.held.press.B	9 fd6694c96810428d
+ap.held.press.X	11 fa8c476595b97da3
+ap.held.press.Y	9 fb4cde5d34653777
+ap.held.press.LB	11 0d24517109bddc22
+ap.held.press.RB	18 5878a2060f1c306f
+ap.held.press.LT	18 70b9a8cb40ed40fd
+ap.held.press.RT	18 fe7108f301ff8789
+ap.held.press.LS	9 0b31b5628b0d1284
+ap.held.press.RS	9 1348879ad1b57de6
+ap.held.press.L3	0 cbf29ce484222325
+ap.held.press.R3	8 6d3ba9d3d888c114
+ap.held.press.DU	9 1834acf445f943e5
+ap.held.press.DD	9 84dd91bc9f2dedb4
+ap.held.press.DL	9 53c22b30ffc79929
+ap.held.press.DR	9 975cc05308c25a44
+ap.held.press.VIEW	9 724885aceac421f6
+ap.held.press.MENU	9 916408caceb179b4
+ap.held.play.1	4814 8859ebcb7e615f3d
+ap.held.play.2	4811 b25a015f83340856
+ap.held.play.3	4826 d4328a4361eaa966
+ap.held.play.4	4771 813cfe4a742ed170
+ap.toggle.press.A	9 49ce207d655d6f2c
+ap.toggle.press.B	9 fd6694c96810428d
+ap.toggle.press.X	11 fa8c476595b97da3
+ap.toggle.press.Y	9 fb4cde5d34653777
+ap.toggle.press.LB	11 0d24517109bddc22
+ap.toggle.press.RB	18 5878a2060f1c306f
+ap.toggle.press.LT	9 4655b902b171a828
+ap.toggle.press.RT	18 fe7108f301ff8789
+ap.toggle.press.LS	9 0b31b5628b0d1284
+ap.toggle.press.RS	9 1348879ad1b57de6
+ap.toggle.press.L3	0 cbf29ce484222325
+ap.toggle.press.R3	7 20d218284845fa31
+ap.toggle.press.DU	9 1834acf445f943e5
+ap.toggle.press.DD	9 84dd91bc9f2dedb4
+ap.toggle.press.DL	9 53c22b30ffc79929
+ap.toggle.press.DR	9 975cc05308c25a44
+ap.toggle.press.VIEW	9 724885aceac421f6
+ap.toggle.press.MENU	9 916408caceb179b4
+ap.toggle.play.1	4727 ff4d669e333ca4a1
+ap.toggle.play.2	4725 045abb53b9efb91b
+ap.toggle.play.3	4727 e214446e8846b0ee
+ap.toggle.play.4	4682 60cd8d6c804185ef
+flown0.g0.y0.A	context formation none
+flown0.g0.y0.B	free_flight reverse none
+flown0.g0.y0.X	tractor turret none
+flown0.g0.y0.Y	cruise none none
+flown0.g0.y0.LB	target_picker action_wheel none
+flown0.g0.y0.RB	missile torpedo none
+flown0.g0.y0.LT	afterburner none none
+flown0.g0.y0.RT	fire none none
+flown0.g0.y0.LS	throttle none none
+flown0.g0.y0.RS	steer none none
+flown0.g0.y0.L3	engine_kill none none
+flown0.g0.y0.R3	target_smart rear clear_target
+flown0.g0.y0.DU	nanobot none none
+flown0.g0.y0.DD	battery none none
+flown0.g0.y0.DL	cm none none
+flown0.g0.y0.DR	mine none none
+flown0.g0.y0.VIEW	hub autopilot none
+flown0.g0.y0.MENU	pause none none
+flown0.g0.y0.find	fire=RT.0 missile=RB.0 torpedo=RB.1 cruise=Y.0 afterburner=LT.0 reverse=B.1 steer=RS.0 throttle=LS.0 context=A.0 free_flight=B.0 tractor=X.0 turret=X.1 formation=A.1 engine_kill=L3.0 target_picker=LB.0 action_wheel=LB.1 target_smart=R3.0 clear_target=R3.2 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=DL.0 mine=DR.0
+flown0.g0.y0.card	RT: Fire | LT: Afterburner | RB: Missile; hold: torpedo | LB: Target list; hold: action wheel | A: Dock / Go to; hold: formation | B: Free flight; hold: reverse | X: Tractor; hold: turret view | Y: Cruise | RS: Steer; click: target ahead; hold: rear view; double tap: clear target | LS: Throttle; click: engine kill | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+flown0.g0.y0.held.press.A	9 28283c57d1014116
+flown0.g0.y0.held.press.B	11 267bca8ad9d69473
+flown0.g0.y0.held.press.X	11 fa8c476595b97da3
+flown0.g0.y0.held.press.Y	9 fb4cde5d34653777
+flown0.g0.y0.held.press.LB	11 0d24517109bddc22
+flown0.g0.y0.held.press.RB	18 5878a2060f1c306f
+flown0.g0.y0.held.press.LT	18 70b9a8cb40ed40fd
+flown0.g0.y0.held.press.RT	18 fe7108f301ff8789
+flown0.g0.y0.held.press.LS	9 8233d17f138b66f2
+flown0.g0.y0.held.press.RS	9 da63eee3cc30791b
+flown0.g0.y0.held.press.L3	9 461f9108bab8899b
+flown0.g0.y0.held.press.R3	8 6d3ba9d3d888c114
+flown0.g0.y0.held.press.DU	9 1834acf445f943e5
+flown0.g0.y0.held.press.DD	9 84dd91bc9f2dedb4
+flown0.g0.y0.held.press.DL	9 53c22b30ffc79929
+flown0.g0.y0.held.press.DR	9 975cc05308c25a44
+flown0.g0.y0.held.press.VIEW	9 724885aceac421f6
+flown0.g0.y0.held.press.MENU	9 916408caceb179b4
+flown0.g0.y0.held.play.1	4904 708454ae2bb4d0fc
+flown0.g0.y0.held.play.2	4896 97d3a6ed07c2ea83
+flown0.g0.y0.held.play.3	4920 2eecb50ff168d674
+flown0.g0.y0.held.play.4	4858 e1df4c44fea02614
+flown0.g0.y0.toggle.press.A	9 28283c57d1014116
+flown0.g0.y0.toggle.press.B	9 8dce9ee0876b38ee
+flown0.g0.y0.toggle.press.X	11 fa8c476595b97da3
+flown0.g0.y0.toggle.press.Y	9 fb4cde5d34653777
+flown0.g0.y0.toggle.press.LB	11 0d24517109bddc22
+flown0.g0.y0.toggle.press.RB	18 5878a2060f1c306f
+flown0.g0.y0.toggle.press.LT	9 4655b902b171a828
+flown0.g0.y0.toggle.press.RT	18 fe7108f301ff8789
+flown0.g0.y0.toggle.press.LS	9 8233d17f138b66f2
+flown0.g0.y0.toggle.press.RS	9 da63eee3cc30791b
+flown0.g0.y0.toggle.press.L3	9 461f9108bab8899b
+flown0.g0.y0.toggle.press.R3	7 20d218284845fa31
+flown0.g0.y0.toggle.press.DU	9 1834acf445f943e5
+flown0.g0.y0.toggle.press.DD	9 84dd91bc9f2dedb4
+flown0.g0.y0.toggle.press.DL	9 53c22b30ffc79929
+flown0.g0.y0.toggle.press.DR	9 975cc05308c25a44
+flown0.g0.y0.toggle.press.VIEW	9 724885aceac421f6
+flown0.g0.y0.toggle.press.MENU	9 916408caceb179b4
+flown0.g0.y0.toggle.play.1	4784 92360d146f8b3709
+flown0.g0.y0.toggle.play.2	4785 aa503d9f919c133b
+flown0.g0.y0.toggle.play.3	4789 214cdfadabcdd63c
+flown0.g0.y0.toggle.play.4	4741 23e56a472a0155e1
+flown0.g0.y1.A	context formation none
+flown0.g0.y1.B	free_flight reverse none
+flown0.g0.y1.X	tractor turret none
+flown0.g0.y1.Y	cruise none none
+flown0.g0.y1.LB	target_picker action_wheel none
+flown0.g0.y1.RB	missile torpedo none
+flown0.g0.y1.LT	afterburner none none
+flown0.g0.y1.RT	fire none none
+flown0.g0.y1.LS	throttle none none
+flown0.g0.y1.RS	steer none none
+flown0.g0.y1.L3	engine_kill none none
+flown0.g0.y1.R3	target_smart rear clear_target
+flown0.g0.y1.DU	nanobot none none
+flown0.g0.y1.DD	battery none none
+flown0.g0.y1.DL	cm none none
+flown0.g0.y1.DR	mine none none
+flown0.g0.y1.VIEW	hub autopilot none
+flown0.g0.y1.MENU	pause none none
+flown0.g0.y1.find	fire=RT.0 missile=RB.0 torpedo=RB.1 cruise=Y.0 afterburner=LT.0 reverse=B.1 steer=RS.0 throttle=LS.0 context=A.0 free_flight=B.0 tractor=X.0 turret=X.1 formation=A.1 engine_kill=L3.0 target_picker=LB.0 action_wheel=LB.1 target_smart=R3.0 clear_target=R3.2 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=DL.0 mine=DR.0
+flown0.g0.y1.card	RT: Fire | LT: Afterburner | RB: Missile; hold: torpedo | LB: Target list; hold: action wheel | A: Dock / Go to; hold: formation | B: Free flight; hold: reverse | X: Tractor; hold: turret view | Y: Cruise | RS: Steer; click: target ahead; hold: rear view; double tap: clear target | LS: Throttle; click: engine kill | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+flown0.g0.y1.held.press.A	9 28283c57d1014116
+flown0.g0.y1.held.press.B	11 267bca8ad9d69473
+flown0.g0.y1.held.press.X	11 fa8c476595b97da3
+flown0.g0.y1.held.press.Y	9 fb4cde5d34653777
+flown0.g0.y1.held.press.LB	11 0d24517109bddc22
+flown0.g0.y1.held.press.RB	18 5878a2060f1c306f
+flown0.g0.y1.held.press.LT	18 70b9a8cb40ed40fd
+flown0.g0.y1.held.press.RT	18 fe7108f301ff8789
+flown0.g0.y1.held.press.LS	9 8233d17f138b66f2
+flown0.g0.y1.held.press.RS	9 da63eee3cc30791b
+flown0.g0.y1.held.press.L3	9 461f9108bab8899b
+flown0.g0.y1.held.press.R3	8 6d3ba9d3d888c114
+flown0.g0.y1.held.press.DU	9 1834acf445f943e5
+flown0.g0.y1.held.press.DD	9 84dd91bc9f2dedb4
+flown0.g0.y1.held.press.DL	9 53c22b30ffc79929
+flown0.g0.y1.held.press.DR	9 975cc05308c25a44
+flown0.g0.y1.held.press.VIEW	9 724885aceac421f6
+flown0.g0.y1.held.press.MENU	9 916408caceb179b4
+flown0.g0.y1.held.play.1	4904 708454ae2bb4d0fc
+flown0.g0.y1.held.play.2	4896 97d3a6ed07c2ea83
+flown0.g0.y1.held.play.3	4920 2eecb50ff168d674
+flown0.g0.y1.held.play.4	4858 e1df4c44fea02614
+flown0.g0.y1.toggle.press.A	9 28283c57d1014116
+flown0.g0.y1.toggle.press.B	9 8dce9ee0876b38ee
+flown0.g0.y1.toggle.press.X	11 fa8c476595b97da3
+flown0.g0.y1.toggle.press.Y	9 fb4cde5d34653777
+flown0.g0.y1.toggle.press.LB	11 0d24517109bddc22
+flown0.g0.y1.toggle.press.RB	18 5878a2060f1c306f
+flown0.g0.y1.toggle.press.LT	9 4655b902b171a828
+flown0.g0.y1.toggle.press.RT	18 fe7108f301ff8789
+flown0.g0.y1.toggle.press.LS	9 8233d17f138b66f2
+flown0.g0.y1.toggle.press.RS	9 da63eee3cc30791b
+flown0.g0.y1.toggle.press.L3	9 461f9108bab8899b
+flown0.g0.y1.toggle.press.R3	7 20d218284845fa31
+flown0.g0.y1.toggle.press.DU	9 1834acf445f943e5
+flown0.g0.y1.toggle.press.DD	9 84dd91bc9f2dedb4
+flown0.g0.y1.toggle.press.DL	9 53c22b30ffc79929
+flown0.g0.y1.toggle.press.DR	9 975cc05308c25a44
+flown0.g0.y1.toggle.press.VIEW	9 724885aceac421f6
+flown0.g0.y1.toggle.press.MENU	9 916408caceb179b4
+flown0.g0.y1.toggle.play.1	4784 92360d146f8b3709
+flown0.g0.y1.toggle.play.2	4785 aa503d9f919c133b
+flown0.g0.y1.toggle.play.3	4789 214cdfadabcdd63c
+flown0.g0.y1.toggle.play.4	4741 23e56a472a0155e1
+ap0.g0.A	accept none none
+ap0.g0.B	handback none none
+ap0.g0.X	tractor turret none
+ap0.g0.Y	cruise none none
+ap0.g0.LB	target_picker action_wheel none
+ap0.g0.RB	missile torpedo none
+ap0.g0.LT	afterburner none none
+ap0.g0.RT	fire none none
+ap0.g0.LS	handback none none
+ap0.g0.RS	handback none none
+ap0.g0.L3	none none none
+ap0.g0.R3	target_smart rear clear_target
+ap0.g0.DU	nanobot none none
+ap0.g0.DD	battery none none
+ap0.g0.DL	cm none none
+ap0.g0.DR	mine none none
+ap0.g0.VIEW	hub autopilot none
+ap0.g0.MENU	pause none none
+ap0.g0.find	fire=RT.0 missile=RB.0 torpedo=RB.1 cruise=Y.0 afterburner=LT.0 tractor=X.0 turret=X.1 target_picker=LB.0 action_wheel=LB.1 target_smart=R3.0 clear_target=R3.2 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=DL.0 mine=DR.0 handback=B.0 accept=A.0
+ap0.g0.card	RT: Fire | LT: Afterburner | RB: Missile; hold: torpedo | LB: Target list; hold: action wheel | A: Accept | B: Take control | X: Tractor; hold: turret view | Y: Cruise | RS: Take control; click: target ahead; hold: rear view; double tap: clear target | LS: Take control | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+ap0.g0.held.press.A	9 49ce207d655d6f2c
+ap0.g0.held.press.B	9 fd6694c96810428d
+ap0.g0.held.press.X	11 fa8c476595b97da3
+ap0.g0.held.press.Y	9 fb4cde5d34653777
+ap0.g0.held.press.LB	11 0d24517109bddc22
+ap0.g0.held.press.RB	18 5878a2060f1c306f
+ap0.g0.held.press.LT	18 70b9a8cb40ed40fd
+ap0.g0.held.press.RT	18 fe7108f301ff8789
+ap0.g0.held.press.LS	9 0b31b5628b0d1284
+ap0.g0.held.press.RS	9 1348879ad1b57de6
+ap0.g0.held.press.L3	0 cbf29ce484222325
+ap0.g0.held.press.R3	8 6d3ba9d3d888c114
+ap0.g0.held.press.DU	9 1834acf445f943e5
+ap0.g0.held.press.DD	9 84dd91bc9f2dedb4
+ap0.g0.held.press.DL	9 53c22b30ffc79929
+ap0.g0.held.press.DR	9 975cc05308c25a44
+ap0.g0.held.press.VIEW	9 724885aceac421f6
+ap0.g0.held.press.MENU	9 916408caceb179b4
+ap0.g0.held.play.1	4814 8859ebcb7e615f3d
+ap0.g0.held.play.2	4811 b25a015f83340856
+ap0.g0.held.play.3	4826 d4328a4361eaa966
+ap0.g0.held.play.4	4771 813cfe4a742ed170
+ap0.g0.toggle.press.A	9 49ce207d655d6f2c
+ap0.g0.toggle.press.B	9 fd6694c96810428d
+ap0.g0.toggle.press.X	11 fa8c476595b97da3
+ap0.g0.toggle.press.Y	9 fb4cde5d34653777
+ap0.g0.toggle.press.LB	11 0d24517109bddc22
+ap0.g0.toggle.press.RB	18 5878a2060f1c306f
+ap0.g0.toggle.press.LT	9 4655b902b171a828
+ap0.g0.toggle.press.RT	18 fe7108f301ff8789
+ap0.g0.toggle.press.LS	9 0b31b5628b0d1284
+ap0.g0.toggle.press.RS	9 1348879ad1b57de6
+ap0.g0.toggle.press.L3	0 cbf29ce484222325
+ap0.g0.toggle.press.R3	7 20d218284845fa31
+ap0.g0.toggle.press.DU	9 1834acf445f943e5
+ap0.g0.toggle.press.DD	9 84dd91bc9f2dedb4
+ap0.g0.toggle.press.DL	9 53c22b30ffc79929
+ap0.g0.toggle.press.DR	9 975cc05308c25a44
+ap0.g0.toggle.press.VIEW	9 724885aceac421f6
+ap0.g0.toggle.press.MENU	9 916408caceb179b4
+ap0.g0.toggle.play.1	4727 ff4d669e333ca4a1
+ap0.g0.toggle.play.2	4725 045abb53b9efb91b
+ap0.g0.toggle.play.3	4727 e214446e8846b0ee
+ap0.g0.toggle.play.4	4682 60cd8d6c804185ef
+flown0.g1.y0.A	context formation none
+flown0.g1.y0.B	free_flight reverse none
+flown0.g1.y0.X	tractor turret none
+flown0.g1.y0.Y	weapon_group cruise none
+flown0.g1.y0.LB	target_picker action_wheel none
+flown0.g1.y0.RB	missile torpedo none
+flown0.g1.y0.LT	afterburner none none
+flown0.g1.y0.RT	fire none none
+flown0.g1.y0.LS	throttle none none
+flown0.g1.y0.RS	steer none none
+flown0.g1.y0.L3	engine_kill none none
+flown0.g1.y0.R3	target_smart rear clear_target
+flown0.g1.y0.DU	nanobot none none
+flown0.g1.y0.DD	battery none none
+flown0.g1.y0.DL	cm none none
+flown0.g1.y0.DR	mine none none
+flown0.g1.y0.VIEW	hub autopilot none
+flown0.g1.y0.MENU	pause none none
+flown0.g1.y0.find	fire=RT.0 missile=RB.0 torpedo=RB.1 cruise=Y.1 afterburner=LT.0 reverse=B.1 steer=RS.0 throttle=LS.0 context=A.0 free_flight=B.0 tractor=X.0 turret=X.1 formation=A.1 engine_kill=L3.0 target_picker=LB.0 action_wheel=LB.1 target_smart=R3.0 clear_target=R3.2 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=DL.0 mine=DR.0 weapon_group=Y.0
+flown0.g1.y0.card	RT: Fire | LT: Afterburner | RB: Missile; hold: torpedo | LB: Target list; hold: action wheel | A: Dock / Go to; hold: formation | B: Free flight; hold: reverse | X: Tractor; hold: turret view | Y: Next weapon group; hold: cruise | RS: Steer; click: target ahead; hold: rear view; double tap: clear target | LS: Throttle; click: engine kill | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+flown0.g1.y0.held.press.A	9 28283c57d1014116
+flown0.g1.y0.held.press.B	11 267bca8ad9d69473
+flown0.g1.y0.held.press.X	11 fa8c476595b97da3
+flown0.g1.y0.held.press.Y	9 fc613a13b7b617e5
+flown0.g1.y0.held.press.LB	11 0d24517109bddc22
+flown0.g1.y0.held.press.RB	18 5878a2060f1c306f
+flown0.g1.y0.held.press.LT	18 70b9a8cb40ed40fd
+flown0.g1.y0.held.press.RT	18 fe7108f301ff8789
+flown0.g1.y0.held.press.LS	9 8233d17f138b66f2
+flown0.g1.y0.held.press.RS	9 da63eee3cc30791b
+flown0.g1.y0.held.press.L3	9 461f9108bab8899b
+flown0.g1.y0.held.press.R3	8 6d3ba9d3d888c114
+flown0.g1.y0.held.press.DU	9 1834acf445f943e5
+flown0.g1.y0.held.press.DD	9 84dd91bc9f2dedb4
+flown0.g1.y0.held.press.DL	9 53c22b30ffc79929
+flown0.g1.y0.held.press.DR	9 975cc05308c25a44
+flown0.g1.y0.held.press.VIEW	9 724885aceac421f6
+flown0.g1.y0.held.press.MENU	9 916408caceb179b4
+flown0.g1.y0.held.play.1	4900 0b2501cfe6ae9859
+flown0.g1.y0.held.play.2	4896 5a7047ad580bc4e1
+flown0.g1.y0.held.play.3	4918 d8c03baefff844c2
+flown0.g1.y0.held.play.4	4857 611ad5b6c9d400e0
+flown0.g1.y0.toggle.press.A	9 28283c57d1014116
+flown0.g1.y0.toggle.press.B	9 8dce9ee0876b38ee
+flown0.g1.y0.toggle.press.X	11 fa8c476595b97da3
+flown0.g1.y0.toggle.press.Y	9 fc613a13b7b617e5
+flown0.g1.y0.toggle.press.LB	11 0d24517109bddc22
+flown0.g1.y0.toggle.press.RB	18 5878a2060f1c306f
+flown0.g1.y0.toggle.press.LT	9 4655b902b171a828
+flown0.g1.y0.toggle.press.RT	18 fe7108f301ff8789
+flown0.g1.y0.toggle.press.LS	9 8233d17f138b66f2
+flown0.g1.y0.toggle.press.RS	9 da63eee3cc30791b
+flown0.g1.y0.toggle.press.L3	9 461f9108bab8899b
+flown0.g1.y0.toggle.press.R3	7 20d218284845fa31
+flown0.g1.y0.toggle.press.DU	9 1834acf445f943e5
+flown0.g1.y0.toggle.press.DD	9 84dd91bc9f2dedb4
+flown0.g1.y0.toggle.press.DL	9 53c22b30ffc79929
+flown0.g1.y0.toggle.press.DR	9 975cc05308c25a44
+flown0.g1.y0.toggle.press.VIEW	9 724885aceac421f6
+flown0.g1.y0.toggle.press.MENU	9 916408caceb179b4
+flown0.g1.y0.toggle.play.1	4780 9586fc01a66b4716
+flown0.g1.y0.toggle.play.2	4785 a37050d2d12ab8dd
+flown0.g1.y0.toggle.play.3	4787 ec136ae7eeceb094
+flown0.g1.y0.toggle.play.4	4740 a7cecb6d8969f37b
+flown0.g1.y1.A	context formation none
+flown0.g1.y1.B	free_flight reverse none
+flown0.g1.y1.X	tractor turret none
+flown0.g1.y1.Y	cruise weapon_group none
+flown0.g1.y1.LB	target_picker action_wheel none
+flown0.g1.y1.RB	missile torpedo none
+flown0.g1.y1.LT	afterburner none none
+flown0.g1.y1.RT	fire none none
+flown0.g1.y1.LS	throttle none none
+flown0.g1.y1.RS	steer none none
+flown0.g1.y1.L3	engine_kill none none
+flown0.g1.y1.R3	target_smart rear clear_target
+flown0.g1.y1.DU	nanobot none none
+flown0.g1.y1.DD	battery none none
+flown0.g1.y1.DL	cm none none
+flown0.g1.y1.DR	mine none none
+flown0.g1.y1.VIEW	hub autopilot none
+flown0.g1.y1.MENU	pause none none
+flown0.g1.y1.find	fire=RT.0 missile=RB.0 torpedo=RB.1 cruise=Y.0 afterburner=LT.0 reverse=B.1 steer=RS.0 throttle=LS.0 context=A.0 free_flight=B.0 tractor=X.0 turret=X.1 formation=A.1 engine_kill=L3.0 target_picker=LB.0 action_wheel=LB.1 target_smart=R3.0 clear_target=R3.2 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=DL.0 mine=DR.0 weapon_group=Y.1
+flown0.g1.y1.card	RT: Fire | LT: Afterburner | RB: Missile; hold: torpedo | LB: Target list; hold: action wheel | A: Dock / Go to; hold: formation | B: Free flight; hold: reverse | X: Tractor; hold: turret view | Y: Cruise; hold: next weapon group | RS: Steer; click: target ahead; hold: rear view; double tap: clear target | LS: Throttle; click: engine kill | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+flown0.g1.y1.held.press.A	9 28283c57d1014116
+flown0.g1.y1.held.press.B	11 267bca8ad9d69473
+flown0.g1.y1.held.press.X	11 fa8c476595b97da3
+flown0.g1.y1.held.press.Y	9 9280a5c02ecf75aa
+flown0.g1.y1.held.press.LB	11 0d24517109bddc22
+flown0.g1.y1.held.press.RB	18 5878a2060f1c306f
+flown0.g1.y1.held.press.LT	18 70b9a8cb40ed40fd
+flown0.g1.y1.held.press.RT	18 fe7108f301ff8789
+flown0.g1.y1.held.press.LS	9 8233d17f138b66f2
+flown0.g1.y1.held.press.RS	9 da63eee3cc30791b
+flown0.g1.y1.held.press.L3	9 461f9108bab8899b
+flown0.g1.y1.held.press.R3	8 6d3ba9d3d888c114
+flown0.g1.y1.held.press.DU	9 1834acf445f943e5
+flown0.g1.y1.held.press.DD	9 84dd91bc9f2dedb4
+flown0.g1.y1.held.press.DL	9 53c22b30ffc79929
+flown0.g1.y1.held.press.DR	9 975cc05308c25a44
+flown0.g1.y1.held.press.VIEW	9 724885aceac421f6
+flown0.g1.y1.held.press.MENU	9 916408caceb179b4
+flown0.g1.y1.held.play.1	4900 b814c413bbb1b7f4
+flown0.g1.y1.held.play.2	4896 0886beceb7f53807
+flown0.g1.y1.held.play.3	4918 2cf745a0455eb538
+flown0.g1.y1.held.play.4	4857 c760106ec0495c95
+flown0.g1.y1.toggle.press.A	9 28283c57d1014116
+flown0.g1.y1.toggle.press.B	9 8dce9ee0876b38ee
+flown0.g1.y1.toggle.press.X	11 fa8c476595b97da3
+flown0.g1.y1.toggle.press.Y	9 9280a5c02ecf75aa
+flown0.g1.y1.toggle.press.LB	11 0d24517109bddc22
+flown0.g1.y1.toggle.press.RB	18 5878a2060f1c306f
+flown0.g1.y1.toggle.press.LT	9 4655b902b171a828
+flown0.g1.y1.toggle.press.RT	18 fe7108f301ff8789
+flown0.g1.y1.toggle.press.LS	9 8233d17f138b66f2
+flown0.g1.y1.toggle.press.RS	9 da63eee3cc30791b
+flown0.g1.y1.toggle.press.L3	9 461f9108bab8899b
+flown0.g1.y1.toggle.press.R3	7 20d218284845fa31
+flown0.g1.y1.toggle.press.DU	9 1834acf445f943e5
+flown0.g1.y1.toggle.press.DD	9 84dd91bc9f2dedb4
+flown0.g1.y1.toggle.press.DL	9 53c22b30ffc79929
+flown0.g1.y1.toggle.press.DR	9 975cc05308c25a44
+flown0.g1.y1.toggle.press.VIEW	9 724885aceac421f6
+flown0.g1.y1.toggle.press.MENU	9 916408caceb179b4
+flown0.g1.y1.toggle.play.1	4780 ba8329c3be1ef275
+flown0.g1.y1.toggle.play.2	4785 2b5f7637093e7ca3
+flown0.g1.y1.toggle.play.3	4787 70fb823f42009324
+flown0.g1.y1.toggle.play.4	4740 bfd37bd2f7ddbe5a
+ap0.g1.A	accept none none
+ap0.g1.B	handback none none
+ap0.g1.X	tractor turret none
+ap0.g1.Y	cruise none none
+ap0.g1.LB	target_picker action_wheel none
+ap0.g1.RB	missile torpedo none
+ap0.g1.LT	afterburner none none
+ap0.g1.RT	fire none none
+ap0.g1.LS	handback none none
+ap0.g1.RS	handback none none
+ap0.g1.L3	none none none
+ap0.g1.R3	target_smart rear clear_target
+ap0.g1.DU	nanobot none none
+ap0.g1.DD	battery none none
+ap0.g1.DL	cm none none
+ap0.g1.DR	mine none none
+ap0.g1.VIEW	hub autopilot none
+ap0.g1.MENU	pause none none
+ap0.g1.find	fire=RT.0 missile=RB.0 torpedo=RB.1 cruise=Y.0 afterburner=LT.0 tractor=X.0 turret=X.1 target_picker=LB.0 action_wheel=LB.1 target_smart=R3.0 clear_target=R3.2 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=DL.0 mine=DR.0 handback=B.0 accept=A.0
+ap0.g1.card	RT: Fire | LT: Afterburner | RB: Missile; hold: torpedo | LB: Target list; hold: action wheel | A: Accept | B: Take control | X: Tractor; hold: turret view | Y: Cruise | RS: Take control; click: target ahead; hold: rear view; double tap: clear target | LS: Take control | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+ap0.g1.held.press.A	9 49ce207d655d6f2c
+ap0.g1.held.press.B	9 fd6694c96810428d
+ap0.g1.held.press.X	11 fa8c476595b97da3
+ap0.g1.held.press.Y	9 fb4cde5d34653777
+ap0.g1.held.press.LB	11 0d24517109bddc22
+ap0.g1.held.press.RB	18 5878a2060f1c306f
+ap0.g1.held.press.LT	18 70b9a8cb40ed40fd
+ap0.g1.held.press.RT	18 fe7108f301ff8789
+ap0.g1.held.press.LS	9 0b31b5628b0d1284
+ap0.g1.held.press.RS	9 1348879ad1b57de6
+ap0.g1.held.press.L3	0 cbf29ce484222325
+ap0.g1.held.press.R3	8 6d3ba9d3d888c114
+ap0.g1.held.press.DU	9 1834acf445f943e5
+ap0.g1.held.press.DD	9 84dd91bc9f2dedb4
+ap0.g1.held.press.DL	9 53c22b30ffc79929
+ap0.g1.held.press.DR	9 975cc05308c25a44
+ap0.g1.held.press.VIEW	9 724885aceac421f6
+ap0.g1.held.press.MENU	9 916408caceb179b4
+ap0.g1.held.play.1	4814 8859ebcb7e615f3d
+ap0.g1.held.play.2	4811 b25a015f83340856
+ap0.g1.held.play.3	4826 d4328a4361eaa966
+ap0.g1.held.play.4	4771 813cfe4a742ed170
+ap0.g1.toggle.press.A	9 49ce207d655d6f2c
+ap0.g1.toggle.press.B	9 fd6694c96810428d
+ap0.g1.toggle.press.X	11 fa8c476595b97da3
+ap0.g1.toggle.press.Y	9 fb4cde5d34653777
+ap0.g1.toggle.press.LB	11 0d24517109bddc22
+ap0.g1.toggle.press.RB	18 5878a2060f1c306f
+ap0.g1.toggle.press.LT	9 4655b902b171a828
+ap0.g1.toggle.press.RT	18 fe7108f301ff8789
+ap0.g1.toggle.press.LS	9 0b31b5628b0d1284
+ap0.g1.toggle.press.RS	9 1348879ad1b57de6
+ap0.g1.toggle.press.L3	0 cbf29ce484222325
+ap0.g1.toggle.press.R3	7 20d218284845fa31
+ap0.g1.toggle.press.DU	9 1834acf445f943e5
+ap0.g1.toggle.press.DD	9 84dd91bc9f2dedb4
+ap0.g1.toggle.press.DL	9 53c22b30ffc79929
+ap0.g1.toggle.press.DR	9 975cc05308c25a44
+ap0.g1.toggle.press.VIEW	9 724885aceac421f6
+ap0.g1.toggle.press.MENU	9 916408caceb179b4
+ap0.g1.toggle.play.1	4727 ff4d669e333ca4a1
+ap0.g1.toggle.play.2	4725 045abb53b9efb91b
+ap0.g1.toggle.play.3	4727 e214446e8846b0ee
+ap0.g1.toggle.play.4	4682 60cd8d6c804185ef
+flown0.g2.y0.A	context formation none
+flown0.g2.y0.B	free_flight reverse none
+flown0.g2.y0.X	tractor turret none
+flown0.g2.y0.Y	cruise none none
+flown0.g2.y0.LB	target_picker action_wheel none
+flown0.g2.y0.RB	missile torpedo none
+flown0.g2.y0.LT	fire_group2 none none
+flown0.g2.y0.RT	fire_group1 none none
+flown0.g2.y0.LS	throttle none none
+flown0.g2.y0.RS	steer none none
+flown0.g2.y0.L3	afterburner none none
+flown0.g2.y0.R3	target_smart rear clear_target
+flown0.g2.y0.DU	nanobot none none
+flown0.g2.y0.DD	battery none none
+flown0.g2.y0.DL	cm none none
+flown0.g2.y0.DR	mine none none
+flown0.g2.y0.VIEW	hub autopilot none
+flown0.g2.y0.MENU	pause none none
+flown0.g2.y0.find	missile=RB.0 torpedo=RB.1 cruise=Y.0 afterburner=L3.0 reverse=B.1 steer=RS.0 throttle=LS.0 context=A.0 free_flight=B.0 tractor=X.0 turret=X.1 formation=A.1 target_picker=LB.0 action_wheel=LB.1 target_smart=R3.0 clear_target=R3.2 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=DL.0 mine=DR.0 fire_group1=RT.0 fire_group2=LT.0
+flown0.g2.y0.card	RT: Fire group 1 | LT: Fire group 2 | RB: Missile; hold: torpedo | LB: Target list; hold: action wheel | A: Dock / Go to; hold: formation | B: Free flight; hold: reverse | X: Tractor; hold: turret view | Y: Cruise | RS: Steer; click: target ahead; hold: rear view; double tap: clear target | LS: Throttle; click: afterburner | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+flown0.g2.y0.held.press.A	9 28283c57d1014116
+flown0.g2.y0.held.press.B	11 267bca8ad9d69473
+flown0.g2.y0.held.press.X	11 fa8c476595b97da3
+flown0.g2.y0.held.press.Y	9 fb4cde5d34653777
+flown0.g2.y0.held.press.LB	11 0d24517109bddc22
+flown0.g2.y0.held.press.RB	18 5878a2060f1c306f
+flown0.g2.y0.held.press.LT	18 775e2c80967fa2e9
+flown0.g2.y0.held.press.RT	18 d87c8d461f976d25
+flown0.g2.y0.held.press.LS	9 8233d17f138b66f2
+flown0.g2.y0.held.press.RS	9 da63eee3cc30791b
+flown0.g2.y0.held.press.L3	18 42859ee01f090d0d
+flown0.g2.y0.held.press.R3	8 6d3ba9d3d888c114
+flown0.g2.y0.held.press.DU	9 1834acf445f943e5
+flown0.g2.y0.held.press.DD	9 84dd91bc9f2dedb4
+flown0.g2.y0.held.press.DL	9 53c22b30ffc79929
+flown0.g2.y0.held.press.DR	9 975cc05308c25a44
+flown0.g2.y0.held.press.VIEW	9 724885aceac421f6
+flown0.g2.y0.held.press.MENU	9 916408caceb179b4
+flown0.g2.y0.held.play.1	4961 68c1f52734f31905
+flown0.g2.y0.held.play.2	4955 9e2709af95d7b381
+flown0.g2.y0.held.play.3	4982 e17d9bb8b4c8b492
+flown0.g2.y0.held.play.4	4918 194e5a046dd87771
+flown0.g2.y0.toggle.press.A	9 28283c57d1014116
+flown0.g2.y0.toggle.press.B	9 8dce9ee0876b38ee
+flown0.g2.y0.toggle.press.X	11 fa8c476595b97da3
+flown0.g2.y0.toggle.press.Y	9 fb4cde5d34653777
+flown0.g2.y0.toggle.press.LB	11 0d24517109bddc22
+flown0.g2.y0.toggle.press.RB	18 5878a2060f1c306f
+flown0.g2.y0.toggle.press.LT	18 775e2c80967fa2e9
+flown0.g2.y0.toggle.press.RT	18 d87c8d461f976d25
+flown0.g2.y0.toggle.press.LS	9 8233d17f138b66f2
+flown0.g2.y0.toggle.press.RS	9 da63eee3cc30791b
+flown0.g2.y0.toggle.press.L3	9 1fc846a310a948e9
+flown0.g2.y0.toggle.press.R3	7 20d218284845fa31
+flown0.g2.y0.toggle.press.DU	9 1834acf445f943e5
+flown0.g2.y0.toggle.press.DD	9 84dd91bc9f2dedb4
+flown0.g2.y0.toggle.press.DL	9 53c22b30ffc79929
+flown0.g2.y0.toggle.press.DR	9 975cc05308c25a44
+flown0.g2.y0.toggle.press.VIEW	9 724885aceac421f6
+flown0.g2.y0.toggle.press.MENU	9 916408caceb179b4
+flown0.g2.y0.toggle.play.1	4848 cfd381236c029aed
+flown0.g2.y0.toggle.play.2	4846 8c88d3e66e19c2a1
+flown0.g2.y0.toggle.play.3	4856 56217d9e6d60e978
+flown0.g2.y0.toggle.play.4	4799 6a0bf3b21981c07c
+flown0.g2.y1.A	context formation none
+flown0.g2.y1.B	free_flight reverse none
+flown0.g2.y1.X	tractor turret none
+flown0.g2.y1.Y	cruise none none
+flown0.g2.y1.LB	target_picker action_wheel none
+flown0.g2.y1.RB	missile torpedo none
+flown0.g2.y1.LT	fire_group2 none none
+flown0.g2.y1.RT	fire_group1 none none
+flown0.g2.y1.LS	throttle none none
+flown0.g2.y1.RS	steer none none
+flown0.g2.y1.L3	afterburner none none
+flown0.g2.y1.R3	target_smart rear clear_target
+flown0.g2.y1.DU	nanobot none none
+flown0.g2.y1.DD	battery none none
+flown0.g2.y1.DL	cm none none
+flown0.g2.y1.DR	mine none none
+flown0.g2.y1.VIEW	hub autopilot none
+flown0.g2.y1.MENU	pause none none
+flown0.g2.y1.find	missile=RB.0 torpedo=RB.1 cruise=Y.0 afterburner=L3.0 reverse=B.1 steer=RS.0 throttle=LS.0 context=A.0 free_flight=B.0 tractor=X.0 turret=X.1 formation=A.1 target_picker=LB.0 action_wheel=LB.1 target_smart=R3.0 clear_target=R3.2 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=DL.0 mine=DR.0 fire_group1=RT.0 fire_group2=LT.0
+flown0.g2.y1.card	RT: Fire group 1 | LT: Fire group 2 | RB: Missile; hold: torpedo | LB: Target list; hold: action wheel | A: Dock / Go to; hold: formation | B: Free flight; hold: reverse | X: Tractor; hold: turret view | Y: Cruise | RS: Steer; click: target ahead; hold: rear view; double tap: clear target | LS: Throttle; click: afterburner | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+flown0.g2.y1.held.press.A	9 28283c57d1014116
+flown0.g2.y1.held.press.B	11 267bca8ad9d69473
+flown0.g2.y1.held.press.X	11 fa8c476595b97da3
+flown0.g2.y1.held.press.Y	9 fb4cde5d34653777
+flown0.g2.y1.held.press.LB	11 0d24517109bddc22
+flown0.g2.y1.held.press.RB	18 5878a2060f1c306f
+flown0.g2.y1.held.press.LT	18 775e2c80967fa2e9
+flown0.g2.y1.held.press.RT	18 d87c8d461f976d25
+flown0.g2.y1.held.press.LS	9 8233d17f138b66f2
+flown0.g2.y1.held.press.RS	9 da63eee3cc30791b
+flown0.g2.y1.held.press.L3	18 42859ee01f090d0d
+flown0.g2.y1.held.press.R3	8 6d3ba9d3d888c114
+flown0.g2.y1.held.press.DU	9 1834acf445f943e5
+flown0.g2.y1.held.press.DD	9 84dd91bc9f2dedb4
+flown0.g2.y1.held.press.DL	9 53c22b30ffc79929
+flown0.g2.y1.held.press.DR	9 975cc05308c25a44
+flown0.g2.y1.held.press.VIEW	9 724885aceac421f6
+flown0.g2.y1.held.press.MENU	9 916408caceb179b4
+flown0.g2.y1.held.play.1	4961 68c1f52734f31905
+flown0.g2.y1.held.play.2	4955 9e2709af95d7b381
+flown0.g2.y1.held.play.3	4982 e17d9bb8b4c8b492
+flown0.g2.y1.held.play.4	4918 194e5a046dd87771
+flown0.g2.y1.toggle.press.A	9 28283c57d1014116
+flown0.g2.y1.toggle.press.B	9 8dce9ee0876b38ee
+flown0.g2.y1.toggle.press.X	11 fa8c476595b97da3
+flown0.g2.y1.toggle.press.Y	9 fb4cde5d34653777
+flown0.g2.y1.toggle.press.LB	11 0d24517109bddc22
+flown0.g2.y1.toggle.press.RB	18 5878a2060f1c306f
+flown0.g2.y1.toggle.press.LT	18 775e2c80967fa2e9
+flown0.g2.y1.toggle.press.RT	18 d87c8d461f976d25
+flown0.g2.y1.toggle.press.LS	9 8233d17f138b66f2
+flown0.g2.y1.toggle.press.RS	9 da63eee3cc30791b
+flown0.g2.y1.toggle.press.L3	9 1fc846a310a948e9
+flown0.g2.y1.toggle.press.R3	7 20d218284845fa31
+flown0.g2.y1.toggle.press.DU	9 1834acf445f943e5
+flown0.g2.y1.toggle.press.DD	9 84dd91bc9f2dedb4
+flown0.g2.y1.toggle.press.DL	9 53c22b30ffc79929
+flown0.g2.y1.toggle.press.DR	9 975cc05308c25a44
+flown0.g2.y1.toggle.press.VIEW	9 724885aceac421f6
+flown0.g2.y1.toggle.press.MENU	9 916408caceb179b4
+flown0.g2.y1.toggle.play.1	4848 cfd381236c029aed
+flown0.g2.y1.toggle.play.2	4846 8c88d3e66e19c2a1
+flown0.g2.y1.toggle.play.3	4856 56217d9e6d60e978
+flown0.g2.y1.toggle.play.4	4799 6a0bf3b21981c07c
+ap0.g2.A	accept none none
+ap0.g2.B	handback none none
+ap0.g2.X	tractor turret none
+ap0.g2.Y	cruise none none
+ap0.g2.LB	target_picker action_wheel none
+ap0.g2.RB	missile torpedo none
+ap0.g2.LT	fire_group2 none none
+ap0.g2.RT	fire_group1 none none
+ap0.g2.LS	handback none none
+ap0.g2.RS	handback none none
+ap0.g2.L3	afterburner none none
+ap0.g2.R3	target_smart rear clear_target
+ap0.g2.DU	nanobot none none
+ap0.g2.DD	battery none none
+ap0.g2.DL	cm none none
+ap0.g2.DR	mine none none
+ap0.g2.VIEW	hub autopilot none
+ap0.g2.MENU	pause none none
+ap0.g2.find	missile=RB.0 torpedo=RB.1 cruise=Y.0 afterburner=L3.0 tractor=X.0 turret=X.1 target_picker=LB.0 action_wheel=LB.1 target_smart=R3.0 clear_target=R3.2 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=DL.0 mine=DR.0 handback=B.0 accept=A.0 fire_group1=RT.0 fire_group2=LT.0
+ap0.g2.card	RT: Fire group 1 | LT: Fire group 2 | RB: Missile; hold: torpedo | LB: Target list; hold: action wheel | A: Accept | B: Take control | X: Tractor; hold: turret view | Y: Cruise | RS: Take control; click: target ahead; hold: rear view; double tap: clear target | LS: Take control; click: afterburner | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+ap0.g2.held.press.A	9 49ce207d655d6f2c
+ap0.g2.held.press.B	9 fd6694c96810428d
+ap0.g2.held.press.X	11 fa8c476595b97da3
+ap0.g2.held.press.Y	9 fb4cde5d34653777
+ap0.g2.held.press.LB	11 0d24517109bddc22
+ap0.g2.held.press.RB	18 5878a2060f1c306f
+ap0.g2.held.press.LT	18 775e2c80967fa2e9
+ap0.g2.held.press.RT	18 d87c8d461f976d25
+ap0.g2.held.press.LS	9 0b31b5628b0d1284
+ap0.g2.held.press.RS	9 1348879ad1b57de6
+ap0.g2.held.press.L3	18 42859ee01f090d0d
+ap0.g2.held.press.R3	8 6d3ba9d3d888c114
+ap0.g2.held.press.DU	9 1834acf445f943e5
+ap0.g2.held.press.DD	9 84dd91bc9f2dedb4
+ap0.g2.held.press.DL	9 53c22b30ffc79929
+ap0.g2.held.press.DR	9 975cc05308c25a44
+ap0.g2.held.press.VIEW	9 724885aceac421f6
+ap0.g2.held.press.MENU	9 916408caceb179b4
+ap0.g2.held.play.1	4933 56d7fa3ea3a9d5cb
+ap0.g2.held.play.2	4932 bf619f6f7a4eb88b
+ap0.g2.held.play.3	4951 6769d91b5016727c
+ap0.g2.held.play.4	4892 c0690df8bbc0d1a3
+ap0.g2.toggle.press.A	9 49ce207d655d6f2c
+ap0.g2.toggle.press.B	9 fd6694c96810428d
+ap0.g2.toggle.press.X	11 fa8c476595b97da3
+ap0.g2.toggle.press.Y	9 fb4cde5d34653777
+ap0.g2.toggle.press.LB	11 0d24517109bddc22
+ap0.g2.toggle.press.RB	18 5878a2060f1c306f
+ap0.g2.toggle.press.LT	18 775e2c80967fa2e9
+ap0.g2.toggle.press.RT	18 d87c8d461f976d25
+ap0.g2.toggle.press.LS	9 0b31b5628b0d1284
+ap0.g2.toggle.press.RS	9 1348879ad1b57de6
+ap0.g2.toggle.press.L3	9 1fc846a310a948e9
+ap0.g2.toggle.press.R3	7 20d218284845fa31
+ap0.g2.toggle.press.DU	9 1834acf445f943e5
+ap0.g2.toggle.press.DD	9 84dd91bc9f2dedb4
+ap0.g2.toggle.press.DL	9 53c22b30ffc79929
+ap0.g2.toggle.press.DR	9 975cc05308c25a44
+ap0.g2.toggle.press.VIEW	9 724885aceac421f6
+ap0.g2.toggle.press.MENU	9 916408caceb179b4
+ap0.g2.toggle.play.1	4853 f07d242562edfa76
+ap0.g2.toggle.play.2	4848 c34ba531c6452358
+ap0.g2.toggle.play.3	4857 0c5dc933f640481c
+ap0.g2.toggle.play.4	4801 17af3d9030ec68e8
+flown1.g0.y0.A	fire none none
+flown1.g0.y0.B	missile torpedo none
+flown1.g0.y0.X	context goto none
+flown1.g0.y0.Y	target_nearest target_picker none
+flown1.g0.y0.LB	cm none none
+flown1.g0.y0.RB	next_enemy next_part none
+flown1.g0.y0.LT	reverse none none
+flown1.g0.y0.RT	throttle afterburner none
+flown1.g0.y0.LS	steer none none
+flown1.g0.y0.RS	strafe_ud none none
+flown1.g0.y0.L3	engine_kill cockpit none
+flown1.g0.y0.R3	cruise rear none
+flown1.g0.y0.DU	nanobot none none
+flown1.g0.y0.DD	battery none none
+flown1.g0.y0.DL	cm none none
+flown1.g0.y0.DR	mine none none
+flown1.g0.y0.VIEW	hub autopilot none
+flown1.g0.y0.MENU	pause none none
+flown1.g0.y0.find	fire=A.0 missile=B.0 torpedo=B.1 cruise=R3.0 afterburner=RT.1 reverse=LT.0 steer=LS.0 throttle=RT.0 strafe_ud=RS.0 context=X.0 goto=X.1 engine_kill=L3.0 target_picker=Y.1 target_nearest=Y.0 next_enemy=RB.0 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=LB.0 mine=DR.0 cockpit=L3.1 next_part=RB.1
+flown1.g0.y0.card	RT: Throttle; hold: afterburner | LT: Reverse | RB: Next enemy; hold: next part | LB: Countermeasure | A: Fire | B: Missile; hold: torpedo | X: Dock / Go to; hold: go to | Y: Closest enemy; hold: target list | RS: Strafe; click: cruise; hold: rear view | LS: Steer; click: engine kill; hold: cockpit view | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+flown1.g0.y0.held.press.A	18 3416b868e4c04419
+flown1.g0.y0.held.press.B	18 0ad018bf794a0c51
+flown1.g0.y0.held.press.X	9 f8b4b58962f32577
+flown1.g0.y0.held.press.Y	9 e2f0ffff638ec2c3
+flown1.g0.y0.held.press.LB	9 79096e05838550ef
+flown1.g0.y0.held.press.RB	9 5b9194f1a532d90c
+flown1.g0.y0.held.press.LT	18 b804b1648c6b1a8d
+flown1.g0.y0.held.press.RT	11 45f87f6da4d3ea1a
+flown1.g0.y0.held.press.LS	9 b0e532bbab79bf71
+flown1.g0.y0.held.press.RS	9 778fd45c673cb7af
+flown1.g0.y0.held.press.L3	9 1ec6149498e7e0da
+flown1.g0.y0.held.press.R3	11 c6493ac128515c52
+flown1.g0.y0.held.press.DU	9 1834acf445f943e5
+flown1.g0.y0.held.press.DD	9 84dd91bc9f2dedb4
+flown1.g0.y0.held.press.DL	9 53c22b30ffc79929
+flown1.g0.y0.held.press.DR	9 975cc05308c25a44
+flown1.g0.y0.held.press.VIEW	9 724885aceac421f6
+flown1.g0.y0.held.press.MENU	9 916408caceb179b4
+flown1.g0.y0.held.play.1	4850 ab3bcd778a478cf7
+flown1.g0.y0.held.play.2	4837 30debb78403df397
+flown1.g0.y0.held.play.3	4879 74e1fda01988d745
+flown1.g0.y0.held.play.4	4813 b0ea3f8db01a0225
+flown1.g0.y0.toggle.press.A	18 3416b868e4c04419
+flown1.g0.y0.toggle.press.B	18 0ad018bf794a0c51
+flown1.g0.y0.toggle.press.X	9 f8b4b58962f32577
+flown1.g0.y0.toggle.press.Y	9 e2f0ffff638ec2c3
+flown1.g0.y0.toggle.press.LB	9 79096e05838550ef
+flown1.g0.y0.toggle.press.RB	9 5b9194f1a532d90c
+flown1.g0.y0.toggle.press.LT	9 203d39cb7e8681aa
+flown1.g0.y0.toggle.press.RT	9 b321b3257fbdc4a1
+flown1.g0.y0.toggle.press.LS	9 b0e532bbab79bf71
+flown1.g0.y0.toggle.press.RS	9 778fd45c673cb7af
+flown1.g0.y0.toggle.press.L3	9 1ec6149498e7e0da
+flown1.g0.y0.toggle.press.R3	9 f1cf0f69c83af71b
+flown1.g0.y0.toggle.press.DU	9 1834acf445f943e5
+flown1.g0.y0.toggle.press.DD	9 84dd91bc9f2dedb4
+flown1.g0.y0.toggle.press.DL	9 53c22b30ffc79929
+flown1.g0.y0.toggle.press.DR	9 975cc05308c25a44
+flown1.g0.y0.toggle.press.VIEW	9 724885aceac421f6
+flown1.g0.y0.toggle.press.MENU	9 916408caceb179b4
+flown1.g0.y0.toggle.play.1	4725 12efcb1ae0d387df
+flown1.g0.y0.toggle.play.2	4715 c3a6bede7d4de440
+flown1.g0.y0.toggle.play.3	4744 456d5928e689f76d
+flown1.g0.y0.toggle.play.4	4695 117d00b83171c28e
+flown1.g0.y1.A	fire none none
+flown1.g0.y1.B	missile torpedo none
+flown1.g0.y1.X	context goto none
+flown1.g0.y1.Y	target_nearest target_picker none
+flown1.g0.y1.LB	cm none none
+flown1.g0.y1.RB	next_enemy next_part none
+flown1.g0.y1.LT	reverse none none
+flown1.g0.y1.RT	throttle afterburner none
+flown1.g0.y1.LS	steer none none
+flown1.g0.y1.RS	strafe_ud none none
+flown1.g0.y1.L3	engine_kill cockpit none
+flown1.g0.y1.R3	cruise rear none
+flown1.g0.y1.DU	nanobot none none
+flown1.g0.y1.DD	battery none none
+flown1.g0.y1.DL	cm none none
+flown1.g0.y1.DR	mine none none
+flown1.g0.y1.VIEW	hub autopilot none
+flown1.g0.y1.MENU	pause none none
+flown1.g0.y1.find	fire=A.0 missile=B.0 torpedo=B.1 cruise=R3.0 afterburner=RT.1 reverse=LT.0 steer=LS.0 throttle=RT.0 strafe_ud=RS.0 context=X.0 goto=X.1 engine_kill=L3.0 target_picker=Y.1 target_nearest=Y.0 next_enemy=RB.0 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=LB.0 mine=DR.0 cockpit=L3.1 next_part=RB.1
+flown1.g0.y1.card	RT: Throttle; hold: afterburner | LT: Reverse | RB: Next enemy; hold: next part | LB: Countermeasure | A: Fire | B: Missile; hold: torpedo | X: Dock / Go to; hold: go to | Y: Closest enemy; hold: target list | RS: Strafe; click: cruise; hold: rear view | LS: Steer; click: engine kill; hold: cockpit view | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+flown1.g0.y1.held.press.A	18 3416b868e4c04419
+flown1.g0.y1.held.press.B	18 0ad018bf794a0c51
+flown1.g0.y1.held.press.X	9 f8b4b58962f32577
+flown1.g0.y1.held.press.Y	9 e2f0ffff638ec2c3
+flown1.g0.y1.held.press.LB	9 79096e05838550ef
+flown1.g0.y1.held.press.RB	9 5b9194f1a532d90c
+flown1.g0.y1.held.press.LT	18 b804b1648c6b1a8d
+flown1.g0.y1.held.press.RT	11 45f87f6da4d3ea1a
+flown1.g0.y1.held.press.LS	9 b0e532bbab79bf71
+flown1.g0.y1.held.press.RS	9 778fd45c673cb7af
+flown1.g0.y1.held.press.L3	9 1ec6149498e7e0da
+flown1.g0.y1.held.press.R3	11 c6493ac128515c52
+flown1.g0.y1.held.press.DU	9 1834acf445f943e5
+flown1.g0.y1.held.press.DD	9 84dd91bc9f2dedb4
+flown1.g0.y1.held.press.DL	9 53c22b30ffc79929
+flown1.g0.y1.held.press.DR	9 975cc05308c25a44
+flown1.g0.y1.held.press.VIEW	9 724885aceac421f6
+flown1.g0.y1.held.press.MENU	9 916408caceb179b4
+flown1.g0.y1.held.play.1	4850 ab3bcd778a478cf7
+flown1.g0.y1.held.play.2	4837 30debb78403df397
+flown1.g0.y1.held.play.3	4879 74e1fda01988d745
+flown1.g0.y1.held.play.4	4813 b0ea3f8db01a0225
+flown1.g0.y1.toggle.press.A	18 3416b868e4c04419
+flown1.g0.y1.toggle.press.B	18 0ad018bf794a0c51
+flown1.g0.y1.toggle.press.X	9 f8b4b58962f32577
+flown1.g0.y1.toggle.press.Y	9 e2f0ffff638ec2c3
+flown1.g0.y1.toggle.press.LB	9 79096e05838550ef
+flown1.g0.y1.toggle.press.RB	9 5b9194f1a532d90c
+flown1.g0.y1.toggle.press.LT	9 203d39cb7e8681aa
+flown1.g0.y1.toggle.press.RT	9 b321b3257fbdc4a1
+flown1.g0.y1.toggle.press.LS	9 b0e532bbab79bf71
+flown1.g0.y1.toggle.press.RS	9 778fd45c673cb7af
+flown1.g0.y1.toggle.press.L3	9 1ec6149498e7e0da
+flown1.g0.y1.toggle.press.R3	9 f1cf0f69c83af71b
+flown1.g0.y1.toggle.press.DU	9 1834acf445f943e5
+flown1.g0.y1.toggle.press.DD	9 84dd91bc9f2dedb4
+flown1.g0.y1.toggle.press.DL	9 53c22b30ffc79929
+flown1.g0.y1.toggle.press.DR	9 975cc05308c25a44
+flown1.g0.y1.toggle.press.VIEW	9 724885aceac421f6
+flown1.g0.y1.toggle.press.MENU	9 916408caceb179b4
+flown1.g0.y1.toggle.play.1	4725 12efcb1ae0d387df
+flown1.g0.y1.toggle.play.2	4715 c3a6bede7d4de440
+flown1.g0.y1.toggle.play.3	4744 456d5928e689f76d
+flown1.g0.y1.toggle.play.4	4695 117d00b83171c28e
+ap1.g0.A	accept none none
+ap1.g0.B	handback none none
+ap1.g0.X	tractor turret none
+ap1.g0.Y	cruise none none
+ap1.g0.LB	target_picker action_wheel none
+ap1.g0.RB	missile torpedo none
+ap1.g0.LT	afterburner none none
+ap1.g0.RT	fire none none
+ap1.g0.LS	handback none none
+ap1.g0.RS	handback none none
+ap1.g0.L3	none none none
+ap1.g0.R3	target_smart rear clear_target
+ap1.g0.DU	nanobot none none
+ap1.g0.DD	battery none none
+ap1.g0.DL	cm none none
+ap1.g0.DR	mine none none
+ap1.g0.VIEW	hub autopilot none
+ap1.g0.MENU	pause none none
+ap1.g0.find	fire=RT.0 missile=RB.0 torpedo=RB.1 cruise=Y.0 afterburner=LT.0 tractor=X.0 turret=X.1 target_picker=LB.0 action_wheel=LB.1 target_smart=R3.0 clear_target=R3.2 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=DL.0 mine=DR.0 handback=B.0 accept=A.0
+ap1.g0.card	RT: Fire | LT: Afterburner | RB: Missile; hold: torpedo | LB: Target list; hold: action wheel | A: Accept | B: Take control | X: Tractor; hold: turret view | Y: Cruise | RS: Take control; click: target ahead; hold: rear view; double tap: clear target | LS: Take control | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+ap1.g0.held.press.A	9 49ce207d655d6f2c
+ap1.g0.held.press.B	9 fd6694c96810428d
+ap1.g0.held.press.X	11 fa8c476595b97da3
+ap1.g0.held.press.Y	9 fb4cde5d34653777
+ap1.g0.held.press.LB	11 0d24517109bddc22
+ap1.g0.held.press.RB	18 5878a2060f1c306f
+ap1.g0.held.press.LT	18 70b9a8cb40ed40fd
+ap1.g0.held.press.RT	18 fe7108f301ff8789
+ap1.g0.held.press.LS	9 0b31b5628b0d1284
+ap1.g0.held.press.RS	9 1348879ad1b57de6
+ap1.g0.held.press.L3	0 cbf29ce484222325
+ap1.g0.held.press.R3	8 6d3ba9d3d888c114
+ap1.g0.held.press.DU	9 1834acf445f943e5
+ap1.g0.held.press.DD	9 84dd91bc9f2dedb4
+ap1.g0.held.press.DL	9 53c22b30ffc79929
+ap1.g0.held.press.DR	9 975cc05308c25a44
+ap1.g0.held.press.VIEW	9 724885aceac421f6
+ap1.g0.held.press.MENU	9 916408caceb179b4
+ap1.g0.held.play.1	4814 8859ebcb7e615f3d
+ap1.g0.held.play.2	4811 b25a015f83340856
+ap1.g0.held.play.3	4826 d4328a4361eaa966
+ap1.g0.held.play.4	4771 813cfe4a742ed170
+ap1.g0.toggle.press.A	9 49ce207d655d6f2c
+ap1.g0.toggle.press.B	9 fd6694c96810428d
+ap1.g0.toggle.press.X	11 fa8c476595b97da3
+ap1.g0.toggle.press.Y	9 fb4cde5d34653777
+ap1.g0.toggle.press.LB	11 0d24517109bddc22
+ap1.g0.toggle.press.RB	18 5878a2060f1c306f
+ap1.g0.toggle.press.LT	9 4655b902b171a828
+ap1.g0.toggle.press.RT	18 fe7108f301ff8789
+ap1.g0.toggle.press.LS	9 0b31b5628b0d1284
+ap1.g0.toggle.press.RS	9 1348879ad1b57de6
+ap1.g0.toggle.press.L3	0 cbf29ce484222325
+ap1.g0.toggle.press.R3	7 20d218284845fa31
+ap1.g0.toggle.press.DU	9 1834acf445f943e5
+ap1.g0.toggle.press.DD	9 84dd91bc9f2dedb4
+ap1.g0.toggle.press.DL	9 53c22b30ffc79929
+ap1.g0.toggle.press.DR	9 975cc05308c25a44
+ap1.g0.toggle.press.VIEW	9 724885aceac421f6
+ap1.g0.toggle.press.MENU	9 916408caceb179b4
+ap1.g0.toggle.play.1	4727 ff4d669e333ca4a1
+ap1.g0.toggle.play.2	4725 045abb53b9efb91b
+ap1.g0.toggle.play.3	4727 e214446e8846b0ee
+ap1.g0.toggle.play.4	4682 60cd8d6c804185ef
+flown1.g1.y0.A	fire none none
+flown1.g1.y0.B	missile torpedo none
+flown1.g1.y0.X	context goto none
+flown1.g1.y0.Y	target_nearest target_picker none
+flown1.g1.y0.LB	cm none none
+flown1.g1.y0.RB	next_enemy next_part none
+flown1.g1.y0.LT	reverse none none
+flown1.g1.y0.RT	throttle afterburner none
+flown1.g1.y0.LS	steer none none
+flown1.g1.y0.RS	strafe_ud none none
+flown1.g1.y0.L3	engine_kill cockpit none
+flown1.g1.y0.R3	cruise rear none
+flown1.g1.y0.DU	nanobot none none
+flown1.g1.y0.DD	battery none none
+flown1.g1.y0.DL	cm none none
+flown1.g1.y0.DR	mine none none
+flown1.g1.y0.VIEW	hub autopilot none
+flown1.g1.y0.MENU	pause none none
+flown1.g1.y0.find	fire=A.0 missile=B.0 torpedo=B.1 cruise=R3.0 afterburner=RT.1 reverse=LT.0 steer=LS.0 throttle=RT.0 strafe_ud=RS.0 context=X.0 goto=X.1 engine_kill=L3.0 target_picker=Y.1 target_nearest=Y.0 next_enemy=RB.0 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=LB.0 mine=DR.0 cockpit=L3.1 next_part=RB.1
+flown1.g1.y0.card	RT: Throttle; hold: afterburner | LT: Reverse | RB: Next enemy; hold: next part | LB: Countermeasure | A: Fire | B: Missile; hold: torpedo | X: Dock / Go to; hold: go to | Y: Closest enemy; hold: target list | RS: Strafe; click: cruise; hold: rear view | LS: Steer; click: engine kill; hold: cockpit view | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+flown1.g1.y0.held.press.A	18 3416b868e4c04419
+flown1.g1.y0.held.press.B	18 0ad018bf794a0c51
+flown1.g1.y0.held.press.X	9 f8b4b58962f32577
+flown1.g1.y0.held.press.Y	9 e2f0ffff638ec2c3
+flown1.g1.y0.held.press.LB	9 79096e05838550ef
+flown1.g1.y0.held.press.RB	9 5b9194f1a532d90c
+flown1.g1.y0.held.press.LT	18 b804b1648c6b1a8d
+flown1.g1.y0.held.press.RT	11 45f87f6da4d3ea1a
+flown1.g1.y0.held.press.LS	9 b0e532bbab79bf71
+flown1.g1.y0.held.press.RS	9 778fd45c673cb7af
+flown1.g1.y0.held.press.L3	9 1ec6149498e7e0da
+flown1.g1.y0.held.press.R3	11 c6493ac128515c52
+flown1.g1.y0.held.press.DU	9 1834acf445f943e5
+flown1.g1.y0.held.press.DD	9 84dd91bc9f2dedb4
+flown1.g1.y0.held.press.DL	9 53c22b30ffc79929
+flown1.g1.y0.held.press.DR	9 975cc05308c25a44
+flown1.g1.y0.held.press.VIEW	9 724885aceac421f6
+flown1.g1.y0.held.press.MENU	9 916408caceb179b4
+flown1.g1.y0.held.play.1	4850 ab3bcd778a478cf7
+flown1.g1.y0.held.play.2	4837 30debb78403df397
+flown1.g1.y0.held.play.3	4879 74e1fda01988d745
+flown1.g1.y0.held.play.4	4813 b0ea3f8db01a0225
+flown1.g1.y0.toggle.press.A	18 3416b868e4c04419
+flown1.g1.y0.toggle.press.B	18 0ad018bf794a0c51
+flown1.g1.y0.toggle.press.X	9 f8b4b58962f32577
+flown1.g1.y0.toggle.press.Y	9 e2f0ffff638ec2c3
+flown1.g1.y0.toggle.press.LB	9 79096e05838550ef
+flown1.g1.y0.toggle.press.RB	9 5b9194f1a532d90c
+flown1.g1.y0.toggle.press.LT	9 203d39cb7e8681aa
+flown1.g1.y0.toggle.press.RT	9 b321b3257fbdc4a1
+flown1.g1.y0.toggle.press.LS	9 b0e532bbab79bf71
+flown1.g1.y0.toggle.press.RS	9 778fd45c673cb7af
+flown1.g1.y0.toggle.press.L3	9 1ec6149498e7e0da
+flown1.g1.y0.toggle.press.R3	9 f1cf0f69c83af71b
+flown1.g1.y0.toggle.press.DU	9 1834acf445f943e5
+flown1.g1.y0.toggle.press.DD	9 84dd91bc9f2dedb4
+flown1.g1.y0.toggle.press.DL	9 53c22b30ffc79929
+flown1.g1.y0.toggle.press.DR	9 975cc05308c25a44
+flown1.g1.y0.toggle.press.VIEW	9 724885aceac421f6
+flown1.g1.y0.toggle.press.MENU	9 916408caceb179b4
+flown1.g1.y0.toggle.play.1	4725 12efcb1ae0d387df
+flown1.g1.y0.toggle.play.2	4715 c3a6bede7d4de440
+flown1.g1.y0.toggle.play.3	4744 456d5928e689f76d
+flown1.g1.y0.toggle.play.4	4695 117d00b83171c28e
+flown1.g1.y1.A	fire none none
+flown1.g1.y1.B	missile torpedo none
+flown1.g1.y1.X	context goto none
+flown1.g1.y1.Y	target_nearest target_picker none
+flown1.g1.y1.LB	cm none none
+flown1.g1.y1.RB	next_enemy next_part none
+flown1.g1.y1.LT	reverse none none
+flown1.g1.y1.RT	throttle afterburner none
+flown1.g1.y1.LS	steer none none
+flown1.g1.y1.RS	strafe_ud none none
+flown1.g1.y1.L3	engine_kill cockpit none
+flown1.g1.y1.R3	cruise rear none
+flown1.g1.y1.DU	nanobot none none
+flown1.g1.y1.DD	battery none none
+flown1.g1.y1.DL	cm none none
+flown1.g1.y1.DR	mine none none
+flown1.g1.y1.VIEW	hub autopilot none
+flown1.g1.y1.MENU	pause none none
+flown1.g1.y1.find	fire=A.0 missile=B.0 torpedo=B.1 cruise=R3.0 afterburner=RT.1 reverse=LT.0 steer=LS.0 throttle=RT.0 strafe_ud=RS.0 context=X.0 goto=X.1 engine_kill=L3.0 target_picker=Y.1 target_nearest=Y.0 next_enemy=RB.0 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=LB.0 mine=DR.0 cockpit=L3.1 next_part=RB.1
+flown1.g1.y1.card	RT: Throttle; hold: afterburner | LT: Reverse | RB: Next enemy; hold: next part | LB: Countermeasure | A: Fire | B: Missile; hold: torpedo | X: Dock / Go to; hold: go to | Y: Closest enemy; hold: target list | RS: Strafe; click: cruise; hold: rear view | LS: Steer; click: engine kill; hold: cockpit view | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+flown1.g1.y1.held.press.A	18 3416b868e4c04419
+flown1.g1.y1.held.press.B	18 0ad018bf794a0c51
+flown1.g1.y1.held.press.X	9 f8b4b58962f32577
+flown1.g1.y1.held.press.Y	9 e2f0ffff638ec2c3
+flown1.g1.y1.held.press.LB	9 79096e05838550ef
+flown1.g1.y1.held.press.RB	9 5b9194f1a532d90c
+flown1.g1.y1.held.press.LT	18 b804b1648c6b1a8d
+flown1.g1.y1.held.press.RT	11 45f87f6da4d3ea1a
+flown1.g1.y1.held.press.LS	9 b0e532bbab79bf71
+flown1.g1.y1.held.press.RS	9 778fd45c673cb7af
+flown1.g1.y1.held.press.L3	9 1ec6149498e7e0da
+flown1.g1.y1.held.press.R3	11 c6493ac128515c52
+flown1.g1.y1.held.press.DU	9 1834acf445f943e5
+flown1.g1.y1.held.press.DD	9 84dd91bc9f2dedb4
+flown1.g1.y1.held.press.DL	9 53c22b30ffc79929
+flown1.g1.y1.held.press.DR	9 975cc05308c25a44
+flown1.g1.y1.held.press.VIEW	9 724885aceac421f6
+flown1.g1.y1.held.press.MENU	9 916408caceb179b4
+flown1.g1.y1.held.play.1	4850 ab3bcd778a478cf7
+flown1.g1.y1.held.play.2	4837 30debb78403df397
+flown1.g1.y1.held.play.3	4879 74e1fda01988d745
+flown1.g1.y1.held.play.4	4813 b0ea3f8db01a0225
+flown1.g1.y1.toggle.press.A	18 3416b868e4c04419
+flown1.g1.y1.toggle.press.B	18 0ad018bf794a0c51
+flown1.g1.y1.toggle.press.X	9 f8b4b58962f32577
+flown1.g1.y1.toggle.press.Y	9 e2f0ffff638ec2c3
+flown1.g1.y1.toggle.press.LB	9 79096e05838550ef
+flown1.g1.y1.toggle.press.RB	9 5b9194f1a532d90c
+flown1.g1.y1.toggle.press.LT	9 203d39cb7e8681aa
+flown1.g1.y1.toggle.press.RT	9 b321b3257fbdc4a1
+flown1.g1.y1.toggle.press.LS	9 b0e532bbab79bf71
+flown1.g1.y1.toggle.press.RS	9 778fd45c673cb7af
+flown1.g1.y1.toggle.press.L3	9 1ec6149498e7e0da
+flown1.g1.y1.toggle.press.R3	9 f1cf0f69c83af71b
+flown1.g1.y1.toggle.press.DU	9 1834acf445f943e5
+flown1.g1.y1.toggle.press.DD	9 84dd91bc9f2dedb4
+flown1.g1.y1.toggle.press.DL	9 53c22b30ffc79929
+flown1.g1.y1.toggle.press.DR	9 975cc05308c25a44
+flown1.g1.y1.toggle.press.VIEW	9 724885aceac421f6
+flown1.g1.y1.toggle.press.MENU	9 916408caceb179b4
+flown1.g1.y1.toggle.play.1	4725 12efcb1ae0d387df
+flown1.g1.y1.toggle.play.2	4715 c3a6bede7d4de440
+flown1.g1.y1.toggle.play.3	4744 456d5928e689f76d
+flown1.g1.y1.toggle.play.4	4695 117d00b83171c28e
+ap1.g1.A	accept none none
+ap1.g1.B	handback none none
+ap1.g1.X	tractor turret none
+ap1.g1.Y	cruise none none
+ap1.g1.LB	target_picker action_wheel none
+ap1.g1.RB	missile torpedo none
+ap1.g1.LT	afterburner none none
+ap1.g1.RT	fire none none
+ap1.g1.LS	handback none none
+ap1.g1.RS	handback none none
+ap1.g1.L3	none none none
+ap1.g1.R3	target_smart rear clear_target
+ap1.g1.DU	nanobot none none
+ap1.g1.DD	battery none none
+ap1.g1.DL	cm none none
+ap1.g1.DR	mine none none
+ap1.g1.VIEW	hub autopilot none
+ap1.g1.MENU	pause none none
+ap1.g1.find	fire=RT.0 missile=RB.0 torpedo=RB.1 cruise=Y.0 afterburner=LT.0 tractor=X.0 turret=X.1 target_picker=LB.0 action_wheel=LB.1 target_smart=R3.0 clear_target=R3.2 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=DL.0 mine=DR.0 handback=B.0 accept=A.0
+ap1.g1.card	RT: Fire | LT: Afterburner | RB: Missile; hold: torpedo | LB: Target list; hold: action wheel | A: Accept | B: Take control | X: Tractor; hold: turret view | Y: Cruise | RS: Take control; click: target ahead; hold: rear view; double tap: clear target | LS: Take control | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+ap1.g1.held.press.A	9 49ce207d655d6f2c
+ap1.g1.held.press.B	9 fd6694c96810428d
+ap1.g1.held.press.X	11 fa8c476595b97da3
+ap1.g1.held.press.Y	9 fb4cde5d34653777
+ap1.g1.held.press.LB	11 0d24517109bddc22
+ap1.g1.held.press.RB	18 5878a2060f1c306f
+ap1.g1.held.press.LT	18 70b9a8cb40ed40fd
+ap1.g1.held.press.RT	18 fe7108f301ff8789
+ap1.g1.held.press.LS	9 0b31b5628b0d1284
+ap1.g1.held.press.RS	9 1348879ad1b57de6
+ap1.g1.held.press.L3	0 cbf29ce484222325
+ap1.g1.held.press.R3	8 6d3ba9d3d888c114
+ap1.g1.held.press.DU	9 1834acf445f943e5
+ap1.g1.held.press.DD	9 84dd91bc9f2dedb4
+ap1.g1.held.press.DL	9 53c22b30ffc79929
+ap1.g1.held.press.DR	9 975cc05308c25a44
+ap1.g1.held.press.VIEW	9 724885aceac421f6
+ap1.g1.held.press.MENU	9 916408caceb179b4
+ap1.g1.held.play.1	4814 8859ebcb7e615f3d
+ap1.g1.held.play.2	4811 b25a015f83340856
+ap1.g1.held.play.3	4826 d4328a4361eaa966
+ap1.g1.held.play.4	4771 813cfe4a742ed170
+ap1.g1.toggle.press.A	9 49ce207d655d6f2c
+ap1.g1.toggle.press.B	9 fd6694c96810428d
+ap1.g1.toggle.press.X	11 fa8c476595b97da3
+ap1.g1.toggle.press.Y	9 fb4cde5d34653777
+ap1.g1.toggle.press.LB	11 0d24517109bddc22
+ap1.g1.toggle.press.RB	18 5878a2060f1c306f
+ap1.g1.toggle.press.LT	9 4655b902b171a828
+ap1.g1.toggle.press.RT	18 fe7108f301ff8789
+ap1.g1.toggle.press.LS	9 0b31b5628b0d1284
+ap1.g1.toggle.press.RS	9 1348879ad1b57de6
+ap1.g1.toggle.press.L3	0 cbf29ce484222325
+ap1.g1.toggle.press.R3	7 20d218284845fa31
+ap1.g1.toggle.press.DU	9 1834acf445f943e5
+ap1.g1.toggle.press.DD	9 84dd91bc9f2dedb4
+ap1.g1.toggle.press.DL	9 53c22b30ffc79929
+ap1.g1.toggle.press.DR	9 975cc05308c25a44
+ap1.g1.toggle.press.VIEW	9 724885aceac421f6
+ap1.g1.toggle.press.MENU	9 916408caceb179b4
+ap1.g1.toggle.play.1	4727 ff4d669e333ca4a1
+ap1.g1.toggle.play.2	4725 045abb53b9efb91b
+ap1.g1.toggle.play.3	4727 e214446e8846b0ee
+ap1.g1.toggle.play.4	4682 60cd8d6c804185ef
+flown1.g2.y0.A	fire_group1 none none
+flown1.g2.y0.B	fire_group2 torpedo none
+flown1.g2.y0.X	context goto none
+flown1.g2.y0.Y	target_nearest target_picker none
+flown1.g2.y0.LB	cm none none
+flown1.g2.y0.RB	next_enemy next_part none
+flown1.g2.y0.LT	reverse none none
+flown1.g2.y0.RT	throttle afterburner none
+flown1.g2.y0.LS	steer none none
+flown1.g2.y0.RS	strafe_ud none none
+flown1.g2.y0.L3	engine_kill cockpit none
+flown1.g2.y0.R3	cruise rear none
+flown1.g2.y0.DU	nanobot none none
+flown1.g2.y0.DD	battery none none
+flown1.g2.y0.DL	cm none none
+flown1.g2.y0.DR	mine none none
+flown1.g2.y0.VIEW	hub autopilot none
+flown1.g2.y0.MENU	pause none none
+flown1.g2.y0.find	torpedo=B.1 cruise=R3.0 afterburner=RT.1 reverse=LT.0 steer=LS.0 throttle=RT.0 strafe_ud=RS.0 context=X.0 goto=X.1 engine_kill=L3.0 target_picker=Y.1 target_nearest=Y.0 next_enemy=RB.0 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=LB.0 mine=DR.0 fire_group1=A.0 fire_group2=B.0 cockpit=L3.1 next_part=RB.1
+flown1.g2.y0.card	RT: Throttle; hold: afterburner | LT: Reverse | RB: Next enemy; hold: next part | LB: Countermeasure | A: Fire group 1 | B: Fire group 2; hold: torpedo | X: Dock / Go to; hold: go to | Y: Closest enemy; hold: target list | RS: Strafe; click: cruise; hold: rear view | LS: Steer; click: engine kill; hold: cockpit view | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+flown1.g2.y0.held.press.A	18 067efac752719519
+flown1.g2.y0.held.press.B	18 6c4966203117ceed
+flown1.g2.y0.held.press.X	9 f8b4b58962f32577
+flown1.g2.y0.held.press.Y	9 e2f0ffff638ec2c3
+flown1.g2.y0.held.press.LB	9 79096e05838550ef
+flown1.g2.y0.held.press.RB	9 5b9194f1a532d90c
+flown1.g2.y0.held.press.LT	18 b804b1648c6b1a8d
+flown1.g2.y0.held.press.RT	11 45f87f6da4d3ea1a
+flown1.g2.y0.held.press.LS	9 b0e532bbab79bf71
+flown1.g2.y0.held.press.RS	9 778fd45c673cb7af
+flown1.g2.y0.held.press.L3	9 1ec6149498e7e0da
+flown1.g2.y0.held.press.R3	11 c6493ac128515c52
+flown1.g2.y0.held.press.DU	9 1834acf445f943e5
+flown1.g2.y0.held.press.DD	9 84dd91bc9f2dedb4
+flown1.g2.y0.held.press.DL	9 53c22b30ffc79929
+flown1.g2.y0.held.press.DR	9 975cc05308c25a44
+flown1.g2.y0.held.press.VIEW	9 724885aceac421f6
+flown1.g2.y0.held.press.MENU	9 916408caceb179b4
+flown1.g2.y0.held.play.1	4850 664e6785a2fa8bc8
+flown1.g2.y0.held.play.2	4837 90dced9c0f874d16
+flown1.g2.y0.held.play.3	4879 d3b57034cfae4420
+flown1.g2.y0.held.play.4	4813 2e864586726a4a88
+flown1.g2.y0.toggle.press.A	18 067efac752719519
+flown1.g2.y0.toggle.press.B	18 6c4966203117ceed
+flown1.g2.y0.toggle.press.X	9 f8b4b58962f32577
+flown1.g2.y0.toggle.press.Y	9 e2f0ffff638ec2c3
+flown1.g2.y0.toggle.press.LB	9 79096e05838550ef
+flown1.g2.y0.toggle.press.RB	9 5b9194f1a532d90c
+flown1.g2.y0.toggle.press.LT	9 203d39cb7e8681aa
+flown1.g2.y0.toggle.press.RT	9 b321b3257fbdc4a1
+flown1.g2.y0.toggle.press.LS	9 b0e532bbab79bf71
+flown1.g2.y0.toggle.press.RS	9 778fd45c673cb7af
+flown1.g2.y0.toggle.press.L3	9 1ec6149498e7e0da
+flown1.g2.y0.toggle.press.R3	9 f1cf0f69c83af71b
+flown1.g2.y0.toggle.press.DU	9 1834acf445f943e5
+flown1.g2.y0.toggle.press.DD	9 84dd91bc9f2dedb4
+flown1.g2.y0.toggle.press.DL	9 53c22b30ffc79929
+flown1.g2.y0.toggle.press.DR	9 975cc05308c25a44
+flown1.g2.y0.toggle.press.VIEW	9 724885aceac421f6
+flown1.g2.y0.toggle.press.MENU	9 916408caceb179b4
+flown1.g2.y0.toggle.play.1	4725 d341b6b537532e40
+flown1.g2.y0.toggle.play.2	4715 631f438b60efc685
+flown1.g2.y0.toggle.play.3	4744 272272c1a0dbcbc4
+flown1.g2.y0.toggle.play.4	4695 28adb89599fbe0e5
+flown1.g2.y1.A	fire_group1 none none
+flown1.g2.y1.B	fire_group2 torpedo none
+flown1.g2.y1.X	context goto none
+flown1.g2.y1.Y	target_nearest target_picker none
+flown1.g2.y1.LB	cm none none
+flown1.g2.y1.RB	next_enemy next_part none
+flown1.g2.y1.LT	reverse none none
+flown1.g2.y1.RT	throttle afterburner none
+flown1.g2.y1.LS	steer none none
+flown1.g2.y1.RS	strafe_ud none none
+flown1.g2.y1.L3	engine_kill cockpit none
+flown1.g2.y1.R3	cruise rear none
+flown1.g2.y1.DU	nanobot none none
+flown1.g2.y1.DD	battery none none
+flown1.g2.y1.DL	cm none none
+flown1.g2.y1.DR	mine none none
+flown1.g2.y1.VIEW	hub autopilot none
+flown1.g2.y1.MENU	pause none none
+flown1.g2.y1.find	torpedo=B.1 cruise=R3.0 afterburner=RT.1 reverse=LT.0 steer=LS.0 throttle=RT.0 strafe_ud=RS.0 context=X.0 goto=X.1 engine_kill=L3.0 target_picker=Y.1 target_nearest=Y.0 next_enemy=RB.0 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=LB.0 mine=DR.0 fire_group1=A.0 fire_group2=B.0 cockpit=L3.1 next_part=RB.1
+flown1.g2.y1.card	RT: Throttle; hold: afterburner | LT: Reverse | RB: Next enemy; hold: next part | LB: Countermeasure | A: Fire group 1 | B: Fire group 2; hold: torpedo | X: Dock / Go to; hold: go to | Y: Closest enemy; hold: target list | RS: Strafe; click: cruise; hold: rear view | LS: Steer; click: engine kill; hold: cockpit view | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+flown1.g2.y1.held.press.A	18 067efac752719519
+flown1.g2.y1.held.press.B	18 6c4966203117ceed
+flown1.g2.y1.held.press.X	9 f8b4b58962f32577
+flown1.g2.y1.held.press.Y	9 e2f0ffff638ec2c3
+flown1.g2.y1.held.press.LB	9 79096e05838550ef
+flown1.g2.y1.held.press.RB	9 5b9194f1a532d90c
+flown1.g2.y1.held.press.LT	18 b804b1648c6b1a8d
+flown1.g2.y1.held.press.RT	11 45f87f6da4d3ea1a
+flown1.g2.y1.held.press.LS	9 b0e532bbab79bf71
+flown1.g2.y1.held.press.RS	9 778fd45c673cb7af
+flown1.g2.y1.held.press.L3	9 1ec6149498e7e0da
+flown1.g2.y1.held.press.R3	11 c6493ac128515c52
+flown1.g2.y1.held.press.DU	9 1834acf445f943e5
+flown1.g2.y1.held.press.DD	9 84dd91bc9f2dedb4
+flown1.g2.y1.held.press.DL	9 53c22b30ffc79929
+flown1.g2.y1.held.press.DR	9 975cc05308c25a44
+flown1.g2.y1.held.press.VIEW	9 724885aceac421f6
+flown1.g2.y1.held.press.MENU	9 916408caceb179b4
+flown1.g2.y1.held.play.1	4850 664e6785a2fa8bc8
+flown1.g2.y1.held.play.2	4837 90dced9c0f874d16
+flown1.g2.y1.held.play.3	4879 d3b57034cfae4420
+flown1.g2.y1.held.play.4	4813 2e864586726a4a88
+flown1.g2.y1.toggle.press.A	18 067efac752719519
+flown1.g2.y1.toggle.press.B	18 6c4966203117ceed
+flown1.g2.y1.toggle.press.X	9 f8b4b58962f32577
+flown1.g2.y1.toggle.press.Y	9 e2f0ffff638ec2c3
+flown1.g2.y1.toggle.press.LB	9 79096e05838550ef
+flown1.g2.y1.toggle.press.RB	9 5b9194f1a532d90c
+flown1.g2.y1.toggle.press.LT	9 203d39cb7e8681aa
+flown1.g2.y1.toggle.press.RT	9 b321b3257fbdc4a1
+flown1.g2.y1.toggle.press.LS	9 b0e532bbab79bf71
+flown1.g2.y1.toggle.press.RS	9 778fd45c673cb7af
+flown1.g2.y1.toggle.press.L3	9 1ec6149498e7e0da
+flown1.g2.y1.toggle.press.R3	9 f1cf0f69c83af71b
+flown1.g2.y1.toggle.press.DU	9 1834acf445f943e5
+flown1.g2.y1.toggle.press.DD	9 84dd91bc9f2dedb4
+flown1.g2.y1.toggle.press.DL	9 53c22b30ffc79929
+flown1.g2.y1.toggle.press.DR	9 975cc05308c25a44
+flown1.g2.y1.toggle.press.VIEW	9 724885aceac421f6
+flown1.g2.y1.toggle.press.MENU	9 916408caceb179b4
+flown1.g2.y1.toggle.play.1	4725 d341b6b537532e40
+flown1.g2.y1.toggle.play.2	4715 631f438b60efc685
+flown1.g2.y1.toggle.play.3	4744 272272c1a0dbcbc4
+flown1.g2.y1.toggle.play.4	4695 28adb89599fbe0e5
+ap1.g2.A	accept none none
+ap1.g2.B	handback none none
+ap1.g2.X	tractor turret none
+ap1.g2.Y	cruise none none
+ap1.g2.LB	target_picker action_wheel none
+ap1.g2.RB	missile torpedo none
+ap1.g2.LT	afterburner none none
+ap1.g2.RT	fire none none
+ap1.g2.LS	handback none none
+ap1.g2.RS	handback none none
+ap1.g2.L3	none none none
+ap1.g2.R3	target_smart rear clear_target
+ap1.g2.DU	nanobot none none
+ap1.g2.DD	battery none none
+ap1.g2.DL	cm none none
+ap1.g2.DR	mine none none
+ap1.g2.VIEW	hub autopilot none
+ap1.g2.MENU	pause none none
+ap1.g2.find	fire=RT.0 missile=RB.0 torpedo=RB.1 cruise=Y.0 afterburner=LT.0 tractor=X.0 turret=X.1 target_picker=LB.0 action_wheel=LB.1 target_smart=R3.0 clear_target=R3.2 rear=R3.1 autopilot=VIEW.1 hub=VIEW.0 pause=MENU.0 nanobot=DU.0 battery=DD.0 cm=DL.0 mine=DR.0 handback=B.0 accept=A.0
+ap1.g2.card	RT: Fire | LT: Afterburner | RB: Missile; hold: torpedo | LB: Target list; hold: action wheel | A: Accept | B: Take control | X: Tractor; hold: turret view | Y: Cruise | RS: Take control; click: target ahead; hold: rear view; double tap: clear target | LS: Take control | DU: Nanobots, Shield battery, Countermeasure, Mine | VIEW: Neural Net; hold: autopilot | MENU: Pause
+ap1.g2.held.press.A	9 49ce207d655d6f2c
+ap1.g2.held.press.B	9 fd6694c96810428d
+ap1.g2.held.press.X	11 fa8c476595b97da3
+ap1.g2.held.press.Y	9 fb4cde5d34653777
+ap1.g2.held.press.LB	11 0d24517109bddc22
+ap1.g2.held.press.RB	18 5878a2060f1c306f
+ap1.g2.held.press.LT	18 70b9a8cb40ed40fd
+ap1.g2.held.press.RT	18 fe7108f301ff8789
+ap1.g2.held.press.LS	9 0b31b5628b0d1284
+ap1.g2.held.press.RS	9 1348879ad1b57de6
+ap1.g2.held.press.L3	0 cbf29ce484222325
+ap1.g2.held.press.R3	8 6d3ba9d3d888c114
+ap1.g2.held.press.DU	9 1834acf445f943e5
+ap1.g2.held.press.DD	9 84dd91bc9f2dedb4
+ap1.g2.held.press.DL	9 53c22b30ffc79929
+ap1.g2.held.press.DR	9 975cc05308c25a44
+ap1.g2.held.press.VIEW	9 724885aceac421f6
+ap1.g2.held.press.MENU	9 916408caceb179b4
+ap1.g2.held.play.1	4814 8859ebcb7e615f3d
+ap1.g2.held.play.2	4811 b25a015f83340856
+ap1.g2.held.play.3	4826 d4328a4361eaa966
+ap1.g2.held.play.4	4771 813cfe4a742ed170
+ap1.g2.toggle.press.A	9 49ce207d655d6f2c
+ap1.g2.toggle.press.B	9 fd6694c96810428d
+ap1.g2.toggle.press.X	11 fa8c476595b97da3
+ap1.g2.toggle.press.Y	9 fb4cde5d34653777
+ap1.g2.toggle.press.LB	11 0d24517109bddc22
+ap1.g2.toggle.press.RB	18 5878a2060f1c306f
+ap1.g2.toggle.press.LT	9 4655b902b171a828
+ap1.g2.toggle.press.RT	18 fe7108f301ff8789
+ap1.g2.toggle.press.LS	9 0b31b5628b0d1284
+ap1.g2.toggle.press.RS	9 1348879ad1b57de6
+ap1.g2.toggle.press.L3	0 cbf29ce484222325
+ap1.g2.toggle.press.R3	7 20d218284845fa31
+ap1.g2.toggle.press.DU	9 1834acf445f943e5
+ap1.g2.toggle.press.DD	9 84dd91bc9f2dedb4
+ap1.g2.toggle.press.DL	9 53c22b30ffc79929
+ap1.g2.toggle.press.DR	9 975cc05308c25a44
+ap1.g2.toggle.press.VIEW	9 724885aceac421f6
+ap1.g2.toggle.press.MENU	9 916408caceb179b4
+ap1.g2.toggle.play.1	4727 ff4d669e333ca4a1
+ap1.g2.toggle.play.2	4725 045abb53b9efb91b
+ap1.g2.toggle.play.3	4727 e214446e8846b0ee
+ap1.g2.toggle.play.4	4682 60cd8d6c804185ef
+lbmod.scan	X
+lbmod.weapon_group	DR
+lbmod.edit_groups	DD
+lbmod.cruise_disruptor	-
+lbmod.formation	-
+lbmod.comms	Y
+lbmod.filter	DL
+lbmod.goals	DU
+lbmod.hud_mode	VIEW
+lbmod.engine_kill	L3
+lbmod.order	R3
+lbmod.cockpit	B
+lbmod.next_part	A
+lbmod.prev_part	X
+lbmod.whole_ship	A
+layer.A	next_part whole_ship none
+layer.B	cockpit none none
+layer.X	scan prev_part none
+layer.Y	hail none none
+layer.LB	none none none
+layer.RB	none none none
+layer.LT	none none none
+layer.RT	none none none
+layer.LS	none none none
+layer.RS	none none none
+layer.L3	engine_kill none none
+layer.R3	order none none
+layer.DU	goal_panel none none
+layer.DD	edit_groups none none
+layer.DL	contact_filter none none
+layer.DR	weapon_group none none
+layer.VIEW	hud_mode none none
+layer.MENU	none none none

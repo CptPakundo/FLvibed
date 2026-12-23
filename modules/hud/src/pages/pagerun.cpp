@@ -4,11 +4,17 @@
 #include "pagerun.h"
 
 #include "pagelist.h"
+#include "pagepad.h"
+#include "page_record.h"
+#include "sight.h"
+#include "../h2_ask.h"
+#include "../h2_dock.h" // MapUnseen
 #include "../nnpage_kit.h"
 #include "../skinchip.h"
 #include "game/baseinfo.h"
 #include "game/nnwin.h"
 #include "game/room.h"
+#include "game/screens/maker.h"
 #include "game/screens/parked.h"
 #include "game/screens/screen_rules.h"
 #include "flexe.h"
@@ -41,6 +47,8 @@ static u32 g_root = 0;   // the window it stands over
 static bool g_pad = false; // the pad's form this frame (Frame), for a click's Hit hook
 static page::Holes g_holes; // the holes the last view left in its ground (Draw), drawn in under the game's pass (GroundUnder)
 static screens::Runner g_runner;
+static const char* const kAskId = "page"; // its questions' name (h2_ask.h Own)
+static h2ask::Under g_under; // a question over the page: the presses are its own (Pad)
 
 struct ParkedWindow
 {
@@ -106,6 +114,82 @@ static void UnparkByName()
     Unpark(d && d->core.claim.name && d->core.park != page::Park::Away ? uiclick::FindVisible(d->core.claim.name) : 0);
 }
 
+// ---- the ground under the menus' pages (pagerun.h Ground)
+static std::vector<int> g_outFams; // the families of the windows out of sight now (sight.h holds the windows)
+static std::vector<std::string> g_testClaims; // `page claim`: page ids or window families, the test surface only
+
+// The model and the view of a listed page of any kind that has them (the map's page has neither).
+static const page::ModelOps* OpsOf(const pagelist::Entry& e, page::ViewFn* view = nullptr)
+{
+    const page::ModelOps* ops = nullptr;
+    page::ViewFn v = nullptr;
+    switch (e.core->kind)
+    {
+    case page::Kind::Page: ops = &static_cast<const page::PageDesc*>(e.desc)->model, v = static_cast<const page::PageDesc*>(e.desc)->view; break;
+    case page::Kind::Dialog: ops = &static_cast<const page::DialogDesc*>(e.desc)->model, v = static_cast<const page::DialogDesc*>(e.desc)->view; break;
+    case page::Kind::Hosted: ops = &static_cast<const page::HostedDesc*>(e.desc)->model, v = static_cast<const page::HostedDesc*>(e.desc)->view; break;
+    case page::Kind::Map: break;
+    }
+    if (view)
+        *view = v;
+    return ops;
+}
+static bool ClassOf(const page::PageCore& c, const winplates::Win& w)
+{
+    hk::Sym* vt = const_cast<hk::Sym*>(c.claim.vt); // (Sym::is is not const: the description holds it as a value)
+    return (vt ? vt->is(w.vt) : c.claim.Is != nullptr) && (!c.claim.Is || c.claim.Is(w.root)); // (no class: the page's test alone, a caught window's)
+}
+// A page stands in this window's place.
+static bool Claimed(const winplates::Win& w)
+{
+    for (const std::string& t : g_testClaims)
+        if (t == winplates::kFamilies[w.fam].label)
+            return true;
+    const pagelist::List& l = pagelist::All();
+    for (int i = 0; i < l.Count(); ++i)
+    {
+        const page::PageCore& c = *l.At(i).core;
+        page::ViewFn view = nullptr;
+        OpsOf(l.At(i), &view);
+        bool sight = c.park == page::Park::Sight;
+        for (const std::string& t : g_testClaims)
+            sight |= t == c.id;
+        if (sight && view && ClassOf(c, w))
+            return true;
+    }
+    return false;
+}
+static bool OutWanted(const winplates::Win& w)
+{
+    if (!winplates::Shown(w.root) || !winplates::Valid(w.root, w.vt) || !Claimed(w))
+        return false;
+    for (const winplates::Win& q : winplates::g_wins) // (a question nobody draws must be seen, and where it stands)
+        if (q.root != w.root && winplates::Shown(q.root) && winplates::IsAncestor(w.root, q.root) && !Claimed(q))
+            return false;
+    return true;
+}
+
+void Ground(bool on)
+{
+    std::vector<sight::Window> out;
+    g_outFams.clear();
+    if (on)
+        for (const winplates::Win& w : winplates::g_wins)
+            if (OutWanted(w))
+                out.push_back({w.root, w.vt}), g_outFams.push_back(w.fam);
+    // (the game's nav map while it slides under HUD 2's head: small and bare over the scene, until its page stands over it full-screen)
+    if (on && h2dock::MapUnseen())
+        for (const winplates::Win& w : winplates::g_wins)
+            if (w.fam == winplates::kFamNavMap && winplates::Shown(w.root) && winplates::Valid(w.root, w.vt))
+                out.push_back({w.root, w.vt});
+    sight::Step(out);
+    u32 caught = 0;
+    for (size_t i = 0; i < g_outFams.size(); ++i)
+        caught = g_outFams[i] == winplates::kFamCaught ? out[i].root : caught;
+    winplates::SetCaught(caught);
+}
+void GroundDrawn() { sight::Drawn(); }
+
 // ---- the model
 static void Open(int i, const page::PageDesc& d, Slot& s)
 {
@@ -147,8 +231,10 @@ void Keep(const char* id, u32 root, int shell)
     if (g_parked.root && g_slots[g_parked.page].shell == shell && (i < 0 || i != g_parked.page || root != g_parked.root))
         UnparkByName();
     if ((g_open < 0 || g_slots[g_open].shell == shell) && (i < 0 || i != g_open))
-        g_open = -1, g_root = 0, g_runner.Drop();
+        g_open = -1, g_root = 0, g_runner.Drop(), h2ask::Withdraw(kAskId);
 }
+
+int OpenShell() { return g_open >= 0 ? g_slots[g_open].shell : -1; }
 
 void Frame(const char* id, u32 root, bool opened, int wheel, float dt, bool pad, u32 partner)
 {
@@ -164,6 +250,8 @@ void Frame(const char* id, u32 root, bool opened, int wheel, float dt, bool pad,
         Read(*d, s, root);
         s.stamp = d->model.Stamp ? d->model.Stamp() : 0;
         g_runner.Drop();
+        if (opened || i != g_open) // (the same page whose window the game made again is the page that asked: its question stands, Ask's CONFIRM looks again)
+            h2ask::Withdraw(kAskId);
     }
     else if (d->model.Stamp)
     {
@@ -179,12 +267,7 @@ void Frame(const char* id, u32 root, bool opened, int wheel, float dt, bool pad,
         if (partner && d->core.park == page::Park::Away)
             Park(i, partner, d->core.park, true);
     }
-    if (d->core.input && d->core.input->Tick)
-        d->core.input->Tick(s.model, root, wheel, dt, pad);
-    else if (d->core.input && d->core.input->Wheel)
-        d->core.input->Wheel(s.model, wheel);
-    else
-        s.state.first -= wheel;
+    pagepad::Wheel(d->core, s.model, s.state, root, h2ask::Asks() ? 0 : wheel, dt, pad);
     const screens::RunEnv env = {nnwin::Multiplayer(), root, nullptr};
     const screens::Outcome o = g_runner.Tick(d->core.actions, d->core.nActions, s.model, dt);
     if (o.result == screens::Result::TimedOut)
@@ -199,17 +282,10 @@ static void Run(const page::PageDesc& d, Slot& s, int action, int arg);
 static void HitClick(int code)
 {
     const page::PageDesc* d = Desc(g_open);
-    if (!d || !g_slots[g_open].built)
+    if (!d || !g_slots[g_open].built || h2ask::Asks()) // (a question over the page has the mouse as it has the pad)
         return;
-    const int action = code >> 16, arg = code & 0xFFFF;
-    for (int a = 0; a < d->core.nActions; ++a)
-        if (d->core.actions[a].id == action)
-        {
-            Run(*d, g_slots[g_open], action, arg);
-            return;
-        }
-    if (d->core.input && d->core.input->Hit)
-        d->core.input->Hit(g_slots[g_open].model, action, arg, g_pad);
+    Slot& s = g_slots[g_open];
+    pagepad::Click(d->core, s.model, code, g_pad, [&](int action, int arg) { Run(*d, s, action, arg); });
 }
 static void HitNothing(int) {} // (a box that only keeps the mouse off what lies under it: the card's)
 
@@ -224,6 +300,9 @@ static ListIcons g_lists[page::ViewOut::kLists];          // each list as the la
 static const unsigned* g_listWindow[page::ViewOut::kLists]; // the model's window of each: the one it holds when they are sent
 static bool g_listOnRoot[page::ViewOut::kLists];             // the list is the page's own window: it sends while that page still stands over it
 static int g_nLists = 0;
+static unsigned g_sendLag = 0; // views that met their list's rows sent for another first row (Draw; `page` send_lag=)
+static bool g_holdIconSets = false; // the next Draw moves no icon set (HoldIconSets)
+void HoldIconSets() { g_holdIconSets = true; }
 
 // Which of the two names' ItemMesh1 is this list's: the one in its window; none (0) when only the partner's stands (this list has
 // no rows: what is there is the other's, not to be moved away); else by their places on the screen, `right` the right one.
@@ -322,15 +401,11 @@ int ListShown(int k, int* gameRows, int max)
     return n;
 }
 
-pageinput::HoldState& PurchaseHold()
-{
-    static pageinput::HoldState hold;
-    return hold;
-}
-
 page::ViewOut Draw(const page::ViewIn& in)
 {
     page::ViewOut out;
+    const bool holdIcons = g_holdIconSets;
+    g_holdIconSets = false;
     const page::PageDesc* d = Desc(g_open);
     if (d && d->view && g_slots[g_open].built)
     {
@@ -350,11 +425,30 @@ page::ViewOut Draw(const page::ViewIn& in)
         }
         if (d->core.input && d->core.input->Prepare)
             d->core.input->Prepare(g_slots[g_open].model, g_root);
-        d->view(vin, g_slots[g_open].model, g_slots[g_open].state, out);
+        const bool scene = pagerec::On(); // (the scene recorder: one test a frame while it is off)
+        void* const model = g_slots[g_open].model;
+        page::PageState& state = g_slots[g_open].state;
+        if (scene)
+            pagerec::Before(d->core.id, vin, model, state);
+        d->view(vin, model, state, out);
+        if (scene)
+            pagerec::After(out);
+        hud2kit::RecordTag(nullptr); // (the view's last owner ends with it: the layout sweep's tags, hud2_sweep.h)
+        if (d->core.input && d->core.input->Drawn)
+            d->core.input->Drawn(g_slots[g_open].model, out);
+        // a list whose rows' models Under gave last for another first row than the view now shows: that frame's icon holes are
+        // not cut (issue 58's lag; audit 296_ VERIFIER F2): counted, `page` send_lag=
+        for (int i = 0; i < out.nLists && i < page::ViewOut::kLists; ++i)
+        {
+            const page::GameList& gl = out.lists[i];
+            const page::ViewIn::Sent& s = vin.sent[i];
+            if (gl.atSend && gl.list && gl.window && s.n > 0 && s.window == *gl.window && s.first != gl.list->first)
+                ++g_sendLag;
+        }
         for (int i = 0; i < out.nHits; ++i)
         {
             const page::Hit& h = out.hits[i];
-            skinchip::Hot({h.x0, h.y0, h.x1, h.y1}, h.action < 0 ? HitNothing : HitClick, h.action < 0 ? 0 : (h.action << 16) | (h.arg & 0xFFFF));
+            skinchip::Hot({h.x0, h.y0, h.x1, h.y1}, h.action < 0 ? HitNothing : HitClick, h.action < 0 ? 0 : pagepad::HitCode(h.action, h.arg));
         }
         g_nLists = 0;
         for (int i = 0; i < out.nLists && i < page::ViewOut::kLists; ++i)
@@ -362,7 +456,7 @@ page::ViewOut Draw(const page::ViewIn& in)
                 WorkList(g_nLists++, out.lists[i], out);
         for (int k = g_nLists; k < page::ViewOut::kLists; ++k)
             g_lists[k] = ListIcons(); // (a list this view did not draw sends nothing, and its last send is forgotten)
-        for (int i = 0; i < out.nIconSets; ++i)
+        for (int i = 0; i < out.nIconSets && !holdIcons; ++i)
         {
             const page::IconSet& set = out.iconSets[i];
             if (set.format)
@@ -379,44 +473,13 @@ void GroundUnder()
         pagekit::GroundBut(g_holes.r[i][0], g_holes.r[i][1], g_holes.r[i][2], g_holes.r[i][3], page::Holes());
 }
 
-// The pad button's glyph for a prompt.
-static int GlyphOf(unsigned pad)
-{
-    using namespace glyphs;
-    const struct
-    {
-        unsigned bit;
-        int glyph;
-    } kMap[] = {{XINPUT_GAMEPAD_A, A}, {XINPUT_GAMEPAD_B, B}, {XINPUT_GAMEPAD_X, X}, {XINPUT_GAMEPAD_Y, Y},
-                {XINPUT_GAMEPAD_DPAD_UP, DU}, {XINPUT_GAMEPAD_DPAD_DOWN, DD}, {XINPUT_GAMEPAD_DPAD_LEFT, DL},
-                {XINPUT_GAMEPAD_DPAD_RIGHT, DR}};
-    for (const auto& k : kMap)
-        if (pad & k.bit)
-            return k.glyph;
-    return -1;
-}
-
 int Prompts(views::PagePrompt* out, int max)
 {
     const page::PageDesc* d = Desc(g_open);
     if (!d)
         return 0;
     const Slot& s = g_slots[g_open];
-    if (d->core.input && d->core.input->Prompts)
-        return s.built ? d->core.input->Prompts(s.model, out, max) : 0;
-    int n = 0;
-    auto add = [&](int id, const wchar_t* word, int id2 = -1)
-    {
-        if (n < max)
-            out[n++] = {id, id2, word, false};
-    };
-    if (d->core.scroll && s.state.scrolls) // (a prompt only where its press does something: the text longer than the page)
-        add(glyphs::DU, L"SCROLL", glyphs::DD);
-    int shown[promptlane::kMax];
-    const int k = page::Prompts(d->core, d->core.pad, d->core.nPad, s.model, 0, shown);
-    for (int j = 0; j < k; ++j)
-        add(GlyphOf(d->core.pad[shown[j]].pad), d->core.pad[shown[j]].word);
-    return n;
+    return pagepad::Prompts(d->core, s.model, s.built, s.state, out, max); // (pagepad.h: the bench's press runs the same)
 }
 
 // One press of an action, through the runner; a disagreement with the game's window is logged. Whether it ran.
@@ -437,12 +500,36 @@ static bool RunOutcome(const page::PageDesc& d, Slot& s, int action, int arg)
         }
     return false;
 }
-static void Run(const page::PageDesc& d, Slot& s, int action, int arg) { RunOutcome(d, s, action, arg); }
+// What an action that spends or agrees asks first, in the one question box (h2_ask.h): CONFIRM runs it if the same page still stands
+// and would ask the same. Whether the press ends here: it asked, or no box can stand now (HUD 2 cannot draw one, another
+// stands) and nothing is spent unasked
+static bool Ask(const page::PageDesc& d, Slot& s, int action, int arg)
+{
+    page::Question q;
+    if (!d.core.input || !d.core.input->Asks || !d.core.input->Asks(s.model, action, arg, q))
+        return false;
+    const auto confirm = [page = g_open, action, arg, q] {
+        const page::PageDesc* now = Desc(g_open);
+        page::Question still;
+        if (page != g_open || !now || !g_slots[page].built || !now->core.input->Asks(g_slots[page].model, action, arg, still) ||
+            still.title != q.title || still.line != q.line)
+            return Log("page: the question's page changed under it, nothing run");
+        RunOutcome(*now, g_slots[page], action, arg);
+    };
+    if (const bool stands = h2ask::Due(); stands || !h2ask::Ask({kAskId, q.title, q.line, {{L"CONFIRM", confirm}, {L"CANCEL", {}}}, 0, 1, false}))
+        Log("page: %s action %d: %s, nothing run", d.core.id, action, stands ? "another question stands" : "no question box can stand now");
+    return true;
+}
+static void Run(const page::PageDesc& d, Slot& s, int action, int arg)
+{
+    if (!Ask(d, s, action, arg))
+        RunOutcome(d, s, action, arg);
+}
 
-bool Act(int action, int arg)
+bool Act(int action, int arg, bool unasked)
 {
     const page::PageDesc* d = Desc(g_open);
-    return d && g_slots[g_open].built && RunOutcome(*d, g_slots[g_open], action, arg);
+    return d && g_slots[g_open].built && ((!unasked && Ask(*d, g_slots[g_open], action, arg)) || RunOutcome(*d, g_slots[g_open], action, arg));
 }
 
 unsigned Pad(unsigned pressed, unsigned held, float dt)
@@ -450,29 +537,19 @@ unsigned Pad(unsigned pressed, unsigned held, float dt)
     const page::PageDesc* d = Desc(g_open);
     if (!d)
         return 0;
+    // (a question over the page has the pad: B with the rest, so the shell closes no window on it; START stays the pause menu's)
+    if (!g_under.Free(h2ask::Asks(), pressed | held))
+        return 0xFFFFu & ~static_cast<unsigned>(XINPUT_GAMEPAD_START | XINPUT_GAMEPAD_BACK);
+    held &= ~g_under.held, pressed &= ~g_under.held;
     Slot& s = g_slots[g_open];
-    if (d->core.input && d->core.input->Pad)
-        return s.built ? d->core.input->Pad(s.model, pressed, held, dt) | d->core.padTakes : 0;
-    unsigned taken = d->core.padTakes;
-    for (int b = 0; b < d->core.nPad; ++b)
-    {
-        taken |= d->core.pad[b].pad;
-        if ((pressed & d->core.pad[b].pad) && d->core.pad[b].action >= 0)
-            Run(*d, s, d->core.pad[b].action, 0);
-    }
-    if (d->core.scroll)
-    {
-        // a press a line, a held D-pad or right stick by the page's repeat
-        taken |= XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_DOWN;
-        s.state.first += pageinput::ScrollLines(*d->core.scroll, s.repeat, (pressed & XINPUT_GAMEPAD_DPAD_DOWN) != 0, (pressed & XINPUT_GAMEPAD_DPAD_UP) != 0,
-                                                (held & (XINPUT_GAMEPAD_DPAD_DOWN | views::kPagePadRsDown)) != 0,
-                                                (held & (XINPUT_GAMEPAD_DPAD_UP | views::kPagePadRsUp)) != 0, dt);
-    }
-    return taken;
+    return pagepad::Pad(d->core, s.model, s.built, s.state, s.repeat, pressed, held, dt, [&](int action, int arg) { Run(*d, s, action, arg); });
 }
 
 void Shutdown()
 {
+    h2ask::Withdraw(kAskId);
+    Ground(false);
+    g_testClaims.clear();
     if (g_parked.root)
         UnparkByName(); // (the module going with a page open: the game's window back on the screen)
     g_parked = ParkedWindow();
@@ -493,7 +570,13 @@ void Shutdown()
 }
 
 bool Standing() { return pagelist::Legacy().Standing(); }
-bool Covers(int fam) { return pagelist::Legacy().Covers(fam); }
+bool Covers(int fam)
+{
+    for (int f : g_outFams)
+        if (f == fam)
+            return true;
+    return pagelist::Legacy().Covers(fam);
+}
 bool ControlsOffScreen() { return pagelist::Legacy().OffScreen(); }
 void DrawUnder() { pagelist::Legacy().Under(); }
 
@@ -509,7 +592,7 @@ void DrawOver()
         g_textsRec.clear(), hud2kit::Record(&g_textsRec);
     pagelist::Legacy().Draw();
     if (g_textsArmed)
-        hud2kit::Record(nullptr), g_textsLast.swap(g_textsRec), g_textsTick = GetTickCount();
+        hud2kit::Record(nullptr), g_textsLast.swap(g_textsRec), g_textsTick = flclock::WallMs();
 }
 
 // The last recorded pass's texts and keycaps, in drawn order: kind, box (px, rounded), em (px), the string. Alpha is left
@@ -533,11 +616,13 @@ static std::string Texts(std::istream& in)
         return "page texts: n/a: no pages' pass drawn since arming";
     std::ostringstream o;
     int n = 0;
+    // (a text TextClipped drew, cut 'C' - the news ticker, INFO's body - is left out as it always was: the ticker moves every frame)
+    const auto listed = [](const hud2kit::Drawn& d) { return (d.kind == 'T' || d.kind == 'K') && d.cut != 'C'; };
     for (const hud2kit::Drawn& d : g_textsLast)
-        n += d.kind == 'T' || d.kind == 'K';
-    o << "page texts n=" << n << " age_ms=" << (GetTickCount() - g_textsTick);
+        n += listed(d);
+    o << "page texts n=" << n << " age_ms=" << (flclock::WallMs() - g_textsTick);
     for (const hud2kit::Drawn& d : g_textsLast)
-        if (d.kind == 'T' || d.kind == 'K')
+        if (listed(d))
             o << "\n" << d.kind << " " << static_cast<int>(d.x0 + 0.5f) << "," << static_cast<int>(d.y0 + 0.5f) << "-" << static_cast<int>(d.x1 + 0.5f)
               << "," << static_cast<int>(d.y1 + 0.5f) << " em=" << static_cast<int>(d.size + 0.5f) << " '" << text::Utf8(d.text) << "'";
     return o.str();
@@ -564,10 +649,75 @@ struct Fields : page::FieldVisitor
     void Text(const char* name, const wchar_t* value) override { o << " " << name << "=\"" << text::Utf8(value ? value : L"") << "\""; }
 };
 
+// page claim [<page id or window family>...|off]: these windows out of sight as if their page said Park::Sight (the bench, before
+// the page is built); no argument: what is out of sight now, with its state byte.
+static std::string ClaimVerb(std::istream& in)
+{
+    std::string t;
+    std::vector<std::string> names;
+    bool off = false;
+    while (in >> t)
+        t == "off" ? void(off = true) : names.push_back(t);
+    for (const std::string& n : names)
+        if (IndexOf(n.c_str()) < 0 && winplates::FamilyIndex(n.c_str()) < 0)
+            return "page claim: no page and no window family '" + n + "'";
+    if (off || !names.empty())
+        g_testClaims = names;
+    std::ostringstream o;
+    o << "page claim";
+    for (const std::string& n : g_testClaims)
+        o << " " << n;
+    o << " | makers=" << maker::Watching() << " " << sight::Report();
+    return o.str();
+}
+// page host <ctl hex> [<x> <y>] | <ctl hex> off: that control of a window out of sight stays drawn and takes the pointer, put at
+// (x, y) in the game's units when given (sight.h Host).
+static std::string HostVerb(std::istream& in)
+{
+    std::string c, t;
+    float at[2] = {};
+    in >> c >> t;
+    const u32 ctl = static_cast<u32>(strtoul(c.c_str(), nullptr, 16));
+    const bool placed = !t.empty() && t != "off" && (in >> at[1]);
+    at[0] = static_cast<float>(atof(t.c_str()));
+    const bool ok = sight::Host(ctl, t != "off", placed ? at : nullptr);
+    return std::string("page host: ") + (ok ? "ok " : "no: not a control of a window out of sight ") + sight::Report();
+}
+// page read <page id>: that page's model read now from the window its class claims, shown or out of sight.
+static std::string ReadVerb(std::istream& in)
+{
+    std::string id;
+    in >> id;
+    const int i = IndexOf(id.c_str());
+    const page::ModelOps* ops = i >= 0 ? OpsOf(pagelist::All().At(i)) : nullptr;
+    if (!ops || !ops->Visit || !ops->Read)
+        return "page read: no such page, or no model: '" + id + "'";
+    for (const winplates::Win& w : winplates::g_wins)
+        if (winplates::Shown(w.root) && ClassOf(*pagelist::All().At(i).core, w))
+        {
+            void* m = ::operator new(ops->size);
+            ops->Init(m);
+            Fields f;
+            const bool ok = ops->Read(m, w.root);
+            ops->Visit(m, f);
+            if (ops->Done)
+                ops->Done(m);
+            ::operator delete(m);
+            return "page read " + id + (ok ? "" : " (its Read says no)") + f.o.str();
+        }
+    return "page read " + id + ": no window of its class is shown";
+}
+
 std::string Command(std::istream& in)
 {
     std::string what;
     in >> what;
+    if (what == "claim")
+        return ClaimVerb(in);
+    if (what == "host")
+        return HostVerb(in);
+    if (what == "read")
+        return ReadVerb(in);
     const page::PageDesc* d = Desc(g_open);
     if (what == "press")
     {
@@ -583,8 +733,38 @@ std::string Command(std::istream& in)
                 return "page: took 0x" + std::to_string(Pad(k.m, 0, 0));
         return "page press <a|b|x|y|up|down|left|right>";
     }
+    // one press of the open page's action by its name, through the runner as a click's (audit 178_ U3: the harness's way to a Direct
+    // route): the outcome, its reason and route
+    if (what == "act")
+    {
+        std::string name;
+        int arg = 0;
+        in >> name >> arg;
+        if (!d || !g_slots[g_open].built)
+            return "page act: no page";
+        for (int a = 0; a < d->core.nActions; ++a)
+            if (name == d->core.actions[a].name)
+            {
+                const int shadows = g_runner.Shadows();
+                const screens::RunEnv env = {nnwin::Multiplayer(), g_root, nullptr};
+                const screens::Outcome o = g_runner.Run(d->core.actions[a], g_slots[g_open].model, arg, env);
+                if (o.result == screens::Result::Shadow)
+                {
+                    char line[160];
+                    screens::ShadowLine(line, sizeof(line), d->core.id, d->core.actions[a].name, g_runner.LastShadow());
+                    Log("%s", line);
+                }
+                std::ostringstream r;
+                r << "page act " << d->core.id << "." << name << " result=" << static_cast<int>(o.result) << " reason=" << o.reason
+                  << " route=" << static_cast<int>(o.route) << " shadows=" << g_runner.Shadows() << (g_runner.Shadows() != shadows ? " (new shadow)" : "");
+                return r.str();
+            }
+        return "page act <action name> [arg]: no such action on " + std::string(d->core.id);
+    }
     if (what == "texts")
         return Texts(in);
+    if (what == "scene")
+        return pagerec::Command(in, d && d->view && g_slots[g_open].built ? d->core.id : nullptr);
     if (what == "model")
     {
         if (!d || !d->model.Visit)
@@ -602,7 +782,8 @@ std::string Command(std::istream& in)
         return "page game " + std::string(d->core.id) + "\n" + text::Utf8(w.str());
     }
     if (!what.empty() && what != "state")
-        return "page [state] | model | game | texts [off] | press <a|b|x|y|up|down|left|right>";
+        return "page [state] | model | game | texts [off] | scene <n|auto|off> <folder> [<name>] | press <a|b|x|y|up|down|left|right> | act <action> [arg]"
+               " | claim [<page id or window family>...|off] | host <ctl hex> [<x> <y>|off] | read <page id>";
     std::ostringstream o;
     o << "page id=" << (d ? d->core.id : "-") << " root=0x" << std::hex << g_root << std::dec << " parked=" << Parked();
     if (d)
@@ -620,7 +801,7 @@ std::string Command(std::istream& in)
         }
     }
     o << " pending=" << g_runner.Action() << " shadows=" << g_runner.Shadows() << " registered=" << pagelist::All().Count()
-      << " refused=" << pagelist::All().Refused();
+      << " refused=" << pagelist::All().Refused() << " send_lag=" << g_sendLag;
     return o.str();
 }
 } // namespace pagerun

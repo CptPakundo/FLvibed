@@ -6,9 +6,14 @@
 #include "str.h"
 #include "log.h"
 #include "utf.h"
+#include "workerguard.h"
 
 #include <algorithm>
+#include <atomic>
+#include <cstdarg>
+#include <deque>
 #include <fstream>
+#include <set>
 #include <sstream>
 #include <unordered_map>
 
@@ -21,15 +26,12 @@ static std::wstring Wide(const std::string& s) { return std::wstring(s.begin(), 
 static u32 CreateId(const std::string& nickname) { return flhash::CreateId(nickname); }
 
 // ---------------------------------------------------------------- FLCRC32 (Alchemy name hashes)
-// CRC-32 (init / final xor 0xFFFFFFFF) over alchemy.dll's OWN table (t[1] = 0x09073096; docs\FREELANCER_RE.md
+// CRC-32 (init / final xor 0xFFFFFFFF) over alchemy.dll's OWN table (t[1] = 0x09073096; docs\game\README.md
 // "Hit effects"), found in the loaded module by the CRC-table property t[i^j] = t[i] ^ t[j] and t[128] = 0xEDB88320.
-static const u32* AlchemyTable()
+// Null when the module is not loaded or holds none. (Reads the module's image only: the worker calls it.)
+static const u32* FindAlchemyTable()
 {
-    static const u32* table = nullptr;
-    static bool searched = false;
-    if (searched)
-        return table;
-    searched = true;
+    const u32* table = nullptr;
     const auto base = reinterpret_cast<const u8*>(GetModuleHandleA("alchemy.dll"));
     if (!base)
         return nullptr;
@@ -62,14 +64,11 @@ static const u32* AlchemyTable()
     {
         table = nullptr;
     }
-    if (!table)
-        Log("hitlook: alchemy.dll CRC table not found");
     return table;
 }
 
-static u32 FlCrc(const std::string& s)
+static u32 FlCrc(const u32* t, const std::string& s)
 {
-    const u32* t = AlchemyTable();
     if (!t)
         return 0;
     u32 c = 0xFFFFFFFFu;
@@ -79,7 +78,7 @@ static u32 FlCrc(const std::string& s)
 }
 
 // ---------------------------------------------------------------- .ale (Alchemy) parsing
-// Format: research\repos\KnowledgeBase\docs\file-structures\utf\ale.md; tools\aledump.js is the reference reader.
+// Format: research\repos\KnowledgeBase\docs\file-structures\utf\ale.md; tools\research\aledump.js is the reference reader.
 struct Reader
 {
     const std::vector<u8>& b;
@@ -213,7 +212,61 @@ struct Ale
     std::vector<Effect> effects;
 };
 
-static bool ParseAle(const std::string& file, Ale& out)
+// ---------------------------------------------------------------- game data
+struct VisEffect
+{
+    std::string alchemy;
+    u32 crc = 0;
+    std::vector<std::string> textures;
+};
+// The tables and looks (audit 303_): built by the worker (PrepareAll), then handed to the game's thread, which alone
+// reads and extends it from then on (a look no table names, built by a debug verb; DamageStages' cache).
+struct Data
+{
+    std::string dataDir;      // DATA\ with its trailing backslash (ini::DataPath(""))
+    const u32* crc = nullptr; // alchemy.dll's name-hash table; null: no look can be built
+    std::unordered_map<std::string, std::string> effectVis; // [Effect] nickname -> vis_effect (lower case)
+    std::unordered_map<std::string, VisEffect> vis;         // [VisEffect] nickname -> ...
+    struct Tier
+    {
+        float damage;
+        std::string effect;
+    };
+    std::unordered_map<u32, std::vector<Tier>> shieldTiers; // shield arch -> tiers (ascending damage)
+    std::unordered_map<u32, std::string> munitionHit;       // munition arch -> munition_hit_effect
+    std::unordered_map<u32, std::vector<Tier>> hullTiers;   // ship arch -> surface_hit_effects tiers (ascending damage)
+    struct Fuse
+    {
+        float hitPts;
+        std::string name;
+    };
+    std::unordered_map<u32, std::vector<Fuse>> shipFuses; // ship arch -> its damage fuses (lit below hitPts)
+    std::unordered_map<std::string, std::vector<std::string>> fuseEffects; // non-death fuse -> start_effect effects
+    std::unordered_map<u32, std::vector<DamageStage>> stages;              // ship arch -> built damage stages (cache)
+    std::unordered_map<std::string, Look> looks;                           // by effect nickname (lower case)
+    std::unordered_map<std::string, Ale> ales;                             // by DATA-relative path (lower case)
+    std::unordered_map<std::string, size_t> pixels;                        // the layers' textures, by TexKey: into images
+    std::deque<Pixels> images; // each decoded image once (a texture several looks name with other library lists: the same pixels)
+    std::vector<std::string> notes; // what the build had to say: the worker logs nothing, the game's thread writes them
+    bool published = false;         // on the game's thread: notes are logged at once
+    double workerMs = 0;            // the worker's time
+    size_t libsRead = 0, pixelBytes = 0;
+};
+
+static void Note(Data& d, const char* fmt, ...)
+{
+    char line[512];
+    va_list a;
+    va_start(a, fmt);
+    vsnprintf(line, sizeof line, fmt, a);
+    va_end(a);
+    if (d.published)
+        Log("%s", line);
+    else
+        d.notes.push_back(line);
+}
+
+static bool ParseAle(Data& d, const std::string& file, Ale& out)
 {
     const auto leaves = utf::Leaves(Wide(file));
     const std::vector<u8>* nl = nullptr;
@@ -226,9 +279,10 @@ static bool ParseAle(const std::string& file, Ale& out)
         else if (p.size() >= 11 && p.compare(p.size() - 11, 11, "aleffectlib") == 0)
             el = &l.data;
     }
-    if (!nl || !el || !AlchemyTable())
+    if (!nl || !el || !d.crc)
         return false;
-    const u32 kNodeName = FlCrc("Node_Name");
+    const u32* crc = d.crc;
+    const u32 kNodeName = FlCrc(crc, "Node_Name");
     Reader r{*nl};
     r.F32();
     const u32 count = r.U32();
@@ -266,10 +320,10 @@ static bool ParseAle(const std::string& file, Ale& out)
         }
         const auto it = n.props.find(kNodeName);
         if (it != n.props.end())
-            out.nodes[FlCrc(it->second.str)] = std::move(n);
+            out.nodes[FlCrc(crc, it->second.str)] = std::move(n);
     }
     if (r.bad)
-        Log("hitlook: %s: node library unreadable", file.c_str());
+        Note(d, "hitlook: %s: node library unreadable", file.c_str());
     Reader e{*el};
     const float ver = e.F32();
     const u32 ecount = e.U32();
@@ -299,39 +353,6 @@ static bool ParseAle(const std::string& file, Ale& out)
     return !r.bad && !e.bad;
 }
 
-// ---------------------------------------------------------------- game data
-struct VisEffect
-{
-    std::string alchemy;
-    u32 crc = 0;
-    std::vector<std::string> textures;
-};
-struct Data
-{
-    bool loaded = false;
-    std::unordered_map<std::string, std::string> effectVis; // [Effect] nickname -> vis_effect (lower case)
-    std::unordered_map<std::string, VisEffect> vis;         // [VisEffect] nickname -> ...
-    struct Tier
-    {
-        float damage;
-        std::string effect;
-    };
-    std::unordered_map<u32, std::vector<Tier>> shieldTiers; // shield arch -> tiers (ascending damage)
-    std::unordered_map<u32, std::string> munitionHit;       // munition arch -> munition_hit_effect
-    std::unordered_map<u32, std::vector<Tier>> hullTiers;   // ship arch -> surface_hit_effects tiers (ascending damage)
-    struct Fuse
-    {
-        float hitPts;
-        std::string name;
-    };
-    std::unordered_map<u32, std::vector<Fuse>> shipFuses; // ship arch -> its damage fuses (lit below hitPts)
-    std::unordered_map<std::string, std::vector<std::string>> fuseEffects; // non-death fuse -> start_effect effects
-    std::unordered_map<u32, std::vector<DamageStage>> stages;              // ship arch -> built damage stages (cache)
-    std::unordered_map<std::string, Look> looks;                           // by effect nickname (lower case)
-    std::unordered_map<std::string, Ale> ales;                             // by DATA-relative path (lower case)
-};
-static Data g;
-
 static void ListInis(const std::string& dir, std::vector<std::string>& out, int depth = 0)
 {
     WIN32_FIND_DATAA fd;
@@ -351,18 +372,30 @@ static void ListInis(const std::string& dir, std::vector<std::string>& out, int 
     FindClose(h);
 }
 
-static void Load()
+// ini::DataFiles for this DATA folder: the files EXE\freelancer.ini [Data] names for `key`, full paths in its order.
+static std::vector<std::string> DataFilesIn(const std::string& dataDir, const char* key)
 {
-    if (g.loaded)
-        return;
-    g.loaded = true;
-    for (const auto& s : ini::Read(ini::DataPath("FX\\effects.ini")))
+    std::vector<std::string> out;
+    for (const auto& s : ini::Read(dataDir + "..\\EXE\\freelancer.ini"))
+        if (s.type == "data")
+            for (const auto& v : s.All(key))
+                out.push_back(dataDir + v);
+    return out;
+}
+
+// The tables from the game's files (the former Load: the same reads, only the DATA folder handed in).
+static void LoadInto(Data& g)
+{
+    CostProbe probe(kLoad);
+    if (!g.crc)
+        Note(g, "hitlook: alchemy.dll CRC table not found");
+    for (const auto& s : ini::Read(g.dataDir + "FX\\effects.ini"))
         if (s.type == "effect")
             if (const auto* n = s.Get("nickname"))
                 if (const auto* v = s.Get("vis_effect"))
                     g.effectVis[Lower(*n)] = Lower(*v);
     std::vector<std::string> files;
-    ListInis(ini::DataPath("FX"), files);
+    ListInis(g.dataDir + "FX", files);
     for (const auto& f : files)
         for (const auto& s : ini::Read(f))
             if (s.type == "viseffect")
@@ -376,7 +409,7 @@ static void Load()
                     v.textures = s.All("textures");
                     g.vis[Lower(*n)] = std::move(v);
                 }
-    for (const auto& s : ini::Read(ini::DataPath("EQUIPMENT\\st_equip.ini")))
+    for (const auto& s : ini::Read(g.dataDir + "EQUIPMENT\\st_equip.ini"))
         if (s.type == "shieldgenerator")
             if (const auto* n = s.Get("nickname"))
             {
@@ -392,7 +425,7 @@ static void Load()
                 if (!tiers.empty())
                     g.shieldTiers[CreateId(*n)] = std::move(tiers);
             }
-    for (const auto& s : ini::Read(ini::DataPath("EQUIPMENT\\weapon_equip.ini")))
+    for (const auto& s : ini::Read(g.dataDir + "EQUIPMENT\\weapon_equip.ini"))
         if (s.type == "munition")
             if (const auto* n = s.Get("nickname"))
                 if (const auto* h = s.Get("munition_hit_effect"))
@@ -400,7 +433,7 @@ static void Load()
     // ships (freelancer.ini [Data] ships = ...): surface_hit_effects = <damage>, <effect>... (the game picks one of the
     // tier's effects; all tiers of the stock ships share one visual and differ only in sound) and fuse = <name>, <t>,
     // <hit points> (the fuse lights when the hull drops below the hit points)
-    for (const auto& f : ini::DataFiles("ships"))
+    for (const auto& f : DataFilesIn(g.dataDir, "ships"))
         for (const auto& s : ini::Read(f))
             if (s.type == "ship")
                 if (const auto* n = s.Get("nickname"))
@@ -425,7 +458,7 @@ static void Load()
                     }
                 }
     // fuses (freelancer.ini [Data] fuses = ...): [fuse] name / death_fuse, then its [start_effect] effect = ... sections
-    for (const auto& f : ini::DataFiles("fuses"))
+    for (const auto& f : DataFilesIn(g.dataDir, "fuses"))
     {
         std::string cur;
         for (const auto& s : ini::Read(f))
@@ -443,7 +476,7 @@ static void Load()
                     g.fuseEffects[cur].push_back(Lower(*e));
         }
     }
-    Log("hitlook: %zu effects, %zu visual effects, %zu shields, %zu munitions with hit effects, %zu ships with hull "
+    Note(g, "hitlook: %zu effects, %zu visual effects, %zu shields, %zu munitions with hit effects, %zu ships with hull "
         "hit "
         "effects, %zu with damage fuses, %zu non-death fuses",
         g.effectVis.size(), g.vis.size(), g.shieldTiers.size(), g.munitionHit.size(), g.hullTiers.size(),
@@ -460,12 +493,13 @@ static float FirstMax(const Prop* p)
     return m;
 }
 
-static const Look* Build(const std::string& effect)
+static const Look* Build(Data& g, const std::string& effect)
 {
     if (effect.empty())
         return nullptr;
     if (const auto it = g.looks.find(effect); it != g.looks.end())
         return it->second.ok() ? &it->second : nullptr;
+    CostProbe probe(kBuild);
     Look& look = g.looks[effect];
     look.effect = effect;
     const auto ev = g.effectVis.find(effect);
@@ -481,23 +515,26 @@ static const Look* Build(const std::string& effect)
     if (ai == g.ales.end())
     {
         ai = g.ales.emplace(key, Ale{}).first;
-        if (!ParseAle(ini::DataPath(v.alchemy), ai->second))
-            Log("hitlook: %s not readable", v.alchemy.c_str());
+        CostProbe parse(kParseAle);
+        if (!ParseAle(g, g.dataDir + v.alchemy, ai->second))
+            Note(g, "hitlook: %s not readable", v.alchemy.c_str());
     }
     const Ale& ale = ai->second;
     const Ale::Effect* fx = nullptr;
+    const u32* crc = g.crc;
     for (const auto& e : ale.effects)
-        if (FlCrc(e.name) == v.crc || _stricmp(e.name.c_str(), ev->second.c_str()) == 0)
+        if (FlCrc(crc, e.name) == v.crc || _stricmp(e.name.c_str(), ev->second.c_str()) == 0)
         {
             fx = &e;
             break;
         }
     if (!fx)
         return nullptr;
-    const u32 kTex = FlCrc("BasicApp_TexName"), kColor = FlCrc("BasicApp_Color"), kAlpha = FlCrc("BasicApp_Alpha"),
-              kSize = FlCrc("BasicApp_Size"), kBlend = FlCrc("BasicApp_BlendInfo"), kName = FlCrc("Node_Name"),
-              kLife = FlCrc("Emitter_InitLifeSpan"), kInit = FlCrc("Emitter_InitialParticles"),
-              kFreq = FlCrc("Emitter_Frequency"), kNodeLife = FlCrc("Node_LifeSpan");
+    const u32 kTex = FlCrc(crc, "BasicApp_TexName"), kColor = FlCrc(crc, "BasicApp_Color"),
+              kAlpha = FlCrc(crc, "BasicApp_Alpha"), kSize = FlCrc(crc, "BasicApp_Size"),
+              kBlend = FlCrc(crc, "BasicApp_BlendInfo"), kName = FlCrc(crc, "Node_Name"),
+              kLife = FlCrc(crc, "Emitter_InitLifeSpan"), kInit = FlCrc(crc, "Emitter_InitialParticles"),
+              kFreq = FlCrc(crc, "Emitter_Frequency"), kNodeLife = FlCrc(crc, "Node_LifeSpan");
     auto prop = [](const Node& n, u32 id) -> const Prop*
     {
         const auto it = n.props.find(id);
@@ -552,9 +589,35 @@ static const Look* Build(const std::string& effect)
     return look.ok() ? &look : nullptr;
 }
 
+// ---------------------------------------------------------------- the worker's hand-over (Prepare, below)
+enum : long
+{
+    kIdle,     // not started
+    kBuilding, // the worker runs
+    kBuilt,    // the worker is done: g_building is complete, the game's thread takes it over at its next Prepare
+    kReady,    // taken over: g_data
+    kNoWorker, // no thread could be made, or its build faulted: every query answers "unknown"
+    kFaulted   // the worker's build faulted (g_fault): the game's thread says so at its next Prepare, then kNoWorker
+};
+static std::atomic<long> g_state{kIdle};
+static Data* g_building = nullptr; // the worker's, until kBuilt (written before the release store of kBuilt)
+static Data* g_data = nullptr;     // the game's thread's, from kReady
+static bool g_saidNotReady = false;
+
+// The tables and looks the queries read, or null (not ready: said once, the queries answer "unknown").
+static Data* Published()
+{
+    if (!g_data && !g_saidNotReady)
+        g_saidNotReady = true, Log("hitlook: not ready when asked (state %ld): no hit look until it is (the cue's unknown look)", g_state.load());
+    return g_data;
+}
+
 const Look* Shield(u32 shieldArch, float damage)
 {
-    Load();
+    Data* d = Published();
+    if (!d)
+        return nullptr;
+    Data& g = *d;
     const auto it = g.shieldTiers.find(shieldArch);
     if (it == g.shieldTiers.end())
         return nullptr;
@@ -562,19 +625,25 @@ const Look* Shield(u32 shieldArch, float damage)
     for (const auto& t : it->second)
         if (damage >= t.damage)
             effect = t.effect;
-    return Build(effect);
+    return Build(g, effect);
 }
 
 const Look* Impact(u32 munitionArch)
 {
-    Load();
+    Data* d = Published();
+    if (!d)
+        return nullptr;
+    Data& g = *d;
     const auto it = g.munitionHit.find(munitionArch);
-    return it == g.munitionHit.end() ? nullptr : Build(it->second);
+    return it == g.munitionHit.end() ? nullptr : Build(g, it->second);
 }
 
 const Look* Hull(u32 shipArch, float damage)
 {
-    Load();
+    Data* d = Published();
+    if (!d)
+        return nullptr;
+    Data& g = *d;
     const auto it = g.hullTiers.find(shipArch);
     if (it == g.hullTiers.end())
         return nullptr;
@@ -582,12 +651,16 @@ const Look* Hull(u32 shipArch, float damage)
     for (const auto& t : it->second)
         if (damage >= t.damage)
             effect = t.effect;
-    return Build(effect);
+    return Build(g, effect);
 }
 
 const std::vector<DamageStage>& DamageStages(u32 shipArch)
 {
-    Load();
+    static const std::vector<DamageStage> none; // (not ready: a ship with no damage stages)
+    Data* d = Published();
+    if (!d)
+        return none;
+    Data& g = *d;
     if (const auto it = g.stages.find(shipArch); it != g.stages.end())
         return it->second;
     std::vector<DamageStage>& out = g.stages[shipArch];
@@ -603,7 +676,7 @@ const std::vector<DamageStage>& DamageStages(u32 shipArch)
         st.hitPts = fuse.hitPts;
         st.fuse = fuse.name;
         for (const auto& e : fe->second)
-            if (const Look* l = Build(e))
+            if (const Look* l = Build(g, e))
                 if (std::find(st.looks.begin(), st.looks.end(), l) == st.looks.end())
                     st.looks.push_back(l);
         if (!st.looks.empty())
@@ -648,7 +721,40 @@ void EvalColor(const std::vector<ColorKey>& k, float t, float& r, float& g2, flo
     r = a->r + (c->r - a->r) * w, g2 = a->g + (c->g - a->g) * w, b = a->b + (c->b - a->b) * w;
 }
 
-bool Texture(const Layer& l, int& w, int& h, std::vector<u32>& argb)
+// A texture library's leaves by its DATA-relative name: read from the file at each ask (FileLeaves), or kept for the next
+// ask of the same library (OneLibrary: the worker asks library by library).
+struct LeafSource
+{
+    virtual const std::vector<utf::Leaf>& Of(const std::string& lib) = 0;
+};
+struct FileLeaves : LeafSource
+{
+    std::string dataDir;
+    std::vector<utf::Leaf> leaves;
+    explicit FileLeaves(const std::string& dir) : dataDir(dir) {}
+    const std::vector<utf::Leaf>& Of(const std::string& lib) override
+    {
+        leaves = utf::Leaves(Wide(dataDir + lib));
+        return leaves;
+    }
+};
+struct OneLibrary : LeafSource
+{
+    std::string dataDir, lib;
+    std::vector<utf::Leaf> leaves;
+    size_t reads = 0;
+    bool any = false;
+    explicit OneLibrary(const std::string& dir) : dataDir(dir) {}
+    const std::vector<utf::Leaf>& Of(const std::string& name) override
+    {
+        if (!any || name != lib)
+            leaves = utf::Leaves(Wide(dataDir + name)), lib = name, any = true, ++reads;
+        return leaves;
+    }
+};
+
+// The former Texture, its libraries' leaves from `src`.
+static bool TextureFrom(const Layer& l, LeafSource& src, int& w, int& h, std::vector<u32>& argb)
 {
     // leaf paths start with the root's own "\" ("\\Texture library\<name>\MIP0"): match by suffix
     const std::string want = "\\texture library\\" + Lower(l.tex) + "\\mip0";
@@ -658,7 +764,7 @@ bool Texture(const Layer& l, int& w, int& h, std::vector<u32>& argb)
     { return p.size() >= s.size() && p.compare(p.size() - s.size(), s.size(), s) == 0; };
     for (const auto& lib : l.libs)
     {
-        const auto leaves = utf::Leaves(Wide(ini::DataPath(lib)));
+        const auto& leaves = src.Of(lib);
         const utf::Leaf* image = nullptr;
         const utf::Leaf* rects = nullptr;
         bool exact = false;
@@ -699,6 +805,373 @@ bool Texture(const Layer& l, int& w, int& h, std::vector<u32>& argb)
         return true;
     }
     return false;
+}
+
+bool Texture(const Layer& l, int& w, int& h, std::vector<u32>& argb)
+{
+    CostProbe probe(kTexture);
+    FileLeaves src(g_data ? g_data->dataDir : ini::DataPath(""));
+    return TextureFrom(l, src, w, h, argb);
+}
+
+// A layer's texture's key: its name and libraries (two layers with both equal decode the same pixels).
+static std::string TexKey(const Layer& l)
+{
+    std::string k = l.tex;
+    for (const auto& lib : l.libs)
+        k += '\n', k += lib;
+    return k;
+}
+
+// Every look a query can name (the shields' tiers, the munitions' impacts, the ships' hull tiers, the non-death fuses'
+// effects), built; then every layer's texture decoded, each (texture, libraries) once, in the order of its first
+// library so that each library is read once (a layer its first library lacks reads its next one, and the first again
+// after). `cancel`: Stop's ask to end early (the looks and textures done stay; the rest is missing: "unknown").
+static void PrepareAll(Data& d, const std::atomic<bool>* cancel)
+{
+    LoadInto(d);
+    auto stop = [cancel] { return cancel && cancel->load(std::memory_order_relaxed); };
+    std::vector<const std::string*> effects;
+    for (const auto& kv : d.shieldTiers)
+        for (const auto& t : kv.second)
+            effects.push_back(&t.effect);
+    for (const auto& kv : d.munitionHit)
+        effects.push_back(&kv.second);
+    for (const auto& kv : d.hullTiers)
+        for (const auto& t : kv.second)
+            effects.push_back(&t.effect);
+    for (const auto& kv : d.fuseEffects)
+        for (const auto& e : kv.second)
+            effects.push_back(&e);
+    for (const std::string* e : effects)
+    {
+        if (stop())
+            return;
+        Build(d, *e);
+    }
+    std::vector<std::pair<std::string, const Layer*>> layers; // (its first library, the layer)
+    std::set<std::string> seen;
+    for (const auto& kv : d.looks)
+        for (const auto& l : kv.second.layers)
+            if (seen.insert(TexKey(l)).second)
+                layers.emplace_back(l.libs.empty() ? std::string() : l.libs.front(), &l);
+    std::sort(layers.begin(), layers.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    OneLibrary src(d.dataDir);
+    std::unordered_map<std::string, std::vector<size_t>> byName; // texture name (lower case) -> its images so far
+    for (const auto& item : layers)
+    {
+        if (stop())
+            break;
+        Pixels p;
+        if (!TextureFrom(*item.second, src, p.w, p.h, p.argb))
+            continue;
+        // (HDE 0.7.1: 68 keys, smokecard's 1024 x 1024 among them under 11 library lists: kept once, not 11 times)
+        std::vector<size_t>& same = byName[Lower(item.second->tex)];
+        size_t at = d.images.size();
+        for (size_t i : same)
+            if (d.images[i].w == p.w && d.images[i].h == p.h && d.images[i].argb == p.argb)
+                at = i;
+        if (at == d.images.size())
+        {
+            d.pixelBytes += p.argb.size() * sizeof(u32);
+            d.images.push_back(std::move(p));
+            same.push_back(at);
+        }
+        d.pixels.emplace(TexKey(*item.second), at);
+    }
+    d.libsRead = src.reads;
+}
+
+// ---------------------------------------------------------------- the worker (audit 303_)
+static std::atomic<bool> g_cancel{false};
+static std::atomic<DWORD> g_workerId{0}; // (its cost probes count nothing: `hitlook cost` is the game's thread's)
+static HANDLE g_thread = nullptr;
+static ULONG64 g_workerOwn = 0; // the worker's own cycles (written before kBuilt)
+static workerguard::Fault g_fault;  // what ended a faulted build (written before kFaulted)
+
+static DWORD WINAPI Worker(LPVOID)
+{
+    g_workerId.store(GetCurrentThreadId());
+    Data* d = g_building;
+    LARGE_INTEGER t0, t1, f;
+    ULONG64 c0 = 0, c1 = 0;
+    QueryPerformanceCounter(&t0);
+    QueryThreadCycleTime(GetCurrentThread(), &c0);
+    d->crc = FindAlchemyTable();
+    // a fault in the readers (.ale, .txm, the inis) ends this build only: no look this session (the cue's unknown look)
+    if (!workerguard::Call("hitlook", [d] { PrepareAll(*d, &g_cancel); }, g_fault))
+    {
+        g_state.store(kFaulted, std::memory_order_release);
+        return 0;
+    }
+    QueryThreadCycleTime(GetCurrentThread(), &c1);
+    QueryPerformanceCounter(&t1);
+    QueryPerformanceFrequency(&f);
+    d->workerMs = static_cast<double>(t1.QuadPart - t0.QuadPart) * 1000.0 / static_cast<double>(f.QuadPart);
+    g_workerOwn = c1 - c0;
+    g_state.store(kBuilt, std::memory_order_release);
+    return 0;
+}
+
+static void Publish(Data* d)
+{
+    d->published = true;
+    for (const auto& n : d->notes)
+        Log("%s", n.c_str());
+    d->notes.clear();
+    size_t ok = 0;
+    for (const auto& kv : d->looks)
+        ok += kv.second.ok() ? 1 : 0;
+    Log("hitlook: %zu looks (%zu with layers), %zu layer textures in %zu images (%.1f MB, %zu library reads), built on a worker in %.1f ms",
+        d->looks.size(), ok, d->pixels.size(), d->images.size(), static_cast<double>(d->pixelBytes) / (1024.0 * 1024.0), d->libsRead,
+        d->workerMs);
+    g_data = d;
+}
+
+void Prepare(const char* dataDir)
+{
+    const long s = g_state.load(std::memory_order_acquire);
+    if (s == kBuilt)
+    {
+        Publish(g_building);
+        g_state.store(kReady);
+        return;
+    }
+    if (s == kFaulted)
+    {
+        g_building = nullptr; // (left as the fault left it: never freed or read)
+        g_state.store(kNoWorker);
+        Log("hitlook: the worker's build faulted (%s): no hit look this session (the cue's unknown look)",
+            workerguard::Text(g_fault).c_str());
+        return;
+    }
+    // the game loads alchemy.dll at its start (dacom.ini [Libraries]): until then the worker could not hash a name
+    if (s != kIdle || !GetModuleHandleA("alchemy.dll"))
+        return;
+    flhash::CreateId(""); // (its table is built on the first call: here, before the worker hashes)
+    g_building = new Data;
+    g_building->dataDir = dataDir ? dataDir : ini::DataPath("");
+    g_cancel.store(false);
+    g_state.store(kBuilding);
+    g_thread = CreateThread(nullptr, 0, Worker, nullptr, 0, nullptr);
+    if (!g_thread)
+    {
+        delete g_building;
+        g_building = nullptr;
+        g_state.store(kNoWorker);
+        Log("hitlook: no worker thread (error %lu): no hit look this session (the cue's unknown look)", GetLastError());
+    }
+}
+
+bool Ready() { return g_data != nullptr; }
+
+void Stop()
+{
+    if (g_thread)
+    {
+        g_cancel.store(true); // (it ends at its next look or texture; the tables' read itself takes ~50-70 ms)
+        WaitForSingleObject(g_thread, INFINITE);
+        CloseHandle(g_thread);
+        g_thread = nullptr;
+    }
+    if (g_state.load() == kFaulted)
+        g_building = nullptr; // (a fault not yet taken over: left as it is, as at Prepare)
+    if (g_building != g_data)
+        delete g_building;
+    delete g_data;
+    g_building = g_data = nullptr;
+    g_state.store(kIdle);
+    g_saidNotReady = false;
+}
+
+const Pixels* Decoded(const Layer& l)
+{
+    Data* d = Published();
+    if (!d)
+        return nullptr;
+    const auto it = d->pixels.find(TexKey(l));
+    return it == d->pixels.end() ? nullptr : &d->images[it->second];
+}
+
+void UseForTest(const std::string& dataDir, const u32* crc, bool prepared)
+{
+    Stop();
+    Data* d = new Data;
+    d->dataDir = dataDir;
+    d->crc = crc;
+    if (prepared)
+        PrepareAll(*d, nullptr);
+    else
+        LoadInto(*d);
+    Publish(d);
+    g_state.store(kReady);
+}
+
+static bool SameBits(const void* a, const void* b, size_t n) { return n == 0 || memcmp(a, b, n) == 0; }
+template <class T> static bool SameKeys(const std::vector<T>& a, const std::vector<T>& b)
+{
+    return a.size() == b.size() && SameBits(a.data(), b.data(), a.size() * sizeof(T));
+}
+
+bool Same(const Look* a, const Look* b)
+{
+    if (!a || !b)
+        return a == b;
+    if (a->effect != b->effect || a->vis != b->vis || a->layers.size() != b->layers.size())
+        return false;
+    for (size_t i = 0; i < a->layers.size(); ++i)
+    {
+        const Layer &x = a->layers[i], &y = b->layers[i];
+        if (x.name != y.name || x.tex != y.tex || x.libs != y.libs || x.additive != y.additive || !SameKeys(x.color, y.color) ||
+            !SameKeys(x.alpha, y.alpha) || !SameKeys(x.size, y.size) || !SameBits(&x.life, &y.life, sizeof x.life) || x.count != y.count ||
+            !SameBits(&x.rate, &y.rate, sizeof x.rate))
+            return false;
+    }
+    return true;
+}
+
+std::string Check(size_t maxTextures)
+{
+    Data* d = Published();
+    if (!d)
+        return "hitlook check: not ready (state " + std::to_string(g_state.load()) + ")";
+    // the former way, here: the tables read again, each look built at its first ask, each texture read from its files
+    Data fresh;
+    fresh.dataDir = d->dataDir, fresh.crc = d->crc;
+    LoadInto(fresh);
+    size_t names = 0, missing = 0, looks = 0, differ = 0, textures = 0, texDiffer = 0;
+    std::string firstDiff;
+    auto name = [&](const std::string& e)
+    {
+        ++names;
+        if (!d->looks.count(e))
+            ++missing, firstDiff = firstDiff.empty() ? "not built by the worker: " + e : firstDiff;
+    };
+    for (const auto& kv : fresh.shieldTiers)
+        for (const auto& t : kv.second)
+            name(t.effect);
+    for (const auto& kv : fresh.munitionHit)
+        name(kv.second);
+    for (const auto& kv : fresh.hullTiers)
+        for (const auto& t : kv.second)
+            name(t.effect);
+    for (const auto& kv : fresh.fuseEffects)
+        for (const auto& e : kv.second)
+            name(e);
+    std::vector<const Layer*> layers;
+    std::set<std::string> seen;
+    for (const auto& kv : d->looks)
+    {
+        ++looks;
+        const Look* a = kv.second.ok() ? &kv.second : nullptr;
+        if (!Same(a, Build(fresh, kv.first)))
+            ++differ, firstDiff = firstDiff.empty() ? "look differs: " + kv.first : firstDiff;
+        for (const auto& l : kv.second.layers)
+            if (seen.insert(TexKey(l)).second)
+                layers.push_back(&l);
+    }
+    std::sort(layers.begin(), layers.end(), [](const Layer* a, const Layer* b) { return TexKey(*a) < TexKey(*b); });
+    FileLeaves src(fresh.dataDir);
+    for (const Layer* l : layers)
+    {
+        if (textures >= maxTextures)
+            break;
+        ++textures;
+        Pixels p;
+        const bool ok = TextureFrom(*l, src, p.w, p.h, p.argb);
+        const auto it = d->pixels.find(TexKey(*l));
+        const Pixels* q = it == d->pixels.end() ? nullptr : &d->images[it->second];
+        const bool same = ok ? q && q->w == p.w && q->h == p.h && q->argb == p.argb : !q;
+        if (!same)
+            ++texDiffer, firstDiff = firstDiff.empty() ? "texture differs: " + l->tex : firstDiff;
+    }
+    std::ostringstream o;
+    o << "hitlook check equal=" << (missing + differ + texDiffer == 0 ? 1 : 0) << " names=" << names << " missing=" << missing
+      << " looks=" << looks << " differ=" << differ << " textures=" << textures << "/" << layers.size() << " differ=" << texDiffer
+      << " decoded=" << d->pixels.size() << " images=" << d->images.size() << " mb=" << static_cast<double>(d->pixelBytes) / (1024.0 * 1024.0) << " worker_ms=" << d->workerMs;
+    if (!firstDiff.empty())
+        o << " first: " << firstDiff;
+    return o.str();
+}
+
+// ---------------------------------------------------------------- cost probes (`hitlook cost`)
+static struct CostRow
+{
+    unsigned n = 0;
+    double wall = 0, worstWall = 0; // ms
+    ULONG64 own = 0, worstOwn = 0;  // the thread's own cycles
+    double worstAt = 0;             // when the worst call ended, s on perf::Now()'s clock (QueryPerformanceCounter)
+} g_cost[kCostPieces];
+static const char* const kCostNames[kCostPieces] = {"load", "build", "parse_ale", "texture", "cue_image", "cue_update", "cue_render"};
+static bool g_costArmed = false;
+static LARGE_INTEGER g_costQpc0 = {};
+static unsigned long long g_costTsc0 = 0; // with g_costQpc0: the cycles' rate (the thread cycle counter counts the TSC's ticks)
+
+bool CostArmed() { return g_costArmed; }
+
+CostProbe::CostProbe(CostPiece piece, bool always) : piece_(always || g_costArmed ? piece : -1), t0_{}, c0_(0)
+{
+    if (piece_ >= 0 && GetCurrentThreadId() == g_workerId.load(std::memory_order_relaxed))
+        piece_ = -1; // (the worker's own time: its line in CostText)
+    if (piece_ < 0)
+        return;
+    if (!g_costTsc0)
+        QueryPerformanceCounter(&g_costQpc0), g_costTsc0 = __rdtsc();
+    QueryThreadCycleTime(GetCurrentThread(), &c0_);
+    QueryPerformanceCounter(&t0_);
+}
+
+CostProbe::~CostProbe()
+{
+    if (piece_ < 0)
+        return;
+    LARGE_INTEGER t1, f;
+    ULONG64 c1 = 0;
+    QueryPerformanceCounter(&t1);
+    QueryThreadCycleTime(GetCurrentThread(), &c1);
+    QueryPerformanceFrequency(&f);
+    const double ms = static_cast<double>(t1.QuadPart - t0_.QuadPart) * 1000.0 / static_cast<double>(f.QuadPart);
+    const ULONG64 own = c1 >= c0_ ? c1 - c0_ : 0;
+    CostRow& r = g_cost[piece_];
+    ++r.n, r.wall += ms, r.own += own;
+    if (ms > r.worstWall)
+        r.worstWall = ms, r.worstOwn = own,
+        r.worstAt = static_cast<double>(t1.QuadPart) / static_cast<double>(f.QuadPart);
+}
+
+std::string CostText(bool reset)
+{
+    g_costArmed = true;
+    LARGE_INTEGER now, f;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&f);
+    const unsigned long long tsc = __rdtsc();
+    const double sec = g_costTsc0 ? static_cast<double>(now.QuadPart - g_costQpc0.QuadPart) / static_cast<double>(f.QuadPart) : 0;
+    // cycles per ms over the time since the first probe (seconds at least: a fair rate); 0 before
+    const double perMs = sec > 0.5 ? static_cast<double>(tsc - g_costTsc0) / (sec * 1000.0) : 0;
+    std::ostringstream o;
+    o << "hitlook cost (ms wall / own; own = the thread's cycles at " << perMs / 1000.0 << " MHz)";
+    char line[200];
+    for (int i = 0; i < kCostPieces; ++i)
+    {
+        const CostRow& r = g_cost[i];
+        const double own = perMs > 0 ? static_cast<double>(r.own) / perMs : 0, worstOwn = perMs > 0 ? static_cast<double>(r.worstOwn) / perMs : 0;
+        sprintf_s(line, "\n%s n=%u total=%.3f/%.3f worst=%.3f/%.3f at=%.2f", kCostNames[i], r.n, r.wall, own, r.worstWall, worstOwn, r.worstAt);
+        o << line;
+    }
+    if (g_data) // (published: the worker is done, its numbers written)
+    {
+        sprintf_s(line, "\nworker total=%.3f/%.3f looks=%zu textures=%zu images=%zu mb=%.1f library_reads=%zu", g_data->workerMs,
+                  perMs > 0 ? static_cast<double>(g_workerOwn) / perMs : 0.0, g_data->looks.size(), g_data->pixels.size(), g_data->images.size(),
+                  static_cast<double>(g_data->pixelBytes) / (1024.0 * 1024.0), g_data->libsRead);
+        o << line;
+    }
+    else
+        o << "\nworker state=" << g_state.load();
+    if (reset)
+        for (int i = kCueUpdate; i < kCostPieces; ++i)
+            g_cost[i] = CostRow{};
+    return o.str();
 }
 
 std::string Describe(const Look* l)

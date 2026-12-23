@@ -1,0 +1,18 @@
+{
+  "_about": "U-G (arch landing): the arch under a steady stream of hits, six a second on the shield, then six a second on the hull (the maintainer, 21 Nov, row 76: up to 7 a second on one pirate in a recorded fight; 27 Nov: \"ANY kind of hit is exempt from frequency limitations, because the information it conveys is similarly not limited\"). Every hit flashes the arch (docs\\design\\hud2.md Hit flashes); how many a second is told (T5), never a fault. Judged from 0.5 s: the arch's appear at its first frames reveals its cells one by one (a step a cell).",
+  "about": "arch_hits: six hits a second flash the arch",
+  "subject": "arch",
+  "size": "1280x800",
+  "dt": 0.0166666667,
+  "seconds": 4.5,
+  "judge_from": 0.5,
+  "base": {"flying": 1, "hull": 0.9, "shield": 0.9, "power": 1, "speed": 80, "boost": 1, "ship": 101, "shieldArch": 202,
+           "hullMax": 2000, "shieldMax": 1000, "reportSide": 1, "reportBearing": 90},
+  "events": [
+    {"t": 0.5, "every": 0.1666666667, "until": 2.4, "label": "a shot hits the shield", "set": {"report": 1}, "add": {"shield": -0.04},
+     "expect": {"shield": "hit"}},
+    {"t": 2.5, "every": 0.1666666667, "until": 4.0, "label": "a shot hits the hull", "set": {"report": 1}, "add": {"hull": -0.03},
+     "expect": {"hull": "hit"}}
+  ],
+  "rules": ["T1", "T3", "T4", "T5"]
+}

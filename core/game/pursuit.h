@@ -15,8 +15,7 @@ struct Pursuit
 struct PursuitOut
 {
     float sx = 0, sy = 0; // steering (SetSteer)
-    float ax = 0, ay = 0; // aim cursor (pixels)
-    bool aligned = false; // the cursor sits on the lead cross near the nose: the guns hit
+    bool aligned = false; // the lead cross is near the nose: the guns hit
     float offset = 2.0f;  // lead cross distance from the screen centre (half-screen units); 2 = off screen
     bool reverse = false, burn = false;
     bool screenFrame = false; // sx / sy from the flight screen's offsets (its axes: fl::FlightScreenAxes), else the ship's

@@ -1,0 +1,61 @@
+{
+  "_about": "Pirates (house.PI.*: the Rogues and the Mollys), the HoloHUD's house file (h2_house.h HouseRead). The whole look and its calm colour: approved on live frames (OW 1640, 1642). It is personas_r4's PI: r4.py fam('PI') draws the families' chain fam.py make('PI', state, 'medium'). Its values, paths under build\\package\\centre_rnd\\phase2\\holo_rnd\\personas_r4\\type\\fam\\: fam.py FAMS['PI'] (:638-645, named 'scrap, patched' :725), shape sh_pi (:47-48), CHIPS 'pi' (:112), its extras ex_pi (:259-271), its paint OXIDE (:33, po_pi :457-460); its arch cells arch2.py s_pi (:97-117). Decided: house.PI.picture, .calm, .face, .row, .hold, house.family.PI (decided.tsv).",
+  "id": "PI",
+  "name": "Pirates",
+  "dress": "pirates_scrap_traced.json",
+  "_dress": "house.PI.row: scrap plates, every one another size, tilt and cut, three in ten with a bolted patch (arch2.py s_pi)",
+  "drawn": "house.PI.calm house.PI.face house.PI.row arch.house.rim; the rows drawn through the arch's lit cells with the patterns only, all of one strength (the drawing's worn, uneven); the oxide paint drawn as a quiet light (the panels' ornaments are light; the drawing's is matte); not drawn: the patches' oxide on the arch's cells (not traced as the row's mark, drawn by the HoloHUD arch and, since 12 Dec, HUD 2's), the arch rim's broken bone lengths and its patch, the brackets round the status word (tab 'brackets'), the hold (the HoloHUD arch takes no Hold yet)",
+  "type": "PI",
+  "_type": "house.PI.face: Big Shoulders Stencil (tools\\bench\\type_scheme.tsv PI)",
+  "fams": {"trim": [[224, 214, 196], [196, 186, 168]], "paint": [[158, 89, 73], [158, 89, 73]]},
+  "_fams": "fam.py FAMS['PI'] trim (224,214,196)-(196,186,168): bone; the paint OXIDE (158,89,73) (:33): p_fighter03's red",
+  "look": {"second": 0.5, "cornerHot": 0.4, "emitter": 0.55, "gap": 0.34, "frameK": 0.9},
+  "_look": "fam.py FAMS['PI'] var: cornerhot 0.4, emitter 0.55, gap 0.34; its second line is 1.5 in the trim: the HoloHUD's inner line takes the frame's colour only, so the base's 0.5 (designer value, not asked); frameK 0.9 (designer value, not asked: the drawing's thinner frame)",
+  "reach": [14, 14, 8, 6],
+  "life": {"blink": 0.4, "blinkS": 5, "swell": 0.5, "band": 0.7},
+  "_life": "its calm motion (LifeHabit): a loose contact, two short dips now and then; its numbers designer values, not asked",
+  "_reach": "the band 13 u left (+0.6), the patch plate 13 u over the top (+0.75) and 7 u past the right (+0.75), the doubled foot 5 u down (+0.75)",
+  "situations": {
+    "calm": [[96, 140, 232], [118, 130, 230]]
+  },
+  "_situations": "fam.py FAMS['PI'] medium: calm (96,140,232)-(118,130,230), hue 239 (house.PI.calm: designer's value, not asked); the other situations the base's (fam.py states_of)",
+  "panel": {
+    "_": "fam.py sh_pi (:47-48): a square plate with ONE corner cut off, 13 u at the bottom left; under 40 u of height (CvF.box) 4 u",
+    "corners": ["square", "square", "square", ["cut", 13, 13]],
+    "smallH": 40, "small": ["square", "square", "square", ["cut", 4, 4]]
+  },
+  "chip": {"_": "fam.py CHIPS 'pi' (:112): the bottom-left corner cut 5 u", "corners": ["square", "square", "square", ["cut", 5, 5]]},
+  "ornaments": [
+    {"_": "a bolted-on patch plate over the top right corner, 66 u in to 7 u out, 13 u up: its oxide paint (ex_pi :263-264)", "kind": "fill", "fam": "paint", "v": 0.86, "minH": 60,
+     "pts": [{"x": [2, 0, -66], "y": [0, 0, -13]}, {"x": [2, 0, 7], "y": [0, 0, -13]}, {"x": [2, 0, 7], "y": [0, 0, 0.5]}, {"x": [2, 0, -66], "y": [0, 0, 0.5]}]},
+    {"_": "... its bone edge, 1.5 u, 0.85 (ex_pi :265)", "kind": "ring", "fam": "trim", "w": 1.5, "v": 0.85, "minH": 60,
+     "pts": [{"x": [2, 0, -66], "y": [0, 0, -13]}, {"x": [2, 0, 7], "y": [0, 0, -13]}, {"x": [2, 0, 7], "y": [0, 0, 0.5]}, {"x": [2, 0, -66], "y": [0, 0, 0.5]}]},
+    {"_": "... its two bolts, 3 u, 5 u from its ends (ex_pi :266-267)", "kind": "fill", "fam": "trim", "v": 0.9, "minH": 60, "rep": 2, "repDx": 63,
+     "pts": [{"x": [2, 0, -62.5], "y": [0, 0, -9.5]}, {"x": [2, 0, -59.5], "y": [0, 0, -9.5]}, {"x": [2, 0, -59.5], "y": [0, 0, -6.5]}, {"x": [2, 0, -62.5], "y": [0, 0, -6.5]}]},
+    {"_": "the foot doubled for 58 % of its length, 5 u down, 1.5 u, 0.6 (ex_pi :268)", "kind": "line", "fam": "frame", "w": 1.5, "v": 0.6, "minH": 60,
+     "pts": [{"x": [0, 0, 13], "y": [2, 0, 5]}, {"x": [0, 0.58, 0], "y": [2, 0, 5]}]},
+    {"_": "an oxide band down the left side, 4 .. 13 u out, its foot cut slanting (ex_pi :269-270: p_fighter03's red stripe)", "kind": "fill", "fam": "paint", "v": 0.86, "minH": 60,
+     "pts": [{"x": [0, 0, -13], "y": [0, 0, 14]}, {"x": [0, 0, -4], "y": [0, 0, 14]}, {"x": [0, 0, -4], "y": [2, 0, -30]}, {"x": [0, 0, -13], "y": [2, 0, -22]}]},
+    {"_": "... its bone edge, 1.2 u, 0.6 (ex_pi :271)", "kind": "line", "fam": "trim", "w": 1.2, "v": 0.6, "minH": 60,
+     "pts": [{"x": [0, 0, -13], "y": [0, 0, 14]}, {"x": [0, 0, -13], "y": [2, 0, -22]}]}
+  ],
+  "generic": {
+    "_": "the plate with both lower corners cut off, its patch bolted over the middle of the top, an oxide band down each side (the maintainer, 10 Dec 16:06: \"Yes, all of them.\")",
+    "reach": [14, 14, 14, 6],
+    "panel": {"corners": ["square", "square", ["cut", 13, 13], ["cut", 13, 13]], "smallH": 40, "small": ["square", "square", ["cut", 4, 4], ["cut", 4, 4]]},
+    "ornaments": [
+      {"_": "the patch plate: its oxide paint", "kind": "fill", "fam": "paint", "v": 0.86, "minH": 60,
+       "pts": [{"x": [1, 0, -36.5], "y": [0, 0, -13]}, {"x": [1, 0, 36.5], "y": [0, 0, -13]}, {"x": [1, 0, 36.5], "y": [0, 0, 0.5]}, {"x": [1, 0, -36.5], "y": [0, 0, 0.5]}]},
+      {"_": "... its bone edge", "kind": "ring", "fam": "trim", "w": 1.5, "v": 0.85, "minH": 60,
+       "pts": [{"x": [1, 0, -36.5], "y": [0, 0, -13]}, {"x": [1, 0, 36.5], "y": [0, 0, -13]}, {"x": [1, 0, 36.5], "y": [0, 0, 0.5]}, {"x": [1, 0, -36.5], "y": [0, 0, 0.5]}]},
+      {"_": "... its two bolts", "kind": "fill", "fam": "trim", "v": 0.9, "minH": 60, "rep": 2, "repDx": 63,
+       "pts": [{"x": [1, 0, -33], "y": [0, 0, -9.5]}, {"x": [1, 0, -30], "y": [0, 0, -9.5]}, {"x": [1, 0, -30], "y": [0, 0, -6.5]}, {"x": [1, 0, -33], "y": [0, 0, -6.5]}]},
+      {"_": "the foot doubled, in its middle", "kind": "line", "fam": "frame", "w": 1.5, "v": 0.6, "minH": 60,
+       "pts": [{"x": [0, 0.21, 0], "y": [2, 0, 5]}, {"x": [0, 0.79, 0], "y": [2, 0, 5]}]},
+      {"_": "an oxide band down each side", "kind": "fill", "fam": "paint", "v": 0.86, "minH": 60, "both": true,
+       "pts": [{"x": [0, 0, -13], "y": [0, 0, 14]}, {"x": [0, 0, -4], "y": [0, 0, 14]}, {"x": [0, 0, -4], "y": [2, 0, -30]}, {"x": [0, 0, -13], "y": [2, 0, -22]}]},
+      {"_": "... their bone edges", "kind": "line", "fam": "trim", "w": 1.2, "v": 0.6, "minH": 60, "both": true,
+       "pts": [{"x": [0, 0, -13], "y": [0, 0, 14]}, {"x": [0, 0, -13], "y": [2, 0, -22]}]}
+    ]
+  }
+}

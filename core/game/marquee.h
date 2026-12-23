@@ -1,24 +1,24 @@
 // FLvibed - the marquee: how a text that does not fit its room shows all of itself (HUD 2
-// decision 1, modules\hud\docs\UI_HUD2.md 5.20: "a marquee, the world-standard public-display pattern, instead of a permanent '...'
+// decision 1: "a marquee, the world-standard public-display pattern, instead of a permanent '...'
 // cut"). A text the fit rule (textfit.h) would cut shows its start with the trailing ellipsis (the cut form, exactly), holds
 // a short pause, then scrolls slowly and continuously until its end is visible, holds a short pause, then resets to the
 // start - and repeats. The reset is a fade (out at the end, in at the start), not a jump: HUD 2's motion rule "continuous
-// motion, never stepped" (UI_HUD2_PRESETS.md 1.2). A text that fits does not move.
+// motion, never stepped". A text that fits does not move.
 // Pure: the offset, the clip and the alphas as a function of the time since the text appeared (frame-rate independent:
 // no per-frame state, any sampling gives the same picture at the same time; sub-pixel: the offset is continuous). The
 // kit (core\ui\hud2_kit.cpp TextMarquee) draws the full text clipped to its room with these values.
-// Host-free tests: tests\marquee_test.cpp.
+// Host-free tests: tests\unit\marquee_test.cpp.
 //
 // The values (Timing) and why:
 //  - the holds 1.5 s: Android's TextView marquee waits 1.2 s before it starts and before each restart (MARQUEE_DELAY /
-//    MARQUEE_RESTART_DELAY, [R, memory]); a HUD is read in glances between flying, so a little longer - the owner's
+//    MARQUEE_RESTART_DELAY, [R, memory]); a HUD is read in glances between flying, so a little longer - the maintainer's
 //    "~1.5 s" - lets a glance land on the start (and on the end) before anything moves;
 //  - the speed 0.05 H per second at the text floor (0.024 H, where the fit rule leaves every cut text): ~2 em/s, about 5
 //    of Agency FB's narrow capitals a second - well under silent reading speed, so the eye can follow the moving word;
-//    Android's 30 dp/s is ~0.04 H/s on a ~760 dp tall phone screen [R, memory], the owner's range 0.04-0.06 H/s. The speed
+//    Android's 30 dp/s is ~0.04 H/s on a ~760 dp tall phone screen [R, memory], the maintainer's range 0.04-0.06 H/s. The speed
 //    scales with the drawn size (a larger text scrolls as many characters a second);
-//  - the reset fade 0.25 s each way: the panels' ease (PRESETS 1.2 Continuous motion, tau 0.25 s).
-// Reduced motion: HUD 2 has no reduced-motion setting yet (modules\hud\docs\UI_HUD2.md 5.20); Static() below is the cut form a
+//  - the reset fade 0.25 s each way: the panels' ease (hud2_presets.md 1.1 Motion, tau 0.25 s).
+// Reduced motion: HUD 2 has no reduced-motion setting yet; Static() below is the cut form a
 // future switch would draw (WCAG 2.2.2 "Pause, Stop, Hide" asks for one where motion lasts over 5 s).
 #pragma once
 #include <cmath>
@@ -59,7 +59,7 @@ inline float Period(const Timing& t, float overflow, float pxPerS)
 
 inline float Clamp01(float v) { return v < 0 ? 0.0f : (v > 1 ? 1.0f : v); }
 
-// A text only just over its room is no marquee: it stands whole, a little past the room's edge (Shockwave's video, 1280x800, the owner 7 Nov 2026: "Anubis" looped between "Anub" and
+// A text only just over its room is no marquee: it stands whole, a little past the room's edge (Shockwave's video, 1280x800, the maintainer 7 Nov 2026: "Anubis" looped between "Anub" and
 // "Anubis", a scroll of two letters that says nothing). The overflow may be an ellipsis and a half, or 8 % of the room: what the cut form gives up for its own ellipsis.
 inline bool JustOver(float textW, float room, float ellW)
 {

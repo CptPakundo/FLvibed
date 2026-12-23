@@ -60,16 +60,22 @@ void PublishView()
 #define G(fn) modslots::Guard<modslots::kAutopilot, fn>::Call
     views::AutopilotView v = {};
     v.WaitReason = G(WaitReason), v.ObjectiveOn = G(ObjectiveOn), v.Target = G(TargetId), v.Active = G(Active), v.MissionObjects = G(MissionObjectIds);
-    v.Mode = G(Current), v.OwnDock = G(OwnDock), v.Fly = G(Fly), v.DockSkip = G(DockSkip), v.Stop = G(StopSaid), v.StartSmart = G(Smart);
+    v.Mode = G(Current), v.OwnDock = G(OwnDock), v.Duties = G(OwnDuties), v.Fly = G(Fly), v.Guns = G(Guns),v.DockSkip = G(DockSkip), v.Stop = G(StopSaid), v.StartSmart = G(Smart);
     v.TracePlayer = G(TracePlayer), v.NoteMenu = G(NoteMenu), v.ForgetGame = G(ForgetGame), v.Command = G(Command);
-    v.Defs = G(Defs), v.SettingApplied = G(OnSettingApplied), v.Load = G(Load), v.WriteCommented = G(WriteCommented), v.SettingsReference = G(SettingsReference);
-    v.PanelClose = G(goals::Close), v.PanelOpen = G(goals::IsOpen), v.PanelToggle = G(goals::Toggle), v.PanelOwnsButton = G(goals::OwnsButton);
+    v.Defs = G(Defs), v.SettingApplied = G(OnSettingApplied), v.Load = G(Load), v.WriteCommented = G(WriteCommented), v.Put = G(Put), v.SettingsReference = G(SettingsReference);
+    v.PanelClose = G(goals::Close), v.PanelOpen = G(goals::IsOpen), v.PanelToggle = G(goals::Toggle);
     v.PanelUpdate = G(PanelUpdate), v.PanelTick = G(goals::Tick), v.PanelRender = G(goals::Render), v.PanelKey = G(goals::OnRawKey);
     v.PanelOwnsHotspots = G(goals::OwnsHotspots), v.PanelHotspot = G(goals::OnHotspot);
-    v.BarUpdate = G(barbutton::Update), v.BarDraw = G(barbutton::Draw), v.BarClick = G(barbutton::OnClick), v.BarKey = G(barbutton::OnKey);
-    v.BarShutdown = G(barbutton::Shutdown), v.KeyName = G(barbutton::KeyName);
+    v.BarUpdate = G(barbutton::Update), v.BarOver = G(barbutton::Over), v.BarDraw = G(barbutton::Draw), v.BarClick = G(barbutton::OnClick), v.BarKey = G(barbutton::OnKey);
+    v.BarState = G(barbutton::State), v.BarShutdown = G(barbutton::Shutdown), v.KeyName = G(barbutton::KeyName), v.KeyWorks = G(barbutton::KeyWorks);
+    v.OrderToggle = G(OrderToggle), v.OrderHint = G(OrderHint), v.NoteSelect = G(NoteSelect), v.Focus = G(FocusMark); // (autopilot_focus.cpp)
+    lbmod::view.goals = G(goals::Snapshot); // (HUD 2's goal panel with an LB look: plan_050 unit 11, h2_lb.h)
 #undef G
     views::autopilot = v;
 }
-void WithdrawView() { views::autopilot = {}; }
+void WithdrawView()
+{
+    views::autopilot = {};
+    lbmod::view.goals = nullptr;
+}
 } // namespace autopilot

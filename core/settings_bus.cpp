@@ -8,6 +8,7 @@
 #include "pre.h"
 
 #include "settings_bus.h"
+#include "settings_owed.h"
 
 namespace
 {
@@ -206,22 +207,58 @@ bool BusReset(const char* section, const char* key)
     return BusSet(section, key, d);
 }
 
-bool BusSave(const char* section)
+settings::OwedWrites g_owed;
+
+// Each owner writes its own rows, also after another's could not. False: one could not.
+bool SaveOwners(const char* section, int& writers)
 {
-    bool saved = false; // each owner writes its own rows
+    bool ok = true;
     for (const Slot& s : g_slots)
         if (InSection(s, section) && s.section.save)
         {
-            s.section.save(s.section.ctx);
-            saved = true;
+            ++writers;
+            ok = s.section.save(s.section.ctx) && ok;
         }
-    return saved;
+    return ok;
+}
+
+bool BusSave(const char* section)
+{
+    int writers = 0;
+    const bool ok = SaveOwners(section, writers);
+    if (!writers)
+        return false;
+    if (ok)
+        g_owed.Paid(section);
+    else
+        g_owed.Section(section);
+    return ok;
 }
 
 u32 BusGeneration() { return g_generation; }
 
-const SettingsBus g_bus = {1,        BusRegister, BusUnregister, BusCount, BusSection, BusFind,
-                           BusDefault, BusSet,    BusGet,        BusReset, BusSave,    BusGeneration};
+void BusOwe(const char* ini, const char* section, const char* key, const char* value)
+{
+    if (ini && section && key)
+        g_owed.Row(ini, section, key, value);
+}
+
+bool BusSaveOwed(void (*say)(const char* line))
+{
+    return g_owed.Pay([](const char* section) { int writers = 0; return SaveOwners(section, writers); }, // (no owner left: nothing to write)
+                      [say](const char* line) { if (say) say(line); });
+}
+
+bool BusOwedRow(const char* section, const char* key, char* out, int outLen)
+{
+    std::string value;
+    return section && key && g_owed.Holds(section, key, value) && CopyOut(value, out, outLen);
+}
+
+const char* BusOwedSection(int i) { return g_owed.At(i); }
+
+const SettingsBus g_bus = {2,        BusRegister, BusUnregister, BusCount, BusSection, BusFind,       BusDefault, BusSet,
+                           BusGet,   BusReset,    BusSave,       BusGeneration, BusOwe, BusSaveOwed, BusOwedRow, BusOwedSection};
 } // namespace
 
 // The hosts (in their module namespaces) reach the bus through this plain C symbol.

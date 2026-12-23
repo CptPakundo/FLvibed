@@ -1,6 +1,6 @@
 // HUD 2's targeting display (modules\hud\docs\UI_HUD2_SKIN.md 6.10): what stands at the target in place of the game's bracket, label and bars. A new target opens
 // as a mini card beside the ship, settles after 2.0 s into the form the ship wears, and takes the shoulder seat inside the ring. Pure: no game call, so
-// tests\hud2_target_test.cpp runs the same code; hud2_target.cpp draws it. Fractions of H x k unless named. The side-change and edge rules wait for a clip on real
+// tests\unit\hud2_target_test.cpp runs the same code; hud2_target.cpp draws it. Fractions of H x k unless named. The side-change and edge rules wait for a clip on real
 // motion: their numbers are starting values, kept here together.
 #pragma once
 #include <cmath>
@@ -10,20 +10,18 @@ namespace hud2target
 constexpr float kCardSec = 2.0f, kMorphSec = 0.35f;     // the card stands, then the change
 constexpr float kMarkFloor = 0.030f, kMarkCap = 0.10f;  // marks follow the object's on-screen size, so the block stays on screen on a capital
 constexpr float kSeatEnter = 0.03f, kSeatLeave = 0.09f; // the ring's radius plus: inside, the shoulder seat (the research's start; probe T8 sets them)
-constexpr float kRingTop = 0.055f;                      // the ring's cue row ends this far above the ring; the seat stands on it, centred (the owner, 6 Nov 2026: the shoulder read as diagonal)
+constexpr float kRingTop = 0.055f;                      // the ring's cue row ends this far above the ring; the seat stands on it, centred (the maintainer, 6 Nov 2026: the shoulder read as diagonal)
 constexpr float kSideDead = 0.06f, kSideHoldSec = 0.8f; // the seat changes side only past the middle by this, and not again this soon (motion p2l: two 688 px flips in 0.48 s at 0.02)
 constexpr float kSeatHoldSec = 0.60f;                   // the seat stands this long between changes: at 0.30 a target crossing the ring fast held the block at the floor (the second clip: 8 of 39)
 constexpr float kAboveHoldSec = 0.50f;                  // the block above the ship or under it, held as long
 constexpr float kJump = 0.03f;                          // the wanted place moving this much in a frame, against what it hangs on, is a jump
-constexpr float kMoveSec = 0.20f;                       // a jump of the block (seat, side, out of a card's way) travels, never cuts (the owner: steps read choppy)
+constexpr float kMoveSec = 0.20f;                       // a jump of the block (seat, side, out of a card's way) travels, never cuts (the maintainer: steps read choppy)
 constexpr float kYieldSec = 0.15f;                      // the words fading where nothing leaves them room
 constexpr float kAfterHitSec = 3.0f, kAfterHitFade = 0.4f;
 constexpr float kTrailHoldSec = 0.35f, kTrailTau = 0.25f, kTrailFloor = 0.3f; // the white trail: held after the last hit, then drained (a 20 % hit is gone in about 0.6 s)
 constexpr float kEdgeWaitSec = 0.5f;                    // leaving the screen, the words wait by the arrow, then fade
-constexpr float kLockHz = 1.0f, kWaypointHz = 0.5f;     // the lock's breath on the cue, the waypoint diamond's
-constexpr float kDiamondHalf = 0.027f, kDiamondLine = 0.0026f, kDiamondClear = 0.008f; // the waypoint diamond: half across, its line, its point above the object
 constexpr float kGap = 0.012f, kBarW = 0.12f, kBarH = 0.007f, kBarGap = 0.005f, kCardW = 0.20f, kCardH = 0.098f;
-// The target's carets: four, one on each diagonal of its mark, each pointing at the centre (the owner, 7 Nov 2026: "very hard to have eyes on your target when
+// The target's carets: four, one on each diagonal of its mark, each pointing at the centre (the maintainer, 7 Nov 2026: "very hard to have eyes on your target when
 // they're inside the reticle. The single marker on top of them is not good enough" - like the game's brackets, but triangles pointing in). A caret's point stands
 // kQuadGap off the mark's corner along the diagonal, its body kQuadLen x its size long, its base 2 x its size across.
 constexpr float kQuadGap = 0.004f, kQuadLen = 1.6f;
@@ -77,7 +75,7 @@ struct In
     Box panels[16]; // the HUD's reserved areas (hud2_layout.h Reserved: panels, prompts, alert cards, subtitles): a mini card that would touch one does not stand, the block keeps off them
     int nPanels = 0;
     bool hasRing = false;
-    bool ringGone = false; // the ring has faded: no seat, the words stay with the target (the owner, 6 Nov 2026)
+    bool ringGone = false; // the ring has faded: no seat, the words stay with the target (the maintainer, 6 Nov 2026)
     bool cueRow = true;    // the weapon group's row shows above the ring: the seat stands over it, else just over the ring
     float cardW = 0; // the mini card's width for its words (pixels), 0 the spec's
     float wordsW = 0; // the settled words' width (pixels)
@@ -219,7 +217,7 @@ public:
         o.blockX += offX_ * rest, o.blockY += offY_ * rest;
         // the keep-off where the block is drawn as well as where it goes (GitHub issue 77): travelling off a panel it stays faded until it has left it - the
         // words came back at once while the block still crossed the weapons. And ahead of it: the drawn block's motion carried kYieldSec on, so the words have
-        // faded by the time they reach an area; touching one they are gone - a target's words never stand visibly over a panel (the owner's rule; the lint's
+        // faded by the time they reach an area; touching one they are gone - a target's words never stand visibly over a panel (the maintainer's rule; the lint's
         // part.over counts a word from 10 %: the fade had run over the cross's corner for its 0.15 s)
         const bool touch = hits(o.blockX, o.blockY, in.panels, in.nPanels);
         bool ahead = false;
@@ -298,7 +296,7 @@ private:
         return since <= kAfterHitSec ? 1.0f : 1 - (since - kAfterHitSec) / kAfterHitFade;
     }
     // The white "just lost" part of a bar: a hit adds to it, it holds kTrailHoldSec after the last hit, then drains to the left - towards the value - as a damage
-    // trail does (Shockwave via the owner, 7 Nov 2026: "should smoothly drain to the left, rather than lingering for far longer than it truly should"; it stood the
+    // trail does (Shockwave via the maintainer, 7 Nov 2026: "should smoothly drain to the left, rather than lingering for far longer than it truly should"; it stood the
     // numbers' 3 s). Exponential with a floor speed, so a sliver goes too; under skin_motion NONE it goes at the hold's end.
     static void Hit(float v, float& was, float& since, float& lost, float dt, bool still = false)
     {
@@ -318,12 +316,6 @@ private:
     float sideAge_ = kSideHoldSec, seatAge_ = kSeatHoldSec, aboveAge_ = kAboveHoldSec, moveT_ = 1, offX_ = 0, offY_ = 0, shownX_ = 0, shownY_ = 0, yield_ = 0;
     float cardT_ = 1, cardOff_ = 0, shownCardX_ = 0;
 };
-
-// A breath at this rate, 0..1, phase integrated by the caller's clock in seconds; held at 1 under FADES and NONE.
-inline float Breathe(float seconds, float hz, int motion)
-{
-    return motion != MotionFull ? 1.0f : 0.5f - 0.5f * cosf(2 * 3.14159265f * hz * seconds);
-}
 
 // ---- the other ships (6.10 "Close ships"): each takes the richest form that touches nothing, a step down when it would.
 enum Form : int

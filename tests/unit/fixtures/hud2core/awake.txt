@@ -1,0 +1,28 @@
+# The contact list awake in calm flight (h2_wake.h): something crossed the player's weapons' range, and the list shows what is in it, the
+# nearest first, whatever filter is picked; no tab lit.
+# over: its facts in place of the others'
+awake.on = true
+awake.rows[0].id = 401
+awake.rows[0].name = "Liberty Patrol"
+awake.rows[0].range = 210
+awake.rows[0].attitude = 2
+awake.rows[0].kind = 0
+awake.rows[0].shield = none
+awake.rows[0].hull = none
+awake.rows[0].foe = none
+awake.rows[1].id = 402
+awake.rows[1].name = "Trenton Outpost"
+awake.rows[1].range = 540
+awake.rows[1].attitude = 0
+awake.rows[1].kind = 1
+awake.rows[1].shield = none
+awake.rows[1].hull = none
+awake.rows[1].foe = none
+awake.rows[2].id = 403
+awake.rows[2].name = "Trade Lane Ring"
+awake.rows[2].range = 655
+awake.rows[2].attitude = 0
+awake.rows[2].kind = 4
+awake.rows[2].shield = none
+awake.rows[2].hull = none
+awake.rows[2].foe = none

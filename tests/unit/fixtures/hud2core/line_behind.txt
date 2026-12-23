@@ -1,0 +1,5 @@
+# The navigation line passing behind something solid (nav.line.world; h2_model.h NavHide), over travel.txt: a stretch of it half way.
+# Made-up values.
+# over: its facts in place of the others'
+travel.line.hides[0].from = 900
+travel.line.hides[0].to = 1500

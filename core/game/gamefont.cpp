@@ -1,6 +1,7 @@
 // Resolves the game's label and body typefaces from its font files, falling back to Windows' fonts, for FLvibed's text.
 #include "gamefont.h"
 
+#include "game/choices/choices.h"
 #include "log.h"
 
 #include <string>
@@ -108,7 +109,7 @@ void ReadText(const std::vector<char>& b, std::vector<Entry>& out)
 
 bool ReadAll(const std::wstring& path, std::vector<char>& b)
 {
-    HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    HANDLE h = CreateFileW(choices::FileOr(path).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
     if (h == INVALID_HANDLE_VALUE)
         return false;
     const DWORD size = GetFileSize(h, nullptr);
@@ -146,8 +147,25 @@ bool FaceAvailable(const std::wstring& face)
     return found;
 }
 
-const char* SourceName(int s) { return s == 1 ? "the game's DATA\\FONTS files" : s == 2 ? "Windows' installed fonts" : "not found: the fallback"; }
+const char* SourceName(int s)
+{
+    static const char* const kNames[] = {"not found: the fallback", "the game's DATA\\FONTS files", "Windows' installed fonts",
+                                         "another Freelancer install's DATA\\FONTS", "a font file on the PC", "HD Edition's GitHub copy",
+                                         "font.download's copy"};
+    return s >= 0 && s < 7 ? kNames[s] : kNames[0];
+}
+
+Sourcer g_sourcer = nullptr; // (fontsource.cpp sets it where it is linked: the game's logic, the unit tests)
 } // namespace
+
+Sourcer SetSourcer(Sourcer s)
+{
+    const Sourcer was = g_sourcer;
+    g_sourcer = s;
+    return was;
+}
+
+void Forget() { g_state = -1; }
 
 bool Load()
 {
@@ -205,13 +223,18 @@ bool LoadFrom(const std::wstring& dir)
             else
                 ++failed;
         }
-    // a face counts as the game's files' when it appeared with them, or when Windows has it too and the game's files
-    // loaded (the private copy is what the game itself loaded); Windows' when only installed there; else the fallback
+    // a face that appeared with the game's files is theirs (the first place in every order); any other the sourcing hook decides
+    // when its setting is on (fontsource.h: the maintainer's order, the other installs before Windows); with it off (kSourcerOff)
+    // or none set, as before the hook: the game's files' when Windows has it too and they loaded (the private copy is what the
+    // game itself loaded), Windows' when only installed there, else the fallback
     auto source = [&](const std::wstring& face, bool before)
     {
-        if (!before)
-            return files > 0 && FaceAvailable(face) ? 1 : 0;
-        return files > 0 ? 1 : 2;
+        if (!before && files > 0 && FaceAvailable(face))
+            return 1;
+        const int s = g_sourcer ? g_sourcer(dir, face) : kSourcerOff;
+        if (s != kSourcerOff)
+            return s;
+        return before ? (files > 0 ? 1 : 2) : 0;
     };
     g_labelSrc = source(labelName, labelBefore);
     g_textSrc = source(textName, textBefore);

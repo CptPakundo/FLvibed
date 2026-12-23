@@ -34,7 +34,7 @@ u32 g_recentCount = 0;
 bool FromServer(u32 sender) { return sender == 0 || sender >= 0x10000; }
 
 const int* g_silent = nullptr; // the `mp_autopilot` setting; its default until the autopilot says where it is
-int SilentValue() { return g_silent ? *g_silent : 1; }
+int SilentValue() { return g_silent ? *g_silent : 2; }
 } // namespace
 
 void SetSilentSetting(const int* value) { g_silent = value; }

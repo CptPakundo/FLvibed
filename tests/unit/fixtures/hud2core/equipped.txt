@@ -1,0 +1,8 @@
+# The own ship's equipment by its nicknames' hashes, as the game gives them (rule.faction_patterns; h2_pattern.h PatternKey), over
+# a whole model: li_elite (the Defender; its outline stands in the arch's circle), shield01_mark05_hf, ge_le_engine_01,
+# ge_s_thruster_01. Each meter's pattern comes from the install's own files.
+# over: its facts in place of the others'
+own.ship_key = 3074863431
+own.shield_key = 3099585868
+own.engine_key = 3166720004
+own.thruster_key = 2314753344

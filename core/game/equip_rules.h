@@ -1,5 +1,5 @@
 // FLvibed - a ship's hardpoints and equipment numbers as rules: which hardpoint takes what, which are free, how two items compare. Pure, header only; tested by
-// tests\equip_rules_test.cpp. The data comes from core\game\gamedata.* (shiparch.ini hp_type lines, the equipment inis); the pages draw it (modules\hud\src\nnpage.*).
+// tests\unit\equip_rules_test.cpp. The data comes from core\game\gamedata.* (shiparch.ini hp_type lines, the equipment inis); the pages draw it (modules\hud\src\nnpage.*).
 #pragma once
 #include "common.h"
 
@@ -22,6 +22,11 @@ inline std::string Lower(std::string s)
         c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
     return s;
 }
+
+// What a shield takes before it fails: it fails at `fails` of its points (offline_threshold), not at none (docs\game\combat_play.md)
+inline float ShieldHolds(float points, float fails) { return points * (1 - std::clamp(fails, 0.0f, 1.0f)); }
+// What a hit costs a shield that stands, by its hull and its energy damage; a blast's, where it is whole (docs\game\ships_equipment.md)
+inline float ShieldTakes(float hull, float energy, float hullToShield) { return hull * hullToShield + energy; }
 
 // A family and a class from a type: hp_gun_special_3 -> "gun", 3; hp_thruster -> "thruster", 0. Empty family: not a slot the player sees.
 struct Slot
@@ -153,7 +158,7 @@ inline bool SlotNameLess(const std::string& a, const std::string& b)
 
 // The ship's hardpoints a filter shows, in the ship's own order: its kinds as its shiparch lines first name them, each kind's slots by their own numbers (HpWeapon01, 02,
 // 03 - the lines go by gun class, the Starflier's first names HpWeapon03 alone). Never an order of ours: a slot keeps its place whatever is on it, its place is part of the
-// ship (the owner, issue 52).
+// ship (the maintainer, issue 52).
 inline std::vector<Hp> Slots(const std::vector<Hp>& hps, int filter)
 {
     std::vector<Hp> out;

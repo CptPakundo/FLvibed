@@ -1,12 +1,12 @@
-# Subtitle review: how it works, what we learned (session 2 audit)
+# Subtitle review: how it works, what was learned
 
-State on 17 Oct 2026: 24,963 shipped lines (`FLSubtitles/data/subtitles.tsv`); review paused with 8 lines
-open (section 5). Next stage: the runtime display (FLvibed: modules/subtitles/docs/DISPLAY_PLAN.md).
+24,963 shipped lines (`FLSubtitles/data/subtitles.tsv`); where the review stands: section 5. The runtime display:
+`modules\subtitles\docs\DISPLAY_PLAN.md`.
 
 ## 1. Running it
 
 **The review tool, standalone** (from any folder, or double-click the file): `subtitles\review\review.cmd`: it opens
-http://127.0.0.1:8765/ in the browser and leaves no window open (the owner, 31 Oct 2026: "as simple to start (and stop)
+http://127.0.0.1:8765/ in the browser and leaves no window open (the maintainer, 31 Oct 2026: "as simple to start (and stop)
 as a single web page"; the page plays each clip as it is shown). Double-clicked again while it runs, it shows the
 running tool's page. **Stop**: the page's Stop button, or close its last page (the tool stops itself a little later:
 15 s after the page said bye, at most 3 minutes after its last sign of life - a hidden tab's timers slow down - and
@@ -35,7 +35,7 @@ repository's own rule files: fit rules, sentence joining against the runtime's C
 `<root>\modules\subtitles\src\impl\impl.cpp`) and the game's grammar, one actor's takes, saving / undo bytes, word timings and
 suspects, "not sure" marks, the shared normalisers (`merge.squash`, `conv_form`, `strip_final_period`), the reader /
 atomic writer, and the publish copy rule (the copies in `<root>\modules\subtitles\data\` match the products in HEAD and are
-not hand-edited). `<root>\tools\drift_check.ps1` runs them as its `subtitle-review` line.
+not hand-edited). `<root>\tools\test\drift_check.ps1` runs them as its `subtitle-review` line.
 
 **The pipeline step after a data or rule change** (seconds):
 ```
@@ -61,8 +61,11 @@ note), X again clears it; **Stats** (T): how every line is decided, word timings
   user closes a stage. A commit with `subtitles.tsv` staged re-aligns the word timings of the changed lines first
   (pre-commit hook, `FLSubtitles/aligner/align_words.py`, a few seconds plus ~20 s model load; user, 22 Oct 2026:
   "anything that was changed would need to have its forced alignment re-run") and commits `word_times.tsv` with it;
-  the same hook publishes the products into `<root>\modules\subtitles\data\` within that commit (`tools/publish.ps1`; FLvibed's
-  CLAUDE.md "Subtitle data"). New lines on the suspect list (`out/word_times_suspect.tsv`) are worth a look.
+  the same hook publishes the products into `<root>\modules\subtitles\data\` within that commit (`tools/publish.ps1`). New lines on the suspect list (`out/word_times_suspect.tsv`) are worth a look.
+  **Late words** (the maintainer, 18 Nov 2026, "fix automatically"): a word that starts more than 50 ms past its clip's
+  length (`subtitles.tsv` `sec`, the rule of `<root>\tests\unit\subtitle_sweep_test.cpp`) is pulled back by `tools/fix_late_words.py`
+  to 80 ms before the next word or the clip's end, earlier words keeping their order and 80 ms gaps (70 words on its
+  first run, 18 Nov 2026); `--check` reports any left, a second run writes nothing.
   Every aligned line also gets the CTC second opinion (two other aligners correct the words Qwen gets far wrong; how
   the timings are measured and what was tried: section 8).
   A line with 2+ words unplaced is aligned again padded with silence (0.3 / 0.6 / 1.0 s; each word takes the start two
@@ -77,7 +80,7 @@ note), X again clears it; **Stats** (T): how every line is decided, word timings
   word is placed (start = first word, end = last word + 0.2 s, never past the next line; the text never changes; logged
   in `out/movie_window_changes.tsv`); `out/movie_word_times_suspect.tsv` lists the lines to listen to (words unplaced,
   speech outside the window). Without the movie files a run keeps the movie rows whose text still matches.
-- **The scene mixes** (29 Oct 2026, the owner; gf_sounds.ini `mix_*`, 19 room scenes as one track each, 5 s - 3.4 min)
+- **The scene mixes** (29 Oct 2026, the maintainer; gf_sounds.ini `mix_*`, 19 room scenes as one track each, 5 s - 3.4 min)
   have their lines in `data/mixes.tsv` (same columns as movies.tsv, `mix` first; times on the mix's clock), drafted by
   `asr/mix_align.py`: the shooting script's lines of the mix's scene (speaker, spelling) matched utterance by utterance
   to NVIDIA Nemotron-3.5-Transcribe's speaker-tagged words (`--diarize`; runtime and model:
@@ -94,7 +97,7 @@ note), X again clears it; **Stats** (T): how every line is decided, word timings
   click the word the second line starts with), Insert line after, Delete line, Fit window to words. Every edit
   re-aligns in the background (the aligner, `--movies-only`, incremental; the word strip refreshes when it is done);
   a scratch `--corrections` copy never runs it.
-- **The timeline** (29 Oct 2026, the owner: alignment edited like Adobe Premiere's timeline): every line with audio shows
+- **The timeline** (29 Oct 2026, the maintainer: alignment edited like Adobe Premiere's timeline): every line with audio shows
   its words as cards from start to end (keys and gestures: the page's help line and the comment above `tlInit` in
   `review.html`). Ctrl+S saves the line's timings to **`data/word_overrides.tsv`** (`asr/word_overrides.py`; keyed by
   the line and its text's hash), which wins over the aligner: `align_words.py` ships them in `data/word_times.tsv` on
@@ -123,7 +126,7 @@ note), X again clears it; **Stats** (T): how every line is decided, word timings
 | A word misheard where other pilots say the line the same way | the swapped word other pilots say in that spot ("switching a full" → "to full"); never an added/dropped word, casual form or interjection (merge.context_pick) |
 | Contractions / casual forms differing between reads | the form speech to text heard (it was right 34 of 35 times; personality/register guessing failed and was removed); except FLSubs' "gonna" where speech to text wrote "going to" (user chose "gonna" 2 of 2) |
 | Sounds (screams, sighs) in story lines | so far the user chose FLSubs' description each time ("[sigh]", "[unintelligible screams]", "Aaaaaaaahhh!"): evidence for the screams decision |
-| Bracketed sound cues ("[static]", "[sigh]", "[coughs]") | kept, SDH style (the owner, 31 Oct 2026: all 10 shipped, three of them cue-only lines). Not a "script direction": the shooting script's directions are parenthesised and worded differently ("(Distortion)", "(Coughing)"); ours are FLSubs' or the owner's own descriptions of what is heard |
+| Bracketed sound cues ("[static]", "[sigh]", "[coughs]") | kept, SDH style (the maintainer, 31 Oct 2026: all 10 shipped, three of them cue-only lines). Not a "script direction": the shooting script's directions are parenthesised and worded differently ("(Distortion)", "(Coughing)"); ours are FLSubs' or the maintainer's own descriptions of what is heard |
 | Spelling | style_rules.tsv (all right, okay, Mr./Dr., Madam President, hush-hush, ...); chatter_rules.tsv (per-id/voice mishearings: bogey, bandit, gaijin (rvp121), juice (rvp106), ...); name_rules.tsv |
 
 ## 3. The review loop that works
@@ -138,7 +141,7 @@ note), X again clears it; **Stats** (T): how every line is decided, word timings
    (chatter_rules.tsv with an optional voice column), rebuild, check the diff summary.
 4. **Re-review** shows every reviewed line a rule changed (one entry per actor). Accept "Conventions
    applied" or "Your saved text (keep exactly)"; the latter sticks.
-5. **Claude judges a list** (as Neural Net): fixes go to auto_decisions.tsv; only the decisions Claude is
+5. **The assistant judges a list** (as Neural Net): fixes go to auto_decisions.tsv; only the decisions the assistant is
    unsure of get a `[check]` reason and appear in "Claude was unsure: check these" (the user audits
    just those, not the whole list). Same for bulk_accepted.tsv entries whose sample note starts `[check]`.
 6. **Split a mixed list by type, show the user examples** (data/picks.tsv → "Picked: <list>" in the tool; its `context` column is shown on the line, so write out the scene for any line that needs it),
@@ -178,7 +181,7 @@ from game data, context from other characters' versions (mishearing fixes with a
   the lists (browse "Settled by the rules" to spot-check, ~9,900 clips): reads that differ only in commas,
   capitals, Mr./Mister, all right, hyphens; a joined piece's start capital, end mark and trailing "...";
   FLSubs' "?" on a line built as a question; and same-text clips that several voices say in words the
-  game itself uses (no "toroids"/"Bonshu"; data/known_words.tsv adds words Claude checked in their line);
+  game itself uses (no "toroids"/"Bonshu"; data/known_words.tsv adds words the assistant checked in their line);
   separate recordings (voices or takes) reading the same words; game names over a misheard spelling. FLSubs' missing commas come from speech to text
   (`merge.add_commas`, not after an ambiguous first word: "Sure you want…", "Damn Intel…"). Left for the
   user: "!" vs "." (intonation), a lone "..." , words only one read has.
@@ -198,30 +201,25 @@ from game data, context from other characters' versions (mishearing fixes with a
   line (with a rule that also broke real questions twice); `merge.repair_marks` now fixes it at the
   source for every line.
 
-## 5. State (main text review done 1 Nov 2026, 32a4e25d; the owner is on the scene mixes)
+## 5. State
 
-Every main review list is done: the last 8 script lines (speech to text heard other words: the actor's own
-small words, "And she's LSF", "Ah, more of the same", "gonna"/"we'll") went to the owner's ear on 1 Nov
-2026 (32a4e25d). Now: the scene mixes (305 lines, 164 `[check]`, 19 mixes; section 1), then the later
-stages below. Word timings: section 8. Done by contextual passes (Claude reads every line with its context, fixes what context
-decides, flags doubts as `[check]`, accepts the rest): speech to text only (256 as heard, 21 fixed),
-agreed (229: FLSubs' "!"/"?" fit the scene), script lines (179 script: speech to text misheard or only
-numbers/names/spelling differ; 27 recording: both reads agree against a script typo; 3 special),
-Neural Net (159; the game plays each message whole). The user prefers: the script's capitals for shouts
-(YEE HAW!, NOOOO!, YESSSS!), FLSubs' sound descriptions for screams, "Cease fire!" as the order.
-Later stages: screams style (264), game-name spot-check (411), scene-mix timing (19), orphans (128).
+Every main review list is done (1 Nov 2026, 32a4e25d), by contextual passes: the assistant reads every line with its
+context, fixes what context decides, flags doubts as `[check]` for the maintainer's ear and accepts the rest. Open: the
+scene mixes (309 lines, 19 mixes, 10 lines reviewed; section 1), then the screams' style (264), a game-name spot-check (411), scene-mix
+timing (19) and the orphans (128). The maintainer prefers the script's capitals for shouts (YEE HAW!, NOOOO!), FLSubs'
+sound descriptions for screams, "Cease fire!" as the order. Word timings: section 8.
 
-## 6. The Story order view (26 Oct 2026)
+## 6. The Story order view
 
-**What it is** (the owner: "go through story dialogue and in-between mixes in the chronological order they play out
+**What it is** (the maintainer: "go through story dialogue and in-between mixes in the chronological order they play out
 in the game"): list menu, Browse > **Story order**. Every story line (`kind = story` in subtitles.tsv), every scene
 mix and every intro movie line in the order the game plays them, under mission / scene headings: the intro movie,
 then M01a ... M13. Above each line: its heading, its place (`#n of the story order`), a branch reason if it is off
 the main path, where the order comes from (trigger > action > scene @ time, file:line) and the lines around it
 (click = go there). The usual reads, editing, word strip and audio; **N / P** move in story order; a save keeps the
 line in place. **Jump to a mission / scene** (the heading list) and **unreviewed only** (lines nobody has decided;
-movie lines whose note asks for a listen) replace "show reviewed" there. Scene mixes show "no subtitles yet" (their
-cues stay a later stage; the speech-to-text draft is shown for reference). Intro movie lines are read-only here
+movie lines whose note asks for a listen) replace "show reviewed" there. Scene mixes have their lines too
+(`FLSubtitles/data/mixes.tsv`, which the game shows). Intro movie lines are read-only here
 (`data/movies.tsv`, built by `intro_align.py`, windows checked by forced alignment; no clip of their own). Lines the derivation could not place come last
 under **Not placed**, each with the reason.
 
@@ -229,8 +227,8 @@ under **Not placed**, each with the reason.
 only, no game text; rerun it after a product or install change: `.venv\Scripts\python -I story_order.py`, ~10 s;
 the unit test fails when a story line or movie line is missing from the file):
 - **Intro**: `EXE\freelancer.ini` `[Startup] movie_file` names the intro that plays (`FL_Intro.wmv` = movies.tsv
-  `fl_intro`); the other variants of it (`fl_intro_full`, `fl_intro_vanilla`: FLvibed's `movie_intro` option plays one
-  instead) follow, each under its own heading; lines by movie time.
+  `fl_intro`); the other variants of it (`fl_intro_full`, `fl_intro_vanilla`: the intro is HD Edition's installer's choice)
+  follow, each under its own heading; lines by movie time.
 - **Campaign order**: the mission scripts in the order Content.dll's story code lists them (`Missions\M01a\m01a.ini`
   ... `M13`); a room scene Content.dll loads itself (`M001a_s006x`, King on the Pittsburgh pad) plays at the end of the
   mission whose folder holds it.
@@ -250,22 +248,20 @@ the unit test fails when a story line or movie line is missing from the file):
   breaking an escort's tether, a declined offer, an alternative deactivated by another trigger, or one still waiting
   when the mission ended. Each line appears once, where it first plays (the main path wins).
 - **Scenes**: `.thn` files the HD Edition ships as text are read directly; compiled ones are decoded with Jason Hood's
-  Dethorn (`<root>\research\thn_work\EXE\dethorn.exe`, adoxa's tools, already in the research folder; it uses the
-  game's own THORN code) into `<root>\research\thn_work\decoded\` (git-ignored), renewed when a .thn changes.
+  Dethorn (adoxa's tools, in the local research folder; it uses the game's own THORN code) into a git-ignored folder, renewed
+  when a .thn changes.
 
-**State (26 Oct 2026)**: 2,345 of 2,486 placed (2,039 main path, 306 branch / alternative intro), 141 not placed:
-114 no mission script or scene names (mostly cut lines: DX_M13 18, dx_s038x 12, dx_m10 11, ...), 9 in scenes no
-script starts (some decline / reoffer scenes), 18 in triggers never activated (M06's unused race chatter and
-Albertson / Quintaine at Leeds, M05's traitor lines, M12's hole countdown).
+**Coverage**: 2,345 of 2,486 lines placed; the 141 others are mostly cut lines no script or scene names, scenes no
+script starts and triggers never activated.
 
 **Limits**: the clock is an estimate - player steps are a fixed 20 s and parallel threads (a comm racing a timer, two
 fights at once) can come out in another order than a given play-through; a room scene added in space is placed where
 it was added, though it plays at the next visit of its room; repeated lines appear once. Check a doubtful stretch
-against the mission's runbook (`<root>\docs\missions\`) or the footage.
+against the mission's runbook (`docs\game\missions\`) or the footage.
 
-## 7. The page's design (usability sweep, 31 Oct 2026)
+## 7. The page's design
 
-The owner: "a lot of text in this tool ... not spaced properly ... a serious usability sweep", and a research round on
+The maintainer: "a lot of text in this tool ... not spaced properly ... a serious usability sweep", and a research round on
 the best-received interfaces for this kind of work: three readers (subtitle and transcript editors; annotation and
 game localisation tools; design guidance for dense expert tools), each citing its pages. What `review.html` applies:
 
@@ -279,9 +275,9 @@ game localisation tools; design guidance for dense expert tools), each citing it
 | Show only what carries information | Aegisub's columns appear only when used | a read equal to read 1 says "same as 1" (still pickable) |
 | Shortcuts: on the controls, a short strip, the full list on demand | NN/g accelerators ("a full list is a last resort"), GitHub `?`, Descript Ctrl+/, Amara's always-visible strip | `?` (or the header's Keys) opens the grouped overview; each view shows its 6-7 keys under its controls; the 40-key paragraph is gone |
 | Long warnings don't push the work down | - | a note folds to three lines, a click shows all |
-| Start and stop like a web page | the owner | section 1 (`review.cmd`, Stop button, auto-stop) |
+| Start and stop like a web page | the maintainer | section 1 (`review.cmd`, Stop button, auto-stop) |
 
-**Workflow additions** (the owner said build them, 31 Oct 2026):
+**Workflow additions** (the maintainer said build them, 31 Oct 2026):
 
 | What | Source | How it works |
 |---|---|---|
@@ -291,9 +287,8 @@ game localisation tools; design guidance for dense expert tools), each citing it
 | F / G: the first / last half second of the speech | Aegisub's start / end of selection (its `e` / `d`; ours are taken: E edits, D slows) | the speech is the placed words (first start to last end), a mix line's window, else the clip. The stop is checked every frame (a hidden tab's frames slow to about one a second, so it overshoots there) |
 | Why it needed a change (optional) | Netflix logs every fix with its reason | C cycles misheard, spelling, name, punctuation, other, none (or click a chip). The pick or typed text is saved with `reason: <why>` in the decision's note column; it shows which kind of mistake the drafts make most. The note is "; "-separated parts: merge.py and the server look for `kept exactly as typed` as one part, so a reason beside it changes nothing (unit tests) |
 
-Answering before the clip ends was already possible (Common Voice users ask for it).
 
-**Moving freely along a line** (the owner, 1 Nov 2026: "I can't freely move along the timeline of a line"): **Space**
+**Moving freely along a line** (the maintainer, 1 Nov 2026: "I can't freely move along the timeline of a line"): **Space**
 plays / pauses from the playhead, as in every player and editor (it used to replay from the start: that is **R** now,
 a mix line's window from its start); a click on the timeline's empty track (also inside a mix line's window) or on
 its ruler moves the playhead there, playing or paused as it was (a drag on the track still selects cards); **,** /
@@ -301,37 +296,39 @@ its ruler moves the playhead there, playing or paused as it was (a drag on the t
 window's end only while its window plays (R, ▶ Window, opening the line); after any other seek it plays on, so the
 speech around a window can be heard. All of this needs the server to answer byte-range requests for the clips
 (`send_media`, 206 Partial Content): served whole, a browser cannot seek in the audio and every seek - the player's
-bar included - fell back to 0 (fixed 1 Nov 2026; a test page with in-memory clips had hidden it). **Split** opens the new second line, which plays from its first word: the cut is
+bar included - fell back to 0. **Split** opens the new second line, which plays from its first word: the cut is
 that word's start (aligned or placed by hand; an even share of the window only when the line has no timings yet).
-**Open (the owner, 1 Nov 2026, not built):** "Splitting lines is obtuse - I shouldn't be forced to remember to handle
-overlaps, newly split lines need to be properly separated by default." The plan: Split cuts in the pause between the
-two words (the clip's envelope, `review_server.peaks`; the word ends `ends_ms` of section 8 give the gap); saving or
-dragging a window moves an overlapping neighbour's edge itself (a rolling edit, at least 0.1 s apart) and says so in
-the status line. Where: `mix_review.py` (`split`, `save`), the window drag in `review.html`; tests in
-`tests/test_mix_review.py`; check on the scratch copy (`subtitle-review-test`, `--no-audio`), then restart the owner's
-tool (Stop, `review.cmd`).
+**Split in the pause, rolling edits** (the maintainer, 1 Nov 2026: "Splitting lines is obtuse - I shouldn't be forced to
+remember to handle overlaps, newly split lines need to be properly separated by default"; built 17 Nov 2026):
+- **Split** (Split..., then click the word the second line starts with): the second line still starts on that word;
+  the first now ends where the pause before it starts - from the word ends (`ends_ms`, section 8; hand-placed ends
+  too), else from the clip's envelope (`review_server.peaks`, smoothed over 30 ms: the quietest run of at least 30 ms
+  from 0.1 s into the word before up to the word), and always at least 0.1 s before the second line. No pause found:
+  the first ends 0.1 s before the word. The status line says which ("split in the pause 49.17-49.27 s" / "no pause
+  found"). On the shipped mixes (17 Nov 2026), 1,039 of 2,230 word boundaries show a pause this way (173 from the word
+  ends, 866 from the envelope); the rest are fluent speech or a loud floor.
+- **Rolling edit**: Save (and Fit) of a window that overlaps a neighbouring line of the same mix moves that line's
+  near edge to 0.1 s from the window; where the neighbour would get shorter than 0.1 s (the window drag's minimum),
+  the window's edge stops there instead, so the order stays; with no room left between the two neighbours the save is
+  refused and nothing changes. Lines that only touch or sit close are left alone. The status line names what moved;
+  after a window drag it says the save will move an overlapped neighbour. The moved neighbour keeps its review mark.
+- Code: `mix_review.py` (`pause_in`, `MixLines.roll`, the `split` / `save` / `fit` edits), `review.html` (`mixEdit`'s
+  status, `tlWinDown`); tests in `tests/test_mix_review.py` (`SplitAndRoll`).
 
-Key sources: carbondesignsystem.com/elements/spacing/overview, carbondesignsystem.com/elements/typography/type-sets,
-atlassian.design/foundations/spacing, atlassian.design/components/lozenge/usage, primer.style/product/primitives/typography,
-nngroup.com/articles/gestalt-proximity, nngroup.com/articles/ui-accelerators, w3.org/WAI/WCAG22/Understanding/use-of-color,
-bbc.co.uk/accessibility/forproducts/guides/subtitles, partnerhelp.netflixstudios.com (English USA Timed Text Style Guide),
-prodi.gy/docs/review, prodi.gy/docs/api-web-app, humansignal.com/blog/building-a-better-ui-for-audio-transcription-at-scale,
-aegisub.org/docs/latest/timing, help.descript.com (keyboard shortcuts, correct mode), auphonic.com/blog/2024/03/21/new-auphonic-transcript-editor,
-softpicker.com/best-free-subtitle-editors (Subtitle Edit "crowded with options"). Pages behind logins or that did not
-load (G2, EZTitles, Amara support, Rev support) were used only through search summaries.
+Sources: Carbon and Atlassian (spacing, type, lozenges), Primer, NN/g (proximity, accelerators), WCAG 2.2 1.4.1, the BBC and Netflix subtitle guides, Prodigy, Aegisub, Descript, Auphonic (each page cited in its row above).
 
-## 8. Word timings: how good they are (1 Nov 2026)
+## 8. Word timings: how good they are
 
-The owner: the forced alignment is "sometimes baffling: some words get almost no time at all, others get too much or
+The maintainer: the forced alignment is "sometimes baffling: some words get almost no time at all, others get too much or
 start too early or too late"; "the major concern is overall alignment issues across all lines" (their own hand-placed
 lines are "only mostly" right too). Two measures, both in `FLSubtitles/aligner/` (standard library, any venv):
 
-- **`bench_words.py`** - against the owner's hand-placed timings (`data/word_overrides.tsv`; grows by itself with every
+- **`bench_words.py`** - against the maintainer's hand-placed timings (`data/word_overrides.tsv`; grows by itself with every
   line timed on the timeline). Start / end error, share within 50 / 100 ms, near-zero words. `--split` scores the words
-  the owner **moved** (where the aligner was wrong) apart from those **kept** (left where the aligner put them: they
+  the maintainer **moved** (where the aligner was wrong) apart from those **kept** (left where the aligner put them: they
   score 0 for that aligner by construction, so read the shares there, not the mean). On 1 Nov: 10 lines, 111 words, all
   hard cases (Battleship Unity under a klaxon, one scene mix); 43 moved, 68 kept.
-- **`health_words.py`** - every line, no ground truth: the symptoms the owner sees, per line kind (unplaced, stacked,
+- **`health_words.py`** - every line, no ground truth: the symptoms the maintainer sees, per line kind (unplaced, stacked,
   near zero < 40 ms, long > 180 ms per letter and > 0.9 s, last word < 60 ms, lines with any).
 
 **What was wrong** (found with these): Qwen3-ForcedAligner puts a line's last word on the clip's very end when the speech
@@ -363,50 +360,42 @@ On every line (`health_words.py`, the cache before vs the same rows with the sec
 On 400 random dialogue lines (150 story, 150 chatter, 100 unique) Qwen agreed with the two CTC aligners (where they agree
 with each other) within 100 ms on 89 % of words, 182 words off by > 200 ms; with the second opinion 95 % and 4 (this
 agreement is partly circular - the CTC aligners are the judges - so it only shows where Qwen was far off; the health
-counts and the owner's lines are the independent measures).
+counts and the maintainer's lines are the independent measures).
 
 **The second opinion** (`align_words.py` `SecondOpinion`): MMS-300m and wav2vec2-base-960h (CTC character models
 through the aligner venv's transformers; 1.2 GB + 0.36 GB in `.cache/hf`, downloaded on first use) align the same
 text; where both agree within 120 ms and Qwen's start is more than 200 ms away or unplaced, the word takes their mean
 (6.8 % of all starts); every word then gets at least 60 ms in order, and a last word an end after its start (the CTC
 end, inside the clip). Movies and mixes get it on the line's window +-0.1 s. Fails closed (models missing: Qwen's
-timings, said once); `--no-second-opinion` turns it off. Cost: about 9.5 minutes for all dialogue lines on the RTX 5090
+timings, said once); `--no-second-opinion` turns it off. Cost: about 9.5 minutes for all dialogue lines on a current high-end GPU
 on top of Qwen's 7 (a few seconds for the pre-commit hook's changed lines). Output format and the incremental run are
 unchanged (rows aligned before stay until `--all`; the hand-placed timings still win).
 
-**Re-aligned everything** on the owner's word (1 Nov 2026, `align_words.py --all`, 1,022 s for 24,957 dialogue lines,
-95 movie and 309 mix lines; mix windows unchanged): the shipped rows now measure as the "after" rows above (lines with
-symptoms 8.5 %, mean start error on the owner's lines 72 ms); lines with 2+ words unplaced 1,048 -> 246; the
-hand-placed timings ship unchanged.
+**The shipped timings** are all re-aligned with the second opinion (`align_words.py --all`, about 17 minutes) and measure
+as the "after" rows above (mean start error on the maintainer's lines 72 ms). No hand-placed timings ship now: the
+maintainer's hand-timed lines (the 9 of `mix_s002xe`, Battleship Unity `DX_M04_0217_UNITY`) take the aligner's and stay
+the benchmark's ground truth in `aligner/bench_truth.tsv` (their starting rows in `aligner/bench_ref.tsv`, `--split`'s
+reference); a timeline edit in the review tool can put any line back. Two lines of one mix with the same text share one
+word-time row (`mix_s010x`: the runtime finds mix lines by text hash, so it cannot tell them apart either).
 
-**The owner's hand-timed mix lines switched to the new alignment** (the owner, 1 Nov 2026: "use this new alignment data
-on my hand-placed ones"): the 9 lines of `mix_s002xe` now ship the aligner's timings (their rows left
-`data/word_overrides.tsv`); they stay the benchmark's ground truth in `aligner/bench_truth.tsv`, and the aligner rows the
-owner started from in `aligner/bench_ref.tsv` (`--split`'s reference, since the cache now holds the new rows).
-Battleship Unity (`DX_M04_0217_UNITY`) followed on the owner's word, although the new alignment still squeezes its
-klaxon section ("order!" 60 ms, "All" 1.35 s, "I" 430 ms early): no hand-placed timings ship now; Unity's stays in
-`bench_truth.tsv` (a timeline edit in the review tool can put any line back). Quirk seen on the way: two lines of one mix with the same text (same
-hash) share one word-time row under `--overrides-only` (`mix_s010x`; the runtime finds mix lines by text hash, so it
-cannot tell them apart either).
-
-**Open, for the owner:**
-- **The owner's placements sit 100-300 ms after the speech onsets** on many scene-mix words (frames of the speech-band
-  envelope: the owner's start falls at the end of the word's first loud burst, the aligners' at its beginning), while on
-  the Unity line the owner kept the aligner's starts. The tool's playback and the aligner decode the same samples (the
+**Open, for the maintainer:**
+- **The maintainer's placements sit 100-300 ms after the speech onsets** on many scene-mix words (frames of the speech-band
+  envelope: the maintainer's start falls at the end of the word's first loud burst, the aligners' at its beginning), while on
+  the Unity line the maintainer kept the aligner's starts. The tool's playback and the aligner decode the same samples (the
   clip's raw MP3 vs ffmpeg's WAV decode: identical), so the likely cause is audio output latency on the listening side
   (Bluetooth headphones add ~150-250 ms the page's playhead does not show). Worth checking before more hand timing: if
   so, every hand-placed start is late by that much in game, where the sound has no such delay.
 - **The benchmark has only hard cases.** A dozen ordinary dialogue lines timed on the timeline (story, chatter) would
   make `bench_words.py` representative of the 25,000 lines that matter most.
 
-**Pauses shown as gaps** (1 Nov 2026, the owner's go; before, the timeline drew a word up to the next one, so a pause
+**Pauses shown as gaps** (1 Nov 2026, the maintainer's go; before, the timeline drew a word up to the next one, so a pause
 between sentences looked like a long word): rows carry a last column **`ends_ms`** (the runtime reads columns 1-6 only;
 every reader of the tool takes columns by name). `align_words.word_ends` ends a word where a measured pause (the clip's
 noise floor + 8 dB, >= 0.15 s) begins that runs up to the next word, when that leaves the word 50 ms per letter (a soft
 word in a noisy scene mix passes as "pause": "Officially" would have kept 80 ms) and a gap of at least 0.1 s; else the
 word runs to the next one. Only the audio decides, no model; old rows got theirs on the next run (`fill_ends`, 89 s for
 all dialogue). Tuned on the 400-line sample (50 ms per letter keeps 206 of 217 pauses); on all lines "long" words 1,942
--> 1,355 (story 740 -> 426), lines with any symptom 8.5 % -> 6.7 %; starts unchanged. Against the owner's hand ends
+-> 1,355 (story 740 -> 426), lines with any symptom 8.5 % -> 6.7 %; starts unchanged. Against the maintainer's hand ends
 (drawn edge to edge) ends within 100 ms 74 % -> 71 %, as expected. The review tool shows them: `mix_review.timing`
 takes the ends (`ms_list`), `review_server.word_info` and `MixLines.word_info` pass them; a line with no `ends_ms` (a
 row written before) still runs each word to the next.

@@ -1,6 +1,6 @@
 // LOOK - act on the next step's goal while the current step only waits (the look-ahead plan, private; slice L0: log
 // only, switch `look_log`, default 0). This is LOOK's pure half: facts in, verdict out - no game call, no statics - so
-// tests\look_test.cpp drives it over synthetic and real scripts. The rule (the look-ahead plan 1): (a) kill - a Cnd_Destroyed on a
+// tests\unit\look_test.cpp drives it over synthetic and real scripts. The rule (the look-ahead plan 1): (a) kill - a Cnd_Destroyed on a
 // mission SHIP (Goal kind 4) armed now or about to be armed by the current step's chain, the ship alive, hostile to the
 // player and a visible contact: fight it now (M02 "Follow Ashcroft"); (b) fly - else the least-cost armed / next-step
 // distance goal instead of the nearest (M05: player_near_br04_01 vs dst_to_br04_tradelane). Every safety predicate that
@@ -24,9 +24,9 @@ struct KillShip
     std::string nick;        // [MsnShip] nickname (lower)
     u32 id = 0;              // its contact; 0 none (not spawned, or not found)
     bool alive = false;      // hull left (Contact::health != 0)
-    bool hostile = false;    // the game's attitude to the player <= kHostile (not pre_aggro's overlay)
+    bool hostile = false;    // by the game's attitude to the player (attitude.h; not pre_aggro's overlay)
     bool preHostile = false; // only pre_aggro's overlay reads it hostile: the script has not turned it yet
-    bool friendly = false;   // attitude > 0
+    bool friendly = false;   // friendly by that same attitude; neither hostile nor friendly: neutral
     // CEqObj::is_targetable: a ship we cannot target we cannot fight (no cloak reader exists - space::Contact has none -
     // so this is the only "cloaked" stand-in L0 has)
     bool targetable = false;
@@ -90,7 +90,7 @@ struct LookFacts
 {
     bool havePilot = false;
     float me[3] = {};
-    float flySpeed = 300; // m/s: the ship's cruise speed (flight::Model; 300 = CRUISING_SPEED, FREELANCER_RE)
+    float flySpeed = 300; // m/s: the ship's cruise speed (flight::Model; 300 = CRUISING_SPEED, docs\game)
     u32 textId = 0;       // the step (or the last real one standing in)
     std::string verb;     // the objective's verb (none / dock / escort / fight / survive)
     std::vector<KillGoal> kills;
@@ -133,14 +133,13 @@ struct LookResult
 };
 
 // Policy numbers of L0 (named, each with its source; the look-ahead plan 1):
-constexpr float kHostile = -0.6f;    // the autopilot's hostile attitude (HostileContact)
 constexpr float kLeashFrac = 0.85f;  // a trip's near side beyond 85 % of a leash from its anchor is refused (the decision's)
 constexpr float kNagDefault = 4000;  // Act_NagDistTowards' default distance (Content.dll, the look-ahead plan 4a)
 // PSN's keep-out round a destroy objective's place / an unspawned hostile's spawn: an L0 choice, not measured (the M13
 // Cap2 death: the ship staged at the spawn point itself); the slices that act on it tune it
 constexpr float kPsnRadius = 3000;
 
-// PSN (WORK_QUEUE "PSN", the look-ahead plan 1): may the autopilot go to `p` ahead of the script? False (with `why`) within
+// PSN (the look-ahead plan 1): may the autopilot go to `p` ahead of the script? False (with `why`) within
 // kPsnRadius of a kill goal ship's spawn while that ship has no contact (unspawned or not visible), or of the declared
 // next objective's point when that objective is a destruction (its object's place - M13 NomadCap2).
 bool StageablePlace(const float p[3], const LookFacts& f, std::string* why = nullptr);
@@ -157,7 +156,7 @@ std::string Describe(const LookResult& r, const LookFacts& f);
 // against the game's own GetInvincible and the ship's hull - the open M02 fact (the look-ahead plan 4a, Ashcroft).
 std::vector<std::string> InvincibleLines(const LookFacts& f);
 
-// ---- TIMER-DESTROY (docs\WORK_QUEUE.md, switch `timer_destroy`): a "Destroy ..." step the
+// ---- TIMER-DESTROY (switch `timer_destroy`): a "Destroy ..." step the
 // script advances by itself (mission::StepAdvanceOf kind "timer": M13 "Destroy the Nomads" ends on cap_timer ->
 // trent_go_back -> ether_one ~20 s after it shows, whatever is killed) is not fought: the ship stages toward the next
 // step's place (PSN: never toward a destroy objective / the step's own target), rests, and defends itself only against
@@ -334,13 +333,13 @@ constexpr float kChargeNoMissileBeyond = 600;
 // The coast's start speed against a FLEEING ship: from the stage's gap the coast window (110-250 m) is reached during
 // our charge's ramp (ChargeGap: ~200 m at our 150 m/s with him at ~110 m/s and rising), where a coast at 150 m/s is
 // outrun at once - so it waits for cruise speed: 270 m/s (the note's P1 pass bar; the runners coast at 297 -> 283 m/s,
-// d10_r2_ashcroft_ek.jpg; HDE holds 300 -> 287 m/s over 6.8 s, M13-ab12-b_i1 big_coast_own, FREELANCER_RE.md)
+// d10_r2_ashcroft_ek.jpg; HDE holds 300 -> 287 m/s over 6.8 s, M13-ab12-b_i1 big_coast_own, docs\game\README.md)
 // 295 since probe sc3 (run-judge): from 270 the coast began before our lock against his 300 - he opened
 // 34-48 m/s and the coast ended at 540 m after 10.2 s; the runners kill the engine at his top speed, ~296-297
 constexpr float kChargeCoastSpeed = 295;
 // The charge's speed profile (the note's design, "Pure half": his - 75 m/s for ~5.5 s, the ramp to 300 m/s at ~9.5 s
 // (LOOK probe: 75 m/s at 0.8 s, 294 m/s at 9 s, the look-ahead plan's lines 138-146); ours - the engine's 80 m/s for 5 s, 300 m/s at 8.5 s
-// (FREELANCER_RE.md 467-476; FLMotion as2-as4: 7.5-8.5 s)); linear in the ramp.
+// (docs\game\README.md 467-476; FLMotion as2-as4: 7.5-8.5 s)); linear in the ramp.
 struct ChargeProfile
 {
     float slow = 0, slowS = 0, top = 0, topAtS = 0;

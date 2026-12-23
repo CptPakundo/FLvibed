@@ -18,7 +18,7 @@ namespace inventorypage
 using namespace inventoryscreen; // (the actions' ids)
 using inventoryscreen::Model;
 
-static void Init(void* m) { inventoryscreen::Open(*new (m) Model()); }
+static void Init(void* m) { new (m) Model(); }
 static void Done(void* m) { static_cast<Model*>(m)->~Model(); }
 static bool Read(void* m, u32 root) // (its rows are read in its frame, on their own clock: Tick)
 {
@@ -28,20 +28,21 @@ static bool Read(void* m, u32 root) // (its rows are read in its frame, on their
 static void Visit(const void* m, page::FieldVisitor& v)
 {
     const Model& s = *static_cast<const Model*>(m);
-    v.Field("items", static_cast<double>(s.k->items.size()));
-    v.Field("sel", s.k->list.sel);
-    v.Field("first", s.k->list.first);
+    const Kept& k = State();
+    v.Field("items", static_cast<double>(k.items.size()));
+    v.Field("sel", k.list.sel);
+    v.Field("first", k.list.first);
     v.Field("filter", s.filter);
-    v.Field("syncPending", s.k->syncPending);
+    v.Field("syncPending", k.syncPending);
     v.Field("jettison", s.jettison);
-    v.Field("guns", s.k->load.guns);
+    v.Field("guns", k.load.guns);
 }
 
 static int Prompts(const void* model, views::PagePrompt* out, int max)
 {
     using namespace glyphs;
     const Model& m = *static_cast<const Model*>(model);
-    const Kept& k = *m.k;
+    const Kept& k = State();
     int n = 0;
     auto add = [&](int id, const wchar_t* word, int id2 = -1)
     {
@@ -50,7 +51,7 @@ static int Prompts(const void* model, views::PagePrompt* out, int max)
     };
     add(DL, L"FILTER", DR);
     if (k.list.count > 1)
-        add(DU, L"ITEM", DD);
+        add(DU, L"NAVIGATE", DD); // (the D-pad's one word on every docked page, the maintainer 18 Dec 2026)
     if (CanMount(m.root))
         add(A, k.items[k.list.sel].mounted ? L"UNMOUNT" : L"MOUNT");
     if (JettisonShown())
@@ -59,14 +60,14 @@ static int Prompts(const void* model, views::PagePrompt* out, int max)
         add(X, L"BEST PRICES");
     add(RS, L"SCROLL CARD");
     if (CanTag()) // (last: a full lane drops it, the card says it too)
-        add(R3, Tagged() ? L"CLICK UNTAG" : L"CLICK COMPARE WITH");
+        add(R3, Tagged() ? L"CLICK UNTAG" : L"CLICK COMPARE");
     return n;
 }
 
 static unsigned Pad(void* model, unsigned pressed, unsigned, float)
 {
     Model& m = *static_cast<Model*>(model);
-    Kept& k = *m.k;
+    Kept& k = Edit();
     const int filter = FilterOf(m.root);
     if (pressed & ~static_cast<unsigned>(XINPUT_GAMEPAD_Y))
         k.jettisonArmed = 0;
@@ -101,14 +102,15 @@ static void Tick(void* model, u32 root, int notches, float dt, bool pad)
     if (notches && JettisonOpen())
         pagerun::Act(kActSlide, notches);
     else if (notches)
-        m.k->list.Scroll(-notches);
+        Edit().list.Scroll(-notches);
 }
 
 // A click on a row takes the focus (a second click on it is its A: the game's selection follows at once); the tag's chip is
 // RS's click; the jettison's -, + and MAX move its count.
 static void Hit(void* model, int action, int arg, bool)
 {
-    Kept& k = *static_cast<Model*>(model)->k;
+    (void)model;
+    Kept& k = Edit();
     switch (action)
     {
     case kHitRow:
@@ -126,7 +128,15 @@ static void Hit(void* model, int action, int arg, bool)
 
 static void Prepare(void* model, u32 root) { inventoryscreen::Prepare(*static_cast<Model*>(model), root); }
 
-static const page::PageInput kInput = {Prompts, Pad, nullptr, Hit, Prepare, Tick};
+// (the list the runtime keeps for its Under: the live one the page's input moves, as before the model held a copy; issue 58)
+static void Drawn(const void* model, page::ViewOut& out)
+{
+    const Model& m = *static_cast<const Model*>(model);
+    inventoryscreen::Drawn(m);
+    page::KeepLive(out, &m.shown.list, &inventoryscreen::State().list);
+}
+
+static const page::PageInput kInput = {Prompts, Pad, nullptr, Hit, Prepare, Tick, Drawn};
 
 const page::PageDesc kInventory = {
     {kId, "neuronet", page::Kind::Page, {inventoryscreen::kWindowClass, inventoryscreen::kWindowName, nullptr, nullptr}, page::Park::Hosted,

@@ -1,0 +1,15 @@
+ship	12000	6	30
+hp	hpweapon01	hp_gun_special_4,hp_gun_special_3,hp_gun_special_2,hp_gun_special_1	0.13	-0.585
+hp	hpweapon02	hp_gun_special_4,hp_gun_special_3,hp_gun_special_2,hp_gun_special_1	-0.14	-0.585
+hp	hpweapon03	hp_gun_special_3,hp_gun_special_2,hp_gun_special_1	0.72	0.52
+hp	hpweapon04	hp_gun_special_3,hp_gun_special_2,hp_gun_special_1	-0.725	0.523
+hp	hpweapon05	hp_gun_special_3,hp_gun_special_2,hp_gun_special_1	-0.006	-0.588
+hp	hpmine01	hp_mine_dropper	-0.4	0.835
+theirs	g1	0	Lavablade	Class 3 Gun	1500	1	5	hp_gun_special_3	0	-
+theirs	g2	0	Justice	Class 2 Gun	900	1	5	hp_gun_special_2	0	-
+theirs	g3	0	Razor	Class 4 Gun	4200	1	5	hp_gun_special_4	0	-
+theirs	g4	0	Dropper Mine	Mine Dropper	300	0.5	5	hp_mine_dropper	0	-
+own	o1	0	Justice	Class 2 Gun	450	1	1	hp_gun_special_2	0	hpweapon01
+own	o2	0	Justice	Class 2 Gun	450	1	1	hp_gun_special_2	0	hpweapon03
+own	o3	0	Lavablade	Class 3 Gun	750	1	1	hp_gun_special_3	0	hpweapon05
+own	o4	0	Razor	Class 4 Gun	2100	1	1	hp_gun_special_4	0	-

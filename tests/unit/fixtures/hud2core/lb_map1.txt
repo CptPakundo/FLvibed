@@ -1,0 +1,50 @@
+# LB held over lb_fight.txt (core\ui\lbmod.h ChordSet 1: Map 1 with the maintainer's shoulders, 9 Dec):
+# the offer as lbmod::Build makes it in this fight (a hostile ship targeted, two gun groups, the HUD 2 and autopilot
+# modules on, hud_fade on, the triggers not on the groups: no ENGINE KILL); the shoulders on (LB + RB the torpedoes, RB
+# held the disruptor). Acts: lbmod::Act's numbers; buttons: glyphs::Id's numbers (X 2, Y 3, R3 11, DU 12, DD 13, DL 14, DR 15, View 16).
+pad.torpedo_chord = true
+pad.on = true
+pad.held = true
+pad.shown = true
+pad.set = 1
+pad.entries[0].act = 0
+pad.entries[0].button = 2
+pad.entries[0].ready = true
+pad.entries[0].word = "SCAN CARGO"
+pad.entries[0].icon = "DATA\\interface\\hud\\HUD_scanshipinactive.3db"
+pad.entries[1].act = 1
+pad.entries[1].button = 15
+pad.entries[1].ready = true
+pad.entries[1].word = "NEXT GROUP"
+pad.entries[1].icon = none
+pad.entries[2].act = 2
+pad.entries[2].button = 13
+pad.entries[2].ready = true
+pad.entries[2].word = "EDIT GROUPS"
+pad.entries[2].icon = none
+pad.entries[3].act = 5
+pad.entries[3].button = 3
+pad.entries[3].ready = true
+pad.entries[3].word = "HAIL"
+pad.entries[3].icon = "DATA\\interface\\hud\\HUD_communication.3db"
+pad.entries[4].act = 6
+pad.entries[4].button = 14
+pad.entries[4].ready = true
+pad.entries[4].word = "CONTACT FILTER"
+pad.entries[4].icon = none
+pad.entries[5].act = 7
+pad.entries[5].button = 12
+pad.entries[5].ready = true
+pad.entries[5].word = "AUTOPILOT GOALS"
+pad.entries[5].icon = "EXE\\FLvibed\\autopilot.3db"
+pad.entries[6].act = 8
+pad.entries[6].button = 16
+pad.entries[6].ready = true
+pad.entries[6].word = "HUD ALWAYS"
+pad.entries[6].icon = none
+pad.entries[7].act = 10
+pad.entries[7].button = 11
+pad.entries[7].ready = true
+pad.entries[7].word = "ATTACK"
+pad.entries[7].icon = "EXE\\FLvibed\\autopilot.3db"
+pad.last_act = none

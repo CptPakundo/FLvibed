@@ -1,5 +1,5 @@
 // HUD 2's skin: the language in numbers and pure rules (modules\hud\docs\UI_HUD2_SKIN.md 4, 6.2-6.7, 8). Host-free: no game, no drawing, so
-// tests\skin_rules_test.cpp holds it. Sizes are fractions of the screen's height, Normal's. skinkit.* draws from these; skindialog.*, skinload.*,
+// tests\unit\skin_rules_test.cpp holds it. Sizes are fractions of the screen's height, Normal's. skinkit.* draws from these; skinload.*,
 // skincursor.* and skinmenu.* take their tables from here.
 #pragma once
 #include <algorithm>
@@ -9,28 +9,29 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <cwchar> // (iswalnum, towupper: the CRT's wchar.h declares them)
+#include "str.h"
+
+#include <cwchar> // (iswalnum: the CRT's wchar.h declares them)
 #include <string>
 
 namespace skinrules
 {
 // ---- the primitives' sizes (section 4)
-constexpr float kPlateFill = 0.85f, kDialogFill = 0.92f, kRimAlpha = 0.70f;
+constexpr float kPlateFill = 0.85f, kRimAlpha = 0.70f;
 constexpr float kChamfer = 0.012f;
 constexpr float kHeaderTitle = 0.040f, kHeaderTag = 0.024f, kHeaderRule = 0.0012f;
 constexpr float kSection = 0.024f;
 constexpr float kBodyLow = 0.030f, kBodyHigh = 0.032f;
 constexpr float kRowMin = 0.046f;
-constexpr float kChipLow = 0.046f, kChipHigh = 0.066f, kChipWord = 0.030f;
-constexpr float kFocusFill = 0.32f, kFocusBar = 0.005f, kFocusGap = 0.008f, kFocusEdge = 0.002f;
+constexpr float kChipLow = 0.046f, kChipWord = 0.030f;
+constexpr float kFocusBar = 0.005f, kFocusGap = 0.008f, kFocusEdge = 0.002f;
 constexpr float kScrollTrack = 0.005f;
 constexpr float kScrimModal = 0.70f, kScrimMap = 0.78f;
 constexpr float kScrimFullMap = 0.97f; // the full-screen map's ground: the flight scene is gone, a trace of it stays alive behind (map-screens-rebuild.md 7)
 constexpr float kTooltipBody = 0.026f;
-constexpr float kMaxFlashHz = 3.0f; // the owner's limit for every flash cue
+constexpr float kTooltipFill = 0.94f; // (as the flight HUD's: h2\h2_edges.h tipFill)
+constexpr float kMaxFlashHz = 3.0f; // the maintainer's limit for every flash cue
 
-// A chip's height: at least the low end, never above the high end, whatever the native hit box behind it measures.
-inline float ChipHeight(float hitBoxH) { return std::min(kChipHigh, std::max(kChipLow, hitBoxH)); }
 // A flash cue's rate is allowed.
 inline bool FlashOk(float hz) { return hz > 0 && hz < kMaxFlashHz; }
 
@@ -116,114 +117,86 @@ inline float EaseStep(float level, bool open, float dt, int motion)
     return open ? std::min(1.0f, level + step) : std::max(0.0f, level - step);
 }
 
-// ---- dialogs (6.2)
-enum class DialogKind
+// THE MAP COMES AND GOES (the maintainer, 21 Dec 2026: "Opening the NavMap lacks a proper transition"): the full-screen ground rises from the
+// press on, while the game's window slides unseen; the map comes out of it as its page's panels come, and all of it goes with the panels.
+struct MapCome
 {
-    Quit,       // NN_Confirm, the game's text 1883
-    Delete,     // NN_Confirm, the game's text 1884 with the save's name
-    ExitMenu,   // NN_Exit from the main menu
-    ExitInGame, // NN_Exit in a game (Alt-F4): the same object, told by the screen behind it
-    Abort,      // the map's abort question: the game's own text is the cost
-    Other       // any other: the game's own words in the same primitive
-};
-struct DialogRow
-{
-    DialogKind kind;
-    const wchar_t* title;
-    const wchar_t* cost;   // null: the cost is read from the game (the save's name, the abort's own text)
-    const wchar_t* action; // the game's order: action left, safe right
-    const wchar_t* safe;
-    bool focusAction; // nothing is at risk: the focus starts on the action
-    bool amber;       // progress can be lost: the amber top edge; red stays with hostility
-};
-inline const DialogRow* Row(DialogKind k)
-{
-    static const DialogRow rows[] = {
-        {DialogKind::Quit, L"QUIT TO THE MAIN MENU?", L"Progress since your last save will be lost.", L"QUIT ANYWAY", L"KEEP PLAYING", false, true},
-        {DialogKind::Delete, L"DELETE THIS SAVE?", nullptr, L"DELETE", L"KEEP SAVE", false, true},
-        {DialogKind::ExitMenu, L"EXIT FREELANCER?", L"Back to the desktop.", L"EXIT GAME", L"STAY", true, false},
-        {DialogKind::ExitInGame, L"EXIT FREELANCER?", L"Progress since your last save will be lost.", L"EXIT ANYWAY", L"KEEP PLAYING", false, true},
-        {DialogKind::Abort, L"ABORT THE MISSION?", nullptr, L"ABORT", L"KEEP GOING", false, true},
-    };
-    for (const DialogRow& r : rows)
-        if (r.kind == k)
-            return &r;
-    return nullptr;
-}
-// The row for NN_Confirm's text. The dialog keeps no question id, so the text is the key, and a text that is not the English one (a mod, another
-// language) gives Other: the game's own words stay. `name` takes the save's name out of the delete question.
-inline DialogKind ConfirmKind(const wchar_t* text, std::wstring* name)
-{
-    if (!text)
-        return DialogKind::Other;
-    if (wcscmp(text, L"QUIT TO MAIN MENU") == 0)
-        return DialogKind::Quit;
-    static const wchar_t kDelete[] = L"ARE YOU SURE YOU WANT TO DELETE ";
-    const size_t head = wcslen(kDelete), len = wcslen(text);
-    if (len > head + 1 && wcsncmp(text, kDelete, head) == 0 && text[len - 1] == L'?')
+    float ground = 0, veil = 1; // how far the ground is in; how much of it lies over the game's map still
+    // `comes`: the map is on its way; `stands`: its page stands over it; inS, outS: the panels' own seconds (h2\h2_elements.h kFadeIn, kTurnOut)
+    void Step(bool comes, bool stands, float dt, int motion, float inS, float outS)
     {
-        if (name)
-            name->assign(text + head, len - head - 1);
-        return DialogKind::Delete;
+        if (ClampMotion(motion) == MotionNone)
+            return void((ground = comes || stands ? 1.0f : 0.0f, veil = stands ? 0.0f : 1.0f));
+        ground = comes || stands ? std::min(1.0f, ground + dt / inS) : std::max(0.0f, ground - dt / outS);
+        veil = stands ? std::max(0.0f, veil - dt / inS) : 1.0f;
     }
-    return DialogKind::Other;
-}
-inline DialogKind ExitKind(const wchar_t* text, bool mainMenuBehind)
-{
-    if (!text || wcscmp(text, L"EXIT GAME?") != 0)
-        return DialogKind::Other;
-    return mainMenuBehind ? DialogKind::ExitMenu : DialogKind::ExitInGame;
-}
-// An arrow key on a two-answer dialog (the owner, 14 Nov 2026): the answer it puts the focus on, in the game's order (action left, safe right). Left the action,
-// Right the safe answer, Up and Down the other one than the focus (the two stand in one row). True: the action.
-enum class DialogArrow
-{
-    Left,
-    Right,
-    Up,
-    Down
+    static float Eased(float v) { return v * v * (3 - 2 * v); }
 };
-inline bool ArrowToAction(DialogArrow a, bool focusOnAction)
-{
-    return a == DialogArrow::Left ? true : a == DialogArrow::Right ? false : !focusOnAction;
-}
 
-// A dialog's plate around the native hit boxes: the verbs stand on those boxes, so the chips decide the height and the plate grows round them and
-// its words, centred on the chips' middle (R10). Pixels. False when it would not fit the screen: that dialog stays the game's.
-struct DialogBox
+// WHAT THE GAME DRAWS UNDER A PAGE GOES WITH IT: the game ends its window at the press (the map, the dealer's ship), in one frame, while the page over
+// it fades. So the press waits for one more drawn frame, of which a picture is taken; that picture goes with the page
+struct LastPicture
 {
-    float x0 = 0, y0 = 0, x1 = 0, y1 = 0; // the plate
-    float titleY = 0, costY = 0;          // the centre lines
-};
-struct DialogIn
-{
-    float W = 0, H = 0;
-    float chipsX0 = 0, chipsX1 = 0, chipsY0 = 0, chipsY1 = 0; // the chips' outer bounds; 0 height: a dialog with no buttons
-    float centreY = 0;                                        // with no chips: the dialog's own middle
-    float titleW = 0, costW = 0;
-    int costLines = 1;
-};
-inline bool DialogFit(const DialogIn& in, DialogBox& out)
-{
-    const float pad = 0.030f * in.H, title = kHeaderTitle * in.H, line = kBodyHigh * in.H, gap = 0.016f * in.H;
-    const bool chips = in.chipsY1 > in.chipsY0;
-    const float mid = chips ? (in.chipsX0 + in.chipsX1) / 2 : in.W / 2;
-    const float halfWords = std::max(in.titleW, in.costW) / 2 + pad;
-    const float half = std::max(chips ? (in.chipsX1 - in.chipsX0) / 2 + pad : 0.0f, halfWords);
-    const float costH = in.costW > 0 ? line * std::max(1, in.costLines) : 0;
-    const float words = title + (costH > 0 ? gap + costH : 0);
-    float top, bottom;
-    if (chips)
-        bottom = in.chipsY1 + pad, top = in.chipsY0 - gap * 1.5f - words - pad;
-    else
-        top = in.centreY - words / 2 - pad, bottom = in.centreY + words / 2 + pad;
-    if (mid - half < 0 || mid + half > in.W || top < 0 || bottom > in.H)
+    enum Stage
+    {
+        None,
+        Asked, // the press waits, the next frame drawn is pictured
+        Taken, // it goes on; the picture stands in for the window, and goes once that is gone
+    } stage = None;
+    bool went = false; // the press went on
+    float since = 0;   // how long this stage lasts, s
+    float light = 0;
+    static constexpr float kDrawnByS = 0.1f, kGoneByS = 1; // no picture until then, the press goes on without; the window never went
+    // the press comes: true: it waits (Step says when it goes on)
+    bool Holds(int motion)
+    {
+        if (stage == Taken || ClampMotion(motion) == MotionNone)
+            return false;
+        if (stage == None)
+            stage = Asked, since = 0, light = 0;
+        return true;
+    }
+    // the frame was drawn; `ok`: and pictured
+    void Drawn(bool ok)
+    {
+        if (stage == Asked)
+            stage = Taken, went = false, since = 0, light = ok ? 1.0f : 0.0f;
+    }
+    // once a frame, `stands`: the game's window does. True, once: the press goes on now. (A stage's end is looked for before the frame's time is
+    // added, so one long frame alone ends none: a slow PC has its picture too)
+    bool Step(bool stands, float dt, float outS)
+    {
+        if (stage == Asked && (!stands || since >= kDrawnByS))
+            stage = stands ? Taken : None, went = false, since = 0;
+        const float was = since;
+        since += dt;
+        if (stage != Taken)
+            return false;
+        if (!stands)
+            light -= dt / outS;
+        else if (!went)
+            return went = true;
+        if ((!stands && light <= 0) || was >= kGoneByS)
+            stage = None, light = 0;
         return false;
-    out.x0 = mid - half, out.x1 = mid + half, out.y0 = top, out.y1 = bottom;
-    out.titleY = top + pad + title / 2;
-    out.costY = out.titleY + title / 2 + gap + line / 2;
-    return true;
-}
+    }
+    // the game did not take the press that went on: its window lives on, and no still picture lies over it
+    void Refused() { stage = None, light = 0; }
+    // from the frame the press went on: the window may stand empty for one more before it is gone (the ship dealer's, without its ship)
+    bool Shows() const { return stage == Taken && went && light > 0; }
+};
+
+// WHO DRAWS A FLIGHT'S FRAME under a menu and just after it: the flight HUD is off while a menu pauses the flight, and comes back some frames after it
+// is gone. Until then the menu's own pass goes on, or its last frame is followed by an empty one and then by its fade
+struct FlightFrame
+{
+    bool asks = false;    // a menu, a question or the bindings screen stands, or the last of them goes
+    bool modal = false;   // a menu of the game's is up
+    bool menu = false;    // ... or one HUD 2 draws
+    bool hudDraws = false; // the flight HUD is out
+    bool goes = false;    // windows of ours stood in the last frame
+};
+inline bool OverFlight(const FlightFrame& f) { return (f.asks && (f.modal || f.menu)) || (f.goes && !f.hudDraws); }
 
 // ---- the loading screen, form C (6.4)
 constexpr float kLoadBarAfterS = 1.5f;
@@ -377,7 +350,7 @@ inline bool TipPlace(const TipRect& want, const TipRect& area, const TipRect* bl
 // ---- a HUD 2 word's help (6.6, GitHub issue 71): the help of the game control the word stands for - its ToolTip's short tip (the hint IDS, with the
 // command's key: "Neural Net Log (F5)") and its Rollover's long hint ("The Bar is the place ..."). The short tip shows only where it says more than the word:
 // it is left out when it reads as the word itself, letters and digits alike, case aside ("Bar" on BAR, "Ship Dealer" on SHIP DEALER). The game shows the
-// help after the cursor rested on the control a quarter of a second (the ToolTip's +0x168, the Rollover's 0.25 s: FREELANCER_RE "The hover help's fields").
+// help after the cursor rested on the control a quarter of a second (the ToolTip's +0x168, the Rollover's 0.25 s: docs\game "The hover help's fields").
 constexpr float kHelpRest = 0.25f;
 inline bool SameWords(const std::wstring& a, const std::wstring& b)
 {
@@ -385,7 +358,7 @@ inline bool SameWords(const std::wstring& a, const std::wstring& b)
     {
         for (; i < s.size(); ++i)
             if (iswalnum(s[i]))
-                return static_cast<wchar_t>(towupper(s[i++]));
+                return str::Upper(std::wstring(1, s[i++]))[0];
         return 0;
     };
     for (size_t i = 0, j = 0;;)
@@ -457,4 +430,83 @@ inline int RowsThatFit(float boxPx, int linePx, int gameRows)
 }
 // The shared bar of a list showing `rows` of `count`: the first row it may stand on (the game's own UIScroll keeps value <= max - page).
 inline int LastFirstRow(int count, int rows) { return std::max(0, count - rows); }
+// The dates' column (the maintainer, card 14, 21 Nov 2026): the game's date box has a fixed width and its draw cuts what passes it, so
+// HUD 2's larger text lost the minutes. A box narrower than its widest date grows to the left by what is missing (its right edge,
+// beside the bar, stays), and the names' box ends a gap before it; the game cuts the names there as it cut them at the dates
+// before. A box the dates fit keeps the game's place. All in the boxes' own units (x the left edge, w the width); the dates never
+// start before the names do.
+struct DateColumns
+{
+    float datesX = 0, datesW = 0, namesW = 0;
+};
+inline DateColumns FitDates(float namesX, float namesW, float datesX, float datesW, float needW, float gapW)
+{
+    DateColumns r{datesX, datesW, namesW};
+    if (!(needW > datesW) || !(datesW > 0) || !(namesW > 0))
+        return r;
+    const float right = datesX + datesW;
+    r.datesX = std::max(right - needW, namesX);
+    r.datesW = right - r.datesX;
+    r.namesW = std::max(0.0f, std::min(namesW, r.datesX - std::max(gapW, 0.0f) - namesX));
+    return r;
+}
+// The names' column (the maintainer, 21 Nov 2026: "End with \"...\""): a save name its box cuts ends with "..." instead, so the player
+// sees it goes on. `boxPx` the box's width as the game's draw compares it (a name no wider is whole: the game's text stays),
+// `roomPx` where the "..." must end (a space before the dates); `width` measures a text in pixels with the column's own font (< 0:
+// not measured). Returns the name's longest start that fits with "..." after it (its trailing spaces dropped), or "" when the name
+// stays the game's: it fits, a measure failed, or not one character fits before the "...".
+template <typename Width> std::wstring CutName(const std::wstring& name, int boxPx, int roomPx, Width width)
+{
+    const int whole = width(name);
+    if (whole < 0 || whole <= boxPx || roomPx > boxPx || roomPx <= 0)
+        return std::wstring();
+    auto cut = [&](size_t n) {
+        std::wstring s = name.substr(0, n);
+        while (!s.empty() && s.back() == L' ')
+            s.pop_back();
+        return s.empty() ? s : s + L"...";
+    };
+    size_t lo = 0, hi = name.size(); // the widest start that fits lies in [lo, hi): a start's width never shrinks as it grows
+    while (hi - lo > 1)
+    {
+        const size_t mid = (lo + hi) / 2;
+        const std::wstring s = cut(mid);
+        const int w = s.empty() ? 0 : width(s);
+        if (w < 0)
+            return std::wstring();
+        (w <= roomPx ? lo : hi) = mid;
+    }
+    return cut(lo);
+}
+
+// ---- a NeuroNet page's card on the screen (audit 283_): the card (the game's rich box, `left` its left edge in pixels, `gameW` the width
+// the game gave it, `perUnit` pixels a width unit) keeps the game's width where it ends on the screen; where it would run past the
+// right edge (`screenW`), it narrows to end there with its scroll bar's room (`barPx`). In the setter's units. A card with no room left
+// at all (its left past the edge less the bar) keeps the game's width: nothing here makes it whole.
+inline float CardWidth(float left, float gameW, float perUnit, float screenW, float barPx)
+{
+    if (!(perUnit > 0) || !(gameW > 0) || left + gameW * perUnit <= screenW + 0.5f)
+        return gameW;
+    const float room = (screenW - barPx - left) / perUnit;
+    return room > 0 ? std::min(gameW, room) : gameW;
+}
+// The pixels the game makes of a rich box `w` units wide whose left edge stands at `x` (exact), `perUnit` pixels a unit (the UI camera's
+// scale over the box's depth): its layout (0x579E90) cuts each edge to a whole pixel (ftol) and takes the difference, so the same width
+// is 278 or 279 px by where it stands (1024x768: 0.36 at x 772.509 is 278, at 770.940 is 279). 0 when nothing is given.
+inline int GamePixels(float x, float w, float perUnit)
+{
+    if (!(w > 0) || !(perUnit > 0) || !(x >= 0))
+        return 0;
+    return static_cast<int>(x + w * perUnit) - static_cast<int>(x);
+}
+// Whether a card that runs off the screen keeps its text hidden (its hole shut) this pass: until its window is placed, and then until the
+// reads it narrows by (the UI camera's scale, the box's place) come; it never shows at the wrong width. A read that fails `tries` passes
+// running (`failedPasses`; an unresolved camera counts as all of them at once) gives the card back at the game's width with its text, as
+// before the narrowing (audit 302_): hiding the player's text is worse than an overflow. A card that fits or has narrowed shows.
+inline bool CardHold(bool runsOff, bool narrowed, bool placed, int failedPasses, int tries)
+{
+    if (!runsOff || narrowed)
+        return false;
+    return !placed || failedPasses < tries;
+}
 } // namespace skinrules

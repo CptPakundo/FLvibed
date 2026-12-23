@@ -1,0 +1,7 @@
+# A friendly ship as the target (names.standing: its name in its standing's colour), over fight.txt.
+# over: its facts in place of the others'
+target.name = "Juni"
+target.faction = "LSF"
+target.attitude = 2
+contacts[3].name = "JUNI"
+contacts[3].attitude = 2

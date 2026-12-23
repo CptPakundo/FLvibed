@@ -1,0 +1,6 @@
+# The target off the screen, behind and to the left (edge.arrow), over fight.txt+middle.txt.
+# over: its facts in place of the others'
+aim.tx = none
+aim.ty = none
+aim.tr = none
+aim.ta = 160

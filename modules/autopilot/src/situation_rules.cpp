@@ -19,7 +19,7 @@ namespace
 constexpr u32 kTJumpGate = 1u << 6, kTAirlock = 1u << 10, kTJumpHole = 1u << 11, kTLoot = 1u << 28;
 constexpr int kMarksMax = 32;                    // MissionObjectIds' buffer
 constexpr double kGameGrantWayInMs = 20000;      // autopilot_impl.h
-constexpr float kSurvivalReach = 1200, kBattleReach = 15000, kHostileAtt = -0.6f;
+constexpr float kSurvivalReach = 1200, kBattleReach = 15000;
 constexpr u32 kAwaiting = 21660, kBlankText = 1, kEscapeTitle = 22602; // ObjectiveDecide's placeholders, M04's title
 
 float Dist(const float a[3], const float b[3])
@@ -51,9 +51,12 @@ struct Ctx
     }
     static bool Hostile(const SnapContact& c)
     {
-        return c.ship ? c.attitude <= kHostileAtt : (c.attKnown && c.att <= kHostileAtt);
+        return c.ship ? attitude::Hostile(c.attitude) : (c.attKnown && attitude::Hostile(c.att));
     }
-    static bool Friendly(const SnapContact& c) { return c.ship ? c.attitude > 0 : (c.attKnown && c.att > 0); }
+    static bool Friendly(const SnapContact& c) // (as FriendlyContact: our side)
+    {
+        return c.ship ? attitude::Friendly(c.attitude) : (c.attKnown && attitude::Friendly(c.att));
+    }
     bool Pointed(u32 id) const { return std::find(pointed.begin(), pointed.end(), id) != pointed.end(); }
     bool KnowsHidden() const { return s.knowledge >= 1; }
     // the ini view: AdvanceGoals / Leashes (the objective mode's own; the live view is the assessor's)
@@ -1106,7 +1109,7 @@ std::optional<Proposal> Rule_MissionForm(const Situation& sit, const Queue& q)
     if (!(c.TravelObjective() && q.missionLeader))
         return std::nullopt;
     const SnapContact* lc = c.Find(q.missionLeader);
-    if (!(lc && lc->health != 0 && Ctx::Friendly(*lc))) // (the old path forgets the leader: no later rule reads it)
+    if (!(lc && lc->health != 0 && !Ctx::Hostile(*lc))) // (the old path forgets the leader: no later rule reads it)
         return std::nullopt;
     return Make("mission-form", "formation", lc->id, "mission-form", "the mission's named leader");
 }

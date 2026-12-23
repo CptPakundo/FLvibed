@@ -1,7 +1,7 @@
-// Speedrun mode's clock, split detector and LiveSplit client (docs\UI_PLAN.md 6.6; docs\TESTING.md "Speedrun splits").
+// Speedrun mode's clock, split detector and LiveSplit client (docs\design\controller.md 6.6; docs\data\SPLITS.md).
 // The clock: game time since the New Game click of a speedrun-mode session, loads and menus excluded (the mode `menu`),
 // carried per save through newgame's sidecar. The detector: the story's checkpoints of docs\checkpoints.tsv
-// (checkpoints_gen.h, the same list and conditions tools\splits.py matches in the logs), reached in order from the live
+// (checkpoints_gen.h, the same list and conditions tools\research\splits.py matches in the logs), reached in order from the live
 // game state - the objective step (hostcalls::ObjectiveNow: obj:<id>; text id 0 = the mission's result, `success`), the mode
 // transitions (control / land / launch / cutscene), the marked solars that vanish (kill:<n>), the story's checkpoint
 // saves (hostcalls::MissionSave: save:<ids>, the runners' GAME SAVED - M01b.end); one split per checkpoint,

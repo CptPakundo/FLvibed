@@ -1,9 +1,12 @@
 // Reader of Freelancer's own UI controls (FlControl tree): collecting items, hit tests, focus search, lists and rects.
 #include "ui/ui.h"
 
+#include "clock.h"
+
 #include "game/fl.h"
 #include "log.h"
 #include "safemem.h"
+#include "ui/uiscale.h"
 
 namespace ui
 {
@@ -236,7 +239,7 @@ int FindInDirection(const std::vector<Item>& items, float fx, float fy, float dx
 // The game's hit test is no pure read: it asks each control through vt[0x10], and that shows the hover help of the control
 // under the ray (ToolTip and Rollover, state bit 1), which the help's own update 0x4BDDA0 clears the next frame. Asked by
 // FLvibed over a resting cursor, 4 times a second by uiskin's focus, it flashed both for one frame every 266 ms in every
-// docked window (GitHub issue 10; traced at 1280x800, FREELANCER_RE "The hit test shows the hover help"). So what a test of
+// docked window (GitHub issue 10; traced at 1280x800, docs\game\ui.md "The hit test shows the hover help"). So what a test of
 // ours switched on is switched off again at once; help that was already up stays up, and the game's own hover, which does
 // not come through here, is untouched.
 struct QuietHelp
@@ -248,7 +251,7 @@ struct QuietHelp
     {
         static u32 tip = 0, roll = 0;
         static ULONGLONG foundAt = 0;
-        const ULONGLONG now = GetTickCount64();
+        const ULONGLONG now = flclock::WallMs64();
         if (now != foundAt) // (once a clock tick: a grid of tests in one frame looks once, a window's change is seen at once)
         {
             foundAt = now;
@@ -291,6 +294,48 @@ int HideHoverHelp(u8 bits)
             safemem::Write(ctl + 0x159, static_cast<u8>(0));
     }
     return hidden;
+}
+
+void HideDraw(const char* child, bool hide, DrawHide& st)
+{
+    if (!hide && !st.ctl)
+        return;
+    uintptr_t top = FindControl(child); // (found anew each time: a load rebuilds the HUD, and no stale address is ever written)
+    for (int guard = 0; top && guard < 16; ++guard)
+    {
+        u32 parent = 0;
+        if (!safemem::Read(top + OFS_PARENT, &parent, 4))
+            top = 0;
+        if (!top || !parent)
+            break;
+        top = parent;
+    }
+    u8 state = 0;
+    const bool read = top && safemem::Read(top + OFS_STATE, &state, 1);
+    if (hide)
+    {
+        if (read && (state & 2) && safemem::Write(top + OFS_STATE, static_cast<u8>(state & ~2)))
+            st.ctl = top;
+        return;
+    }
+    if (read && top == st.ctl && (state & 3) == 1)
+        safemem::Write(top + OFS_STATE, static_cast<u8>(state | 2));
+    st.ctl = 0;
+}
+
+bool ChatInputShown()
+{
+    static bool shown = false;
+    static DWORD at = 0;
+    const DWORD now = flclock::WallMs();
+    if (now != at) // (at 4 Hz the chat window came up to 15 frames after the typing started)
+    {
+        at = now;
+        u8 state = 0;
+        const uintptr_t c = FindControl("CTID");
+        shown = c && safemem::Read(c + OFS_STATE, &state, 1) && (state & 2);
+    }
+    return shown;
 }
 
 uintptr_t HitTest(float x, float y, bool quiet)
@@ -488,7 +533,7 @@ const std::vector<Item>& CollectAllCached()
     static ULONGLONG at = 0;
     static bool have = false;
     perf::Scope ps("ui.CollectAllCached");
-    const ULONGLONG now = GetTickCount64();
+    const ULONGLONG now = flclock::WallMs64();
     std::vector<Item> tree = Collect();
     const uint64_t h = TreeSignature(tree);
     if (!have || now - at >= 2000 || (h != sig && now - at >= 50))
@@ -530,6 +575,14 @@ bool FrontButtonRect(uintptr_t ctl, Item& out)
     out.depth = -t[2];
     strcpy_s(out.name, "FrontButton");
     return true;
+}
+
+float InterfaceScale(float H)
+{
+    float ky = 0;
+    if (!exe::UiCamera.ok() || !Read(exe::UiCamera.get() + 0x7C, &ky, 4))
+        return 1.0f;
+    return uiscale::Scale(ky, H);
 }
 
 bool ControlRect(uintptr_t ctl, Item& out)
@@ -580,6 +633,67 @@ bool ControlRect(uintptr_t ctl, Item& out)
     Read(ctl + OFS_NAME, out.name, 32);
     out.name[32] = 0;
     return true;
+}
+
+// ControlRect, and a text's own size, which is not in its box +0xB4: a text control's width and height +0x32C run right and down from its
+// place (its hit test 0x58A230), a rich text keeps its box in pixels (+0x348 the corner, +0x358 the size; 0 before its first draw).
+bool PieceRect(uintptr_t ctl, u32 vt, Item& it)
+{
+    if (!ControlRect(ctl, it))
+        return false;
+    float size[2] = {};
+    i32 corner[2] = {}, px[2] = {};
+    if (exe::VtTitleText.is(vt) && Read(ctl + 0x32C, size, 8) && it.depth > 0)
+    {
+        it.hw = fabsf(UiCam(0x78)) * size[0] / it.depth / 2, it.hh = fabsf(UiCam(0x7C)) * size[1] / it.depth / 2;
+        it.x += it.hw, it.y += it.hh;
+        // (its words take less than its box: their laid out width, text object +0x334's +0x20, where its line's mode +0x358 says where in
+        // the box they stand - mode 1 its middle (a mod's centred title, seen 20 Dec 2026, x1\m3x and modwin pictures); another mode, not
+        // seen: the whole box)
+        u32 obj = 0, mode = 0xFF;
+        i32 wide = 0;
+        if (Read(ctl + 0x334, &obj, 4) && obj && Read(obj + 0x20, &wide, 4) && Read(ctl + 0x358, &mode, 4) && wide > 0 && wide < 2 * it.hw && mode == 1)
+            it.hw = wide / 2.0f;
+    }
+    else if (exe::VtText.is(vt) && Read(ctl + 0x348, corner, 8) && Read(ctl + 0x358, px, 8))
+        it.hw = px[0] / 2.0f, it.hh = px[1] / 2.0f, it.x = corner[0] + it.hw, it.y = corner[1] + it.hh;
+    return true;
+}
+
+static void AddPieces(uintptr_t ctl, std::vector<Piece>& out, int depth, int& budget)
+{
+    u32 state = 0, child = 0, vt = 0;
+    if (depth > 40 || budget-- <= 0 || !Read(ctl + OFS_STATE, &state, 4) || (state & 0x03) != 0x03 || !Read(ctl, &vt, 4))
+        return;
+    Item it;
+    const float w = static_cast<float>(fl::ScreenWidth()), h = static_cast<float>(fl::ScreenHeight());
+    if (PieceRect(ctl, vt, it) && it.hw >= 0.5f && it.hh >= 0.5f && (it.hw * 2 < w * 0.95f || it.hh * 2 < h * 0.95f))
+    {
+        // (what it draws: bare - nothing - only an image or an icon button whose drawing's handle +0x84 is read as -1: their draws end
+        // there, uiskin.cpp DrawReachesBase. Any other class, or a read that fails, shows: it keeps its frame and its cut)
+        u32 mesh = 0;
+        const bool bare = (exe::VtImage.is(vt) || exe::VtIconButton.is(vt)) && Read(ctl + 0x84, &mesh, 4) && mesh == 0xFFFFFFFFu;
+        const bool shows = !bare;
+        const int kind = exe::VtIconButton.is(vt) || exe::VtFrontButton.is(vt) || exe::VtFrontTextButton.is(vt) ? kPieceButton : exe::VtListRow.is(vt) ? kPieceRow : kPieceUnsaid;
+        const Piece p{std::max(it.x - it.hw, 0.0f), std::max(it.y - it.hh, 0.0f), std::min(it.x + it.hw, w), std::min(it.y + it.hh, h),
+                      (state & 0x08) != 0 && !IsPassiveClass(vt), shows, kind};
+        if (p.x1 > p.x0 && p.y1 > p.y0)
+            out.push_back(p);
+    }
+    if (!Read(ctl + OFS_CHILD, &child, 4))
+        return;
+    for (int n = 0; child && n < 400; ++n)
+    {
+        AddPieces(child, out, depth + 1, budget);
+        if (!Read(child + OFS_SIBLING, &child, 4))
+            return;
+    }
+}
+
+void TreePieces(uintptr_t root, std::vector<Piece>& out)
+{
+    int budget = 1000;
+    AddPieces(root, out, 0, budget);
 }
 
 std::vector<uintptr_t> VisibleRoots()

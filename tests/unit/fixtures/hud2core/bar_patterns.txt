@@ -1,0 +1,31 @@
+# What every bar wears (h2_barlook.h): five ships with the shield generators of five factions (five different pictures), one without a
+# shield, a Nomad's own hull, a low hull, a target, two allies and a protected transport, each by its archetype's id as the game
+# gives them (flhash::CreateId). Over rows.txt: hulls li_elite, no_fighter, rh_fighter, bw_elite (the target), li_fighter, co_elite;
+# shields shield03_mark02_lf (Liberty), shield03_mark10_lf (pirates), shield03_mark08_lf (Rheinland), shield03_mark04_lf (Bretonia, the
+# target's), none, shield03_mark06_lf (Kusari).
+# over: its facts in place of the others'
+contacts[0].shield = 0.82
+contacts[0].shield_key = 3122130178
+contacts[1].arch = 3038813056
+contacts[1].shield = 0.9
+contacts[1].hull = 0.85
+contacts[1].shield_key = 2986863680
+contacts[2].kind = 0
+contacts[2].arch = 2247165066
+contacts[2].shield = 1
+contacts[2].shield_key = 3121081674
+contacts[2].hull = 0.12
+contacts[3].shield = 0.73
+contacts[3].shield_key = 3123178757
+contacts[5].name = "Yoshida"
+contacts[5].kind = 0
+contacts[5].arch = 2294760008
+contacts[5].shield = 0.94
+contacts[5].shield_key = 3124227335
+contacts[5].hull = 0.66
+target.shield = 0.73
+target.hull_key = 2529638985
+target.shield_key = 3123178757
+edges.nn.protect_arch = 2563328266
+allies[0].arch = 3074863431
+allies[1].arch = 2650442112

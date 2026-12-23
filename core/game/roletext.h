@@ -1,4 +1,4 @@
-// FLvibed - the game's own text by role (modules\hud\docs\UI_HUD2.md 5.36; flight's principle, text takes the room it
+// FLvibed - the game's own text by role (modules\hud\docs\UI_HUD2.md 5.5; flight's principle, text takes the room it
 // has). A text control can change font live, and the game's fonts of one face already form a ladder of sizes, so a role picks a
 // rung: the numbers that decide a deal climb furthest, labels less, headings and buttons not at all, and only while the text fits.
 // Pure: the rules. modules\hud\src\windowtext.cpp reads the game and applies them.

@@ -5,6 +5,9 @@
 
 #include "fldll.h"
 #include "flexe.h"
+#include "game/fl.h"
+#include "game/navview_rules.h"
+#include "safemem.h"
 
 namespace space
 {
@@ -28,8 +31,7 @@ bool SetTarget(u32 id)
     const Api& a = GetApi();
     if (!a.ok || !id || !InSpace())
         return false;
-    // The 0x28-byte action the contact list builds (0x4CFFA0): +0 action, +0x10 object id, +0x14 sub-object,
-    // byte +0x26 = 1.
+    // The 0x28-byte action the contact list builds (0x4CFFA0): +0 action, +0x10 object id, +0x14 sub-object, byte +0x26 = 1.
     u8 action[0x28] = {};
     *reinterpret_cast<u32*>(action) = kSetTargetAction;
     *reinterpret_cast<u32*>(action + 0x10) = id;
@@ -110,17 +112,32 @@ void ClearWaypoints()
     }
 }
 
-bool AddWaypoint(const float pos[3], u32 object)
+bool AddWaypoint(const float pos[3], u32 object, u32 system)
 {
-    if (!InSpace() || !WaypointsOk())
+    // (docked too, as the map's own button calls it there: it only writes the list's next record, 0x4C4780)
+    if (!(InSpace() || (system && fl::PlayerBase())) || !WaypointsOk())
         return false;
     InvalidateFrame();
-    return hk::Call<AddWaypointFn>(exe::AddWaypoint, pos, Mem<u32>(exe::PlayerSystem), object);
+    return hk::Call<AddWaypointFn>(exe::AddWaypoint, pos, system ? system : Mem<u32>(exe::PlayerSystem), object);
 }
+
+bool MaySetWaypoint()
+{
+    if (!WaypointsOk() || !exe::RouteObjectiveCount.ok() || !exe::RouteHasText.ok())
+        return false;
+    int last = 0;
+    for (const Waypoint& w : Waypoints())
+        last = std::max(last, static_cast<int>(w.seq));
+    const int objectives = hk::Call<int(__cdecl*)()>(exe::RouteObjectiveCount);
+    return navview::SetOffered(last, objectives, objectives > 0 && hk::Call<bool(__cdecl*)()>(exe::RouteHasText));
+}
+
+bool MayRemoveWaypoint(int index) { return WaypointsOk() && exe::RemoveWaypoint.ok() && navview::RemoveOffered(index, Mem<int>(exe::WaypointCount)); }
 
 bool RemoveWaypoint(int index)
 {
-    if (!InSpace() || !WaypointsOk() || !exe::RemoveWaypoint.ok() || index < 0 || index >= Mem<int>(exe::WaypointCount))
+    // (docked too, as the map's own button calls it there: it only moves the list's records down, 0x4C46E0)
+    if (!(InSpace() || fl::PlayerBase()) || !WaypointsOk() || !exe::RemoveWaypoint.ok() || index < 0 || index >= Mem<int>(exe::WaypointCount))
         return false;
     InvalidateFrame();
     hk::Call<void(__cdecl*)(int)>(exe::RemoveWaypoint, index);
@@ -185,6 +202,40 @@ u32 SelectFirstWaypoint()
     }
     Pilot pl;
     return ReadPilot(pl) ? pl.target : 0;
+}
+
+// HUD_Waypoint at [exe::WaypointManager] (0x4F42E0 SetWaypoint writes, 0x4F42A0 WaypointShown reads; asm 12 Dec 2026): its
+// object's watcher +0x364 (the object 8 before it), the entry it was made for +0x374 (1: the player's list, 0: the best
+// path), +0x378 its index, +0x384 its id (the list entry's sequence +0x14, the best path's index), shown +0x38C. Its space
+// id, read here by its own get_id (the id SetWaypoint targets), is CreateID of `waypoint_target%d`, %d the count +0x36C
+// from -1 (the constructor, 0x4F3C5E): SaveC702's first, 2960700111, is waypoint_target-1 (13 Dec 2026).
+bool ReadWaypointObject(WaypointObject& out)
+{
+    out = WaypointObject();
+    u32 hud = 0, watched = 0, index = 0, seq = 0;
+    u8 user = 0, shown = 0;
+    if (!InSpace() || !exe::WaypointManager.ok() || !safemem::Read(exe::WaypointManager.get(), &hud, 4) || !hud ||
+        !safemem::Read(hud + 0x364, &watched, 4) || !safemem::Read(hud + 0x374, &user, 1) || !safemem::Read(hud + 0x378, &index, 4) ||
+        !safemem::Read(hud + 0x384, &seq, 4) || !safemem::Read(hud + 0x38C, &shown, 1) || watched <= 8 || !shown)
+        return false;
+    out.id = fl::ReadId(reinterpret_cast<void*>(watched - 8));
+    if (!out.id)
+        return false;
+    // which record (indicators.h kWaypointRec: each the FIRST entry of its list) by SetWaypoint's three values, as its own
+    // keep test compares them (0x4F4330..0x4F434F): bUser `user`, Index `index`, Id `seq`.
+    // record 0: bUser 1 (the player's list, made by 0x4CEEB0 / 0x4CFFA0), Index 0 (its first entry), Id == that entry's
+    //   sequence +0x14 (the entry it was made for still stands first; a removal moves it), and the entry on no object (a
+    //   bare point: an entry on an object is targeted itself, and its record carries that object's id)
+    // record 1: bUser 0 (the best path, made by 0x4CEF30, Id = Index), Index 0 (its first waypoint, ClientObjective(0))
+    int n = 0;
+    WaypointEntry first = {};
+    const bool listed = exe::Waypoints.ok() && exe::WaypointCount.ok() && safemem::Read(exe::WaypointCount.get(), &n, 4) && n > 0 &&
+                        safemem::Read(exe::Waypoints.get(), &first, sizeof first);
+    if (user && index == 0 && listed && first.seq == seq && !first.object)
+        out.record = 0;
+    else if (!user && index == 0)
+        out.record = 1;
+    return true;
 }
 
 void SaveWaypoints()

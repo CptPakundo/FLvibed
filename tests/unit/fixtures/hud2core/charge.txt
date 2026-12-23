@@ -1,0 +1,5 @@
+# The cruise charging, half way (arch.cruise), over a whole model.
+# over: its facts in place of the others'
+own.engine = 4
+own.cruise_charge = 0.5
+own.cruise_seconds = 2.6

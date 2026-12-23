@@ -145,9 +145,10 @@ const char* AchievedName(Achieved a)
 
 u32 LegacyStepKey(const SnapStep& st)
 {
-    // (ObjectiveSupervise's expression, character for character: the in-game cross-check compares the two)
+    // (ObjectiveSupervise's expression, character for character: the in-game cross-check compares the two. The float goes through i32
+    // first: a negative float to u32 is undefined behaviour; MSVC gives the same bits either way, measured over 2e7 positions)
     return st.textId * 2654435761u ^ (st.refCount ? st.refs[0] : 0) ^
-           static_cast<u32>(st.hasNav ? st.nav[0] * 7 + st.nav[2] * 13 : 0);
+           static_cast<u32>(st.hasNav ? static_cast<i32>(st.nav[0] * 7 + st.nav[2] * 13) : 0);
 }
 
 static u32 Fnv(const void* data, size_t n, u32 h = 2166136261u)
@@ -193,9 +194,12 @@ struct World
     }
     bool Hostile(const SnapContact& c) const
     {
-        return c.ship ? c.attitude <= p.hostileAttitude : (c.attKnown && c.att <= p.hostileAttitude);
+        return c.ship ? attitude::Hostile(c.attitude) : (c.attKnown && attitude::Hostile(c.att));
     }
-    static bool Friendly(const SnapContact& c) { return c.ship ? c.attitude > 0 : (c.attKnown && c.att > 0); }
+    static bool Friendly(const SnapContact& c) // (as FriendlyContact: our side)
+    {
+        return c.ship ? attitude::Friendly(c.attitude) : (c.attKnown && attitude::Friendly(c.att));
+    }
 };
 } // namespace
 
@@ -505,7 +509,7 @@ Situation Assess(const Snapshot& s, const AssessPolicy& p)
     for (int i = -1; i < static_cast<int>(s.entries.size()); ++i)
     {
         const SnapStep& e = i < 0 ? s.step : s.entries[static_cast<size_t>(i)];
-        if (e.job.size() > 16 && e.job.compare(e.job.size() - 16, 16, "_dont_kill_ships") == 0)
+        if (objkinds::NeverAttack(e.job))
         {
             Constraint k;
             k.kind = Constraint::Kind::NeverAttack, k.name = e.job, k.armed = 1;

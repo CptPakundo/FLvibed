@@ -62,6 +62,8 @@ void Extra(const void* pad, uikit::Input::PadExtra& e)
     e.menuDown = p.Down(XINPUT_GAMEPAD_START), e.viewDown = p.Down(XINPUT_GAMEPAD_BACK);
     e.xHeld = p.HeldTime(XINPUT_GAMEPAD_X);
     e.lx = s.lx, e.ly = s.ly, e.rx = s.rx, e.ry = s.ry, e.lt = s.lt, e.rt = s.rt;
+    for (int b = 0; b < glyphs::kAllCount; ++b)
+        e.down[b] = p.Down(kButtonBit[b]);
 }
 
 bool Connected(const void* pad) { return Pad(pad)->Cur().connected; }
@@ -71,11 +73,12 @@ bool PadActive() { return device::Pad(); }
 
 void Publish()
 {
-    views::device = {NewPad, Poll, Extra, Connected, padbases::NoteFrame, promptbar::Set, promptbar::Top, PadActive, promptbar::LaneWanted, osk::IsOpen, nullptr /* RearView: the wheel has none since GitHub issue 65 */, promptbar::Visible, padbases::HoveredOffer, padbases::HoveredIsStory, promptbar::Plates};
+    views::device = {NewPad, Poll, Extra, Connected, padbases::NoteFrame, promptbar::Set, promptbar::Top, PadActive, promptbar::LaneWanted, osk::IsOpen, nullptr /* RearView: the wheel has none since GitHub issue 65 */, promptbar::Visible, padbases::HoveredOffer, padbases::HoveredIsStory, promptbar::Plates, [] { osk::Open(osk::Purpose::Save); }, [] { newgame::Draw(), osk::Draw(); }};
+    views::padStart = {[] { return newgame::OpenPrompt(), true; }, newgame::PromptOpen, nullptr};
 }
 
 void Withdraw()
 {
-    views::device = {};
+    views::device = {}, views::padStart = {};
 }
 } // namespace device_view

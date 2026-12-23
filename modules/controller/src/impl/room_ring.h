@@ -1,5 +1,5 @@
 // FLvibed - the docked rooms' ring: which hotspots are room buttons and which room the player is in. Header only; unit
-// test tests\room_ring_test.cpp; the live part is padbases.cpp RefreshRoom.
+// test tests\unit\room_ring_test.cpp; the live part is padbases.cpp RefreshRoom.
 //
 // GitHub issue 9: on a station the Trader's and the Equipment dealer's room buttons are behaviour 11 in the
 // rooms that share their set (the Deck, the Trader, the Equipment room) and 1 elsewhere. The ring took 1 alone, so it

@@ -1,0 +1,15 @@
+{
+  "_about": "U-G (arch landing): a shield battery's supercharge of the shield meter (round 19p, 5b801bd3; reticle_view.h ChargeAt): the shield at 30 %, a battery used (the game sets the points in one frame and the count drops in the same frame: proto86 round 19o's measure, reticle_rules.h's pairing), the front runs to 85 %, the meter surges and settles in three damped pulses over 1.2 s. Not a hit: judged by every rule, no exemption. Judged from 0.5 s: the arch's appear at its first frames reveals its cells one by one (a step a cell).",
+  "about": "arch_battery: a shield battery supercharges the meter",
+  "subject": "arch",
+  "size": "1280x800",
+  "dt": 0.0166666667,
+  "seconds": 4,
+  "judge_from": 0.5,
+  "base": {"flying": 1, "hull": 0.9, "shield": 0.30, "power": 1, "speed": 80, "boost": 1, "ship": 101, "shieldArch": 202,
+           "hullMax": 2000, "shieldMax": 1000, "batteries": 5, "nanobots": 5},
+  "events": [
+    {"t": 1.0, "label": "a shield battery is used", "set": {"batteries": 4}, "add": {"shield": 0.55}, "expect": {"arch": "charge"}}
+  ],
+  "rules": ["T1", "T3", "T4", "T5"]
+}

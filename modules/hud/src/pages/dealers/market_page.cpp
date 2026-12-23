@@ -3,10 +3,11 @@
 // setters for as long as the page stands (the windows do the work); its model is the two windows' rows, their transfer panel
 // and the ship's facts (core\game\screens\market_screen.*). Its input is its own (pagerun.h PageInput): the D-pad walks a
 // list's rows and, left and right, the two lists (at the final stage the three stops: the new ship, BUY SHIP, the dealer); a
-// held A trades or buys the ship (a hold: a tap never spends), X filters (or opens BEST PRICES at the commodity trader), Y
+// A trades or buys the ship (each asked first: Asks), X filters (or opens BEST PRICES at the commodity trader), Y
 // takes the most, LS mounts, RS's click tags the compare, the right stick and the wheel walk the card; a click takes a row.
 #include "market_page.h"
 
+#include "../page_kit.h"
 #include "../pagelist.h"
 #include "../pagerun.h"
 #include "game/screens/market_screen.h"
@@ -60,31 +61,50 @@ static void ToggleTag(const Model& m)
         pagerun::Act(marketscreen::kActTag, static_cast<int>(m.Focus()->arch));
 }
 
+// The trade and the ship's purchase ask first, with what they cost. At the final stage SELL TO DEALER and TAKE BACK undo each other and
+// nothing is paid before BUY SHIP: no question
+static bool Asks(const void* model, int action, int, page::Question& q)
+{
+    const Model& m = *static_cast<const Model*>(model);
+    if (action == marketscreen::kActFinalBuy)
+    {
+        const long long sum = m.shipNet - m.tradeIn;
+        q = {L"BUY SHIP?", (sum < 0 ? L"You receive " : L"You pay ") + pagekit::Money(sum < 0 ? -sum : sum)};
+        return true;
+    }
+    const Row* r = m.Focus();
+    if (action != marketscreen::kActTrade || m.Final() || !r)
+        return false;
+    const std::wstring& cost = m.slider && !m.totalText.empty() ? m.totalText : m.priceText;
+    q = {m.side == kYours ? L"SELL ITEM?" : L"BUY ITEM?", (m.slider && m.qty > 1 ? std::to_wstring(m.qty) + L" x " : std::wstring()) + r->name + (cost.empty() ? L"" : L" \u00b7 " + cost)};
+    return true;
+}
+
 static int Prompts(const void* model, views::PagePrompt* out, int max)
 {
     using namespace glyphs;
     const Model& m = *static_cast<const Model*>(model);
     int n = 0;
-    auto add = [&](int id, const wchar_t* word, int id2 = -1, bool hold = false, float progress = 0)
+    auto add = [&](int id, const wchar_t* word, int id2 = -1)
     {
         if (n < max)
-            out[n++] = {id, id2, word, hold, progress};
+            out[n++] = {id, id2, word, false};
     };
-    const float progress = pageinput::HoldProgress(pagerun::PurchaseHold());
     const Row* r = m.Focus();
     const bool final = m.Final(), yours = m.side == kYours;
     if (final && m.buyStop)
     {
         add(DL, L"YOUR ITEMS", DR);
-        add(A, L"BUY SHIP", -1, true, progress);
+        add(A, L"BUY SHIP");
     }
     else
     {
-        add(DU, L"ITEM", DD);
-        // only the direction that goes over (the owner, 7 Nov 2026): your ship stands left, the dealer right
+        if (m.list[m.side].count > 1) // (only when there is a row to step to: a prompt is shown only for an input that acts)
+            add(DU, L"NAVIGATE", DD);
+        // only the direction that goes over (the maintainer, 7 Nov 2026): your ship stands left, the dealer right
         add(yours ? DR : DL, final ? (marketscreen::CanBuyFinal() ? L"BUY SHIP" : yours ? L"DEALER" : L"NEW SHIP") : yours ? L"DEALER" : L"YOUR SHIP");
         if (marketscreen::CanTrade(m))
-            add(A, final ? (yours ? L"SELL TO DEALER" : L"TAKE BACK") : yours ? L"SELL" : L"BUY", -1, true, progress);
+            add(A, final ? (yours ? L"SELL TO DEALER" : L"TAKE BACK") : yours ? L"SELL" : L"BUY");
         if (marketscreen::CanTrade(m) && marketscreen::Slider())
         {
             add(LT, L"QUANTITY", RT);
@@ -98,7 +118,7 @@ static int Prompts(const void* model, views::PagePrompt* out, int max)
     if (m.Mountable())
         add(LS, r->mounted ? L"UNMOUNT" : L"MOUNT");
     if (marketscreen::CanTag(m))
-        add(R3, marketscreen::Tagged(m) ? L"CLICK UNTAG" : L"CLICK COMPARE WITH");
+        add(R3, marketscreen::Tagged(m) ? L"CLICK UNTAG" : L"CLICK COMPARE");
     if (final && marketscreen::BackStands())
         add(B, L"BACK TO SHIPS");
     return n;
@@ -145,9 +165,7 @@ static unsigned Pad(void* model, unsigned pressed, unsigned held, float dt)
         Mount(m);
     if (pressed & XINPUT_GAMEPAD_RIGHT_THUMB)
         ToggleTag(m);
-    // a held A trades, as a job or a ship is taken (dealer_rules.h): a tap on a row never spends; the hold is the docked pages' one
-    const bool down = (held & XINPUT_GAMEPAD_A) != 0;
-    if (pageinput::StepHoldIf(pagerun::PurchaseHold(), down, dt, m.buyStop || marketscreen::CanTrade(m)))
+    if ((pressed & XINPUT_GAMEPAD_A) && (m.buyStop || marketscreen::CanTrade(m)))
     {
         if (m.buyStop)
             pagerun::Act(marketscreen::kActFinalBuy, 0);
@@ -197,7 +215,7 @@ static void Hit(void* model, int action, int arg, bool)
     }
 }
 
-static const page::PageInput kInput = {Prompts, Pad, Wheel, Hit, Prepare};
+static const page::PageInput kInput = {Prompts, Pad, Wheel, Hit, Prepare, nullptr, nullptr, Asks};
 
 const page::PageDesc kMarket = {
     {kId, "dealers", page::Kind::Page, {marketscreen::kWindowClass, marketscreen::kWindowName, nullptr, marketscreen::kPartnerClass}, page::Park::Away,

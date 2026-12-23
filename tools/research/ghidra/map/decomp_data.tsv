@@ -1,0 +1,1202 @@
+module	address	name	source	kind	where	note
+Freelancer.exe	0x5C7474	kZero	decomp	data	src/freelancer/Client/texture_panels.cpp:39	float const
+Freelancer.exe	0x5C7478	kArchLodFarCutoff	decomp	data	src/freelancer/Client/client_cliobj.cpp:1232	float const
+Freelancer.exe	0x5C7500	kColumnZ	decomp	data	src/freelancer/Client/type_select.cpp:52	float const
+Freelancer.exe	0x5C75D8	kColourByteScale	decomp	data	src/freelancer/Client/win3d_immediate.cpp:227	const float
+Freelancer.exe	0x5C75DC	kEngineFxFull	decomp	data	src/freelancer/Client/client_equip_fx.cpp:3132	ambiguous
+Freelancer.exe	0x5C75DC	kJumpOutMaxFraction	decomp	data	src/freelancer/Client/client_land_action.cpp:36	ambiguous
+Freelancer.exe	0x5C75DC	kOne	decomp	data	src/freelancer/Client/nn_button_control.cpp:65	ambiguous
+Freelancer.exe	0x5C75DC	kOneF	decomp	data	src/freelancer/Client/space_dust.cpp:34	ambiguous
+Freelancer.exe	0x5C75E0	kFastInvSqrtHalf	decomp	data	src/freelancer/Client/client_equip_fx.cpp:273	ambiguous
+Freelancer.exe	0x5C75E0	kHalf	decomp	data	src/freelancer/Client/hud_comm.cpp:106	ambiguous
+Freelancer.exe	0x5C75E0	kEditBlinkSeconds	decomp	data	src/freelancer/Client/nn_text_control.cpp:1008	ambiguous
+Freelancer.exe	0x5C75F0	kFadeCutoff	decomp	data	src/freelancer/Client/space_dust.cpp:35	double const
+Freelancer.exe	0x5C75F8	kGraphClampMargin	decomp	data	src/freelancer/Client/graph_library.cpp:25	double const
+Freelancer.exe	0x5C7720	kPanMinDistance	decomp	data	src/freelancer/Client/hud_comm.cpp:125	double const
+Freelancer.exe	0x5C77F4	kTradeLaneDegToRad	decomp	data	src/freelancer/Client/client_equip_fx.cpp:1834	ambiguous
+Freelancer.exe	0x5C77F4	kNavMapDegToRad	decomp	data	src/freelancer/Client/nn_navmap_update.cpp:90	ambiguous
+Freelancer.exe	0x5C77F4	kDegToRad	decomp	data	src/freelancer/Client/ship_view_control.cpp:48	ambiguous
+Freelancer.exe	0x5C77F4	kFullFovToHalf	decomp	data	src/freelancer/Client/space_camera.cpp:72	ambiguous
+Freelancer.exe	0x5C7F68	kByteToUnit	decomp	data	src/freelancer/Client/cli_tractor_beam.cpp:31	ambiguous
+Freelancer.exe	0x5C7F68	kInv255	decomp	data	src/freelancer/Client/gate_tunnel.cpp:37	ambiguous
+Freelancer.exe	0x5C7F68	kNavMapInv255	decomp	data	src/freelancer/Client/nn_navmap_draw.cpp:79	ambiguous
+Freelancer.exe	0x5C7F68	kColorScale	decomp	data	src/freelancer/Client/texture_panels.cpp:38	ambiguous
+Freelancer.exe	0x5C8930	kDustDetailThreshold	decomp	data	src/freelancer/Client/space_dust.cpp:32	float const
+Freelancer.exe	0x5C89B8	kNavMapOne	decomp	data	src/freelancer/Client/nn_navmap_draw.cpp:106	ambiguous
+Freelancer.exe	0x5C89B8	kOneD	decomp	data	src/freelancer/Client/space_dust.cpp:36	ambiguous
+Freelancer.exe	0x5C89C0	kByteScale	decomp	data	src/freelancer/Client/beam_effect.cpp:43	double
+Freelancer.exe	0x5C89C8	kInv255	decomp	data	src/freelancer/Client/hud_damage_indicator.cpp:58	double const
+Freelancer.exe	0x5C8A5C	kPi	decomp	data	src/freelancer/Client/button_mover.cpp:22	ambiguous
+Freelancer.exe	0x5C8A5C	kNavMapPi	decomp	data	src/freelancer/Client/nn_navmap_update.cpp:98	ambiguous
+Freelancer.exe	0x5C8BCC	G_AtlasMaterialKey	decomp	data	src/freelancer/Client/font_atlas.cpp:38	unsigned
+Freelancer.exe	0x5C8CE0	kEmptyText	decomp	data	src/freelancer/Client/nn_load_save.cpp:58	wchar_t const[]
+Freelancer.exe	0x5C8D30	kLabelWidthFactor	decomp	data	src/freelancer/Client/hud_contact_list.cpp:114	float const
+Freelancer.exe	0x5C97F8	kCloudsTwoPi	decomp	data	src/freelancer/Client/cli_nebula.cpp:559	double const
+Freelancer.exe	0x5C9800	kNavMapSystemMeshScale	decomp	data	src/freelancer/Client/nn_navmap_update.cpp:92	float const
+Freelancer.exe	0x5C9804	kBillboardMarginScale	decomp	data	src/freelancer/Client/cli_asteroid.cpp:2095	float
+Freelancer.exe	0x5C99C8	kUvInset	decomp	data	src/freelancer/Client/texture_shapes.cpp:46	float const
+Freelancer.exe	0x5C9CE8	kProjectNumerNearMul	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:76	double
+Freelancer.exe	0x5CA16C	kSilenceDb	decomp	data	src/freelancer/Client/menu_sound_arch.cpp:415	const float
+Freelancer.exe	0x5CA218	kRankMax	decomp	data	src/freelancer/Client/hud_target_panel.cpp:94	float const
+Freelancer.exe	0x5CA220	kFastInvSqrtThreeHalves	decomp	data	src/freelancer/Client/client_equip_fx.cpp:274	ambiguous
+Freelancer.exe	0x5CA220	kNavMapZoneColourBoost	decomp	data	src/freelancer/Client/nn_navmap_draw.cpp:124	ambiguous
+Freelancer.exe	0x5CA220	kNavMapSystemPickScale	decomp	data	src/freelancer/Client/nn_navmap_update.cpp:79	ambiguous
+Freelancer.exe	0x5CA220	kNavMapFlatMeshScale	decomp	data	src/freelancer/Client/nn_navmap_view.cpp:46	ambiguous
+Freelancer.exe	0x5CA228	kFpsWindowSeconds	decomp	data	src/freelancer/Client/client_timing.cpp:46	ambiguous
+Freelancer.exe	0x5CA228	kScaleZeroDistance	decomp	data	src/freelancer/Client/hud_waypoint.cpp:51	ambiguous
+Freelancer.exe	0x5CA230	kLandMaxSpeed	decomp	data	src/freelancer/Client/client_land_action.cpp:44	ambiguous
+Freelancer.exe	0x5CA230	kProjectScaleGate	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:75	ambiguous
+Freelancer.exe	0x5CA23C	kTradeLaneFullTurn	decomp	data	src/freelancer/Client/client_equip_fx.cpp:2649	float const
+Freelancer.exe	0x5CA320	kPanScale	decomp	data	src/freelancer/Client/hud_comm.cpp:128	double const
+Freelancer.exe	0x5CAD38	GVoiceFileScratch	decomp	data	src/freelancer/Client/voice_profiles.cpp:37	char[32]
+Freelancer.exe	0x5CAEEC	kRandScale	decomp	data	src/freelancer/Client/cli_asteroid_dynamic.cpp:51	ambiguous
+Freelancer.exe	0x5CAEEC	kCloudsRandScale	decomp	data	src/freelancer/Client/cli_nebula.cpp:341	ambiguous
+Freelancer.exe	0x5CAEEC	kRandUnit	decomp	data	src/freelancer/Client/client_equip_fx.cpp:269	ambiguous
+Freelancer.exe	0x5CAEEC	kRandHalfUnit	decomp	data	src/freelancer/Client/gate_tunnel.cpp:35	ambiguous
+Freelancer.exe	0x5CB4D0	kAnimSeconds	decomp	data	src/freelancer/Client/nav_bar.cpp:65	float const
+Freelancer.exe	0x5CBF58	kPieceScatterShare	decomp	data	src/freelancer/Client/client_explosion.cpp:47	double
+Freelancer.exe	0x5CBFC0	kCameraPosEps	decomp	data	src/freelancer/Client/room_control.cpp:927	double const
+Freelancer.exe	0x5CE060	kSequenceDuckDb	decomp	data	src/freelancer/Client/gf_script_object.cpp:74	float const
+Freelancer.exe	0x5CEA10	kAnimSeconds	decomp	data	src/freelancer/Client/nn_main_button.cpp:54	float const
+Freelancer.exe	0x5CEF38	kChatHeaderIds	decomp	data	src/freelancer/Client/chat_control.cpp:66	unsigned const[4]
+Freelancer.exe	0x5CEF48	kChatPrivateColumnEdges	decomp	data	src/freelancer/Client/chat_control.cpp:68	float const[4]
+Freelancer.exe	0x5CEF58	kTargetArrow	decomp	data	src/freelancer/Client/chat_text_input.cpp:45	wchar_t const[]
+Freelancer.exe	0x5CEF90	kTargetSpace	decomp	data	src/freelancer/Client/chat_text_input.cpp:43	ambiguous
+Freelancer.exe	0x5CEF90	kPriceLead	decomp	data	src/freelancer/Client/nn_help.cpp:75	ambiguous
+Freelancer.exe	0x5CFB78	kChatGap	decomp	data	src/freelancer/Client/chat_control.cpp:70	wchar_t const[]
+Freelancer.exe	0x5D011C	kNavMapHoverDrop	decomp	data	src/freelancer/Client/nn_navmap_update.cpp:86	float const
+Freelancer.exe	0x5D0214	kCommodityUnknownName	decomp	data	src/freelancer/Client/commodity_by_base.cpp:95	wchar_t const[]
+Freelancer.exe	0x5D0254	kLineBreak	decomp	data	src/freelancer/Client/nn_help.cpp:70	wchar_t const[]
+Freelancer.exe	0x5D043C	kAdvanceStep	decomp	data	src/freelancer/Client/hud_comm.cpp:103	ambiguous
+Freelancer.exe	0x5D043C	kNavMapLabelFrameX	decomp	data	src/freelancer/Client/nn_navmap_draw.cpp:134	ambiguous
+Freelancer.exe	0x5D0514	kPromptEditSeed	decomp	data	src/freelancer/Client/nn_prompt.cpp:35	wchar_t const[]
+Freelancer.exe	0x5D0A08	kDoubleLineBreak	decomp	data	src/freelancer/Client/nn_help.cpp:71	wchar_t const[]
+Freelancer.exe	0x5D0EC4	kIntFormat	decomp	data	src/freelancer/Client/nn_player_info.cpp:70	ambiguous
+Freelancer.exe	0x5D0EC4	kCountFormat	decomp	data	src/freelancer/Client/nn_repair.cpp:56	ambiguous
+Freelancer.exe	0x5D0EC4	kQuantityFormat	decomp	data	src/freelancer/Client/nn_trade.cpp:97	ambiguous
+Freelancer.exe	0x5D1494	kSpawnImmersion	decomp	data	src/freelancer/Client/cli_asteroid_dynamic.cpp:57	ambiguous
+Freelancer.exe	0x5D1494	kNavMapMilli	decomp	data	src/freelancer/Client/nn_navmap_update.cpp:52	ambiguous
+Freelancer.exe	0x5D15B8	kFarTargetSquared	decomp	data	src/freelancer/Client/hud_target_panel.cpp:93	float const
+Freelancer.exe	0x5D1910	kSweepRound	decomp	data	src/freelancer/Client/hud_target_panel.cpp:97	float const
+Freelancer.exe	0x5D1D00	kThrusterSpeedBias	decomp	data	src/freelancer/Client/dealer_equip_stats.cpp:30	const float
+Freelancer.exe	0x5D1F04	kNameRowOffset	decomp	data	src/freelancer/Client/hud_contact_list.cpp:120	ambiguous
+Freelancer.exe	0x5D1F04	kJumpShakeAmplitude	decomp	data	src/freelancer/Client/jump_effect.cpp:42	ambiguous
+Freelancer.exe	0x5D29B0	kNavMapTerrainUvScale	decomp	data	src/freelancer/Client/nn_navmap_draw.cpp:119	float const
+Freelancer.exe	0x5D2B1C	kFrameInset	decomp	data	src/freelancer/Client/hud_comm.cpp:107	float const
+Freelancer.exe	0x5D2E2C	kNavMapHostileFeel	decomp	data	src/freelancer/Client/nn_navmap_draw.cpp:126	float const
+Freelancer.exe	0x5D2ED4	kNavMapPanelBaseA	decomp	data	src/freelancer/Client/nn_navmap.cpp:95	float const
+Freelancer.exe	0x5D2EDC	kNavMapViewSwitchSeconds	decomp	data	src/freelancer/Client/nn_navmap_input.cpp:55	ambiguous
+Freelancer.exe	0x5D2EDC	kNavMapSwitchSeconds	decomp	data	src/freelancer/Client/nn_navmap_update.cpp:100	ambiguous
+Freelancer.exe	0x5D2EE8	kNavMapLabelReserve	decomp	data	src/freelancer/Client/nn_navmap_draw.cpp:145	float const
+Freelancer.exe	0x5D3C50	kNavMapLegendScaleX	decomp	data	src/freelancer/Client/nn_navmap_draw.cpp:95	double const
+Freelancer.exe	0x5D3D30	kNavMapTradeLaneFrameTime	decomp	data	src/freelancer/Client/nn_navmap_draw.cpp:110	float const
+Freelancer.exe	0x5D3D34	kNavMapUniverseScale	decomp	data	src/freelancer/Client/nn_navmap_update.cpp:66	float const
+Freelancer.exe	0x5D3D38	kNavMapRadToDeg	decomp	data	src/freelancer/Client/nn_navmap_build.cpp:25	float const
+Freelancer.exe	0x5D3E04	kNavMapDigitHalfGap	decomp	data	src/freelancer/Client/nn_navmap_draw.cpp:86	float const
+Freelancer.exe	0x5D3E08	kSweepStep	decomp	data	src/freelancer/Client/hud_target_panel.cpp:95	ambiguous
+Freelancer.exe	0x5D3E08	kNavMapZoomDrawDist2	decomp	data	src/freelancer/Client/nn_navmap_draw.cpp:84	ambiguous
+Freelancer.exe	0x5D3E0C	kNavMapMinDrawSize	decomp	data	src/freelancer/Client/nn_navmap_draw.cpp:82	float const
+Freelancer.exe	0x5D3E40	kNameRefreshSeconds	decomp	data	src/freelancer/Client/hud_contact_list.cpp:112	ambiguous
+Freelancer.exe	0x5D3E40	kNavMapGroupPollSeconds	decomp	data	src/freelancer/Client/nn_navmap_update.cpp:102	ambiguous
+Freelancer.exe	0x5D3E44	kVisibleAlpha	decomp	data	src/freelancer/Client/cli_asteroid_dynamic.cpp:55	ambiguous
+Freelancer.exe	0x5D3E44	kNavMapToolsCloseDist2	decomp	data	src/freelancer/Client/nn_navmap_update.cpp:84	ambiguous
+Freelancer.exe	0x5D3E48	kNavMapZoomedMeshScale	decomp	data	src/freelancer/Client/nn_navmap_view.cpp:44	float const
+Freelancer.exe	0x5D3E4C	kNavMapGroupMarkerFactor	decomp	data	src/freelancer/Client/nn_navmap_draw.cpp:129	float const
+Freelancer.exe	0x5D3E68	kNavMapEdge	decomp	data	src/freelancer/Client/nn_navmap_update.cpp:88	float const
+Freelancer.exe	0x5D3E6C	kFarFactor	decomp	data	src/freelancer/Client/cli_asteroid_dynamic.cpp:59	ambiguous
+Freelancer.exe	0x5D3E6C	kNavMapPickMargin	decomp	data	src/freelancer/Client/nn_navmap_update.cpp:77	ambiguous
+Freelancer.exe	0x5D3E94	kDustIntensityPerParticle	decomp	data	src/freelancer/Client/space_dust.cpp:33	ambiguous
+Freelancer.exe	0x5D3E94	kScrollThumbCap	decomp	data	src/freelancer/Client/ui_scroll.cpp:84	ambiguous
+Freelancer.exe	0x5D3E98	kNavMapLaneWidthPerZoom	decomp	data	src/freelancer/Client/nn_navmap_draw.cpp:112	float const
+Freelancer.exe	0x5D3ED8	kNavMapLabelRectX	decomp	data	src/freelancer/Client/nn_navmap_draw.cpp:142	double const
+Freelancer.exe	0x5D3EE0	kScrollTrackStepFraction	decomp	data	src/freelancer/Client/ui_scroll.cpp:90	float const
+Freelancer.exe	0x5D3EE8	kRowStep	decomp	data	src/freelancer/Client/hud_contact_list.cpp:117	float const
+Freelancer.exe	0x5D3EEC	kNavMapLabelHeightScale	decomp	data	src/freelancer/Client/nn_navmap_draw.cpp:131	float const
+Freelancer.exe	0x5D3EFC	kNavMapLabelMaxRight	decomp	data	src/freelancer/Client/nn_navmap_draw.cpp:147	float const
+Freelancer.exe	0x5D3F04	kNavMapStep32	decomp	data	src/freelancer/Client/nn_navmap_draw.cpp:116	float const
+Freelancer.exe	0x5D3F08	kNavMapPulseAlphaScale	decomp	data	src/freelancer/Client/nn_navmap_update.cpp:56	float const
+Freelancer.exe	0x5D3F0C	kNavMapTerrainAlphaSpan	decomp	data	src/freelancer/Client/nn_navmap_draw.cpp:121	float const
+Freelancer.exe	0x5D3F10	kNavMapRayOffsetX	decomp	data	src/freelancer/Client/nn_navmap_update.cpp:81	float const
+Freelancer.exe	0x5D3F14	kNavMapSelectMinSize	decomp	data	src/freelancer/Client/nn_navmap_input.cpp:65	float const
+Freelancer.exe	0x5D3F18	kNavMapToolSpacing	decomp	data	src/freelancer/Client/nn_navmap_input.cpp:59	float const
+Freelancer.exe	0x5D3F28	kNavMapZoomedDistance	decomp	data	src/freelancer/Client/nn_navmap_view.cpp:67	double const
+Freelancer.exe	0x5D3F50	kNavMapPulseSwing	decomp	data	src/freelancer/Client/nn_navmap_update.cpp:54	double const
+Freelancer.exe	0x5D440C	kProgressFallback	decomp	data	src/freelancer/Client/cli_projectile_fx.cpp:55	ambiguous
+Freelancer.exe	0x5D440C	kLandAcceleration	decomp	data	src/freelancer/Client/client_land_action.cpp:42	ambiguous
+Freelancer.exe	0x5D49B0	kProjectScaleMul	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:73	float
+Freelancer.exe	0x5D5138	kPanFloorScale	decomp	data	src/freelancer/Client/hud_comm.cpp:127	double const
+Freelancer.exe	0x5D55B4	kBlinkPeak	decomp	data	src/freelancer/Client/client_equip_fx.cpp:275	float
+Freelancer.exe	0x5D7470	kPanRangeScale	decomp	data	src/freelancer/Client/hud_comm.cpp:126	double const
+Freelancer.exe	0x5D7478	kPanPitchLimit	decomp	data	src/freelancer/Client/hud_comm.cpp:124	float const
+Freelancer.exe	0x5D747C	kFrameSize	decomp	data	src/freelancer/Client/hud_comm.cpp:108	float const
+Freelancer.exe	0x5D748C	kStaticUvStep	decomp	data	src/freelancer/Client/hud_comm.cpp:123	float const
+Freelancer.exe	0x5D74C8	kCornerOpenRate	decomp	data	src/freelancer/Client/hud_comm.cpp:105	float const
+Freelancer.exe	0x5D795C	kLabelScale	decomp	data	src/freelancer/Client/hud_contact_list.cpp:115	float const
+Freelancer.exe	0x5D7964	kRebuildSeconds	decomp	data	src/freelancer/Client/hud_contact_list.cpp:111	float const
+Freelancer.exe	0x5D7968	kNearRangeSq	decomp	data	src/freelancer/Client/hud_contact_list.cpp:110	float const
+Freelancer.exe	0x5D7B90	kIconRowTop	decomp	data	src/freelancer/Client/hud_contact_list.cpp:121	float const
+Freelancer.exe	0x5D7BC0	kRangeRowOffset	decomp	data	src/freelancer/Client/hud_contact_list.cpp:119	float const
+Freelancer.exe	0x5D7BC4	kRowTop	decomp	data	src/freelancer/Client/hud_contact_list.cpp:118	float const
+Freelancer.exe	0x5D7BF0	kGroupNameDrop	decomp	data	src/freelancer/Client/hud_contact_list.cpp:116	double const
+Freelancer.exe	0x5D8004	kFlashMax	decomp	data	src/freelancer/Client/hud_damage_indicator.cpp:55	float const
+Freelancer.exe	0x5D8008	kFlashAhead	decomp	data	src/freelancer/Client/hud_damage_indicator.cpp:54	float const
+Freelancer.exe	0x5D800C	kFlashSeconds	decomp	data	src/freelancer/Client/hud_damage_indicator.cpp:53	float const
+Freelancer.exe	0x5D8010	kAlphaMax	decomp	data	src/freelancer/Client/hud_damage_indicator.cpp:56	float const
+Freelancer.exe	0x5D8158	kQuadrantTurn	decomp	data	src/freelancer/Client/hud_damage_indicator.cpp:57	double const
+Freelancer.exe	0x5D8274	kFormationRequestSecondId	decomp	data	src/freelancer/Client/hud_maneuvers.cpp:90	unsigned const
+Freelancer.exe	0x5D8464	kCloudsDriftSpeed	decomp	data	src/freelancer/Client/cli_nebula.cpp:560	float const
+Freelancer.exe	0x5D8850	kFlashExponent	decomp	data	src/freelancer/Client/hud_target_panel.cpp:98	float const
+Freelancer.exe	0x5D8860	kAnimSeconds	decomp	data	src/freelancer/Client/hud_target_panel.cpp:89	float const
+Freelancer.exe	0x5D8864	kOne	decomp	data	src/freelancer/Client/hud_target_panel.cpp:88	float const
+Freelancer.exe	0x5D8D08	kTradeRange	decomp	data	src/freelancer/Client/hud_target_panel.cpp:91	float const
+Freelancer.exe	0x5D8D44	kSweepRate	decomp	data	src/freelancer/Client/hud_target_panel.cpp:96	float const
+Freelancer.exe	0x5D8EE8	kProjectRadiusMin	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:78	float
+Freelancer.exe	0x5D8EEC	kProjectRadiusMax	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:79	float
+Freelancer.exe	0x5D95A0	kProjectNumerNearAdd	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:77	double
+Freelancer.exe	0x5D95A8	kProjectNumerFar	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:74	float
+Freelancer.exe	0x5D9E0C	kProgressLengthPad	decomp	data	src/freelancer/Client/cli_projectile_fx.cpp:54	float
+Freelancer.exe	0x5DA41C	kFullConeDegrees	decomp	data	src/freelancer/Client/client_equip_fx.cpp:272	float
+Freelancer.exe	0x5DA4B8	kBlinkJitterBase	decomp	data	src/freelancer/Client/client_equip_fx.cpp:271	double
+Freelancer.exe	0x5DA4C0	kBlinkJitterScale	decomp	data	src/freelancer/Client/client_equip_fx.cpp:270	double
+Freelancer.exe	0x5DA738	kFrameEps	decomp	data	src/freelancer/Client/gate_tunnel.cpp:41	double const
+Freelancer.exe	0x5DA774	kTwoPi	decomp	data	src/freelancer/Client/gate_tunnel.cpp:39	float const
+Freelancer.exe	0x5DA778	kRandUnit	decomp	data	src/freelancer/Client/cli_tractor_beam.cpp:48	float
+Freelancer.exe	0x5DB098	kAngleEpsilon	decomp	data	src/freelancer/Client/nn_static_control.cpp:44	float const
+Freelancer.exe	0x5DB0B8	kCloudsDriftSpan	decomp	data	src/freelancer/Client/cli_nebula.cpp:557	double const
+Freelancer.exe	0x5DB708	kLineJitterScale	decomp	data	src/freelancer/Client/cli_tractor_beam.cpp:39	float
+Freelancer.exe	0x5DC35C	kNearBucketDistSq	decomp	data	src/freelancer/Client/space_scene_obj_draw.cpp:102	float
+Freelancer.exe	0x5DC3C4	kRsAsteroidCull	decomp	data	src/freelancer/Client/cli_asteroid.cpp:2468	unsigned long const[]
+Freelancer.exe	0x5DCE9C	kRandScale2	decomp	data	src/freelancer/Client/cli_asteroid_dynamic.cpp:53	float
+Freelancer.exe	0x5DD55C	kIClientFarScale	decomp	data	src/freelancer/Client/client_iclient_space.cpp:703	float
+Freelancer.exe	0x5DE598	kPieceMassPerRadius	decomp	data	src/freelancer/Client/client_explosion.cpp:39	float
+Freelancer.exe	0x5E08F8	kSystemDustIntensityScale	decomp	data	src/freelancer/Client/space_dust.cpp:37	double const
+Freelancer.exe	0x5E0978	kRenderStatesOpaque	decomp	data	src/freelancer/Client/asteroid_billboard.cpp:53	unsigned const[]
+Freelancer.exe	0x5E09C8	kRenderStatesMaterial	decomp	data	src/freelancer/Client/asteroid_billboard.cpp:51	ambiguous
+Freelancer.exe	0x5E09C8	kRsCloudsDraw	decomp	data	src/freelancer/Client/texture_panels.cpp:67	ambiguous
+Freelancer.exe	0x5E09E0	kRenderStatesMaterialOff	decomp	data	src/freelancer/Client/asteroid_billboard.cpp:58	ambiguous
+Freelancer.exe	0x5E09E0	kRsCloudsRestore	decomp	data	src/freelancer/Client/texture_panels.cpp:69	ambiguous
+Freelancer.exe	0x5E09F0	kTssClouds0	decomp	data	src/freelancer/Client/texture_panels.cpp:71	unsigned long const[]
+Freelancer.exe	0x5E0DF8	kCloudsDriftBase	decomp	data	src/freelancer/Client/cli_nebula.cpp:558	double const
+Freelancer.exe	0x5E0E00	kCloudsExclusionDepth	decomp	data	src/freelancer/Client/cli_nebula.cpp:556	float const
+Freelancer.exe	0x5E0E04	kCloudsCullSlack	decomp	data	src/freelancer/Client/cli_nebula.cpp:555	float const
+Freelancer.exe	0x5E1514	kSqrt2	decomp	data	src/freelancer/Client/nn_button_control.cpp:71	float const
+Freelancer.exe	0x5E2554	kFontLineScale	decomp	data	src/freelancer/Client/menu_enter_state.cpp:78	float const
+Freelancer.exe	0x5E28C0	kColumnTopY	decomp	data	src/freelancer/Client/type_select.cpp:50	float const
+Freelancer.exe	0x5E28C4	kColumnStepY	decomp	data	src/freelancer/Client/type_select.cpp:51	float const
+Freelancer.exe	0x5E3210	kMainColumnPosY0	decomp	data	src/freelancer/Client/menu_enter_state.cpp:75	float const
+Freelancer.exe	0x5E3214	kMainColumnPosX	decomp	data	src/freelancer/Client/menu_enter_state.cpp:73	ambiguous
+Freelancer.exe	0x5E3214	kMainColumnPosYStep	decomp	data	src/freelancer/Client/menu_enter_state.cpp:76	ambiguous
+Freelancer.exe	0x5E50D0	kEditCursor	decomp	data	src/freelancer/Client/nn_text_control.cpp:1007	wchar_t const[]
+Freelancer.exe	0x6101D0	G_AleLibNextHandle	decomp	data	src/freelancer/Client/vis_effect_arch.cpp:72	int
+Freelancer.exe	0x6101EC	G_BigImageTilePointFilter	decomp	data	src/freelancer/Client/screen_quad_state.h:147	unsigned char
+Freelancer.exe	0x610534	kHalfFovXRadians	decomp	data	src/freelancer/Client/space_camera.cpp:60	ambiguous
+Freelancer.exe	0x610534	kDefaultZFar	decomp	data	src/freelancer/Client/space_scene_obj_draw.cpp:228	ambiguous
+Freelancer.exe	0x6105B5	G_UiOverlayForceTss	decomp	data	src/freelancer/Client/win3d_renderables.cpp:47	unsigned char
+Freelancer.exe	0x6107D0	G_MouseSpeed	decomp	data	src/freelancer/Client/input_manager.cpp:146	float
+Freelancer.exe	0x6107D4	G_LastClickX	decomp	data	src/freelancer/Client/input_manager.cpp:148	int
+Freelancer.exe	0x6107DC	G_MouseCursorDrawFlag	decomp	data	src/freelancer/Client/input_manager.cpp:151	unsigned char
+Freelancer.exe	0x610848	G_FpuPrecisionWanted	decomp	data	src/freelancer/Client/engine_init.cpp:68	int
+Freelancer.exe	0x61084C	G_FpuPrecisionFound	decomp	data	src/freelancer/Client/engine_init.cpp:69	int
+Freelancer.exe	0x610850	G_RenderSurfaceWidth	decomp	data	src/freelancer/Client/globals.h:119	unsigned
+Freelancer.exe	0x610854	G_RenderSurfaceHeight	decomp	data	src/freelancer/Client/globals.h:120	unsigned
+Freelancer.exe	0x610858	G_RenderGamma	decomp	data	src/freelancer/Client/globals.h:123	float
+Freelancer.exe	0x61085C	G_bRenderDither	decomp	data	src/freelancer/Client/globals.h:124	int
+Freelancer.exe	0x610860	G_RenderMipFilter	decomp	data	src/freelancer/Client/globals.h:125	int
+Freelancer.exe	0x610864	G_bRenderPostCreate	decomp	data	src/freelancer/Client/window.cpp:29	bool
+Freelancer.exe	0x610865	G_bAppActive	decomp	data	src/freelancer/Client/window.cpp:125	bool
+Freelancer.exe	0x6108D0	GMusicFadeTime	decomp	data	src/freelancer/Client/sound_config.cpp:22	float
+Freelancer.exe	0x6108D4	GCrossFadeSilence	decomp	data	src/freelancer/Client/sound_config.cpp:23	float
+Freelancer.exe	0x6108D8	GDuckingRtcDownBy	decomp	data	src/freelancer/Client/sound_config.cpp:24	float
+Freelancer.exe	0x6108DC	GDuckingRtcDownTime	decomp	data	src/freelancer/Client/sound_config.cpp:25	float
+Freelancer.exe	0x6108E0	GDuckingRtcUpTime	decomp	data	src/freelancer/Client/sound_config.cpp:26	float
+Freelancer.exe	0x6108E4	GDuckingSpaceDownBy	decomp	data	src/freelancer/Client/sound_config.cpp:27	float
+Freelancer.exe	0x6108E8	GDuckingSpaceDownTime	decomp	data	src/freelancer/Client/sound_config.cpp:28	float
+Freelancer.exe	0x6108EC	GDuckingSpaceUpTime	decomp	data	src/freelancer/Client/sound_config.cpp:29	float
+Freelancer.exe	0x6108F0	GDuckingCommDownBy	decomp	data	src/freelancer/Client/sound_config.cpp:30	float
+Freelancer.exe	0x6108F4	GDuckingCommDownTime	decomp	data	src/freelancer/Client/sound_config.cpp:31	float
+Freelancer.exe	0x6108F8	GDuckingCommUpTime	decomp	data	src/freelancer/Client/sound_config.cpp:32	float
+Freelancer.exe	0x6108FC	GDialoguePanRange	decomp	data	src/freelancer/Client/sound_config.cpp:33	float
+Freelancer.exe	0x610900	GDialoguePanFactor	decomp	data	src/freelancer/Client/sound_config.cpp:34	float
+Freelancer.exe	0x610904	G_DuckTimer	decomp	data	src/freelancer/Client/menu_sound_arch.cpp:404	float
+Freelancer.exe	0x610BFC	G_NavBarTabOffset1	decomp	data	src/freelancer/Client/nav_bar.cpp:97	float[1]
+Freelancer.exe	0x611560	kColorUniverse	decomp	data	src/freelancer/Client/chat_text_input.cpp:36	unsigned char const[4]
+Freelancer.exe	0x611564	kColorSystem	decomp	data	src/freelancer/Client/chat_text_input.cpp:37	unsigned char const[4]
+Freelancer.exe	0x611568	kColorLocal	decomp	data	src/freelancer/Client/chat_text_input.cpp:38	unsigned char const[4]
+Freelancer.exe	0x61156C	kColorPlayer	decomp	data	src/freelancer/Client/chat_text_input.cpp:39	unsigned char const[4]
+Freelancer.exe	0x611570	kColorGroup	decomp	data	src/freelancer/Client/chat_text_input.cpp:40	unsigned char const[4]
+Freelancer.exe	0x611574	kColorConsole	decomp	data	src/freelancer/Client/chat_text_input.cpp:41	unsigned char const[4]
+Freelancer.exe	0x6119F8	G_NnTextScratchCapacity	decomp	data	src/freelancer/Client/nn_text_scratch.h:22	int
+Freelancer.exe	0x611C5C	G_bNavMapShowLabels	decomp	data	src/freelancer/Client/nn_navmap.h:702	unsigned char
+Freelancer.exe	0x611E28	kForbiddenKeys	decomp	data	src/freelancer/Client/nn_preferences.cpp:72	int const[8]
+Freelancer.exe	0x612188	G_NnTradeOffsetY	decomp	data	src/freelancer/Client/nn_trade.cpp:74	float
+Freelancer.exe	0x61218C	G_bNnTradeCaretShown	decomp	data	src/freelancer/Client/nn_trade.cpp:78	unsigned char
+Freelancer.exe	0x61226C	G_PlayerSpawnSystemId	decomp	data	src/freelancer/Client/character_select_equip.cpp:64	int
+Freelancer.exe	0x612270	kMouseFlightHoldThreshold	decomp	data	src/freelancer/Client/player_behavior.cpp:48	float
+Freelancer.exe	0x612368	kPortraitU1	decomp	data	src/freelancer/Client/hud_comm.cpp:109	float const
+Freelancer.exe	0x61236C	kPortraitV1	decomp	data	src/freelancer/Client/hud_comm.cpp:110	float const
+Freelancer.exe	0x612370	kPortraitZ	decomp	data	src/freelancer/Client/hud_comm.cpp:111	float const
+Freelancer.exe	0x612374	G_HudStaticBlend	decomp	data	src/freelancer/Client/hud_element_list.cpp:54	int
+Freelancer.exe	0x612378	kStaticBrightness	decomp	data	src/freelancer/Client/hud_comm.cpp:122	unsigned char const
+Freelancer.exe	0x612430	kLabelWidthScale	decomp	data	src/freelancer/Client/hud_contact_list.cpp:113	float const
+Freelancer.exe	0x61262C	kTabMesh	decomp	data	src/freelancer/Client/hud_maneuvers.cpp:87	char const* const
+Freelancer.exe	0x6127B4	kViewHalfFovX	decomp	data	src/freelancer/Client/hud_target.cpp:1537	float const
+Freelancer.exe	0x6127B8	kSubTargetPickSlack	decomp	data	src/freelancer/Client/hud_target.cpp:83	float const
+Freelancer.exe	0x6127BC	G_bHudTargetableBlinkPhase	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:1397	unsigned char
+Freelancer.exe	0x6129C8	G_GenericEffectPerf	decomp	data	src/freelancer/Client/perf_options.cpp:60	float
+Freelancer.exe	0x6129CC	kLifetimeIntensityCap	decomp	data	src/freelancer/Client/beam_effect.cpp:44	float
+Freelancer.exe	0x613260	kLightDirWeight	decomp	data	src/freelancer/Client/gate_tunnel.cpp:50	float const
+Freelancer.exe	0x613264	bMoveAlongPath	decomp	data	src/freelancer/Client/gate_tunnel.cpp:52	bool const
+Freelancer.exe	0x613268	kShipLookAhead	decomp	data	src/freelancer/Client/gate_tunnel.cpp:54	float const
+Freelancer.exe	0x61326C	kStepGrowth	decomp	data	src/freelancer/Client/gate_tunnel.cpp:56	float const
+Freelancer.exe	0x613270	kAlphaBias	decomp	data	src/freelancer/Client/gate_tunnel.cpp:58	float const
+Freelancer.exe	0x6132DC	G_NebulaDetail	decomp	data	src/freelancer/Client/cli_nebula.cpp:73	float
+Freelancer.exe	0x6132E0	G_NebulaDetailEase	decomp	data	src/freelancer/Client/cli_nebula.cpp:74	float
+Freelancer.exe	0x6132E4	G_NebulaDetailMix	decomp	data	src/freelancer/Client/cli_nebula.cpp:75	float
+Freelancer.exe	0x6132E8	G_NebulaDetailFog	decomp	data	src/freelancer/Client/cli_nebula.cpp:76	float
+Freelancer.exe	0x613324	G_PanelsDetail	decomp	data	src/freelancer/Client/texture_panels.cpp:47	float
+Freelancer.exe	0x613458	kHalf	decomp	data	src/freelancer/Client/star_sphere.cpp:54	float
+Freelancer.exe	0x61345C	kCoronaRingCount	decomp	data	src/freelancer/Client/star_sphere.cpp:56	int
+Freelancer.exe	0x613460	kCoronaOuterCount	decomp	data	src/freelancer/Client/star_sphere.cpp:57	int
+Freelancer.exe	0x613464	kCoronaOuterFanEnable	decomp	data	src/freelancer/Client/star_sphere.cpp:58	int
+Freelancer.exe	0x613468	kCoronaOuterFanCount	decomp	data	src/freelancer/Client/star_sphere.cpp:59	int
+Freelancer.exe	0x61346C	kSpineBlend	decomp	data	src/freelancer/Client/star_sphere.cpp:55	float
+Freelancer.exe	0x613470	G_StarBillboardEnabled	decomp	data	src/freelancer/Client/star_sphere.cpp:65	unsigned char
+Freelancer.exe	0x6135A0	G_CockpitHeadTurnX	decomp	data	src/freelancer/Client/space_camera_first.h:70	float
+Freelancer.exe	0x6135A4	G_CockpitHeadTurnY	decomp	data	src/freelancer/Client/space_camera_first.h:71	float
+Freelancer.exe	0x6135A8	G_CockpitLagScale	decomp	data	src/freelancer/Client/space_camera_first.cpp:70	float
+Freelancer.exe	0x6135AC	G_CockpitHeadPivot	decomp	data	src/freelancer/Client/space_camera_first.cpp:71	float
+Freelancer.exe	0x6135B8	G_CockpitRollPerSpin	decomp	data	src/freelancer/Client/space_camera_first.cpp:72	float
+Freelancer.exe	0x6135BC	G_CockpitRollLimit	decomp	data	src/freelancer/Client/space_camera_first.cpp:73	float
+Freelancer.exe	0x613EC4	kLargeSolarRadiusThreshold	decomp	data	src/freelancer/Client/client_objdb.cpp:250	float
+Freelancer.exe	0x613EC8	kObjDbFillRange	decomp	data	src/freelancer/Client/space_scene_obj_draw.cpp:100	float
+Freelancer.exe	0x613F58	G_bJumpTunnelFadeOutPending	decomp	data	src/freelancer/Client/client_gameobj.cpp:3005	unsigned char
+Freelancer.exe	0x613F5C	G_JumpTunnelFadeOutTime	decomp	data	src/freelancer/Client/client_gameobj.cpp:3006	float
+Freelancer.exe	0x613F60	G_JumpTunnelFadeInTime	decomp	data	src/freelancer/Client/client_gameobj.cpp:3007	float
+Freelancer.exe	0x614028	G_SpaceCameraSwitched	decomp	data	src/freelancer/Client/space_camera.h:292	unsigned char
+Freelancer.exe	0x614080	G_SpaceDustDetail	decomp	data	src/freelancer/Client/perf_options.cpp:59	float
+Freelancer.exe	0x6140A4	kBandLightSoft	decomp	data	src/freelancer/Client/cli_asteroid.cpp:1423	float
+Freelancer.exe	0x6140B4	G_SpaceColor	decomp	data	src/freelancer/Client/star_sys.cpp:115	unsigned char[3]
+Freelancer.exe	0x6143B0	G_FreelancerRegKey	decomp	data	src/freelancer/Client/reg_key_stack.cpp:12	char const*
+Freelancer.exe	0x615174	G_ScrollVSerial	decomp	data	src/freelancer/Client/rich_text_win.cpp:51	int
+Freelancer.exe	0x615B10	G_bInternetServerList	decomp	data	src/freelancer/Client/login_mgr.h:293	unsigned char
+Freelancer.exe	0x615B18	G_bEnumerateLanHosts	decomp	data	src/freelancer/Client/login_mgr.h:292	unsigned char
+Freelancer.exe	0x615C64	G_GeneralGraphics	decomp	data	src/freelancer/Client/perf_options.cpp:57	int
+Freelancer.exe	0x615C68	G_bEnableTooltips	decomp	data	src/freelancer/Client/perf_options.cpp:52	bool
+Freelancer.exe	0x615C69	G_bEnableRollover	decomp	data	src/freelancer/Client/perf_options.cpp:53	bool
+Freelancer.exe	0x615C6C	G_MaxSubmittedSounds	decomp	data	src/freelancer/Client/perf_options.cpp:51	int
+Freelancer.exe	0x616440	G_AleLib	decomp	data	src/freelancer/Client/vis_effect_arch.cpp:71	std::map<std::string, FAleLibEntry, FAleNameLess>
+Freelancer.exe	0x616470	GArchLodMute	decomp	data	src/freelancer/Client/client_cliobj.cpp:1212	unsigned char
+Freelancer.exe	0x616474	G_MaterialListKey	decomp	data	src/freelancer/Client/screen_quad_state.cpp:104	unsigned long
+Freelancer.exe	0x616490	G_MaterialListKeyDefault	decomp	data	src/freelancer/Client/screen_quad_state.cpp:106	unsigned long
+Freelancer.exe	0x616494	G_ScreenQuadMath	decomp	data	src/freelancer/Client/screen_quad_state.cpp:109	I3DMathEngine*
+Freelancer.exe	0x6164A0	GCliObjFactory	decomp	data	src/freelancer/Client/client_cliobj.h:113	FCliObjFactory
+Freelancer.exe	0x6164D0	G_SpaceDrawRange	decomp	data	src/freelancer/Client/space_scene_obj_draw.cpp:104	float
+Freelancer.exe	0x6164D4	G_SpaceDrawFar	decomp	data	src/freelancer/Client/space_scene_obj_draw.cpp:230	float
+Freelancer.exe	0x6164D8	G_CameraMathEngine	decomp	data	src/freelancer/Client/space_camera.cpp:151	I3DMathEngine*
+Freelancer.exe	0x6164DC	G_SoundListenerObject	decomp	data	src/freelancer/Client/menu_sound_arch.cpp:262	void*
+Freelancer.exe	0x6164EC	G_SoftLightMath	decomp	data	src/freelancer/Client/engine_light.cpp:91	I3DMathEngine*
+Freelancer.exe	0x616640	G_AtlasTexBytes	decomp	data	src/freelancer/Client/font_atlas.cpp:42	unsigned
+Freelancer.exe	0x616644	G_AtlasFreePages	decomp	data	src/freelancer/Client/font_atlas.cpp:45	std::vector<FFontAtlasPage*>
+Freelancer.exe	0x616654	G_AtlasBitmap	decomp	data	src/freelancer/Client/font_atlas.cpp:27	HBITMAP
+Freelancer.exe	0x616658	G_AtlasPrevObj	decomp	data	src/freelancer/Client/font_atlas.cpp:28	HGDIOBJ
+Freelancer.exe	0x61665C	G_AtlasBits	decomp	data	src/freelancer/Client/font_atlas.cpp:29	unsigned short*
+Freelancer.exe	0x616660	G_AtlasBmi	decomp	data	src/freelancer/Client/font_atlas.cpp:30	BITMAPINFO*
+Freelancer.exe	0x616664	G_AtlasDc	decomp	data	src/freelancer/Client/font_atlas.cpp:31	HDC
+Freelancer.exe	0x616668	G_AtlasMaxW	decomp	data	src/freelancer/Client/font_atlas.cpp:34	unsigned
+Freelancer.exe	0x61666C	G_AtlasMaxH	decomp	data	src/freelancer/Client/font_atlas.cpp:35	unsigned
+Freelancer.exe	0x61669A	G_NumberStringPaintDisable	decomp	data	src/freelancer/Client/font_string.cpp:37	unsigned char
+Freelancer.exe	0x61669B	G_bFontOsVersionProbed	decomp	data	src/freelancer/Client/font_imp.cpp:45	bool
+Freelancer.exe	0x6166D4	G_RoomBatchActive	decomp	data	src/freelancer/Client/room_control.cpp:2270	unsigned char
+Freelancer.exe	0x616728	G_MouseShapeDB	decomp	data	src/freelancer/Client/texture_shapes.h:154	FShapeDB
+Freelancer.exe	0x616740	G_CursorCount	decomp	data	src/freelancer/Client/input_manager.cpp:201	unsigned
+Freelancer.exe	0x616744	G_Cursors	decomp	data	src/freelancer/Client/input_manager.cpp:200	FMouseCursor*[kMaxCursors]
+Freelancer.exe	0x616794	G_DefaultCursorName	decomp	data	src/freelancer/Client/input_manager.cpp:203	TString<32>
+Freelancer.exe	0x6167B8	G_Mouse	decomp	data	src/freelancer/Client/input_manager.cpp:132	FMouseDevice
+Freelancer.exe	0x616840	G_CursorX	decomp	data	src/freelancer/Client/input_manager.cpp:139	int
+Freelancer.exe	0x616844	G_CursorY	decomp	data	src/freelancer/Client/input_manager.cpp:140	int
+Freelancer.exe	0x616848	G_CursorZ	decomp	data	src/freelancer/Client/input_manager.cpp:141	int
+Freelancer.exe	0x61684C	G_MouseWheel	decomp	data	src/freelancer/Client/input_manager.cpp:142	int
+Freelancer.exe	0x616850	G_MouseButtons	decomp	data	src/freelancer/Client/input_manager.cpp:143	unsigned
+Freelancer.exe	0x616854	G_bDeviceCreated	decomp	data	src/freelancer/Client/input_manager.cpp:134	bool
+Freelancer.exe	0x616855	G_bCursorsReady	decomp	data	src/freelancer/Client/input_manager.cpp:135	bool
+Freelancer.exe	0x616858	G_CurrentCursor	decomp	data	src/freelancer/Client/input_manager.cpp:202	FMouseCursor*
+Freelancer.exe	0x61685C	G_bInputActive	decomp	data	src/freelancer/Client/input_manager.cpp:136	bool
+Freelancer.exe	0x616860	G_DispatchDepth	decomp	data	src/freelancer/Client/input_manager.cpp:137	int
+Freelancer.exe	0x616870	G_MeshHolderMathEngine	decomp	data	src/freelancer/Client/client_mesh_load.cpp:322	I3DMathEngine*
+Freelancer.exe	0x664988	G_Win3DModelviewMath	decomp	data	src/freelancer/Client/star_sphere.cpp:2098	I3DMathEngine*
+Freelancer.exe	0x6649C0	G_HudPickMath	decomp	data	src/freelancer/Client/hud_target.cpp:54	I3DMathEngine*
+Freelancer.exe	0x6679D8	G_TransformMathEngine	decomp	data	src/freelancer/Client/win3d.cpp:1416	I3DMathEngine*
+Freelancer.exe	0x6679F0	G_bRenderSurfaceFullscreen	decomp	data	src/freelancer/Client/globals.h:121	bool
+Freelancer.exe	0x6679F4	G_RenderMgrWindow	decomp	data	src/freelancer/Client/globals.h:118	HWND
+Freelancer.exe	0x6679F8	G_bRenderFrameBegun	decomp	data	src/freelancer/Client/window.cpp:30	bool
+Freelancer.exe	0x6679F9	G_bRenderMgrShuttingDown	decomp	data	src/freelancer/Client/globals.h:122	bool
+Freelancer.exe	0x6679FC	G_ScreenShotCounter	decomp	data	src/freelancer/Client/main_command_handler.cpp:24	int
+Freelancer.exe	0x667A58	G_MixerRanked	decomp	data	src/freelancer/Client/menu_sound_arch.cpp:407	FSoundSource*[kMixerMaxEntries]
+Freelancer.exe	0x667C58	kMixerNoScore	decomp	data	src/freelancer/Client/menu_sound_arch.cpp:413	const float
+Freelancer.exe	0x667C5C	G_MixerListener	decomp	data	src/freelancer/Client/menu_sound_arch.cpp:405	float[3]
+Freelancer.exe	0x667C78	G_AudioVoiceDb	decomp	data	src/freelancer/Client/menu_sound_arch.cpp:386	float
+Freelancer.exe	0x667C7C	G_AudioInterfaceDb	decomp	data	src/freelancer/Client/menu_sound_arch.cpp:387	float
+Freelancer.exe	0x667C80	G_AudioSfxDb	decomp	data	src/freelancer/Client/menu_sound_arch.cpp:388	float
+Freelancer.exe	0x667C84	G_AudioAmbientDb	decomp	data	src/freelancer/Client/menu_sound_arch.cpp:389	float
+Freelancer.exe	0x667C88	G_AudioMusicDb	decomp	data	src/freelancer/Client/menu_sound_arch.cpp:390	float
+Freelancer.exe	0x667C98	G_SoundMathEngine	decomp	data	src/freelancer/Client/menu_sound_arch.cpp:814	I3DMathEngine*
+Freelancer.exe	0x667C9C	GCockpitAttenuation	decomp	data	src/freelancer/Client/sound_config.cpp:35	float
+Freelancer.exe	0x667CA0	G_DuckTargetDb	decomp	data	src/freelancer/Client/menu_sound_arch.cpp:401	float
+Freelancer.exe	0x667CA4	G_DuckCurrentDb	decomp	data	src/freelancer/Client/menu_sound_arch.cpp:402	float
+Freelancer.exe	0x667CA8	G_DuckRefCount	decomp	data	src/freelancer/Client/menu_sound_arch.cpp:403	int
+Freelancer.exe	0x667CAC	GAudioMode	decomp	data	src/freelancer/Client/sound_config.cpp:36	int
+Freelancer.exe	0x667CB8	G_MixerRankedCount	decomp	data	src/freelancer/Client/menu_sound_arch.cpp:408	unsigned
+Freelancer.exe	0x667CBC	G_AliveSoundSourceCount	decomp	data	src/freelancer/Client/menu_sound_arch.cpp:259	int
+Freelancer.exe	0x667CF8	G_FrameDelta	decomp	data	src/freelancer/Client/client_timing.cpp:19	Timing::Delta
+Freelancer.exe	0x667D38	G_ElapsedTime	decomp	data	src/freelancer/Client/client_timing.cpp:21	double
+Freelancer.exe	0x667D40	G_FrameDtCapped	decomp	data	src/freelancer/Client/client_timing.cpp:22	double
+Freelancer.exe	0x667D48	G_FrameDtRaw	decomp	data	src/freelancer/Client/client_timing.cpp:23	double
+Freelancer.exe	0x667D50	G_FrameCount	decomp	data	src/freelancer/Client/client_timing.cpp:29	unsigned
+Freelancer.exe	0x667D54	G_ServerTickPauseDepth	decomp	data	src/freelancer/Client/client_timing.cpp:36	int
+Freelancer.exe	0x667D58	G_bNetworkStalled	decomp	data	src/freelancer/Client/client_timing.cpp:34	bool
+Freelancer.exe	0x667D60	G_AvgFrameTime	decomp	data	src/freelancer/Client/client_timing.cpp:24	double
+Freelancer.exe	0x667D68	G_PauseDepth	decomp	data	src/freelancer/Client/client_timing.cpp:35	int
+Freelancer.exe	0x667D6C	G_FpsWindowFrames	decomp	data	src/freelancer/Client/client_timing.cpp:30	unsigned
+Freelancer.exe	0x667E14	G_bFxRuntimeBound	decomp	data	src/freelancer/Client/vis_effect_arch.cpp:42	bool
+Freelancer.exe	0x667E50	G_EngineInstanceCache	decomp	data	src/freelancer/Client/gameflow.cpp:656	FEngineInstanceCache
+Freelancer.exe	0x668660	G_CharacterInfoDb	decomp	data	src/freelancer/Client/character_info.cpp:47	FCharacterInfoDb
+Freelancer.exe	0x6686A0	G_Gameflow	decomp	data	src/freelancer/Client/gameflow.cpp:608	GF
+Freelancer.exe	0x668761	G_bLocationInTransition	decomp	data	src/freelancer/Client/menu_universe_base.cpp:159	bool
+Freelancer.exe	0x668780	G_bMissionBriefingNavMapUp	decomp	data	src/freelancer/Client/gameflow.h:91	unsigned char
+Freelancer.exe	0x668781	G_bMissionBriefingContinue	decomp	data	src/freelancer/Client/gameflow.h:92	unsigned char
+Freelancer.exe	0x6687E0	G_NavBarMissionTarget	decomp	data	src/freelancer/Client/nav_bar.cpp:88	float const[3]
+Freelancer.exe	0x6687EC	G_NavBarNewsTarget	decomp	data	src/freelancer/Client/nav_bar.cpp:87	float const[3]
+Freelancer.exe	0x6687F8	G_NavBarShipTarget	decomp	data	src/freelancer/Client/nav_bar.cpp:86	float const[3]
+Freelancer.exe	0x668804	G_NavBarRepairTarget	decomp	data	src/freelancer/Client/nav_bar.cpp:85	float const[3]
+Freelancer.exe	0x668810	G_NavBarVoiceNoScanner	decomp	data	src/freelancer/Client/nav_bar.cpp:81	unsigned const
+Freelancer.exe	0x668814	G_NavBarVoiceNoPower	decomp	data	src/freelancer/Client/nav_bar.cpp:80	unsigned const
+Freelancer.exe	0x668818	G_NavBarVoiceNoEngine	decomp	data	src/freelancer/Client/nav_bar.cpp:78	unsigned const
+Freelancer.exe	0x668828	G_NavBarMath	decomp	data	src/freelancer/Client/nav_bar.cpp:62	I3DMathEngine*
+Freelancer.exe	0x668830	G_NavBarRowOffset1	decomp	data	src/freelancer/Client/nav_bar.cpp:117	float[1]
+Freelancer.exe	0x668AAC	G_ObjectShipMountMath	decomp	data	src/freelancer/Client/gf_object_ship.cpp:48	I3DMathEngine*
+Freelancer.exe	0x66D130	kGfLightRegistrySize	decomp	data	src/freelancer/Client/gf_script.cpp:56	const int
+Freelancer.exe	0x66D304	G_bGfScriptSequenceSkipLatch	decomp	data	src/freelancer/Client/gf_script_object.cpp:49	bool
+Freelancer.exe	0x66D320	G_InfocardMap	decomp	data	src/freelancer/Client/infocard_map.h:43	FInfocardMap*
+Freelancer.exe	0x66D334	G_KnowledgeMap	decomp	data	src/freelancer/Client/knowledge_map.h:56	FKnowledgeMap*
+Freelancer.exe	0x66D359	G_bNnKeepPanelOpen	decomp	data	src/freelancer/Client/nn_main_button.cpp:42	unsigned char
+Freelancer.exe	0x66D35A	G_bNnStoryStarKeepPending	decomp	data	src/freelancer/Client/nn_modal.cpp:462	unsigned char
+Freelancer.exe	0x66D398	G_NnArrivalText	decomp	data	src/freelancer/Client/nn_modal.cpp:49	NnArrivalText*
+Freelancer.exe	0x66D3EC	G_NnMainButtonMath	decomp	data	src/freelancer/Client/nn_main_button.cpp:51	I3DMathEngine*
+Freelancer.exe	0x66D3F0	G_NnMainButton	decomp	data	src/freelancer/Client/nn_modal.cpp:48	NN_MainButton*
+Freelancer.exe	0x66D3F8	G_ChatCommandHandler	decomp	data	src/freelancer/Client/chat_init.cpp:868	FChatCommandHandler
+Freelancer.exe	0x66D400	G_ChatPrefixLostAffiliation	decomp	data	src/freelancer/Client/chat_init.h:201	RenderDisplayList
+Freelancer.exe	0x66D40C	G_ChatPrefixNewAffiliation	decomp	data	src/freelancer/Client/chat_init.h:200	RenderDisplayList
+Freelancer.exe	0x66D418	G_ChatPrefixDepartingPlayer	decomp	data	src/freelancer/Client/chat_init.h:199	RenderDisplayList
+Freelancer.exe	0x66D424	G_ChatPrefixNewPlayer	decomp	data	src/freelancer/Client/chat_init.h:198	RenderDisplayList
+Freelancer.exe	0x66D430	G_ChatServerMotd	decomp	data	src/freelancer/Client/chat_init.cpp:188	RenderDisplayList
+Freelancer.exe	0x66D4A8	G_ChatPrivateY	decomp	data	src/freelancer/Client/chat_control.cpp:63	float
+Freelancer.exe	0x66D4AC	G_ChatPrivateX	decomp	data	src/freelancer/Client/chat_control.cpp:61	float
+Freelancer.exe	0x66D4B0	G_ChatPrivateWidth	decomp	data	src/freelancer/Client/chat_control.cpp:60	float
+Freelancer.exe	0x66D4B4	G_ChatBroadcastX	decomp	data	src/freelancer/Client/chat_control.cpp:59	float
+Freelancer.exe	0x66D4B8	G_ChatBroadcastWidth	decomp	data	src/freelancer/Client/chat_control.cpp:58	float
+Freelancer.exe	0x66D4BC	G_ChatUnused4bc	decomp	data	src/freelancer/Client/chat_control.cpp:57	float
+Freelancer.exe	0x66D4C0	G_ChatUnused4c0	decomp	data	src/freelancer/Client/chat_control.cpp:56	float
+Freelancer.exe	0x66D4C4	G_ChatUnused4c4	decomp	data	src/freelancer/Client/chat_control.cpp:55	float
+Freelancer.exe	0x66D4C8	G_ChatUnused4c8	decomp	data	src/freelancer/Client/chat_control.cpp:52	float
+Freelancer.exe	0x66D4CC	G_ChatUnused4cc	decomp	data	src/freelancer/Client/chat_control.cpp:51	float
+Freelancer.exe	0x66D4D0	G_ChatUnused4d0	decomp	data	src/freelancer/Client/chat_control.cpp:50	float
+Freelancer.exe	0x66D4D4	G_ChatUnused4d4	decomp	data	src/freelancer/Client/chat_control.cpp:49	float
+Freelancer.exe	0x66D4D8	G_ChatHistoryWidth	decomp	data	src/freelancer/Client/chat_control.cpp:48	float
+Freelancer.exe	0x66D4E0	G_ChatSendBuffer	decomp	data	src/freelancer/Client/chat_text_input.cpp:48	char[0x400]
+Freelancer.exe	0x66D8E4	G_ChatImageRoot	decomp	data	src/freelancer/Client/chat_init.h:55	std::string
+Freelancer.exe	0x66DA34	G_ChatIdGroupInvite	decomp	data	src/freelancer/Client/chat_init.h:46	const CHAT_ID
+Freelancer.exe	0x66DA38	G_ChatIdChannel3	decomp	data	src/freelancer/Client/chat_init.h:41	const CHAT_ID
+Freelancer.exe	0x66DA3C	G_ChatIdChannel2	decomp	data	src/freelancer/Client/chat_init.h:42	const CHAT_ID
+Freelancer.exe	0x66DA40	G_ChatIdChannel1	decomp	data	src/freelancer/Client/chat_init.h:43	const CHAT_ID
+Freelancer.exe	0x66DA44	G_ChatIdChannel0	decomp	data	src/freelancer/Client/chat_init.h:44	const CHAT_ID
+Freelancer.exe	0x66DA48	G_ChatIdNone	decomp	data	src/freelancer/Client/chat_init.h:45	const CHAT_ID
+Freelancer.exe	0x66DA60	G_ChatMessageStore	decomp	data	src/freelancer/Client/chat_init.h:185	FChatMessageStore*
+Freelancer.exe	0x66DA64	G_ChatAllMessages	decomp	data	src/freelancer/Client/chat_init.h:186	FChatDisplaySnapshot*
+Freelancer.exe	0x66DA68	G_ChatRecentMessages	decomp	data	src/freelancer/Client/chat_init.h:187	FChatDisplaySnapshot*
+Freelancer.exe	0x66DA70	G_ChatNameCache70	decomp	data	src/freelancer/Client/chat_init.h:188	std::map<unsigned, RenderDisplayList*>*
+Freelancer.exe	0x66DA74	G_ChatNameCache74	decomp	data	src/freelancer/Client/chat_init.h:189	std::map<unsigned, RenderDisplayList*>*
+Freelancer.exe	0x66DA78	G_ChatNameCache78	decomp	data	src/freelancer/Client/chat_init.h:190	std::map<unsigned, RenderDisplayList*>*
+Freelancer.exe	0x66DA7C	G_ChatChannelTable	decomp	data	src/freelancer/Client/chat_init.h:191	FChatChannelTable*
+Freelancer.exe	0x66DA80	G_ChatMsgWin	decomp	data	src/freelancer/Client/chat_init.h:192	MsgWin*
+Freelancer.exe	0x66DA84	G_ChatGroupControl	decomp	data	src/freelancer/Client/chat_init.h:193	NnGroupControl*
+Freelancer.exe	0x66DA88	G_bChatMsgWinWanted	decomp	data	src/freelancer/Client/chat_init.h:194	bool
+Freelancer.exe	0x66DA90	G_CommodityByBaseSystemNames	decomp	data	src/freelancer/Client/commodity_by_base.h:49	std::map<unsigned, std::wstring>
+Freelancer.exe	0x66DAA4	G_CommodityByBaseBaseNames	decomp	data	src/freelancer/Client/commodity_by_base.h:48	std::map<unsigned, std::wstring>
+Freelancer.exe	0x66DABC	G_CommodityByBaseRows	decomp	data	src/freelancer/Client/commodity_by_base.h:47	std::vector<FCommodityByBaseRow>
+Freelancer.exe	0x66DB04	G_CommodityByBaseMath	decomp	data	src/freelancer/Client/commodity_by_base.cpp:53	I3DMathEngine*
+Freelancer.exe	0x66DC08	G_MissionCreatedSolars	decomp	data	src/freelancer/Client/mission_created_solars.h:32	std::vector<FMissionCreatedSolar>
+Freelancer.exe	0x66DC60	G_NnTextScratchA	decomp	data	src/freelancer/Client/nn_text_scratch.h:20	ambiguous
+Freelancer.exe	0x66DC60	G_DealerStatUnit	decomp	data	src/freelancer/Client/dealer_equip_stats.cpp:27	ambiguous
+Freelancer.exe	0x66DC60	G_StatusScratchFormat	decomp	data	src/freelancer/Client/hud_status_core.cpp:1404	ambiguous
+Freelancer.exe	0x66DC60	G_RankSuffix	decomp	data	src/freelancer/Client/hud_target_panel.cpp:85	ambiguous
+Freelancer.exe	0x66FC60	G_NnTextScratchB	decomp	data	src/freelancer/Client/nn_text_scratch.h:21	ambiguous
+Freelancer.exe	0x66FC60	G_DealerStatLine	decomp	data	src/freelancer/Client/dealer_equip_stats.cpp:26	ambiguous
+Freelancer.exe	0x66FC60	G_StatusScratchLine	decomp	data	src/freelancer/Client/hud_status_core.cpp:1405	ambiguous
+Freelancer.exe	0x66FC60	G_RankLine	decomp	data	src/freelancer/Client/hud_target_panel.cpp:84	ambiguous
+Freelancer.exe	0x671C60	G_NnVoiceShipPurchaseCompleteId	decomp	data	src/freelancer/Client/nn_inventory.h:370	unsigned
+Freelancer.exe	0x671C64	G_NnVoiceCargoJettisonedId	decomp	data	src/freelancer/Client/nn_inventory.h:369	unsigned
+Freelancer.exe	0x671C68	G_NnVoiceNoPlaceToMountId	decomp	data	src/freelancer/Client/nn_inventory.h:368	unsigned
+Freelancer.exe	0x671C6C	G_NnVoiceLoadedIntoCargoHoldId	decomp	data	src/freelancer/Client/nn_inventory.h:367	unsigned
+Freelancer.exe	0x671C70	G_NnVoiceMountedId	decomp	data	src/freelancer/Client/nn_inventory.h:366	unsigned
+Freelancer.exe	0x671C74	G_NnVoiceNotEnoughMoneyId	decomp	data	src/freelancer/Client/nn_inventory.h:365	unsigned
+Freelancer.exe	0x671C78	G_NnVoiceInsufficientCargoSpaceId	decomp	data	src/freelancer/Client/nn_inventory.h:364	unsigned
+Freelancer.exe	0x671CE4	G_NnInventoryLastMode	decomp	data	src/freelancer/Client/nn_inventory.h:349	int
+Freelancer.exe	0x671F5C	G_NnVoiceId	decomp	data	src/freelancer/Client/nn_messaging.cpp:55	unsigned
+Freelancer.exe	0x671F70	G_NnVoiceProfile	decomp	data	src/freelancer/Client/nn_messaging.cpp:56	FVoiceProfile*
+Freelancer.exe	0x671F74	G_NnMissionMessageGood	decomp	data	src/freelancer/Client/nn_mission_message.cpp:53	unsigned
+Freelancer.exe	0x671F78	G_NnMissionMessageScanner	decomp	data	src/freelancer/Client/nn_mission_message.cpp:54	unsigned
+Freelancer.exe	0x671F7C	G_NnMissionMessageButtons	decomp	data	src/freelancer/Client/nn_mission_message.cpp:55	unsigned
+Freelancer.exe	0x671F80	G_NnMissionMessageTitle	decomp	data	src/freelancer/Client/nn_mission_message.cpp:60	FmtStr
+Freelancer.exe	0x671F98	G_NnMissionMessageText	decomp	data	src/freelancer/Client/nn_mission_message.cpp:62	FmtStr
+Freelancer.exe	0x671FF4	G_NnMissionMessage	decomp	data	src/freelancer/Client/nn_modal.cpp:448	WinControl*
+Freelancer.exe	0x671FF8	G_NnMissionMessageKind	decomp	data	src/freelancer/Client/nn_mission_message.cpp:57	int
+Freelancer.exe	0x672038	G_MissionVendorNoMissionsReason	decomp	data	src/freelancer/Client/nn_mission_vendor.cpp:47	int
+Freelancer.exe	0x67203C	G_NavMapGlobal_67203c	decomp	data	src/freelancer/Client/nn_navmap.h:699	float[3]
+Freelancer.exe	0x672048	G_NavMapGroupPositions	decomp	data	src/freelancer/Client/nn_navmap.cpp:51	std::vector<FNavMapGroupMember>
+Freelancer.exe	0x672084	G_NavMapRequestedPos	decomp	data	src/freelancer/Client/nn_navmap.h:697	float[3]
+Freelancer.exe	0x6720A0	G_NavMapFilterMode	decomp	data	src/freelancer/Client/nn_navmap.h:691	int
+Freelancer.exe	0x6720A4	G_NavMapZoneFilter	decomp	data	src/freelancer/Client/nn_navmap.h:692	int
+Freelancer.exe	0x6720A8	G_bNavMapNoBestPath	decomp	data	src/freelancer/Client/nn_navmap.h:693	unsigned char
+Freelancer.exe	0x6720AC	G_NavMapVertexBuffer	decomp	data	src/freelancer/Client/nn_navmap.cpp:64	IRPVertexBuffer*
+Freelancer.exe	0x6720C4	G_NavMapRequestedSystem	decomp	data	src/freelancer/Client/nn_navmap.h:696	unsigned
+Freelancer.exe	0x6720C8	G_bNavMapRequestedPos	decomp	data	src/freelancer/Client/nn_navmap.h:698	unsigned char
+Freelancer.exe	0x6720C9	G_bNavMapRouteChanged	decomp	data	src/freelancer/Client/nn_navmap.h:701	unsigned char
+Freelancer.exe	0x6721BC	G_NnPlayerInfo	decomp	data	src/freelancer/Client/nn_player_info.cpp:55	NnPlayerInfo*
+Freelancer.exe	0x672288	G_RolloverSingleton	decomp	data	src/freelancer/Client/nn_rollover.cpp:32	NnRolloverControl*
+Freelancer.exe	0x67228C	G_RolloverCursorX	decomp	data	src/freelancer/Client/nn_rollover.cpp:33	int
+Freelancer.exe	0x672290	G_RolloverCursorY	decomp	data	src/freelancer/Client/nn_rollover.cpp:34	int
+Freelancer.exe	0x67230C	G_StoryStarLastObjective	decomp	data	src/freelancer/Client/nn_story_star.cpp:57	FmtStr
+Freelancer.exe	0x672324	G_StoryStarPending	decomp	data	src/freelancer/Client/nn_story_star.h:235	std::list<FmtStr>
+Freelancer.exe	0x672330	G_StoryStarHistory	decomp	data	src/freelancer/Client/nn_story_star.h:233	std::list<FmtStr>
+Freelancer.exe	0x6723FC	G_NeuroNetStoryStar	decomp	data	src/freelancer/Client/nn_story_star.h:244	NeuroNetStoryStar*
+Freelancer.exe	0x672400	G_MissionObjectiveWindow	decomp	data	src/freelancer/Client/nn_story_star.h:242	MissionObjectiveWindow*
+Freelancer.exe	0x672404	G_bStoryStarHasLastObjective	decomp	data	src/freelancer/Client/nn_story_star.h:240	unsigned char
+Freelancer.exe	0x672408	G_StoryStarIdleTime	decomp	data	src/freelancer/Client/nn_story_star.cpp:61	float
+Freelancer.exe	0x67240C	G_StoryStarRankUp	decomp	data	src/freelancer/Client/nn_story_star.h:249	int
+Freelancer.exe	0x672448	G_ToolTipMath	decomp	data	src/freelancer/Client/nn_tooltip.cpp:43	I3DMathEngine*
+Freelancer.exe	0x67244C	G_ToolTipSingleton	decomp	data	src/freelancer/Client/nn_tooltip.cpp:38	NnToolTipControl*
+Freelancer.exe	0x672450	G_TipCursorX	decomp	data	src/freelancer/Client/nn_tooltip.cpp:39	int
+Freelancer.exe	0x672454	G_TipCursorY	decomp	data	src/freelancer/Client/nn_tooltip.cpp:40	int
+Freelancer.exe	0x6724B4	G_NnTrade	decomp	data	src/freelancer/Client/nn_trade.cpp:59	NnTrade*
+Freelancer.exe	0x6724B8	G_TradeWidgetName	decomp	data	src/freelancer/Client/trade_equip_list.cpp:23	char[0x400]
+Freelancer.exe	0x6728B8	G_TradeWidgetNameCounter	decomp	data	src/freelancer/Client/trade_equip_list.cpp:24	int
+Freelancer.exe	0x6728BC	G_NnTradeOffsetX	decomp	data	src/freelancer/Client/nn_trade.cpp:72	float
+Freelancer.exe	0x6728C0	G_NnTradeCaretTimer	decomp	data	src/freelancer/Client/nn_trade.cpp:76	float
+Freelancer.exe	0x6728E0	G_BestPathBaseSystem	decomp	data	src/freelancer/Client/best_path.cpp:38	unsigned
+Freelancer.exe	0x672918	kMaxRepScratchTail	decomp	data	src/freelancer/Client/character_select_equip.cpp:80	const int
+Freelancer.exe	0x67294C	G_BestPaths	decomp	data	src/freelancer/Client/best_path.h:62	std::map<unsigned, FBestPath>
+Freelancer.exe	0x672960	G_PlayerEquipDescList	decomp	data	src/freelancer/Client/character_select_equip.cpp:33	EquipDescList
+Freelancer.exe	0x67296C	G_PlayerCollisionGroups	decomp	data	src/freelancer/Client/character_select_equip.cpp:36	std::list<CollisionGroupDesc>
+Freelancer.exe	0x6732F0	G_PlayerCharacterName	decomp	data	src/freelancer/Client/character_select_equip.cpp:94	wchar_t[24]
+Freelancer.exe	0x673344	FGfScriptSequence	decomp	data	src/freelancer/Client/player_spawn.h:52	ambiguous
+Freelancer.exe	0x673344	G_PlayerConnectionId	decomp	data	src/freelancer/Client/player_spawn.cpp:50	ambiguous
+Freelancer.exe	0x673348	G_MissionOfferAnswered	decomp	data	src/freelancer/Client/player_spawn.cpp:74	unsigned
+Freelancer.exe	0x67334C	G_MissionOfferAcceptorId	decomp	data	src/freelancer/Client/player_spawn.cpp:75	unsigned
+Freelancer.exe	0x673350	G_MissionOfferSequence	decomp	data	src/freelancer/Client/player_spawn.cpp:76	FGfScriptSequence*
+Freelancer.exe	0x673354	G_PlayerStarSystemId	decomp	data	src/freelancer/Client/character_select_equip.cpp:67	unsigned
+Freelancer.exe	0x67335C	G_PlayerFactionScratch	decomp	data	src/freelancer/Client/character_select_equip.cpp:71	unsigned
+Freelancer.exe	0x673360	G_PlayerSpawnScratchScalar	decomp	data	src/freelancer/Client/character_select_equip.cpp:57	unsigned
+Freelancer.exe	0x673364	G_PlayerCredits	decomp	data	src/freelancer/Client/character_select_equip.cpp:46	unsigned
+Freelancer.exe	0x673374	kMaxPlayerWaypoints	decomp	data	src/freelancer/Client/player_spawn.cpp:64	const int
+Freelancer.exe	0x673378	G_PlayerCharacterId	decomp	data	src/freelancer/Client/player_spawn.cpp:49	unsigned
+Freelancer.exe	0x67337C	G_PlayerShipArchetypeId	decomp	data	src/freelancer/Client/character_select_equip.cpp:39	unsigned
+Freelancer.exe	0x673384	G_EquipListGeneration	decomp	data	src/freelancer/Client/character_select_equip.cpp:90	unsigned
+Freelancer.exe	0x673394	G_BestPathBaseId	decomp	data	src/freelancer/Client/best_path.cpp:40	unsigned
+Freelancer.exe	0x673398	G_bBestPathBaseSearched	decomp	data	src/freelancer/Client/best_path.cpp:42	unsigned char
+Freelancer.exe	0x67339C	G_NnInsufficientCargoSpaceId	decomp	data	src/freelancer/Client/nn_inventory.h:352	unsigned
+Freelancer.exe	0x673408	G_HudIniPathLength	decomp	data	src/freelancer/Client/hud_element_list.cpp:46	unsigned
+Freelancer.exe	0x673510	G_HudFactoryHead	decomp	data	src/freelancer/Client/hud_element_list.cpp:39	HUDItem_Factory*
+Freelancer.exe	0x673514	G_HudFactoryTail	decomp	data	src/freelancer/Client/hud_element_list.cpp:40	HUDItem_Factory*
+Freelancer.exe	0x673518	G_HudItemHead	decomp	data	src/freelancer/Client/hud_element_list.cpp:42	HUDItem*
+Freelancer.exe	0x67351C	G_HudItemTail	decomp	data	src/freelancer/Client/hud_element_list.cpp:43	HUDItem*
+Freelancer.exe	0x673520	G_HudShapeDB	decomp	data	src/freelancer/Client/texture_shapes.h:155	FShapeDB
+Freelancer.exe	0x673548	G_HudSteerMath	decomp	data	src/freelancer/Client/hud_element_list.cpp:57	I3DMathEngine*
+Freelancer.exe	0x673550	G_MouseFlightHoldTimer	decomp	data	src/freelancer/Client/player_behavior.cpp:39	float
+Freelancer.exe	0x673554	G_MouseFlightEngaged	decomp	data	src/freelancer/Client/player_behavior.cpp:40	bool
+Freelancer.exe	0x673555	G_MouseFlightButtonTrigger	decomp	data	src/freelancer/Client/player_behavior.cpp:41	bool
+Freelancer.exe	0x673558	G_MouseFlightOriginX	decomp	data	src/freelancer/Client/player_behavior.cpp:42	float
+Freelancer.exe	0x67355C	G_MouseFlightOriginY	decomp	data	src/freelancer/Client/player_behavior.cpp:43	float
+Freelancer.exe	0x6735A4	G_CommDuck	decomp	data	src/freelancer/Client/hud_comm.cpp:81	FCommDuck
+Freelancer.exe	0x6735B4	G_EngineCharacterCache	decomp	data	src/freelancer/Client/engine_character.h:209	FEngineCharacterCache
+Freelancer.exe	0x6735C0	G_CommInboxOther	decomp	data	src/freelancer/Client/hud_comm.cpp:80	FCommInbox
+Freelancer.exe	0x673F48	G_CommInboxPlayer	decomp	data	src/freelancer/Client/hud_comm.h:114	FCommInbox
+Freelancer.exe	0x6748F8	G_HudCommInstance	decomp	data	src/freelancer/Client/hud_comm.cpp:86	void*
+Freelancer.exe	0x674900	G_bContactTargetListed	decomp	data	src/freelancer/Client/hud_contact_list.cpp:67	ambiguous
+Freelancer.exe	0x674900	G_ContactTargetId	decomp	data	src/freelancer/Client/hud_contact_list.cpp:69	ambiguous
+Freelancer.exe	0x674904	G_ContactPlayerPos	decomp	data	src/freelancer/Client/hud_contact_list.cpp:71	Vector
+Freelancer.exe	0x674A10	G_HudDamageIndicator	decomp	data	src/freelancer/Client/hud_damage_indicator.cpp:34	HUD_DamageIndicator*
+Freelancer.exe	0x674A58	G_HudManeuvers	decomp	data	src/freelancer/Client/hud_maneuvers.cpp:46	HUD_Maneuvers*
+Freelancer.exe	0x674A9C	G_HudStatusMath	decomp	data	src/freelancer/Client/hud_status_core.cpp:68	I3DMathEngine*
+Freelancer.exe	0x674AA0	G_HudStatus	decomp	data	src/freelancer/Client/hud_status_core.cpp:133	HUD_Status*
+Freelancer.exe	0x674AFC	G_HudTargetHardpointMath	decomp	data	src/freelancer/Client/hud_target_panel.cpp:79	I3DMathEngine*
+Freelancer.exe	0x674B00	G_bTradeRequested	decomp	data	src/freelancer/Client/hud_target_panel.cpp:70	unsigned char
+Freelancer.exe	0x674B4C	G_VoiceIncomingMissile	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:1392	unsigned const
+Freelancer.exe	0x674B50	G_VoiceIncomingTorpedo	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:1391	unsigned const
+Freelancer.exe	0x674B70	G_HudTargetableObjects	decomp	data	src/freelancer/Client/hud_targetable_objects.h:348	HudTargetableObjects*
+Freelancer.exe	0x674B7C	G_HudTargetableBlinkTimer	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:1396	float
+Freelancer.exe	0x674BB4	G_VoiceObjectiveReached	decomp	data	src/freelancer/Client/hud_waypoint.cpp:46	unsigned const
+Freelancer.exe	0x674BC8	G_HudWaypoint	decomp	data	src/freelancer/Client/hud_waypoint.cpp:43	HUD_Waypoint*
+Freelancer.exe	0x674BCC	G_HudHazardWarning	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:4136	FHudHazardWarning
+Freelancer.exe	0x674BD8	G_VoiceIncreasedDrag	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:4133	unsigned const
+Freelancer.exe	0x674BDC	G_VoiceSensorEfficiency	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:4132	unsigned const
+Freelancer.exe	0x674BE0	G_VoiceWarning	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:4131	unsigned const
+Freelancer.exe	0x674BE4	G_VoiceVolatileGases	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:4130	unsigned const
+Freelancer.exe	0x674BE8	G_VoiceMinesDetected	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:4129	unsigned const
+Freelancer.exe	0x674BEC	G_VoiceRadiationDamage	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:4128	unsigned const
+Freelancer.exe	0x674BF0	G_VoiceDanger	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:4127	unsigned const
+Freelancer.exe	0x674BF4	G_VoiceAnomalyDetected	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:4126	unsigned const
+Freelancer.exe	0x674C08	G_bHudRadiationZoneWarning	decomp	data	src/freelancer/Client/hud_targetable_objects.cpp:4139	bool
+Freelancer.exe	0x674C0C	G_WeaponGroups	decomp	data	src/freelancer/Client/hud_weapon_groups.h:115	FWeaponGroups
+Freelancer.exe	0x674C78	G_EffectVertexBatchDtorOnce	decomp	data	src/freelancer/Client/effect_vertex_batch.h:67	unsigned char
+Freelancer.exe	0x674C7C	G_EffectVertexBatch	decomp	data	src/freelancer/Client/effect_vertex_batch.h:64	FEffectVertexBatch
+Freelancer.exe	0x674CDC	G_FLFxMeshFactory	decomp	data	src/freelancer/Client/fl_fx_mesh.h:25	IFxMeshFactory*
+Freelancer.exe	0x674F24	G_EffectShapeDB	decomp	data	src/freelancer/Client/texture_shapes.h:156	FShapeDB
+Freelancer.exe	0x674F50	I3DMathEngine	decomp	data	src/freelancer/Client/effect_vertex_batch.h:70	ambiguous
+Freelancer.exe	0x674F50	G_EffectMathEngine	decomp	data	src/freelancer/Client/effect_vertex_batch.cpp:24	ambiguous
+Freelancer.exe	0x674F54	G_BeamEffectTexture	decomp	data	src/freelancer/Client/beam_effect.h:137	void*
+Freelancer.exe	0x674F58	G_BeamEffectLiveCount	decomp	data	src/freelancer/Client/beam_effect.h:136	int
+Freelancer.exe	0x674FB8	G_GateTunnelRingVertCount	decomp	data	src/freelancer/Client/gate_tunnel.cpp:63	unsigned
+Freelancer.exe	0x674FBC	G_GateTunnelDrawCount	decomp	data	src/freelancer/Client/gate_tunnel.cpp:61	unsigned
+Freelancer.exe	0x675004	G_NebulaCloudsPassWord	decomp	data	src/freelancer/Client/texture_panels.cpp:1706	int
+Freelancer.exe	0x675010	G_PanelBatcherDtorOnce	decomp	data	src/freelancer/Client/texture_panels.cpp:214	unsigned char
+Freelancer.exe	0x67509C	G_SunEffectQuality	decomp	data	src/freelancer/Client/star_sphere.h:104	float
+Freelancer.exe	0x6750A0	G_StarSphereShapeDB	decomp	data	src/freelancer/Client/texture_shapes.h:157	FShapeDB
+Freelancer.exe	0x675194	G_SunRayMath	decomp	data	src/freelancer/Client/star_sphere.cpp:86	I3DMathEngine*
+Freelancer.exe	0x675198	G_SunRayQueryCount	decomp	data	src/freelancer/Client/star_sphere.cpp:79	unsigned
+Freelancer.exe	0x6751A0	G_CoronaLod3Start	decomp	data	src/freelancer/Client/star_sphere.cpp:76	int
+Freelancer.exe	0x6751B0	G_TractorBeamMath	decomp	data	src/freelancer/Client/cli_tractor_beam.cpp:51	I3DMathEngine*
+Freelancer.exe	0x6751B4	G_TlFreeRings	decomp	data	src/freelancer/Client/tradelane_fx.cpp:49	FTlRingList
+Freelancer.exe	0x6751C0	G_TlLiveRings	decomp	data	src/freelancer/Client/tradelane_fx.cpp:48	FTlRingList
+Freelancer.exe	0x6751F8	G_TlMath	decomp	data	src/freelancer/Client/tradelane_fx.cpp:63	I3DMathEngine*
+Freelancer.exe	0x675228	G_CockpitLastForwardSpeed	decomp	data	src/freelancer/Client/space_camera_first.cpp:68	float
+Freelancer.exe	0x67522C	G_CockpitHeadLag	decomp	data	src/freelancer/Client/space_camera_first.cpp:69	float
+Freelancer.exe	0x67526C	G_HudKeySteerNegX	decomp	data	src/freelancer/Client/space_camera_game.cpp:78	float
+Freelancer.exe	0x675270	G_HudKeySteerNegY	decomp	data	src/freelancer/Client/space_camera_game.cpp:80	float
+Freelancer.exe	0x675274	G_HudKeySteerNegZ	decomp	data	src/freelancer/Client/space_camera_game.cpp:82	float
+Freelancer.exe	0x675278	G_HudKeySteerPosX	decomp	data	src/freelancer/Client/space_camera_game.cpp:77	float
+Freelancer.exe	0x67527C	G_HudKeySteerPosY	decomp	data	src/freelancer/Client/space_camera_game.cpp:79	float
+Freelancer.exe	0x675280	G_HudKeySteerPosZ	decomp	data	src/freelancer/Client/space_camera_game.cpp:81	float
+Freelancer.exe	0x675298	G_HudVisitScanClock	decomp	data	src/freelancer/Client/space_camera_game.cpp:567	float
+Freelancer.exe	0x6752A0	G_bHudFireHeld	decomp	data	src/freelancer/Client/space_camera_game.cpp:85	unsigned char
+Freelancer.exe	0x6752F0	kDrawBucketCount	decomp	data	src/freelancer/Client/space_scene_obj_draw.cpp:97	ambiguous
+Freelancer.exe	0x6752F0	G_Buckets	decomp	data	src/freelancer/Client/space_scene_obj_draw.cpp:197	ambiguous
+Freelancer.exe	0x675360	G_SceneLayerFlags	decomp	data	src/freelancer/Client/space_scene_obj_draw.cpp:232	unsigned
+Freelancer.exe	0x6753D8	I3DMathEngine	decomp	data	src/freelancer/Client/cli_asteroid.h:293	struct
+Freelancer.exe	0x6753E8	G_EngineDestroyedId	decomp	data	src/freelancer/Client/client_equip_fx.cpp:2737	unsigned const
+Freelancer.exe	0x6753F8	G_EngineNozzleMath	decomp	data	src/freelancer/Client/client_equip_fx.cpp:1438	I3DMathEngine*
+Freelancer.exe	0x675400	ClientFuseDB::Fuses	decomp	data	src/freelancer/Client/client_fuse.h:259	std::map<unsigned, ClientFuse*>
+Freelancer.exe	0x675430	G_FuseMath	decomp	data	src/freelancer/Client/client_fuse.cpp:34	I3DMathEngine*
+Freelancer.exe	0x675448	G_MultiSparks02Id	decomp	data	src/freelancer/Client/cli_projectile_fx.cpp:2121	unsigned const
+Freelancer.exe	0x67545C	G_ShieldDestroyedId	decomp	data	src/freelancer/Client/client_equip_fx.cpp:835	unsigned const
+Freelancer.exe	0x675480	G_ThrusterDestroyedId	decomp	data	src/freelancer/Client/client_equip_fx.cpp:2356	unsigned const
+Freelancer.exe	0x6754D0	G_DefaultDebrisArch	decomp	data	src/freelancer/Client/client_debris.cpp:41	FDebrisArch
+Freelancer.exe	0x675514	G_DebrisMathEngine	decomp	data	src/freelancer/Client/client_debris.cpp:44	I3DMathEngine*
+Freelancer.exe	0x675578	G_LightPayloadPool	decomp	data	src/freelancer/Client/space_scene_obj_draw.cpp:267	FLightGridPayload[256]
+Freelancer.exe	0x67697C	G_LightTreePool	decomp	data	src/freelancer/Client/space_scene_obj_draw.cpp:270	FLightGridNode[256]
+Freelancer.exe	0x6789C0	G_GameLightMath	decomp	data	src/freelancer/Client/engine_light.cpp:1599	I3DMathEngine*
+Freelancer.exe	0x678A28	G_BeamActivateMath	decomp	data	src/freelancer/Client/cli_projectile_fx.cpp:62	I3DMathEngine*
+Freelancer.exe	0x678B10	G_ShipVoiceFormationLostId	decomp	data	src/freelancer/Client/client_gameobj.cpp:2647	unsigned
+Freelancer.exe	0x678B1C	G_ShipVoiceDockTooFarId	decomp	data	src/freelancer/Client/client_gameobj.cpp:2646	unsigned
+Freelancer.exe	0x678B20	G_ShipVoiceWaitingToDockId	decomp	data	src/freelancer/Client/client_gameobj.cpp:2645	unsigned
+Freelancer.exe	0x678B24	G_ShipVoiceCannotDockId	decomp	data	src/freelancer/Client/client_gameobj.cpp:2644	unsigned
+Freelancer.exe	0x678B28	G_ShipVoiceDockDeniedLockedId	decomp	data	src/freelancer/Client/client_gameobj.cpp:2643	unsigned
+Freelancer.exe	0x678B2C	G_ShipVoiceDockDeniedHostileId	decomp	data	src/freelancer/Client/client_gameobj.cpp:2642	unsigned
+Freelancer.exe	0x678B30	G_ShipVoiceDockGrantedId	decomp	data	src/freelancer/Client/client_gameobj.cpp:2641	unsigned
+Freelancer.exe	0x678B34	G_ShipVoiceTradeLaneDisruptedId	decomp	data	src/freelancer/Client/client_gameobj.cpp:2640	unsigned
+Freelancer.exe	0x678B40	G_ShipVoiceEnteringAtmosphereId	decomp	data	src/freelancer/Client/client_gameobj.cpp:3012	unsigned
+Freelancer.exe	0x678B44	G_ShipVoiceEnteringSunCoronaId	decomp	data	src/freelancer/Client/client_gameobj.cpp:3011	unsigned
+Freelancer.exe	0x678B48	G_ShipVoiceDangerId	decomp	data	src/freelancer/Client/client_gameobj.cpp:3010	unsigned
+Freelancer.exe	0x678B4C	G_ShipVoiceEngineCriticalId	decomp	data	src/freelancer/Client/client_gameobj.cpp:2635	unsigned
+Freelancer.exe	0x678B50	G_ShipVoiceHullBreachId	decomp	data	src/freelancer/Client/client_gameobj.cpp:2637	unsigned
+Freelancer.exe	0x678B54	G_ShipVoiceWeaponExpiredId	decomp	data	src/freelancer/Client/client_gameobj.cpp:2634	unsigned
+Freelancer.exe	0x678B58	G_ShipVoiceCargoExpiredId	decomp	data	src/freelancer/Client/client_gameobj.cpp:2633	unsigned
+Freelancer.exe	0x678B94	G_PlayerCreateShipResult	decomp	data	src/freelancer/Client/player_spawn.cpp:239	unsigned char
+Freelancer.exe	0x678B95	G_bPlayerCreateShipAnswered	decomp	data	src/freelancer/Client/player_spawn.cpp:240	unsigned char
+Freelancer.exe	0x678B98	G_SpaceApp	decomp	data	src/freelancer/Client/space_app.h:129	SpaceApp
+Freelancer.exe	0x679774	G_PlayerShipCharMirror	decomp	data	src/freelancer/Client/player_spawn.cpp:51	unsigned
+Freelancer.exe	0x679790	G_ZoneDust	decomp	data	src/freelancer/Client/space_dust.cpp:54	CacheString
+Freelancer.exe	0x679794	G_SystemDust	decomp	data	src/freelancer/Client/space_dust.cpp:53	CacheString
+Freelancer.exe	0x6797A4	G_SpaceDustMath	decomp	data	src/freelancer/Client/space_dust.cpp:56	I3DMathEngine*
+Freelancer.exe	0x6797A8	G_SystemDustAtFullDetail	decomp	data	src/freelancer/Client/space_dust.cpp:58	int
+Freelancer.exe	0x6797AC	G_SystemDustAtZeroDetail	decomp	data	src/freelancer/Client/space_dust.cpp:59	int
+Freelancer.exe	0x6797B0	G_ZoneDustParticles	decomp	data	src/freelancer/Client/space_dust.cpp:60	int
+Freelancer.exe	0x6797B4	G_FadingDustParticles	decomp	data	src/freelancer/Client/space_dust.cpp:61	int
+Freelancer.exe	0x6797B8	G_SystemDustEffect	decomp	data	src/freelancer/Client/space_dust.cpp:62	FParticleEffect*
+Freelancer.exe	0x6797BC	G_ZoneDustEffect	decomp	data	src/freelancer/Client/space_dust.cpp:63	FParticleEffect*
+Freelancer.exe	0x6797C0	G_FadingDustEffect	decomp	data	src/freelancer/Client/space_dust.cpp:64	FParticleEffect*
+Freelancer.exe	0x6797D0	G_AsteroidBillboardBatch	decomp	data	src/freelancer/Client/asteroid_billboard.h:103	FAsteroidBillboardBatch
+Freelancer.exe	0x679860	G_CloudsMath	decomp	data	src/freelancer/Client/cli_nebula.cpp:48	I3DMathEngine*
+Freelancer.exe	0x679868	G_AmbientLerpRgb	decomp	data	src/freelancer/Client/space_scene_obj_draw.cpp:242	unsigned char[3]
+Freelancer.exe	0x67986C	G_StarSysAmbientWorkRgb	decomp	data	src/freelancer/Client/star_sys.cpp:679	unsigned char[3]
+Freelancer.exe	0x679870	G_KeepAliveRoots	decomp	data	src/freelancer/Client/star_sys.cpp:69	std::list<Archetype::Root*>
+Freelancer.exe	0x67987C	G_PreloadVoices	decomp	data	src/freelancer/Client/star_sys.cpp:71	std::list<FStarSysVoiceLine>
+Freelancer.exe	0x679888	G_PreloadSounds	decomp	data	src/freelancer/Client/star_sys.cpp:73	std::list<unsigned>
+Freelancer.exe	0x679894	G_PreloadArchetypes	decomp	data	src/freelancer/Client/star_sys.cpp:75	std::list<Archetype::Root*>
+Freelancer.exe	0x6798A0	G_ObjectArchetypes	decomp	data	src/freelancer/Client/star_sys.cpp:77	std::list<Archetype::Root*>
+Freelancer.exe	0x6798AC	G_StarSysShapeDB	decomp	data	src/freelancer/Client/star_sys.cpp:79	FShapeDB
+Freelancer.exe	0x6798C4	G_Nebulae	decomp	data	src/freelancer/Client/star_sys.cpp:81	std::list<FNebulaEffect*>
+Freelancer.exe	0x6798D0	G_MusicOverrideNoFade	decomp	data	src/freelancer/Client/star_sys.cpp:86	unsigned char
+Freelancer.exe	0x6798D4	G_MusicOverrideFade	decomp	data	src/freelancer/Client/star_sys.cpp:87	float
+Freelancer.exe	0x6798D8	G_MusicOverrideTrack	decomp	data	src/freelancer/Client/star_sys.cpp:88	unsigned
+Freelancer.exe	0x6798DC	G_MusicOverrideBattle	decomp	data	src/freelancer/Client/star_sys.cpp:89	unsigned
+Freelancer.exe	0x6798E0	G_MusicOverrideDanger	decomp	data	src/freelancer/Client/star_sys.cpp:90	unsigned
+Freelancer.exe	0x6798E4	G_MusicOverrideSpace	decomp	data	src/freelancer/Client/star_sys.cpp:91	unsigned
+Freelancer.exe	0x6798E8	G_MusicSystemOverride	decomp	data	src/freelancer/Client/star_sys.cpp:94	unsigned
+Freelancer.exe	0x6798EC	G_MusicSystemBattle	decomp	data	src/freelancer/Client/star_sys.cpp:95	unsigned
+Freelancer.exe	0x6798F0	G_MusicSystemDanger	decomp	data	src/freelancer/Client/star_sys.cpp:96	unsigned
+Freelancer.exe	0x6798F4	G_MusicSystemSpace	decomp	data	src/freelancer/Client/star_sys.cpp:97	unsigned
+Freelancer.exe	0x6798F8	G_StarSysAmbientRgb	decomp	data	src/freelancer/Client/star_sys.cpp:678	unsigned char[3]
+Freelancer.exe	0x679900	G_StarSphereBackground	decomp	data	src/freelancer/Client/star_sys.h:73	FStarSphereBackground
+Freelancer.exe	0x679954	G_System	decomp	data	src/freelancer/Client/star_sys.cpp:100	Universe::ISystem const*
+Freelancer.exe	0x679958	G_MusicState	decomp	data	src/freelancer/Client/star_sys.cpp:103	int
+Freelancer.exe	0x67995C	G_MusicTrack	decomp	data	src/freelancer/Client/star_sys.cpp:104	unsigned
+Freelancer.exe	0x679960	G_bMusicCrossFading	decomp	data	src/freelancer/Client/star_sys.cpp:105	unsigned char
+Freelancer.exe	0x679964	G_MusicCrossFadeTime	decomp	data	src/freelancer/Client/star_sys.cpp:106	float
+Freelancer.exe	0x679968	G_bMusicBattleHit	decomp	data	src/freelancer/Client/star_sys.cpp:107	unsigned char
+Freelancer.exe	0x67996C	G_MusicDangerScanTime	decomp	data	src/freelancer/Client/star_sys.cpp:108	float
+Freelancer.exe	0x679970	G_bMusicDanger	decomp	data	src/freelancer/Client/star_sys.cpp:109	unsigned char
+Freelancer.exe	0x679978	G_PlayerCollisionsSuppressedUntil	decomp	data	src/freelancer/Client/star_sys.cpp:112	double
+Freelancer.exe	0x6799BC	G_LightsCameraMath	decomp	data	src/freelancer/Client/room_camera.cpp:89	I3DMathEngine*
+Freelancer.exe	0x6799C8	G_FlashlightBatchOverflow	decomp	data	src/freelancer/Client/flash_light.cpp:44	bool
+Freelancer.exe	0x6799DC	G_bGameflowMissionBriefing	decomp	data	src/freelancer/Client/gameflow.cpp:78	bool
+Freelancer.exe	0x6799DD	G_bGameflowStateFive	decomp	data	src/freelancer/Client/gameflow.cpp:79	bool
+Freelancer.exe	0x6799DE	G_bGameflowQuit	decomp	data	src/freelancer/Client/gameflow.cpp:80	bool
+Freelancer.exe	0x6799E0	G_GameflowMsRemainder	decomp	data	src/freelancer/Client/gameflow.cpp:81	float
+Freelancer.exe	0x6799E8	G_GameflowHoldUntilFrame	decomp	data	src/freelancer/Client/gameflow.cpp:85	unsigned
+Freelancer.exe	0x679A04	G_bHotspotTracking	decomp	data	src/freelancer/Client/gameflow.cpp:90	bool
+Freelancer.exe	0x679A08	G_HoveredHotspot	decomp	data	src/freelancer/Client/gameflow.cpp:91	FHotspot*
+Freelancer.exe	0x679A0C	G_HotspotInputLock	decomp	data	src/freelancer/Client/gameflow.cpp:92	int
+Freelancer.exe	0x679A28	G_ButtonsMaterialKey	decomp	data	src/freelancer/Client/nn_montage_draw.h:41	unsigned long
+Freelancer.exe	0x679A2C	G_ButtonShapeDB	decomp	data	src/freelancer/Client/nn_montage_draw.h:42	FShapeDB
+Freelancer.exe	0x679A44	G_ButtonMontageTiles	decomp	data	src/freelancer/Client/nn_montage_draw.h:43	std::vector<FButtonMontageTile>
+Freelancer.exe	0x679AF0	G_bButtonMontageLoaded	decomp	data	src/freelancer/Client/nn_montage_draw.h:44	bool
+Freelancer.exe	0x679AF4	G_ButtonShapeMontage32	decomp	data	src/freelancer/Client/nn_montage_draw.cpp:31	FTexShape*
+Freelancer.exe	0x679AF8	G_ButtonShapeMontage64	decomp	data	src/freelancer/Client/nn_montage_draw.cpp:32	FTexShape*
+Freelancer.exe	0x679AFC	G_ButtonShapeTargetingElement	decomp	data	src/freelancer/Client/nn_montage_draw.cpp:33	FTexShape*
+Freelancer.exe	0x679B00	G_ButtonShapeTalkElement	decomp	data	src/freelancer/Client/nn_montage_draw.cpp:34	FTexShape*
+Freelancer.exe	0x679B10	G_ButtonScalerMath	decomp	data	src/freelancer/Client/button_mover.cpp:25	I3DMathEngine*
+Freelancer.exe	0x679B4C	G_CargoBarMath	decomp	data	src/freelancer/Client/cargo_bar_control.cpp:35	I3DMathEngine*
+Freelancer.exe	0x679B78	GPulseMidArgb	decomp	data	src/freelancer/Client/nn_ui_pulse.cpp:35	unsigned long
+Freelancer.exe	0x679BC0	g_display	decomp	data	src/freelancer/Client/globals.h:92	DisplaySettings
+Freelancer.exe	0x67A439	G_bSkipMachineWarnings	decomp	data	src/freelancer/Client/perf_options.cpp:49	bool
+Freelancer.exe	0x67A4A0	G_ConfirmPlayerFont	decomp	data	src/freelancer/Client/client_ime_focus.cpp:26	IFont*
+Freelancer.exe	0x67A4A8	GUiSoundTable	decomp	data	src/freelancer/Client/menu_ui_init.cpp:81	void*[kUiSoundTableCount]
+Freelancer.exe	0x67A598	G_IntroFocus	decomp	data	src/freelancer/Client/client_state.cpp:258	IntroFocus
+Freelancer.exe	0x67A7D0	G_PageOptions	decomp	data	src/freelancer/Client/page_options.cpp:16	PageOptions
+Freelancer.exe	0x67AA10	G_PageAccountSelect	decomp	data	src/freelancer/Client/page_account_select.cpp:33	PageAccountSelect
+Freelancer.exe	0x67AB20	G_PageServerSelect	decomp	data	src/freelancer/Client/page_server_select.cpp:47	PageServerSelect
+Freelancer.exe	0x67AE10	G_PageCharacterSelectSingle	decomp	data	src/freelancer/Client/page_character_select_single.cpp:43	PageCharacterSelectSingle
+Freelancer.exe	0x67B180	G_PageCharacterSelect	decomp	data	src/freelancer/Client/page_character_select.cpp:52	PageCharacterSelect
+Freelancer.exe	0x67B780	G_TypeSelect	decomp	data	src/freelancer/Client/type_select.cpp:83	TypeSelect
+Freelancer.exe	0x67BCF8	G_CharacterCreateSelection	decomp	data	src/freelancer/Client/page_character_select.cpp:45	FCharacterCreateSelection
+Freelancer.exe	0x67BD40	G_NoCharacterId	decomp	data	src/freelancer/Client/page_character_select.cpp:42	CHARACTER_ID
+Freelancer.exe	0x67C1FC	GIntroModeLatch	decomp	data	src/freelancer/Client/menu_enter_state.cpp:117	int
+Freelancer.exe	0x67C200	GIntroModeRequest	decomp	data	src/freelancer/Client/menu_enter_state.cpp:116	int
+Freelancer.exe	0x67C204	GServerSelectActive	decomp	data	src/freelancer/Client/menu_enter_state.cpp:120	unsigned char
+Freelancer.exe	0x67C290	G_HudCmdRecord	decomp	data	src/freelancer/Client/hud_command_dispatch.cpp:25	FHudCmdRecord
+Freelancer.exe	0x67C2A0	GUserKeyMapPath	decomp	data	src/freelancer/Client/menu_keymap.cpp:56	char[0x104]
+Freelancer.exe	0x67C3B0	G_bKeyMapLoaded	decomp	data	src/freelancer/Client/menu_keymap.cpp:55	bool
+Freelancer.exe	0x67C3B8	G_LoadingScreen	decomp	data	src/freelancer/Client/loading_screen.cpp:53	LoadingScreen
+Freelancer.exe	0x67C3E0	G_LoadingScreenStarted	decomp	data	src/freelancer/Client/loading_screen.cpp:46	unsigned char
+Freelancer.exe	0x67C3F4	G_LoadingScreenUpdateCount	decomp	data	src/freelancer/Client/loading_screen.h:102	int
+Freelancer.exe	0x67C3F8	G_LoadingScreenSkipCount	decomp	data	src/freelancer/Client/loading_screen.cpp:48	int
+Freelancer.exe	0x67C4C4	G_ScrollControlDragging	decomp	data	src/freelancer/Client/scroll_control.cpp:35	unsigned char
+Freelancer.exe	0x67C500	G_ShipViewMath	decomp	data	src/freelancer/Client/ship_view_control.cpp:51	I3DMathEngine*
+Freelancer.exe	0x67D8C4	G_TextControlMath	decomp	data	src/freelancer/Client/nn_text_control.cpp:52	I3DMathEngine*
+Freelancer.exe	0x67D95C	G_UiFastTableMath	decomp	data	src/freelancer/Client/ui_fast_table.cpp:34	I3DMathEngine*
+Freelancer.exe	0x67D96C	G_UiPageMathEngine	decomp	data	src/freelancer/Client/ui_page.cpp:23	I3DMathEngine*
+Freelancer.exe	0x67D9C8	G_UiShapeDB	decomp	data	src/freelancer/Client/texture_shapes.h:158	FShapeDB
+Freelancer.exe	0x67D9E0	G_bScrollShapesLoaded	decomp	data	src/freelancer/Client/ui_scroll.cpp:43	bool
+Freelancer.exe	0x67D9E4	G_ScrollArrowShape	decomp	data	src/freelancer/Client/ui_scroll.cpp:45	FTexShape const*
+Freelancer.exe	0x67DA38	G_UiTableMath	decomp	data	src/freelancer/Client/ui_table.cpp:23	I3DMathEngine*
+Freelancer.exe	0x67DBA4	G_UiTextMsgButtonInactiveAttrs	decomp	data	src/freelancer/Client/ui_text_msg_button.cpp:32	TextRenderAttributes const
+Freelancer.exe	0x67DBC0	G_UiWidgetMathEngine	decomp	data	src/freelancer/Client/ui_page.cpp:40	I3DMathEngine*
+Freelancer.exe	0x67DBF8	G_Win3DSceneCamera	decomp	data	src/freelancer/Client/win3d_engine_submit.h:26	FSpaceCamera
+Freelancer.exe	0x67DCC8	G_bNnScreenUp	decomp	data	src/freelancer/Client/nn_modal.cpp:47	bool
+Freelancer.exe	0x67DCD0	G_UpdateNodeCount	decomp	data	src/freelancer/Client/win3d.cpp:98	int
+Freelancer.exe	0x67DCD4	G_Win3DLiveCount	decomp	data	src/freelancer/Client/win3d.h:165	int
+Freelancer.exe	0x67DCD8	G_KeyFocus	decomp	data	src/freelancer/Client/win3d.cpp:89	Win3D*
+Freelancer.exe	0x67DD10	G_Win3DObjectMath	decomp	data	src/freelancer/Client/win3d_engine_submit.cpp:32	I3DMathEngine*
+Freelancer.exe	0x67DD4C	G_RayBoxMathEngine	decomp	data	src/freelancer/Client/win3d_engine_submit.cpp:54	I3DMathEngine*
+Freelancer.exe	0x67DD68	G_ImmedBatchB	decomp	data	src/freelancer/Client/win3d_renderables.h:49	FImmedBatcher
+Freelancer.exe	0x67DD90	G_ImmedBatchA	decomp	data	src/freelancer/Client/win3d_renderables.h:48	FImmedBatcher
+Freelancer.exe	0x67EA50	G_ConnectResult	decomp	data	src/freelancer/Client/login_mgr.h:284	long
+Freelancer.exe	0x67EA54	G_bWaitingForServer	decomp	data	src/freelancer/Client/login_mgr.h:285	bool
+Freelancer.exe	0x67EA78	CHARACTER_ID	decomp	data	src/freelancer/Client/client_state.h:22	struct
+Freelancer.exe	0x67ECB4	G_WinDebugRoot	decomp	data	src/freelancer/Client/engine_init.cpp:72	Win3D*
+Freelancer.exe	0x67ECBC	G_bFpExceptionTrap	decomp	data	src/freelancer/Client/startup_config.cpp:21	bool
+Freelancer.exe	0x67ECBD	G_bClientQuitRequested	decomp	data	src/freelancer/Client/main_command_handler.cpp:23	bool
+Freelancer.exe	0x67ECBE	G_bServerDisconnected	decomp	data	src/freelancer/Client/login_mgr.h:279	bool
+Freelancer.exe	0x67ECBF	G_bServerConnected	decomp	data	src/freelancer/Client/login_mgr.h:280	bool
+Freelancer.exe	0x67ECC0	G_bCommandLineG	decomp	data	src/freelancer/Client/login_mgr.h:281	bool
+Freelancer.exe	0x67ECC4	G_PendingClientStateId	decomp	data	src/freelancer/Client/client_state.h:25	int
+Freelancer.exe	0x67ECD0	G_Server	decomp	data	src/freelancer/Client/login_mgr.h:282	IServer*
+Freelancer.exe	0x67ECD4	G_ChatServer	decomp	data	src/freelancer/Client/login_mgr.h:283	void*
+Freelancer.exe	0x67ECD8	G_AccumulatedClientTime	decomp	data	src/freelancer/Client/client_timing.cpp:37	double
+Freelancer.exe	0x67ED10	kPerfSlotCount	decomp	data	src/freelancer/Client/perf_options.cpp:46	int const
+Freelancer.exe	0x67ED3C	G_bAdvancedGraphics	decomp	data	src/freelancer/Client/perf_options.cpp:56	bool
+Freelancer.exe	0x67ED40	G_DefaultGraphics	decomp	data	src/freelancer/Client/perf_options.cpp:58	int
+Freelancer.exe	0x67ED44	G_bCockpit	decomp	data	src/freelancer/Client/perf_options.cpp:54	bool
+Freelancer.exe	0x67ED46	G_bAutohideManeuverBar	decomp	data	src/freelancer/Client/perf_options.cpp:55	bool
+Freelancer.exe	0x67ED54	G_ServerModule	decomp	data	src/freelancer/Client/server_connect.cpp:33	HMODULE
+Freelancer.exe	0x67ED58	G_LoadedServer	decomp	data	src/freelancer/Client/server_connect.cpp:34	IServer*
+Freelancer.exe	0x67ED5C	G_LoadedChatServer	decomp	data	src/freelancer/Client/server_connect.cpp:35	void*
+Alchemy.dll	0x624BAC4	kAleVersion10Bits	decomp	data	src/alchemy/alchemy_common.h:44	const unsigned long
+Alchemy.dll	0x624BC98	kAlchemyRandScale	decomp	data	src/alchemy/alchemy_common.cpp:437	ambiguous
+Alchemy.dll	0x624BC98	kRampOne	decomp	data	src/alchemy/alchemy_ramp.cpp:52	ambiguous
+Alchemy.dll	0x624D4C4	kDegToRad	decomp	data	src/alchemy/alchemy_emitters.cpp:98	const float
+Alchemy.dll	0x624D4C8	kTwoPi	decomp	data	src/alchemy/alchemy_emitters.cpp:97	const float
+Alchemy.dll	0x6255060	G_DrawFlagA	decomp	data	src/alchemy/alchemy_common.h:170	unsigned char
+Alchemy.dll	0x6255061	G_DrawFlagB	decomp	data	src/alchemy/alchemy_common.h:171	unsigned char
+Alchemy.dll	0x6255064	G_MaxVertices	decomp	data	src/alchemy/alchemy_common.h:140	unsigned long
+Alchemy.dll	0x6255068	G_MaxIndices	decomp	data	src/alchemy/alchemy_common.h:141	unsigned long
+Alchemy.dll	0x6255804	kTexNameUnknown	decomp	data	src/alchemy/alchemy_appearances.cpp:893	ambiguous
+Alchemy.dll	0x6255804	kTexInfoKeyName	decomp	data	src/alchemy/alchemy_genericfx.cpp:396	ambiguous
+Alchemy.dll	0x62578B0	G_RootNode	decomp	data	src/alchemy/alchemy_common.h:159	IDAComponent*
+Alchemy.dll	0x62578B4	kBatchListCount	decomp	data	src/alchemy/alchemy_common.h:68	const unsigned long
+Alchemy.dll	0x62578E4	G_DrawCounters	decomp	data	src/alchemy/alchemy_common.h:169	unsigned long[9]
+Alchemy.dll	0x6257908	G_DrawCookie	decomp	data	src/alchemy/alchemy_common.h:168	unsigned long
+Alchemy.dll	0x625790C	G_PipelineOuter	decomp	data	src/alchemy/alchemy_common.h:160	IDAComponent*
+Alchemy.dll	0x6257910	G_FilterCallback	decomp	data	src/alchemy/alchemy_alchemy.cpp:23	FAlchemy::FnFilterCallback
+Alchemy.dll	0x6257914	G_UpdateCallback	decomp	data	src/alchemy/alchemy_alchemy.cpp:22	FAlchemy::FnUpdateCallback
+Alchemy.dll	0x6257918	G_bInDraw	decomp	data	src/alchemy/alchemy_common.h:143	bool
+Alchemy.dll	0x625791C	G_VbHandle	decomp	data	src/alchemy/alchemy_common.h:166	void*
+Alchemy.dll	0x625792C	G_BeamDrawContext	decomp	data	src/alchemy/alchemy_common.h:177	FAlDrawContext
+Alchemy.dll	0x6257978	G_PerpBounds3DMath	decomp	data	src/alchemy/alchemy_common.cpp:987	I3DMathEngine*
+Alchemy.dll	0x625797C	G_DustDrawContext	decomp	data	src/alchemy/alchemy_common.h:178	FAlDrawContext
+Alchemy.dll	0x62579C8	G_Dust3DMath	decomp	data	src/alchemy/alchemy_appearances.cpp:3462	I3DMathEngine*
+Alchemy.dll	0x62579D0	G_DustField3DMath	decomp	data	src/alchemy/alchemy_fields.cpp:46	I3DMathEngine*
+Alchemy.dll	0x62579D8	G_AirField3DMath	decomp	data	src/alchemy/alchemy_fields.cpp:47	I3DMathEngine*
+Alchemy.dll	0x62579DC	G_BasicDrawContext	decomp	data	src/alchemy/alchemy_common.h:179	FAlDrawContext
+Alchemy.dll	0x6257A28	G_BasicGeometry3DMath	decomp	data	src/alchemy/alchemy_appearances.cpp:29	I3DMathEngine*
+Alchemy.dll	0x6257A2C	G_CollideField3DMath	decomp	data	src/alchemy/alchemy_fields.cpp:48	I3DMathEngine*
+Alchemy.dll	0x6257A30	G_ConeEmitter3DMath	decomp	data	src/alchemy/alchemy_emitters.cpp:26	I3DMathEngine*
+Alchemy.dll	0x6257A34	G_CubeEmitter3DMath	decomp	data	src/alchemy/alchemy_emitters.cpp:27	I3DMathEngine*
+Alchemy.dll	0x6257A38	G_EffectNodeLibrary	decomp	data	src/alchemy/alchemy_common.h:145	IFxNodeLibrary*
+Alchemy.dll	0x6257A3C	G_EffectAlchemy	decomp	data	src/alchemy/alchemy_common.h:144	IAlchemy*
+Alchemy.dll	0x6257A40	G_GravityField3DMath	decomp	data	src/alchemy/alchemy_fields.cpp:49	I3DMathEngine*
+Alchemy.dll	0x6257A6C	G_3DMath	decomp	data	src/alchemy/alchemy_common.h:158	I3DMathEngine*
+Alchemy.dll	0x6257A74	G_OrientedDrawContext	decomp	data	src/alchemy/alchemy_common.h:180	FAlDrawContext
+Alchemy.dll	0x6257AE8	G_Particle3DMath	decomp	data	src/alchemy/alchemy_appearances.cpp:5344	I3DMathEngine*
+Alchemy.dll	0x6257AEC	G_PerpDrawContext	decomp	data	src/alchemy/alchemy_common.h:181	FAlDrawContext
+Alchemy.dll	0x6257B38	G_Perp3DMath	decomp	data	src/alchemy/alchemy_appearances.cpp:28	I3DMathEngine*
+Alchemy.dll	0x6257B3C	G_RadialField3DMath	decomp	data	src/alchemy/alchemy_fields.cpp:52	I3DMathEngine*
+Alchemy.dll	0x6257B40	G_RectDrawContext	decomp	data	src/alchemy/alchemy_common.h:182	FAlDrawContext
+Alchemy.dll	0x6257B8C	G_Rect3DMath	decomp	data	src/alchemy/alchemy_appearances.cpp:30	I3DMathEngine*
+Alchemy.dll	0x6257B90	G_RuntimeEffectLibrary	decomp	data	src/alchemy/alchemy_common.cpp:329	void*
+Alchemy.dll	0x6257B94	G_RuntimeUnknown	decomp	data	src/alchemy/alchemy_common.cpp:328	void*
+Alchemy.dll	0x6257B98	G_RuntimeAlchemy	decomp	data	src/alchemy/alchemy_common.cpp:327	void*
+Alchemy.dll	0x6257BA4	G_SphereEmitter3DMath	decomp	data	src/alchemy/alchemy_emitters.cpp:28	I3DMathEngine*
+Alchemy.dll	0x6257BAC	G_AlchemyRandState	decomp	data	src/alchemy/alchemy_common.cpp:434	unsigned long
+Alchemy.dll	0x6257BB8	G_InitializedAlchemy	decomp	data	src/alchemy/alchemy_common.h:146	IAlchemy*
+Alchemy.dll	0x6257BBC	G_TextureLibrary	decomp	data	src/alchemy/alchemy_common.h:162	IDAComponent*
+Alchemy.dll	0x6257BC0	G_RenderPipeline	decomp	data	src/alchemy/alchemy_common.h:161	IRenderPipeline*
+Alchemy.dll	0x6257BC4	G_RpVertexBuffer	decomp	data	src/alchemy/alchemy_common.h:163	IDAComponent*
+Alchemy.dll	0x6257BC8	G_RpIndexBuffer	decomp	data	src/alchemy/alchemy_common.h:164	IDAComponent*
+Alchemy.dll	0x6257BCC	G_RpDraw	decomp	data	src/alchemy/alchemy_common.h:165	IDAComponent*
+Alchemy.dll	0x6257BD0	G_NodeTransform3DMath	decomp	data	src/alchemy/alchemy_genericfx.cpp:49	I3DMathEngine*
+Alchemy.dll	0x6257BD4	G_DrawVbHandle	decomp	data	src/alchemy/alchemy_common.h:183	void*
+Alchemy.dll	0x6257BD8	G_DrawMaxVertices	decomp	data	src/alchemy/alchemy_common.cpp:317	unsigned long
+Alchemy.dll	0x6257BDC	G_DrawMaxIndices	decomp	data	src/alchemy/alchemy_common.cpp:318	unsigned long
+Alchemy.dll	0x6257C58	G_AnimatedTransform3DMath	decomp	data	src/alchemy/alchemy_ramp.cpp:27	I3DMathEngine*
+Common.dll	0x6399408	GRandZero	decomp	data	src/Common/common_misc.cpp:473	float const
+Common.dll	0x63997D0	GRandUnitScale	decomp	data	src/Common/common_misc.cpp:470	float const
+Common.dll	0x639A1D0	GRandOne	decomp	data	src/Common/common_misc.cpp:475	float const
+Common.dll	0x639C13C	GRandHalf	decomp	data	src/Common/common_misc.cpp:474	float const
+Common.dll	0x639C9E0	GRandTwoPi	decomp	data	src/Common/common_misc.cpp:471	double const
+Common.dll	0x639E0E8	GRandOneThird	decomp	data	src/Common/common_misc.cpp:472	double const
+Common.dll	0x639E518	CNudgeEngine::NUDGE_CHANGE_THRESHOLD	decomp	data	src/Common/common_csteering.cpp:286	float const
+Common.dll	0x639E574	CShip::JETTISON_CLEARANCE_TIME	decomp	data	src/Common/common_cship.cpp:2641	float const
+Common.dll	0x639ECC8	CSteering::AXIS_CHANGE_THRESHOLD	decomp	data	src/Common/common_csteering.cpp:126	float const
+Common.dll	0x639F518	DockBehavior::kEnterState9RadiusScale	decomp	data	src/include/common_dockbehavior.h:608	double const
+Common.dll	0x63A3C50	GRandAlignedDot	decomp	data	src/Common/common_misc.cpp:476	double const
+Common.dll	0x63A53D0	GIvpOne	decomp	data	src/IVP/ivp_physics/ivp_calc_next_psi_solver.cpp:31	ambiguous
+Common.dll	0x63A53D0	GImpactOne	decomp	data	src/IVP/ivp_physics/ivp_contact_point.cpp:1828	ambiguous
+Common.dll	0x63A53D4	GIvpZero	decomp	data	src/IVP/ivp_physics/ivp_calc_next_psi_solver.cpp:32	ambiguous
+Common.dll	0x63A53D4	GImpactZero	decomp	data	src/IVP/ivp_physics/ivp_contact_point.cpp:1827	ambiguous
+Common.dll	0x63A53D8	kEpsilon1e10	decomp	data	src/IVP/ivp_compact_builder/ivp_object_polygon_tetra.cpp:31	ambiguous
+Common.dll	0x63A53D8	GIvpEpsilon	decomp	data	src/IVP/ivp_physics/ivp_calc_next_psi_solver.cpp:33	ambiguous
+Common.dll	0x63A53D8	GImpactEpsilon	decomp	data	src/IVP/ivp_physics/ivp_contact_point.cpp:1830	ambiguous
+Common.dll	0x63A5400	GIvpHullResetInterval	decomp	data	src/IVP/ivp_physics/ivp_calc_next_psi_solver.cpp:34	const float
+Common.dll	0x63A5460	G_Half	decomp	data	src/IVP/ivp_collision/ivp_sphere_query.cpp:29	ambiguous
+Common.dll	0x63A5460	GIvpHalf	decomp	data	src/IVP/ivp_physics/ivp_calc_next_psi_solver.cpp:35	ambiguous
+Common.dll	0x63A5460	GImpactHalf	decomp	data	src/IVP/ivp_physics/ivp_contact_point.cpp:1829	ambiguous
+Common.dll	0x63A547C	kEpsilon1e4	decomp	data	src/IVP/ivp_compact_builder/ivp_object_polygon_tetra.cpp:32	const float
+Common.dll	0x63A5494	kJoggleAdd	decomp	data	src/IVP/ivp_compact_builder/ivp_surface_builder_pointsoup.cpp:47	const float
+Common.dll	0x63A5498	kMinusOne	decomp	data	src/IVP/ivp_compact_builder/ivp_surface_builder_pointsoup.cpp:50	const float
+Common.dll	0x63A5610	kDegenerateTriangle	decomp	data	src/IVP/ivp_compact_builder/ivp_surface_builder_pointsoup.cpp:45	const float
+Common.dll	0x63A5624	GIvpOneSixth	decomp	data	src/IVP/ivp_physics/ivp_calc_next_psi_solver.cpp:36	const float
+Common.dll	0x63A5638	GIvpHullGradientScale	decomp	data	src/IVP/ivp_physics/ivp_calc_next_psi_solver.cpp:37	const float
+Common.dll	0x63A563C	GIvpRotStepCountScale	decomp	data	src/IVP/ivp_physics/ivp_calc_next_psi_solver.cpp:38	const float
+Common.dll	0x63A5640	GIvpRotStepThreshold	decomp	data	src/IVP/ivp_physics/ivp_calc_next_psi_solver.cpp:39	const float
+Common.dll	0x63A5644	GIvpAsinFifthOrder	decomp	data	src/IVP/ivp_physics/ivp_calc_next_psi_solver.cpp:40	const float
+Common.dll	0x63A5660	GIvpOneTwentyFourth	decomp	data	src/IVP/ivp_physics/ivp_impact.cpp:33	const float
+Common.dll	0x63A5668	kJoggleScale	decomp	data	src/IVP/ivp_compact_builder/ivp_surface_builder_pointsoup.cpp:48	const float
+Common.dll	0x63A5674	GImpactRotSpeedClamp	decomp	data	src/IVP/ivp_physics/ivp_contact_point.cpp:1832	const float
+Common.dll	0x63A5678	GImpactRotSpeedScale	decomp	data	src/IVP/ivp_physics/ivp_contact_point.cpp:1831	const float
+Common.dll	0x63A5900	kSmallAreaFactor	decomp	data	src/IVP/ivp_compact_builder/ivp_surface_builder_pointsoup.cpp:51	const double
+Common.dll	0x63A5908	kJoggleLimit	decomp	data	src/IVP/ivp_compact_builder/ivp_surface_builder_pointsoup.cpp:49	const float
+Common.dll	0x63A5914	kEpsilon1e9	decomp	data	src/IVP/ivp_compact_builder/ivp_object_polygon_tetra.cpp:35	const float
+Common.dll	0x63A5990	kEpsilon1e8	decomp	data	src/IVP/ivp_compact_builder/ivp_object_polygon_tetra.cpp:33	const float
+Common.dll	0x63A5994	kEpsilon1e8Below	decomp	data	src/IVP/ivp_compact_builder/ivp_object_polygon_tetra.cpp:34	const float
+Common.dll	0x63EC754	GTargetManagerEnemyClampMin	decomp	data	src/Common/common_targetmanager.cpp:309	int
+Common.dll	0x63EC758	GTargetManagerEnemyClampMax	decomp	data	src/Common/common_targetmanager.cpp:310	int
+Common.dll	0x63ECE0D	PlayerTrailAvailable	decomp	data	src/include/common_misc.h:402	bool
+Common.dll	0x63ED178	G_CollisionMaxImpactSpeed	decomp	data	src/Common/common_physys.cpp:90	float
+Common.dll	0x63ED184	COLLISION_DAMAGE_FACTOR	decomp	data	src/include/common_misc.h:376	float
+Common.dll	0x63ED188	LOOT_OWNER_SAFE_TIME	decomp	data	src/include/common_misc.h:383	float
+Common.dll	0x63ED18C	LOOT_UNSEEN_LIFE_TIME	decomp	data	src/include/common_misc.h:384	float
+Common.dll	0x63ED190	LOOT_UNSEEN_RADIUS	decomp	data	src/include/common_misc.h:385	float
+Common.dll	0x63ED194	JETTISONED_CARGO_VELOCITY	decomp	data	src/include/common_misc.h:382	float
+Common.dll	0x63ED198	MUSIC_CROSS_FADE_DELAY	decomp	data	src/include/common_misc.h:387	float
+Common.dll	0x63ED19C	COMM_PLAYER_FAR_DIST	decomp	data	src/include/common_misc.h:378	float
+Common.dll	0x63ED1A0	COMM_PLAYER_FAR_DIST_ATTEN	decomp	data	src/include/common_misc.h:379	float
+Common.dll	0x63ED1A4	CHATTER_MAX_DIST	decomp	data	src/include/common_misc.h:373	float
+Common.dll	0x63ED1A8	CHATTER_START_ATTEN	decomp	data	src/include/common_misc.h:375	float
+Common.dll	0x63ED1AC	CHATTER_MAX_DIST_ATTEN	decomp	data	src/include/common_misc.h:374	float
+Common.dll	0x63ED1B0	COMM_CONFLICT_PRIORITY_CUTOFF	decomp	data	src/include/common_misc.h:377	int
+Common.dll	0x63ED1B4	WALLA_MAX_DIST	decomp	data	src/include/common_misc.h:391	float
+Common.dll	0x63ED1B8	WALLA_MAX_DIST_ATTEN	decomp	data	src/include/common_misc.h:392	float
+Common.dll	0x63ED1BC	WALLA_START_ATTEN	decomp	data	src/include/common_misc.h:394	float
+Common.dll	0x63ED1C0	WALLA_PRIORITY_CUTOFF	decomp	data	src/include/common_misc.h:393	int
+Common.dll	0x63ED1C4	MUZZLE_CONE_ANGLE	decomp	data	src/include/common_misc.h:388	float
+Common.dll	0x63ED1C8	FIRE_FAILED_DELAY	decomp	data	src/include/common_misc.h:381	float
+Common.dll	0x63ED1CC	PLAYER_COLLISION_GROUP_HIT_PTS_SCALE	decomp	data	src/include/common_misc.h:390	float
+Common.dll	0x63ED1D0	PLAYER_ATTACHED_EQUIP_HIT_PTS_SCALE	decomp	data	src/include/common_misc.h:389	float
+Common.dll	0x63ED1D4	MAX_PLAYER_AMMO	decomp	data	src/include/common_misc.h:386	int
+Common.dll	0x63ED668	GRichTextScaleX	decomp	data	src/Common/common_textrender.cpp:425	float
+Common.dll	0x63EDB6C	GStringCacheBottom	decomp	data	src/Common/common_stringcache.cpp:39	unsigned int
+Common.dll	0x63EDB70	GStringCacheTop	decomp	data	src/Common/common_stringcache.cpp:40	unsigned int
+Common.dll	0x63EDB74	GStringCacheInternedCount	decomp	data	src/Common/common_stringcache.cpp:41	unsigned int
+Common.dll	0x63EDB78	DaysPerSecond	decomp	data	src/include/common_misc.h:380	double
+Common.dll	0x63F270C	SpaceflightLocationID	decomp	data	src/Common/common_misc.cpp:426	ID_String
+Common.dll	0x63FBFEC	G_VChannelList	decomp	data	src/Common/common_animdb.cpp:329	FVChannelList
+Common.dll	0x63FBFF0	G_VChannelSentinel	decomp	data	src/Common/common_animdb.cpp:170	FAnimEntry*
+Common.dll	0x63FBFF4	G_VChannelCount	decomp	data	src/Common/common_animdb.cpp:171	int
+Common.dll	0x63FBFFC	G_PlayMap	decomp	data	src/Common/common_animdb.cpp:173	PlayMap
+Common.dll	0x63FC01C	G_FreeList	decomp	data	src/Common/common_animdb.cpp:175	FAnimEntry*
+Common.dll	0x63FC028	G_FreeCount	decomp	data	src/Common/common_animdb.cpp:176	int
+Common.dll	0x63FC098	G_PhysicalSystems	decomp	data	src/Common/common_physys_internal.h:124	std::map<unsigned, PhysicalSystem>
+Common.dll	0x63FC0A8	G_PhysicalSystems	decomp	data	src/Common/common_physys.cpp:132	std::map<unsigned, PhysicalSystem>
+Common.dll	0x63FC0BC	G_PhySysMaterial	decomp	data	src/Common/common_physys_internal.h:122	IVP_Material*
+Common.dll	0x63FC198	GIdentifyEquipmentBuf	decomp	data	src/Common/common_cequip.cpp:48	char[0x40]
+Common.dll	0x63FC538	GTrailMathEngine	decomp	data	src/Common/common_trailbehavior.cpp:32	I3DMathEngine*
+Common.dll	0x63FCC78	GFileTimeText	decomp	data	src/Common/common_misc.cpp:226	wchar_t[0x100]
+Common.dll	0x63FCCF8	GFullFilename	decomp	data	src/Common/common_misc.cpp:865	char[kPathChars]
+Common.dll	0x63FCE0C	GbIsMPServer	decomp	data	src/Common/common_misc.cpp:868	bool
+Common.dll	0x63FCE0D	PlayerTrailAvailable	decomp	data	src/Common/common_misc.cpp:407	bool
+Common.dll	0x63FCEE8	GDataConfigRefCount	decomp	data	src/Common/common_dataconfig.cpp:27	int
+Common.dll	0x63FCF28	g_ErrorLogListHead	decomp	data	src/Common/common_errorhandler.cpp:114	LogEntry*
+Common.dll	0x63FCF2C	g_ErrorLogListTail	decomp	data	src/Common/common_errorhandler.cpp:115	LogEntry*
+Common.dll	0x6401938	GStaticVibeHit	decomp	data	src/Common/common_vibe.cpp:48	FVibeSlot*
+Common.dll	0x640A748	GSpatialQueryStatA	decomp	data	src/Common/common_spatial.cpp:32	unsigned
+Common.dll	0x640A750	GSpatialObjectCount	decomp	data	src/Common/common_spatial.cpp:35	int
+Common.dll	0x640A810	GStringCachePool	decomp	data	src/Common/common_stringcache.cpp:38	char[StringCachePoolBytes]
+Common.dll	0x644CE10	DEATH_COMM_FUSE	decomp	data	src/Common/common_misc.cpp:423	ID_String
+Common.dll	0x644CE14	FIRE_FAILED_SOUND	decomp	data	src/Common/common_misc.cpp:424	ID_String
+Common.dll	0x644CE18	SND_CARGO_JETTISONED	decomp	data	src/Common/common_misc.cpp:425	ID_String
+Common.dll	0x658A810	GStringCacheTemporaryCount	decomp	data	src/Common/common_stringcache.cpp:42	unsigned int
+Common.dll	0x658A814	GStringCacheIndex	decomp	data	src/Common/common_stringcache.cpp:56	FStringCacheIndex*
+Common.dll	0x658A9B8	GSystemObjectPoolOwner	decomp	data	src/Common/common_universe.cpp:75	SYSTEM const*
+Common.dll	0x658AFDC	GIvpIntervalGateLastTime	decomp	data	src/IVP/ivp_physics/ivp_environment.cpp:404	float
+Common.dll	0x658E900	GBiniNumScratch	decomp	data	src/Common/common_ini.cpp:65	char[0x100]
+DACOM.dll	0x65B8A30	GbIgnoreWarnings	decomp	data	src/dacom/dacom.cpp:121	bool
+DACOM.dll	0x65B8B78	GRegNpar	decomp	data	src/dacom/dacom.cpp:1718	int
+DACOM.dll	0x65B8B7C	GRegInput	decomp	data	src/dacom/dacom.cpp:1722	const char*
+DACOM.dll	0x65B8B80	GRegParse	decomp	data	src/dacom/dacom.cpp:1717	const char*
+DACOM.dll	0x65B8B84	GRegDummy	decomp	data	src/dacom/dacom.cpp:1719	char
+DACOM.dll	0x65B8B88	GRegCode	decomp	data	src/dacom/dacom.cpp:1720	char*
+DACOM.dll	0x65B8B8C	GRegSize	decomp	data	src/dacom/dacom.cpp:1721	long
+DACOM.dll	0x65B8B90	GRegStartP	decomp	data	src/dacom/dacom.cpp:1724	const char**
+DACOM.dll	0x65B8B94	GRegEndP	decomp	data	src/dacom/dacom.cpp:1725	const char**
+DACOM.dll	0x65B8B98	GRegBol	decomp	data	src/dacom/dacom.cpp:1723	const char*
+DALib.dll	0x65CA068	G_Md5Padding	decomp	data	src/DALib/md5hash.cpp:206	unsigned char[64]
+Deformable2.dll	0x6601348	G_IkExpEps	decomp	data	src/Deformable2/Deformable2.cpp:2905	const double
+Deformable2.dll	0x66013B0	G_IkLogEps	decomp	data	src/Deformable2/Deformable2.cpp:2903	const double
+Deformable2.dll	0x6603128	G_System	decomp	data	src/Deformable2/Deformable2.cpp:63	IDAComponent*
+Deformable2.dll	0x6603134	G_Engine	decomp	data	src/Deformable2/Deformable2.h:259	IEngine*
+Deformable2.dll	0x66033A8	G_MathEngine	decomp	data	src/Deformable2/Deformable2.cpp:77	I3DMathEngine*
+EngBase.dll	0x6629508	G_MixerEaseStep	decomp	data	src/EngBase/EngBaseMixer.cpp:35	const double
+EngBase.dll	0x6629510	G_JointHalfAngle	decomp	data	src/EngBase/EngBase.cpp:5597	const float
+EngBase.dll	0x662ACEC	G_AnimEngine	decomp	data	src/EngBase/EngBase.h:913	FEngineObject*
+EngBase.dll	0x662ACF8	G_MixerEaseTable	decomp	data	src/EngBase/EngBaseMixer.cpp:38	float[0x100]
+EngBase.dll	0x662B10C	G_ChannelArchetypeLive	decomp	data	src/EngBase/EngBase.cpp:2987	unsigned long
+EngBase.dll	0x662B114	G_TransformPool	decomp	data	src/EngBase/EngBase.cpp:3051	FEngBaseFreeList
+EngBase.dll	0x662B158	G_InstancePool	decomp	data	src/EngBase/EngBase.cpp:3050	FEngBaseFreeList
+EngBase.dll	0x662B168	G_ArchetypeHandlePool	decomp	data	src/EngBase/EngBase.cpp:3049	FEngBaseFreeList
+EngBase.dll	0x662B178	G_ComposeMath	decomp	data	src/EngBase/EngBase.cpp:6258	I3DMathEngine*
+FLMaterials.dll	0x6701394	kCameraNearConst	decomp	data	src/flmaterials/FLAppearance.cpp:62	const float
+FLMaterials.dll	0x67013EC	kFlmVerifyEpsilon	decomp	data	src/flmaterials/MaterialImpl.cpp:162	const double
+FLMaterials.dll	0x67022C4	kShadowColorScale	decomp	data	src/flmaterials/FLAppearance.cpp:73	const float
+FLMaterials.dll	0x67022C8	kNomadHalf	decomp	data	src/flmaterials/MaterialImpl.cpp:1051	const double
+FLMaterials.dll	0x6702A8C	kCameraFarConst	decomp	data	src/flmaterials/FLAppearance.cpp:63	const float
+FLMaterials.dll	0x6702FB0	kHalf	decomp	data	src/flmaterials/FLAppearance.cpp:64	const float
+FLMaterials.dll	0x6702FB8	kShadowScaleBias	decomp	data	src/flmaterials/FLAppearance.cpp:75	const double
+FLMaterials.dll	0x6702FC0	kShadowFadeForce	decomp	data	src/flmaterials/FLAppearance.cpp:74	const float
+FLMaterials.dll	0x67030FC	kHudAnimTss1	decomp	data	src/flmaterials/MaterialImpl.cpp:44	const unsigned long[]
+FLMaterials.dll	0x6704060	kNomadPeriod	decomp	data	src/flmaterials/MaterialImpl.cpp:1049	const float
+FLMaterials.dll	0x6704064	G_Slot11FlagD	decomp	data	src/flmaterials/FLAppearance.cpp:51	unsigned char
+FLMaterials.dll	0x6704068	G_Slot11FlagB	decomp	data	src/flmaterials/FLAppearance.cpp:49	unsigned char
+FLMaterials.dll	0x670406C	G_Slot11FlagA	decomp	data	src/flmaterials/FLAppearance.cpp:48	unsigned char
+FLMaterials.dll	0x6704070	kShadowAlphaConst	decomp	data	src/flmaterials/FLAppearance.cpp:72	const float
+FLMaterials.dll	0x6704074	kShadowAlphaSub	decomp	data	src/flmaterials/FLAppearance.cpp:71	const float
+FLMaterials.dll	0x6704078	G_ShadowQuadScale	decomp	data	src/flmaterials/FLAppearance.cpp:77	float
+FLMaterials.dll	0x670407C	kShadowFadeQuad	decomp	data	src/flmaterials/FLAppearance.cpp:70	const float
+FLMaterials.dll	0x6704080	kShadowFadeRange	decomp	data	src/flmaterials/FLAppearance.cpp:69	const float
+FLMaterials.dll	0x6704084	kShadowZBias	decomp	data	src/flmaterials/FLAppearance.cpp:68	const float
+FLMaterials.dll	0x6704088	kShadowExtentAdd	decomp	data	src/flmaterials/FLAppearance.cpp:67	const float
+FLMaterials.dll	0x670408C	kShadowExtentZ	decomp	data	src/flmaterials/FLAppearance.cpp:66	const float
+FLMaterials.dll	0x6704090	kShadowExtentX	decomp	data	src/flmaterials/FLAppearance.cpp:65	const float
+FLMaterials.dll	0x6704094	G_Slot12FlagC	decomp	data	src/flmaterials/FLAppearance.cpp:54	unsigned char
+FLMaterials.dll	0x6704098	GFlmPixelFormatIds	decomp	data	src/flmaterials/MaterialImpl.cpp:84	const unsigned long[22]
+FLMaterials.dll	0x670463C	G_Slot11FlagC	decomp	data	src/flmaterials/FLAppearance.cpp:50	unsigned char
+FLMaterials.dll	0x6704640	G_ShadowFadeForce	decomp	data	src/flmaterials/FLAppearance.cpp:78	unsigned char
+FLMaterials.dll	0x6704644	G_Slot12FlagD	decomp	data	src/flmaterials/FLAppearance.cpp:55	unsigned char
+FLMaterials.dll	0x6704648	G_Slot12FlagB	decomp	data	src/flmaterials/FLAppearance.cpp:53	unsigned char
+FLMaterials.dll	0x670464C	G_Slot12FlagA	decomp	data	src/flmaterials/FLAppearance.cpp:52	unsigned char
+rendcomp.dll	0x6C37CC0	G_MathTriMeshDraw	decomp	data	src/RendComp/RendComp.h:198	I3DMathEngine*
+rendcomp.dll	0x6C37CC8	G_MathSphere	decomp	data	src/RendComp/RendComp.h:199	I3DMathEngine*
+rendcomp.dll	0x6C37D44	G_MathVMesh	decomp	data	src/RendComp/RendComp.h:200	I3DMathEngine*
+rendcomp.dll	0x6C37D48	G_MathRenderMgr	decomp	data	src/RendComp/RendComp.h:201	I3DMathEngine*
+rendcomp.dll	0x6C37D80	G_TriMeshProfileValue	decomp	data	src/RendComp/Plugins.cpp:214	char[0x400]
+rp8.dll	0x6D70748	G_MgsdbQuoted	decomp	data	src/RP8/Mgsdb.cpp:25	char[0x100]
+rp8.dll	0x6D728CC	G_LightRecords	decomp	data	src/RP8/RP8.cpp:589	std::map<unsigned long, FRp8LightRecord>
+rp8.dll	0x6D728F0	G_DirtyLights	decomp	data	src/RP8/RP8.cpp:587	std::vector<FRp8LightRecord*>
+rp8.dll	0x6D72908	G_LightIndexUsed	decomp	data	src/RP8/RP8.cpp:584	unsigned int
+Server.dll	0x6D88A80	GbAllowPvp	decomp	data	src/Server/IServerImpl.cpp:3383	unsigned char
+Server.dll	0x6D8D6F8	GSrvGunMathEngine	decomp	data	src/Server/server_gameobject.cpp:4172	I3DMathEngine*
+Server.dll	0x6D8D71C	GGameObjectMathEngine	decomp	data	src/Server/server_gameobject.cpp:416	I3DMathEngine*
+Server.dll	0x6D8D7C4	GGuidedMathEngine	decomp	data	src/Server/server_guided.cpp:31	I3DMathEngine*
+Server.dll	0x6D8D7F8	GObserverMathEngine	decomp	data	src/Server/server_observer.cpp:106	I3DMathEngine*
+Server.dll	0x6D8D820	GSpaceObjShipControllers	decomp	data	src/Server/server_pub.cpp:2170	std::map<unsigned int, unsigned int>
+Server.dll	0x6D8D834	GSpaceObjCreatedShips	decomp	data	src/Server/server_pub.cpp:2169	std::set<unsigned int>
+Server.dll	0x6D8D868	GSpaceObjMathEngine	decomp	data	src/Server/server_pub.cpp:2294	I3DMathEngine*
+Server.dll	0x6D8D870	ServerFuseDB::Fuses	decomp	data	src/include/server_fuse.h:332	std::map<unsigned, ServerFuse*>
+Server.dll	0x6D8D8A8	GRandomHardpointName	decomp	data	src/include/server_fuse.h:339	char const*
+Server.dll	0x6D8D8AC	GRandomGroupName	decomp	data	src/include/server_fuse.h:338	char const*
+Server.dll	0x6D8D8EC	GLookupCacheObject	decomp	data	src/Server/IServerImpl.cpp:3390	BaseWatcher
+Server.dll	0x6D8D8F8	GPhantoms	decomp	data	src/Server/server_pub.cpp:2232	std::list<ServerPhantom*>
+Server.dll	0x6D8D928	GbPhantomPumpBusy	decomp	data	src/Server/server_pub.cpp:2233	bool
+Server.dll	0x6D8D92C	GLookupCacheSystem	decomp	data	src/Server/IServerImpl.cpp:3391	StarSystem*
+Server.dll	0x6D8D930	GLookupCacheHits	decomp	data	src/Server/IServerImpl.cpp:3392	unsigned int
+Server.dll	0x6D8D934	GLookupCacheMisses	decomp	data	src/Server/IServerImpl.cpp:3393	unsigned int
+Server.dll	0x6D8D97C	GSolarMathEngine	decomp	data	src/Server/server_gameobject.cpp:6248	I3DMathEngine*
+Server.dll	0x6D8DB08	GNewsHandles	decomp	data	src/Server/server_basedb.cpp:38	FHandlePool
+Server.dll	0x6D8DD10	GMissionVendorHandles	decomp	data	src/Server/server_basedb.cpp:37	FHandlePool
+Server.dll	0x6D8DF18	GAmbientScriptHandles	decomp	data	src/Server/server_basedb.cpp:36	FHandlePool
+Server.dll	0x6D8E120	GBehaviorHandles	decomp	data	src/Server/server_basedb.cpp:35	FHandlePool
+Server.dll	0x6D8E328	GCharacterHandles	decomp	data	src/Server/server_basedb.cpp:34	FHandlePool
+Server.dll	0x6D8E578	GCachedBasePosId	decomp	data	src/Server/server_pub.cpp:5402	unsigned int
+Server.dll	0x6D8F5E0	GDeliverChatSourceId	decomp	data	src/Server/server_classes.cpp:87	const unsigned int
+Server.dll	0x6D8F610	GChatCommandsBuilt	decomp	data	src/Server/server_chat.cpp:355	bool
+Server.dll	0x6D8F63C	g_DeferredCount	decomp	data	src/Server/IServerImpl.cpp:3029	unsigned int
+Server.dll	0x6D8F648	g_ControllerCount	decomp	data	src/Server/IServerImpl.cpp:3028	unsigned int
+Server.dll	0x6D8F654	GDllPath	decomp	data	src/Server/server_pub.cpp:129	char[0x104]
+Server.dll	0x6D8F764	g_ReentrancyGuard	decomp	data	src/Server/IServerImpl.cpp:3030	unsigned int
+Server.dll	0x6D8FB14	g_pClientInterface	decomp	data	src/Server/server_basedb.cpp:25	IClient*
+Server.dll	0x6D8FB18	g_pChatClientInterface	decomp	data	src/Server/server_chat.cpp:43	IChatClient*
+Server.dll	0x6D8FB20	g_TimingDelta	decomp	data	src/Server/IServerImpl.cpp:105	ambiguous
+Server.dll	0x6D8FB20	GServerTimeBase	decomp	data	src/Server/server_pub.cpp:128	ambiguous
+Server.dll	0x6D8FB28	g_ElapsedTimeAccum	decomp	data	src/Server/server_pub.cpp:127	double
+Server.dll	0x6D902F0	GSetCameraMathEngine	decomp	data	src/Server/server_pub.cpp:4900	I3DMathEngine*
+Server.dll	0x6D902F8	GServerLastSavePath	decomp	data	src/Server/server_pub.cpp:796	char[0x104]
+Server.dll	0x6D9046C	g_TimerCount	decomp	data	src/Server/IServerImpl.cpp:3044	unsigned int
+Shading.dll	0x6ED188C	GDetailTable_06ed188c	decomp	data	src/Shading/Material.cpp:19	const unsigned long[]
+Shading.dll	0x6ED18AC	GDetailTable_06ed18ac	decomp	data	src/Shading/Material.cpp:21	const unsigned long[]
+Shading.dll	0x6ED18DC	GDetailTable_06ed18dc	decomp	data	src/Shading/Material.cpp:23	const unsigned long[]
+Shading.dll	0x6ED1914	GDetailTable_06ed1914	decomp	data	src/Shading/Material.cpp:25	const unsigned long[]
+Shading.dll	0x6ED194C	GDetailTable_06ed194c	decomp	data	src/Shading/Material.cpp:27	const unsigned long[]
+Shading.dll	0x6ED1E7C	GDetailTable_06ed1e7c	decomp	data	src/Shading/Material.cpp:29	const unsigned long[]
+Shading.dll	0x6ED1E9C	GDetailTable_06ed1e9c	decomp	data	src/Shading/Material.cpp:31	const unsigned long[]
+Shading.dll	0x6ED1ECC	GDetailTable_06ed1ecc	decomp	data	src/Shading/Material.cpp:33	const unsigned long[]
+Shading.dll	0x6ED1F04	GDetailTable_06ed1f04	decomp	data	src/Shading/Material.cpp:35	const unsigned long[]
+Shading.dll	0x6ED1F3C	GDetailTable_06ed1f3c	decomp	data	src/Shading/Material.cpp:37	const unsigned long[]
+Shading.dll	0x6ED1F74	GDetailTable_06ed1f74	decomp	data	src/Shading/Material.cpp:39	const unsigned long[]
+Shading.dll	0x6ED220C	GDetailTable_06ed220c	decomp	data	src/Shading/Material.cpp:41	const unsigned long[]
+Shading.dll	0x6ED222C	GDetailTable_06ed222c	decomp	data	src/Shading/Material.cpp:43	const unsigned long[]
+Shading.dll	0x6ED225C	GDetailTable_06ed225c	decomp	data	src/Shading/Material.cpp:45	const unsigned long[]
+Shading.dll	0x6ED2294	GDetailTable_06ed2294	decomp	data	src/Shading/Material.cpp:47	const unsigned long[]
+Shading.dll	0x6ED22CC	GDetailTable_06ed22cc	decomp	data	src/Shading/Material.cpp:49	const unsigned long[]
+Shading.dll	0x6ED44CC	GBtDetailTwoCullFlip	decomp	data	src/Shading/Material.cpp:2075	const unsigned long[4]
+Shading.dll	0x6ED4848	kCullFlip	decomp	data	src/Shading/ShadingInternal.h:72	const unsigned long[4]
+Shading.dll	0x6ED5860	GProfileValue	decomp	data	src/Shading/TextureLibrary.cpp:42	char[0x401]
+SoundManager.dll	0x6EEAF5C	G_AllowHwToSw	decomp	data	src/SoundManager/SoundManager.cpp:53	unsigned long
+SoundManager.dll	0x6EEAF6C	G_NotifyThread	decomp	data	src/SoundManager/SoundManager.cpp:49	HANDLE
+SoundManager.dll	0x6EEAF70	G_MixerEvent	decomp	data	src/SoundManager/SoundManager.cpp:48	HANDLE
+SoundManager.dll	0x6EEAF74	G_MixerStopFlag	decomp	data	src/SoundManager/SoundManager.cpp:50	unsigned long
+SoundManager.dll	0x6EEAF7C	G_WavLibDriver	decomp	data	src/SoundManager/SoundManager.cpp:428	HACMDRIVER
+SoundManager.dll	0x6EEBC00	G_IniIntBuffer	decomp	data	src/SoundManager/SoundManager.cpp:207	char[0x420]
+System.dll	0x6F13140	kStatusOk	decomp	data	src/system/system.cpp:29	const char[]
+System.dll	0x6F13190	kEmptyExtra	decomp	data	src/system/system.cpp:31	const char[]
+System.dll	0x6F13194	GDacom	decomp	data	src/system/system.cpp:146	ICOManager*
+System.dll	0x6F13198	GModule	decomp	data	src/system/system.cpp:147	HMODULE
+THORN.dll	0x6F5E1E4	G_LoadEntityHandle	decomp	data	src/Thorn/ThornLua.cpp:41	int
+THORN.dll	0x6F61DD0	G_SplineCoreMathEngine	decomp	data	src/Thorn/SplinePath.cpp:51	I3DMathEngine*
+THORN.dll	0x6F61DE8	G_ThornLuaNil	decomp	data	src/Thorn/ThornLua.cpp:39	lua_Object
+THORN.dll	0x6F61DEC	G_LoadScriptEngine	decomp	data	src/Thorn/ThornLua.cpp:42	IScriptEngine*
+THORN.dll	0x6F61DF0	G_SpatialWriterMathEngine	decomp	data	src/Thorn/ThornScene.cpp:31	I3DMathEngine*
+THORN.dll	0x6F61DF8	G_LoadDurationMs	decomp	data	src/Thorn/ThornLua.cpp:56	unsigned int
+THORN.dll	0x6F61E00	G_LoadComContext	decomp	data	src/Thorn/ThornLua.cpp:43	IThornComContext*
+THORN.dll	0x6F61E04	G_TableEntryCount	decomp	data	src/Thorn/ThornLua.cpp:57	unsigned int
+THORN.dll	0x6F61E08	G_bLuaConstantsRegistered	decomp	data	src/Thorn/ThornLua.cpp:38	bool
+THORN.dll	0x6F61E1C	G_SceneCsysMathEngine	decomp	data	src/Thorn/ThornScene.cpp:33	I3DMathEngine*
+THORN.dll	0x6F61E20	G_SceneEventMathEngine	decomp	data	src/Thorn/ThornScene.cpp:32	I3DMathEngine*
+THORN.dll	0x6F61E24	G_NextEventId	decomp	data	src/Thorn/ThornScene.cpp:30	unsigned int
+ximage.dll	0x6F841A8	kFormatBits	decomp	data	src/ximage/ximage.cpp:62	const unsigned long[15]
+Content.dll	0x6FB4448	GRandUnitScale	decomp	data	src/Content/MissionCnd.cpp:29	ambiguous
+Content.dll	0x6FB4448	GRandScale	decomp	data	src/Content/SpawnPlacement.cpp:59	ambiguous
+Content.dll	0x6FB5810	GRmPositionAxisSq	decomp	data	src/Content/RandomMissionDB.cpp:990	float const
+Content.dll	0x6FB6060	GDegToRad	decomp	data	src/Content/PilotPersonalities.cpp:75	ambiguous
+Content.dll	0x6FB6060	GRandEncDegToRad	decomp	data	src/Content/RandomEncounters.cpp:396	ambiguous
+Content.dll	0x6FB75E4	GDmAnyState	decomp	data	src/Content/DestroyMission.cpp:137	int const
+Content.dll	0x6FB7608	GRmRangeScale	decomp	data	src/Content/DestroyMission.cpp:55	float const
+Content.dll	0x6FB7B40	GRandEncTurnAngle	decomp	data	src/Content/RandomMissionDB.cpp:1752	double const
+Content.dll	0x6FB8570	GRmPathReachSq	decomp	data	src/Content/RandomMissionDB.cpp:992	double const
+Content.dll	0x6FB925C	GAnyPlayerId	decomp	data	src/Content/SystemConnections.cpp:60	unsigned int const
+Content.dll	0x6FBB23C	GRmMusicFade	decomp	data	src/Content/RandomMissionDB.cpp:994	float const
+Content.dll	0x6FBB9B8	GRmBonusLootAllFactions	decomp	data	src/Content/RandomMissionDB.cpp:441	unsigned int const
+Content.dll	0x6FBBC40	GObjectClearanceSq	decomp	data	src/Content/SpawnPlacement.cpp:53	float const
+Content.dll	0x6FBBC54	GSegmentEndToleranceSq	decomp	data	src/Content/SpawnPlacement.cpp:55	float const
+Content.dll	0x6FBBC98	GDockLaunchDistanceSq	decomp	data	src/Content/SpawnPlacement.cpp:57	float const
+Content.dll	0x6FBC2B4	GRmVignetteOuterRadius	decomp	data	src/Content/RandomMissionMachine.h:556	float
+Content.dll	0x6FCE350	GBaseNpcRepThresholds	decomp	data	src/Content/BaseNpcRecords.cpp:43	float const[4]
+Content.dll	0x6FCE360	GGcsDefaultInterval	decomp	data	src/Content/Gcs.cpp:75	double
+Content.dll	0x6FCE368	G_bContentGcsClampDisabled	decomp	data	src/Content/Content.cpp:23	unsigned char
+Content.dll	0x6FCE378	GBaseMissionTypesInMultiplayer	decomp	data	src/Content/BaseDB.cpp:172	bool
+Content.dll	0x6FCE379	GBaseMissionTypesInSinglePlayer	decomp	data	src/Content/BaseDB.cpp:171	bool
+Content.dll	0x6FCE590	GWanderObstacleRange	decomp	data	src/Content/Guides.cpp:42	float
+Content.dll	0x6FCE594	GObjectiveTimerRunning	decomp	data	src/Content/MissionObject.cpp:1336	bool
+Content.dll	0x6FCE768	GSpacePopEncounterEnabled	decomp	data	src/Content/Populators.cpp:47	unsigned char
+Content.dll	0x6FCE769	GSpacePopPopulationEnabled	decomp	data	src/Content/Populators.cpp:45	unsigned char
+Content.dll	0x6FCE76A	GSpacePopHostileClamp	decomp	data	src/Content/Populators.cpp:49	unsigned char
+Content.dll	0x6FCE76B	GSpacePopSolarDetection	decomp	data	src/Content/Populators.cpp:51	unsigned char
+Content.dll	0x6FCE76C	GContentNextUniqueId	decomp	data	src/Content/Content.cpp:18	unsigned int
+Content.dll	0x6FCE770	GSpaceSupportHeartbeat	decomp	data	src/Content/SpaceSupport.cpp:59	float
+Content.dll	0x6FCE968	GLi0101BaseId	decomp	data	src/Content/StoryMissions.cpp:50	unsigned int
+Content.dll	0x6FCEE14	GStoryMissionController	decomp	data	src/Content/Story.cpp:35	unsigned int
+Content.dll	0x6FCEE5C	GBarSceneBases	decomp	data	src/Content/BaseDB.cpp:496	std::map<int, FContentBase*>
+Content.dll	0x6FCEE70	GContentBases	decomp	data	src/Content/BaseDB.cpp:40	std::map<unsigned int, FContentBase>
+Content.dll	0x6FCEEC4	GBarCharacterCount	decomp	data	src/Content/BaseDB.cpp:495	int
+Content.dll	0x6FCEF08	GBasePopInstance	decomp	data	src/Content/Populators.cpp:798	FBasePop*
+Content.dll	0x6FCEF24	GNewsItems	decomp	data	src/Content/BaseSupport.h:46	std::vector<FNewsItem>
+Content.dll	0x6FCEFB4	GIdStateOff	decomp	data	src/Content/MissionCnd.cpp:44	unsigned int const
+Content.dll	0x6FCEFB8	GIdStateOn	decomp	data	src/Content/MissionCnd.cpp:43	unsigned int const
+Content.dll	0x6FCEFBC	GIdStateComplete	decomp	data	src/Content/MissionCnd.cpp:42	unsigned int const
+Content.dll	0x6FCEFC0	GIdStateInactive	decomp	data	src/Content/MissionCnd.cpp:41	unsigned int const
+Content.dll	0x6FCEFC4	GIdStateActive	decomp	data	src/Content/MissionCnd.cpp:40	unsigned int const
+Content.dll	0x6FCF018	GMissionScriptDat06fcf018	decomp	data	src/Content/MissionScript.cpp:50	unsigned int
+Content.dll	0x6FCF0DC	GGcsFidgetRangeSquared	decomp	data	src/Content/Gcs.cpp:4185	float
+Content.dll	0x6FCF0F8	GGcsSpeakerCategories	decomp	data	src/Content/Gcs.cpp:65	std::map<int, bool>
+Content.dll	0x6FCF124	GGcsCategoryChances	decomp	data	src/Content/Gcs.cpp:59	std::map<int, float>
+Content.dll	0x6FCF1B0	GGcsConversationManager	decomp	data	src/Content/Gcs.h:1193	FGcsConversationManager*
+Content.dll	0x6FCF250	GRmMissionMath	decomp	data	src/Content/DestroyMission.cpp:52	I3DMathEngine*
+Content.dll	0x6FCF254	GMessageRouter	decomp	data	src/Content/ContentMessageRouter.h:22	FContentMessageRouter*
+Content.dll	0x6FCF258	GRmObjectiveZones	decomp	data	src/Content/DestroyMission.cpp:47	std::vector<unsigned int>
+Content.dll	0x6FCF25C	GRandomMissionGenerator	decomp	data	src/Content/RandomMissionGen.h:527	FRandomMissionGenerator*
+Content.dll	0x6FCF260	GMissionDialogs	decomp	data	src/Content/MissionDialogs.cpp:21	std::map<unsigned int, FMissionDialog>
+Content.dll	0x6FCF2F8	GEncounterRestrictionCone	decomp	data	src/Content/SystemInfo.h:92	float
+Content.dll	0x6FCF2FC	GEncounterDensityRadiusMP	decomp	data	src/Content/SystemInfo.h:91	float
+Content.dll	0x6FCF300	GEncounterDensityRadiusSP	decomp	data	src/Content/SystemInfo.h:90	float
+Content.dll	0x6FCF384	GRandEncLaneMathEngine	decomp	data	src/Content/RandomEncounters.cpp:400	ambiguous
+Content.dll	0x6FCF384	GRandEncMathEngine	decomp	data	src/Content/RandomMissionDB.cpp:1749	ambiguous
+Content.dll	0x6FCF388	GStoryDebugFlag	decomp	data	src/Content/Story.cpp:32	unsigned char
+Content.dll	0x6FCF3A0	GFormationMath	decomp	data	src/Content/Encounters.cpp:47	I3DMathEngine*
+Content.dll	0x6FCF42C	GLastFormationId	decomp	data	src/Content/GameSupport.cpp:774	unsigned int
+Content.dll	0x6FCF430	GGameSupportElapsed	decomp	data	src/Content/GameSupport.cpp:39	double
+Content.dll	0x6FD05E8	GIdDefaultCommodity	decomp	data	src/Content/LootProps.cpp:38	unsigned int const
+Content.dll	0x6FD0640	GGuideLaneEntryRangeSquared	decomp	data	src/Content/GuidesInternal.h:38	float
+Content.dll	0x6FD0644	GGuideLargeShipsClass	decomp	data	src/Content/GotoGuides.cpp:24	unsigned int
+Content.dll	0x6FD0648	GGuideLaneEntryRangeSquared	decomp	data	src/Content/Guides.cpp:33	float
+Content.dll	0x6FD068C	GIdMissionRandomEncounter	decomp	data	src/Content/MissionObject.h:667	unsigned int const
+Content.dll	0x6FD0690	GPlayerLabel	decomp	data	src/Content/MissionObject.h:666	TString<0x30> const
+Content.dll	0x6FD06C4	GIdLocalObjective	decomp	data	src/Content/MissionObject.h:665	unsigned int const
+Content.dll	0x6FD0750	GDataPathMathEngine	decomp	data	src/Content/ContentDataPath.cpp:36	I3DMathEngine*
+Content.dll	0x6FD0794	GSystemPathsHole	decomp	data	src/Content/SystemConnections.h:34	FSystemPathTable
+Content.dll	0x6FD07AC	GSystemPathsGate	decomp	data	src/Content/SystemConnections.h:33	FSystemPathTable
+Content.dll	0x6FD07C4	GSystemPathsAll	decomp	data	src/Content/SystemConnections.h:32	FSystemPathTable
+Content.dll	0x6FD0818	GSystemPathTablesBuilt	decomp	data	src/Content/SystemConnections.cpp:57	bool
+Content.dll	0x6FD0884	GNpcNameReputationCount	decomp	data	src/Content/NpcNames.h:97	int
+Content.dll	0x6FD0960	GJobBlocks	decomp	data	src/Content/PilotPersonalities.cpp:72	std::map<unsigned int, FPersonality::JobStruct>
+Content.dll	0x6FD0974	GFormationBlocks	decomp	data	src/Content/PilotPersonalities.cpp:71	std::map<unsigned int, FPersonality::FormationUseStruct>
+Content.dll	0x6FD0988	GCountermeasureBlocks	decomp	data	src/Content/PilotPersonalities.cpp:70	std::map<unsigned int, FPersonality::CountermeasureUseStruct>
+Content.dll	0x6FD099C	GMissileReactionBlocks	decomp	data	src/Content/PilotPersonalities.cpp:69	std::map<unsigned int, FPersonality::MissileReactionStruct>
+Content.dll	0x6FD09B0	GDamageReactionBlocks	decomp	data	src/Content/PilotPersonalities.cpp:68	std::map<unsigned int, FPersonality::DamageReactionStruct>
+Content.dll	0x6FD09C4	GMissileBlocks	decomp	data	src/Content/PilotPersonalities.cpp:67	std::map<unsigned int, FPersonality::MissileUseStruct>
+Content.dll	0x6FD09D8	GMineBlocks	decomp	data	src/Content/PilotPersonalities.cpp:66	std::map<unsigned int, FPersonality::MineUseStruct>
+Content.dll	0x6FD09EC	GGunBlocks	decomp	data	src/Content/PilotPersonalities.cpp:65	std::map<unsigned int, FPersonality::GunUseStruct>
+Content.dll	0x6FD0A00	GRepairBlocks	decomp	data	src/Content/PilotPersonalities.cpp:64	std::map<unsigned int, FPersonality::RepairUseStruct>
+Content.dll	0x6FD0A14	GEngineKillBlocks	decomp	data	src/Content/PilotPersonalities.cpp:63	std::map<unsigned int, FPersonality::EngineKillUseStruct>
+Content.dll	0x6FD0A28	GStrafeBlocks	decomp	data	src/Content/PilotPersonalities.cpp:62	std::map<unsigned int, FPersonality::StrafeUseStruct>
+Content.dll	0x6FD0A3C	GTrailBlocks	decomp	data	src/Content/PilotPersonalities.cpp:61	std::map<unsigned int, FPersonality::TrailUseStruct>
+Content.dll	0x6FD0A50	GBuzzPassByBlocks	decomp	data	src/Content/PilotPersonalities.cpp:60	std::map<unsigned int, FPersonality::BuzzPassByUseStruct>
+Content.dll	0x6FD0A64	GBuzzHeadTowardBlocks	decomp	data	src/Content/PilotPersonalities.cpp:59	std::map<unsigned int, FPersonality::BuzzHeadTowardUseStruct>
+Content.dll	0x6FD0A78	GEvadeBreakBlocks	decomp	data	src/Content/PilotPersonalities.cpp:58	std::map<unsigned int, FPersonality::EvadeBreakUseStruct>
+Content.dll	0x6FD0A8C	GEvadeDodgeBlocks	decomp	data	src/Content/PilotPersonalities.cpp:57	std::map<unsigned int, FPersonality::EvadeDodgeUseStruct>
+Content.dll	0x6FD0AA0	GPilots	decomp	data	src/Content/PilotPersonalities.cpp:56	std::map<unsigned int, FPilotRefs>
+Content.dll	0x6FD0BD0	GPlayerToughnessScale	decomp	data	src/Content/Support.cpp:49	std::vector<FPlayerToughPt>
+Content.dll	0x6FD0C20	GFp7SystemId	decomp	data	src/Content/PlayerState.cpp:44	unsigned int
+Content.dll	0x6FD0C2C	GRmDestSystems	decomp	data	src/Content/RandomMissionDB.cpp:399	std::list<unsigned int>
+Content.dll	0x6FD0C38	GRmRankDifficulties	decomp	data	src/Content/RandomMissionDB.cpp:121	std::vector<FRmRankDifficulty>
+Content.dll	0x6FD0C90	GFactionEmpathy	decomp	data	src/Content/FactionProps.h:256	FFactionEmpathyMap
+Content.dll	0x6FD0CA4	GFactionNames	decomp	data	src/Content/FactionProps.h:255	FFactionNamesMap
+Content.dll	0x6FD0CB8	GFactionProps	decomp	data	src/Content/FactionProps.h:254	FFactionPropsMap
+Content.dll	0x6FD0CCC	GFactionNameMsgPilot	decomp	data	src/Content/FactionProps.cpp:48	unsigned int const
+Content.dll	0x6FD0CDC	GFactionGroups	decomp	data	src/Content/FactionProps.h:257	std::vector<unsigned int>
+Content.dll	0x6FD0D2C	GRmBonusLoot	decomp	data	src/Content/RandomMissionDB.cpp:433	std::map<unsigned int, std::vector<FRmBonusLootEntry>>
+Content.dll	0x6FD0D84	GRmBonusLootDropChance	decomp	data	src/Content/RandomMissionDB.cpp:436	float
+Content.dll	0x6FD0DC8	GRmShipMissionProperties	decomp	data	src/Content/RandomMissionDB.cpp:682	std::map<unsigned int, std::vector<unsigned int>>
+Content.dll	0x6FD0DDC	GRmShipClasses	decomp	data	src/Content/RandomMissionDB.cpp:679	std::map<unsigned int, std::vector<unsigned int>>
+Content.dll	0x6FD0E30	GbRmShipMissionPropertiesLoaded	decomp	data	src/Content/RandomMissionDB.cpp:669	bool
+Content.dll	0x6FD0E34	GRmSolarFormations	decomp	data	src/Content/RandomMissionDB.cpp:672	std::map<unsigned int, FRmSolarFormation>
+Content.dll	0x6FD0E48	GRmSolarFormationMath	decomp	data	src/Content/RandomMissionDB.cpp:675	I3DMathEngine*
+Content.dll	0x6FD0EA8	GSpacePopMath	decomp	data	src/Content/Populators.cpp:86	I3DMathEngine*
+Content.dll	0x6FD1B84	GDockLaunchQueues	decomp	data	src/Content/DockQueues.h:117	std::map<unsigned int, std::list<FContentNpcShipParams>>
+Content.dll	0x6FD1B9C	GSpaceSupportGuidedShips	decomp	data	src/Content/SpaceSupport.cpp:54	std::list<FContentNpcShip*>
+Content.dll	0x6FD1BA8	GVoiceLines	decomp	data	src/Content/Voices.h:27	std::vector<FVoiceLine>
+Content.dll	0x6FD1BB8	GDockWaitingShips	decomp	data	src/Content/DockQueues.h:111	std::list<FDockQueueEntry>
+Content.dll	0x6FD1BC8	GDockingShips	decomp	data	src/Content/DockQueues.h:112	std::list<FDockQueueEntry>
+Content.dll	0x6FD1BD8	GNpcShipEvents	decomp	data	src/Content/NpcShip.h:254	FNpcShipEventList
+Content.dll	0x6FD1BF0	GGcsHandlers	decomp	data	src/Content/Gcs.h:1305	FGcsHandlerSet
+Content.dll	0x6FD1C08	GGcsConversations	decomp	data	src/Content/Gcs.h:1191	FGcsConversationManager
+Content.dll	0x6FD1C78	GSpacePopAttackClamp	decomp	data	src/Content/Populators.cpp:60	unsigned char
+Content.dll	0x6FD1C79	GMissionScanClamp	decomp	data	src/Content/MissionScript.cpp:47	unsigned char
+Content.dll	0x6FD1C84	GDockHostileAttitude	decomp	data	src/Content/DockQueues.h:118	float
+Content.dll	0x6FD1C88	GDockTerminals	decomp	data	src/Content/DockQueues.h:113	std::vector<FDockTerminal>
+Content.dll	0x6FD1CA8	GContentGateLocks	decomp	data	src/Content/SpaceSupport.cpp:74	std::vector<FGateLock>
+Content.dll	0x6FD1D0C	GDockMathEngine	decomp	data	src/Content/DockQueues.cpp:52	I3DMathEngine*
+Content.dll	0x6FD1D58	GNpcReputationScan	decomp	data	src/Content/CombatReputation.cpp:64	FNpcReputationScanEntry[32]
+Content.dll	0x6FD3A18	GRmMsgTriggerFired	decomp	data	src/Content/RandomMissionRuntime.h:81	unsigned int const
+Content.dll	0x6FD3A5C	GSystemInfos	decomp	data	src/Content/SystemInfo.h:610	std::map<unsigned int, FSystemInfo>
+Content.dll	0x6FD3B6C	GRmMsgType06fd3b6c	decomp	data	src/Content/RandomMissionRuntime.h:70	unsigned int const
+Content.dll	0x6FD3B70	GRmMsgPlayerLeft	decomp	data	src/Content/RandomMissionRuntime.h:69	unsigned int const
+Content.dll	0x6FD3B74	GRmMsgType06fd3b74	decomp	data	src/Content/RandomMissionRuntime.h:68	unsigned int const
+Content.dll	0x6FD3B78	GRmMsgType06fd3b78	decomp	data	src/Content/RandomMissionRuntime.h:67	unsigned int const
+Content.dll	0x6FD3B7C	GRmMsgType06fd3b7c	decomp	data	src/Content/RandomMissionRuntime.h:66	unsigned int const
+Content.dll	0x6FD3B80	GRmMsgType06fd3b80	decomp	data	src/Content/RandomMissionRuntime.h:65	unsigned int const
+Content.dll	0x6FD3B84	GRmMsgType06fd3b84	decomp	data	src/Content/RandomMissionRuntime.h:64	unsigned int const
+Content.dll	0x6FD3B88	GRmMsgType06fd3b88	decomp	data	src/Content/RandomMissionRuntime.h:63	unsigned int const
+Content.dll	0x6FD3B8C	GRmMsgType06fd3b8c	decomp	data	src/Content/RandomMissionRuntime.h:62	unsigned int const
+Content.dll	0x6FD3B90	GRmMsgType06fd3b90	decomp	data	src/Content/RandomMissionRuntime.h:61	unsigned int const
+Content.dll	0x6FD3B94	GRmMsgType06fd3b94	decomp	data	src/Content/RandomMissionRuntime.h:60	unsigned int const
+Content.dll	0x6FD3B98	GRmMsgType06fd3b98	decomp	data	src/Content/RandomMissionRuntime.h:59	unsigned int const
+Content.dll	0x6FD3B9C	GRmMsgType06fd3b9c	decomp	data	src/Content/RandomMissionRuntime.h:58	unsigned int const
+Content.dll	0x6FD3BA0	GRmMsgType06fd3ba0	decomp	data	src/Content/RandomMissionRuntime.h:57	unsigned int const
+Content.dll	0x6FD3BA4	GRmMsgType06fd3ba4	decomp	data	src/Content/RandomMissionRuntime.h:56	unsigned int const
+Content.dll	0x6FD3BA8	GRmMsgType06fd3ba8	decomp	data	src/Content/RandomMissionRuntime.h:55	unsigned int const
+Content.dll	0x6FD3BAC	GRmMsgRefreshObjectives	decomp	data	src/Content/RandomMissionRuntime.h:54	unsigned int const
+Content.dll	0x6FD3BB0	GRmMsgMachineFailed	decomp	data	src/Content/RandomMissionRuntime.h:53	unsigned int const
+Content.dll	0x6FD3BB4	GRmMsgMachineSucceeded	decomp	data	src/Content/RandomMissionRuntime.h:52	unsigned int const
+Content.dll	0x6FD3BB8	GRmMsgMachineStarted	decomp	data	src/Content/RandomMissionRuntime.h:51	unsigned int const
+Content.dll	0x6FD3BBC	GRmMsgStartMachine	decomp	data	src/Content/RandomMissionRuntime.h:50	unsigned int const
+Content.dll	0x6FD3C08	GRmShipGroupSerial	decomp	data	src/Content/RandomMissionOffer.h:297	unsigned int
+Content.dll	0x6FD3C10	GRmCriticalLoot	decomp	data	src/Content/RandomEncounters.cpp:48	std::vector<FRmCriticalLoot>
+Content.dll	0x6FD3C20	GRmKillableSolars	decomp	data	src/Content/RandomEncounters.cpp:47	std::map<unsigned int, FRmKillableSolar>
+Content.dll	0x6FD3C78	GRandomMissionGeneratorInstance	decomp	data	src/Content/RandomMissionGen.cpp:1094	FRandomMissionGenerator
+Content.dll	0x6FD3CB8	GRmAllGroupsInstance	decomp	data	src/Content/RandomMissionGen.cpp:295	FRmAllGroupsEnumerator
+Content.dll	0x6FD3CD4	GRmNpcRankToDifficulty	decomp	data	src/Content/RandomMissionGen.cpp:169	std::map<int, std::vector<float>>
+Content.dll	0x6FD3CEC	GRmDiff2Money	decomp	data	src/Content/RandomMissionGen.cpp:170	std::map<float, int>
+Content.dll	0x6FD3D20	GRmVignetteSolarName	decomp	data	src/Content/RandomMissionGen.cpp:1864	char[0x20]
+Content.dll	0x6FD3D84	GRmVignetteShipCounter	decomp	data	src/Content/RandomMissionGen.cpp:2002	unsigned int
+Content.dll	0x6FD3D8C	GRmAllGroups	decomp	data	src/Content/RandomMissionGen.h:80	FRmAllGroupsEnumerator*
+Content.dll	0x6FD3D90	GVoiceProperties	decomp	data	src/Content/RandomMissionGen.cpp:1694	std::vector<FVoiceProperties>
+Content.dll	0x6FD3DE0	GZoneMath	decomp	data	src/Content/Zones.cpp:24	I3DMathEngine*

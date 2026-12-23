@@ -18,10 +18,33 @@ namespace flv_host
 namespace router
 {
 void Start(HINSTANCE self, bool subtitles, bool controller, const char* rows, const bool* moduleRows);
+void SetModuleRows(const bool* rows);
+}
+namespace early // core\host\early.h
+{
+bool AtListStart();
+bool Begin(bool apply, void (*start)());
+bool GiveUpThisLoad();
+void Opens(bool apply);
+void Strings();
+void Movies();
+void Bytes();
+void Report();
 }
 namespace focus
 {
 void ThreadAttached();
+}
+// the host's copy of core\log.h's log and clocks (its core is wrapped in flv_host, build.cmd :wraphost)
+void Log(const char* fmt, ...);
+namespace perf
+{
+double Now();
+}
+namespace startclock
+{
+void Begin();
+void Add(const char* part, double sec);
 }
 } // namespace flv_host
 namespace flv_subtitles_host
@@ -53,6 +76,7 @@ static bool g_safe = false;       // `safe = 1`: nothing starts
 static bool g_on[modules::kRows]; // every row, resolved: what runs
 static bool g_want[modules::kRows]; // the page's rows: what the next start should run
 static char g_rows[160];          // the rows as resolved, for the log
+static std::string g_notWritten;  // what the load could not write (settings_reset.h), said once a log is open
 
 static const settings::Def kModuleDefs[] = {
     {"subtitles", settings::Bool, &g_want[modules::kSubtitles], 0, 1,
@@ -70,7 +94,7 @@ static const settings::Def kModuleDefs[] = {
     {"npc", settings::Bool, &g_want[modules::kNpc], 0, 1,
      "The recorder of stalled ships, a log for bug reports. It changes nothing in the game. It needs the Subtitles or the Controller module on. Takes effect after the game restarts."},
     {"movies", settings::Bool, &g_want[modules::kMovies], 0, 1,
-     "Movies fitted to the screen and the skip of the startup movies. It needs the Subtitles or the Controller module on. Takes effect after the game restarts."},
+     "Movies fitted to the screen. It needs the Subtitles or the Controller module on. Takes effect after the game restarts."},
 };
 static_assert(sizeof(kModuleDefs) / sizeof(kModuleDefs[0]) == modules::kRows, "a row of every module");
 static const char* const kModuleDefaults[] = {"1", "1", "1", "1", "1", "1", "1", "1"}; // on, whatever the ini says now
@@ -91,17 +115,19 @@ static void ReadIni(int (&ini)[modules::kRows])
         ini[r] = IniRow(modules::kRowNames[r], modules::kAbsent);
 }
 
-static void ModulesSave(void*)
+static bool ModulesSave(void*)
 {
     if (!g_iniPath[0])
-        return;
+        return false;
     int ini[modules::kRows];
     ReadIni(ini);
     bool write[modules::kRows];
     modules::ToWrite(ini, g_want, write);
+    iniwrite::Edit edit(g_iniPath);
     for (int r = 0; r < modules::kRows; ++r)
         if (write[r])
-            WritePrivateProfileStringA("Modules", modules::kRowNames[r], settings::Value(kModuleDefs[r]).c_str(), g_iniPath);
+            settings::Put(edit, "Modules", kModuleDefs[r], settings::Value(kModuleDefs[r]));
+    return settings::Commit(edit, flv_host::Log);
 }
 
 static void ModulesApplied(void*, const settings::Def* d)
@@ -134,11 +160,7 @@ static void RegisterModules(HINSTANCE self)
         // a release that changed the defaults resets an older release's settings first (settings_reset.h), before
         // the switches below or any module read them
         slash[1] = '\0';
-        const bool oldSettings = settings_reset::SettingsFound(g_iniPath); // (before the reset moves them aside and before any module writes its ini)
-        settings_reset::Run(g_iniPath);
-        settings_reset::MoveValues(g_iniPath);
-        if (settings_reset::FirstCardFor(settings_reset::CardStamped(g_iniPath), oldSettings) == settings_reset::FirstCard::Stamp)
-            settings_reset::StampCard(g_iniPath);
+        settings_reset::Run(g_iniPath, g_notWritten); // (the main menu says where the old files went: options_page.cpp, ToldWords)
         strcpy_s(slash + 1, MAX_PATH - (slash + 1 - g_iniPath), "FLvibed.ini");
     }
     ReadRows();
@@ -148,11 +170,67 @@ static void RegisterModules(HINSTANCE self)
         bus->Register(&section);
 }
 
+static HINSTANCE g_self = nullptr;
+static bool g_started = false;
+
+// The whole start, after the game's other plugins: in DllMain when FLvibed.dll stands at the end of dacom.ini [Libraries] (as every
+// release before 0.5.0), or at the list's end when it stands first too (core\host\early.h); its threads first run when it is over either way.
+static void Start()
+{
+    RegisterModules(g_self); // the switches as read now: the modules start from these
+    if (g_safe || !(g_on[modules::kSubtitles] || g_on[modules::kController]))
+        return;
+    // each start timed for the start line (core\log.h startclock; written at the first frame by the router)
+    flv_host::startclock::Begin();
+    double t = flv_host::perf::Now();
+    const auto part = [&t](const char* name) {
+        const double now = flv_host::perf::Now();
+        flv_host::startclock::Add(name, now - t);
+        t = now;
+    };
+    flv_host::router::Start(g_self, g_on[modules::kSubtitles], g_on[modules::kController], g_rows, g_on);
+    if (!g_notWritten.empty())
+        flv_host::Log("settings: %s; the old file stands, tried again at the next start", g_notWritten.c_str());
+    flv_host::early::Report();
+    flv_host::early::Opens(true);
+    flv_host::early::Strings();
+    flv_host::early::Movies();
+    flv_host::early::Bytes();
+    part("host");
+    if (g_on[modules::kSubtitles])
+        flv_subtitles_host::Start(g_self), part("subtitles");
+    if (g_on[modules::kDisplay])
+        flv_display_host::Start(), part("display");
+    if (g_on[modules::kController])
+        flv_controller_host::Start(g_self), part("controller");
+    if (g_on[modules::kDisplay])
+        flv_display_host::AddVerbs(), part("display");
+    if (g_on[modules::kMovies])
+        flv_movies_host::Start(), part("movies");
+    if (g_on[modules::kAutopilot])
+        flv_autopilot_host::Start(), part("autopilot");
+    g_started = true;
+}
+
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID)
 {
-    static bool started = false;
     if (reason == DLL_PROCESS_ATTACH)
     {
+        g_self = instance;
+        bool early = flv_host::early::AtListStart();
+        if (early)
+        {
+            // first in the list: the choices' part now, the start at the list's end. A DACOM FLvibed does not know: this load is given up
+            // with nothing hooked, and the line at the list's end loads the library again, as without this one.
+            GetModuleFileNameA(instance, g_iniPath, MAX_PATH);
+            if (char* slash = strrchr(g_iniPath, '\\'))
+                strcpy_s(slash + 1, MAX_PATH - (slash + 1 - g_iniPath), "FLvibed.ini");
+            ReadRows();
+            flv_host::router::SetModuleRows(g_on);
+            early = flv_host::early::Begin(!g_safe && (g_on[modules::kSubtitles] || g_on[modules::kController]), Start);
+            if (!early && flv_host::early::GiveUpThisLoad())
+                return FALSE;
+        }
         // Thread notifications only for a background test start (deploy.ps1 -Background, FLVIBED_BACKGROUND=1): the host
         // guards every new thread's windows against taking the focus from its first instruction.
         char bg[8] = {};
@@ -164,26 +242,10 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID)
         HMODULE pinned = nullptr;
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
                            reinterpret_cast<LPCWSTR>(&DllMain), &pinned);
-        RegisterModules(instance); // the switches as read now: the modules start from these
-        started = !g_safe && (g_on[modules::kSubtitles] || g_on[modules::kController]);
-        if (started)
-        {
-            flv_host::router::Start(instance, g_on[modules::kSubtitles], g_on[modules::kController], g_rows, g_on);
-            if (g_on[modules::kSubtitles])
-                flv_subtitles_host::Start(instance);
-            if (g_on[modules::kDisplay])
-                flv_display_host::Start();
-            if (g_on[modules::kController])
-                flv_controller_host::Start(instance);
-            if (g_on[modules::kDisplay])
-                flv_display_host::AddVerbs();
-            if (g_on[modules::kMovies])
-                flv_movies_host::Start();
-            if (g_on[modules::kAutopilot])
-                flv_autopilot_host::Start();
-        }
+        if (!early)
+            Start();
     }
-    else if (reason == DLL_THREAD_ATTACH && started)
+    else if (reason == DLL_THREAD_ATTACH && g_started)
         flv_host::focus::ThreadAttached();
     return TRUE;
 }

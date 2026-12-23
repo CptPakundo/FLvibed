@@ -1,0 +1,7 @@
+# HUD 2's model with every fact unknown (only the given): each element draws its unknown form (design.md section 4,
+# the robust check). Format: modules\hud\src\h2\h2_text.h.
+# draws: nothing
+given.scene = 1
+given.w = 1920
+given.h = 1080
+given.t = 1

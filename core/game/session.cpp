@@ -1,6 +1,7 @@
 // The play session's mode and the mode of every save (session.h).
 #include "game/session.h"
 
+#include "game/choices/choices.h"
 #include "game/events.h"
 #include "game/hostcalls.h"
 #include "game/menu.h"
@@ -9,6 +10,7 @@
 #include "log.h"
 #include "modules_rules.h"
 #include "ui/views.h"
+#include "wholefile.h"
 
 #include <fstream>
 #include <map>
@@ -125,27 +127,19 @@ static void LoadSidecar()
 }
 static void SaveSidecar()
 {
-    const size_t slash = g_sidecar.find_last_of('\\');
-    if (slash != std::string::npos)
-        CreateDirectoryA(g_sidecar.substr(0, slash).c_str(), nullptr);
-    // (a new file, then over the old: a crash or a full disk must not cost every save's mode)
-    const std::string tmp = g_sidecar + ".tmp";
+    // (whole or not at all: a crash or a full disk must not cost every save's mode)
+    wholefile::Draft draft(g_sidecar, wholefile::kText);
+    if (draft.f)
     {
-        std::ofstream out(tmp, std::ios::trunc);
-        out << "; FLvibed: the mode of every save file (written by FLvibed, never read by the game): <file> = <mode> "
-               "<speedrun clock ms> <checkpoint index>\n[Saves]\n";
+        fprintf(draft.f, "; FLvibed: the mode of every save file (written by FLvibed, never read by the game): <file> = <mode> "
+                         "<speedrun clock ms> <checkpoint index>\n[Saves]\n");
         for (const auto& kv : g_recs)
-            out << kv.first << " = " << ModeName(kv.second.mode) << ' ' << kv.second.runMs << ' ' << kv.second.cp << '\n';
-        if (!out.flush())
-        {
-            out.close();
-            DeleteFileA(tmp.c_str());
-            Log("session: %s not written", tmp.c_str());
-            return;
-        }
+            fprintf(draft.f, "%s = %s %u %d\n", kv.first.c_str(), ModeName(kv.second.mode), kv.second.runMs, kv.second.cp);
     }
-    if (!MoveFileExA(tmp.c_str(), g_sidecar.c_str(), MOVEFILE_REPLACE_EXISTING))
-        Log("session: %s not replaced (%lu)", g_sidecar.c_str(), GetLastError());
+    std::string why;
+    static bool said = false;
+    if (wholefile::Tell(draft.Place(wholefile::kNoWait, why), said))
+        Log("session: %s", why.c_str());
 }
 
 // ------------------------------------------------------------------ the save folder
@@ -249,7 +243,7 @@ u32 CharSelect()
     const u32 screen = button ? RdOr<u32>(button + 4, 0u) : 0;
     return screen && exe::VtLoadScreen.is(RdOr<u32>(screen, 0u)) ? screen : 0;
 }
-// The selected row of the open load screen (-1 none): front list +0x8AC, in-game screen +0xE88 (FREELANCER_RE).
+// The selected row of the open load screen (-1 none): front list +0x8AC, in-game screen +0xE88 (docs\game).
 static int SelectedRow()
 {
     if (const u32 cs = CharSelect())
@@ -385,6 +379,15 @@ void Update(float dt, const char* modeName)
             {
                 g_runMs = 0, g_cp = -1;
                 Apply(g_pendingNew);
+                if (g_pendingNew == ASSISTED) // "Only flies", once: what the player chooses later stays, also over a load
+                {
+                    const std::string ini = DllDir() + "FLController.ini", role = std::to_string(static_cast<int>(inputrules::Role::Pilot));
+                    std::istringstream cmd("set role " + role);
+                    views::ApCommand(cmd, ini);
+                    iniwrite::Edit edit(ini);
+                    edit.Set("Autopilot", "role", role);
+                    settings::Commit(edit);
+                }
                 Log("session: new game started as %s", ModeName(g_pendingNew));
                 g_pendingNew = UNKNOWN;
             }
@@ -437,6 +440,8 @@ bool TakeLoadedRunState(u32& runMs, int& cp, Mode& mode)
 
 bool Begin(Mode pick, std::string* what)
 {
+    if (const choices::Live* const c = choices::Instance())
+        (void)c->NewGame(); // (not possible: it starts as before; HUD 2's page has asked already and said so)
     g_pendingNew = pick;
     modslots::NewGame(pick == SPEEDRUN);
     const bool ok = menu::ClickMainButton(menu::kNewGame, what);
@@ -450,13 +455,11 @@ bool Begin(Mode pick, std::string* what)
 void Force(Mode m) { Apply(m); }
 
 static const Choice kChoices[3] = {
-    {L"NORMAL GAME", L"", L"The game as it is. Nothing of the autopilot shows until you switch it on once."},
+    {L"NORMAL GAME", L"", L"The game as it is."},
     {L"ASSISTED", L"AUTOPILOT READY",
-     L"The Advanced Autopilot can fly, fight and dock for you from the first mission (competent preset: it knows only "
-     L"what you have seen). Switch it on and off any time."},
+     L"The autopilot can fly and dock for you from the first mission. You aim and shoot."},
     {L"SPEEDRUN MODE", L"TIMER / SPLITS / LIVESPLIT",
-     L"In-game timer, a split per story checkpoint, LiveSplit fed over TCP. The autopilot knows the whole game. The "
-     L"choice is written into the save and locked for it."},
+     L"A timer with splits, for LiveSplit too. Stays on for the whole game."},
 };
 
 const Choice& ChoiceOf(int mode) { return kChoices[mode]; }
@@ -471,12 +474,7 @@ bool Offered(int mode)
     return true;
 }
 
-const wchar_t* DescOf(int mode)
-{
-    if (mode == SPEEDRUN && !views::ApPresent())
-        return L"In-game timer, a split per story checkpoint, LiveSplit fed over TCP. The choice is written into the save and locked for it.";
-    return kChoices[mode].desc;
-}
+const wchar_t* DescOf(int mode) { return kChoices[mode].desc; }
 
 std::string Status()
 {

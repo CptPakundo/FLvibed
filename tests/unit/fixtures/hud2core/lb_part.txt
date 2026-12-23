@@ -1,0 +1,15 @@
+# A part of the target chosen, the pad's presses for it on the part's own lines (LB + A, X held, A held; 23 Dec 2026). Over lb_fight.txt.
+# over: its facts in place of the others'
+target.sub = none
+target.sub_name = "Starboard Fin Turret Mk II"
+target.sub_at = 8
+target.sub_count = 11
+target.sub_health = 0.7
+input.sub_next.glyph = 0
+input.sub_next.with = 4
+input.sub_prev.glyph = 2
+input.sub_prev.hold = true
+input.sub_prev.with = 4
+input.sub_whole.glyph = 0
+input.sub_whole.hold = true
+input.sub_whole.with = 4

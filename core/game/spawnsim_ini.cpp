@@ -254,7 +254,7 @@ bool LoadSystem(const std::string& dataDir, const std::string& system, const std
                     m.push_back(str::Lower(v));
             }
     // flight after spawn (spawning.md 12a): engine top speed = max_force / (engine linear_drag + ship linear_drag) of the NPC
-    // ship's loadout (docs\FREELANCER_RE.md "top speed F / d"), the cruise speed from constants.ini
+    // ship's loadout (docs\game "top speed F / d"), the cruise speed from constants.ini
     std::map<std::string, std::pair<double, double>> engines; // engine nickname -> max_force, linear_drag
     for (const auto& file : DataKeys(dataDir, "equipment"))
         for (const auto& s : ini::Read(dataDir + file))

@@ -1,6 +1,8 @@
 // FLvibed - the FLUF probe (core\fluf.h). Compiled plain into FLvibed.dll beside core\hud_bus.cpp (build.cmd :link) and
-// into the unit tests (tests\fluf_probe_test.cpp). The game's thread only.
+// into the unit tests (tests\unit\fluf_probe_test.cpp). The game's thread only.
 #include "fluf.h"
+
+#include "clock.h"
 
 #include <cmath>
 #include <cstdarg>
@@ -177,7 +179,7 @@ bool Snapshot(const ImGuiApi& api, const ImGuiLayout& L, int policy, HudFluf& ou
             continue;
         const u8 kind = KindOf(name);
         if (kind == FlufPalette)
-            out.palette = 1; // whatever the policy (it takes every key, the owner 26 Oct 2026)
+            out.palette = 1; // whatever the policy (it takes every key, the maintainer 26 Oct 2026)
         if (kind == FlufNone || policy <= 0 || (policy == 1 && kind == FlufDebug))
             continue;
         const float x = At<float>(w, L.winPos), y = At<float>(w, L.winPos + 4);
@@ -252,7 +254,7 @@ template <class F> F Export(HMODULE m, const char* name) { return reinterpret_ca
 
 void Probe()
 {
-    g_lastProbe = GetTickCount();
+    g_lastProbe = flclock::WallMs();
     HMODULE m = GetModuleHandleA("fluf.dll");
     if (!m)
     {
@@ -352,7 +354,7 @@ bool ReadExtra(HudFlufExtra* out)
 
 bool Read(HudFluf* out)
 {
-    if (g_level == Level::Unprobed || (g_level == Level::None && GetTickCount() - g_lastProbe > 1000))
+    if (g_level == Level::Unprobed || (g_level == Level::None && flclock::WallMs() - g_lastProbe > 1000))
         Probe();
     if (g_level == Level::Aware)
     {

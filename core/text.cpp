@@ -1,6 +1,7 @@
 // Reads Freelancer's string resources by ids through the game's resource DLLs, as wide text or UTF-8.
 #include "text.h"
 
+#include "game/choices/choices.h"
 #include "str.h"
 
 #include <vector>
@@ -21,7 +22,11 @@ static const std::vector<HMODULE>& Dlls()
         dir = dir.substr(0, dir.find_last_of("\\/") + 1);
         std::vector<std::string> files = {"resources.dll"};
         char ini[4096];
-        GetPrivateProfileSectionA("Resources", ini, sizeof(ini), (dir + "freelancer.ini").c_str());
+        const auto asChosen = [&dir](const std::string& name) { // the file the game itself is given for this name
+            const std::string own = dir + name, other = choices::FileFor(own.c_str());
+            return other.empty() ? own : other;
+        };
+        GetPrivateProfileSectionA("Resources", ini, sizeof(ini), asChosen("freelancer.ini").c_str());
         for (const char* p = ini; *p; p += strlen(p) + 1)
         {
             std::string kv = p;
@@ -35,7 +40,7 @@ static const std::vector<HMODULE>& Dlls()
             files.push_back(v);
         }
         for (const std::string& n : files)
-            dlls.push_back(LoadLibraryExA((dir + n).c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE));
+            dlls.push_back(LoadLibraryExA(asChosen(n).c_str(),nullptr, LOAD_LIBRARY_AS_DATAFILE));
     }
     return dlls;
 }

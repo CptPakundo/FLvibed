@@ -1,7 +1,7 @@
 // FLvibed - the decoding half of core\game\flicons with no device and no thread: the game's flat icon file (a UTF tree
 // holding the sheets Montage64, Montage32 and HUD_targetingelement as TGA or DDS) to the two atlases of white-on-alpha
 // cells flicons uploads (flicons.h says which cells and why). flicons.cpp reads the file on its worker thread with
-// ReadAtlas; a program with no game (the design bench, ..\..\..\audit_2026-11-12\71b_bench_design_v2.md) decodes the
+// ReadAtlas; a program with no game (the design bench, docs\design\bench.md) decodes the
 // same file synchronously. Split out of flicons.cpp unchanged (bench B1a, 12 Nov 2026).
 #pragma once
 #include "common.h"
@@ -21,6 +21,7 @@ struct Atlas
     std::vector<u32> bigPx, smallPx; // kBigW x kBigH and kSmallW x kSmallH, 0xAARRGGBB top-down; icon i at cell
                                      // (i % kCols, i / kCols)
     int sheetPx = 0;                 // the largest sheet decoded (1024 HDE, 256 vanilla)
+    const char* refused = nullptr;   // why the file was refused as broken (DecodeAtlas false); null otherwise
 };
 
 // The flat icon files under DATA\INTERFACE, in the order they are tried (HDE's, then vanilla's).

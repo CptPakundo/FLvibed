@@ -1,9 +1,11 @@
 // Decodes the game's flat icon sheets into flicons' two atlases of white-on-alpha cells, on the CPU (flicons_decode.h).
 #include "flicons_decode.h"
 
+#include "game/choices/choices.h"
 #include "utf.h"
 
 #include <fstream>
+#include <set>
 
 namespace flicons
 {
@@ -46,46 +48,77 @@ static const Cell kCells[Count] = {
 };
 static const char* const kSheets[3] = {"montage64", "montage32", "hud_targetingelement"};
 
-static u32 U32(const std::vector<u8>& b, size_t o) { return o + 4 <= b.size() ? *reinterpret_cast<const u32*>(&b[o]) : 0; }
+// (o < size first: in the 32-bit game an offset near 4 GB plus 4 wraps to a small number - tests\unit\fuzz_readers_test.cpp)
+static u32 U32(const std::vector<u8>& b, size_t o)
+{
+    u32 v = 0;
+    if (o < b.size() && b.size() - o >= 4)
+        memcpy(&v, &b[o], 4);
+    return v;
+}
 
-// The MIP0 leaves of the three sheets, by a walk of the UTF tree (only those copied: the file is 18 MB).
-static bool FindSheets(const std::vector<u8>& b, std::vector<u8> out[3])
+// The MIP0 leaves of the three sheets, by a walk of the UTF tree (only those copied: the file is 18 MB). A broken file
+// (a node reached twice: a cycle; more nodes than a real one has) is refused whole, with the reason in `refused`.
+static bool FindSheets(const std::vector<u8>& b, std::vector<u8> out[3], const char*& refused)
 {
     if (b.size() < 56 || memcmp(b.data(), "UTF ", 4) != 0)
         return false;
     const u32 nodeOff = U32(b, 8), strOff = U32(b, 24), dataOff = U32(b, 36);
+    // A name is only compared with the sheets' names and "mip0" (all under 32 characters): read at most 64. Uncapped,
+    // a broken file's directory that was its own next sibling, named by a 20 KB run of bytes, pushed 200000 copies of
+    // that name until bad_alloc - a crash on the worker thread (fixture tests\unit\fixtures\fuzz\flicons\dir_cycle_long_name.bin).
     auto name = [&](u32 o)
     {
         std::string s;
-        for (size_t i = strOff + o; i < b.size() && b[i]; ++i)
+        for (size_t i = strOff + o; i < b.size() && b[i] && s.size() < 64; ++i)
             s += static_cast<char>(tolower(b[i]));
         return s;
     };
     struct Item
     {
         u32 rel;
-        std::string parent; // the directory's name (the texture's)
+        int sheet; // the directory's sheet (kSheets index), -1 for any other
     };
-    std::vector<Item> stack = {{0, ""}};
-    int guard = 0;
-    while (!stack.empty() && ++guard < 200000)
+    // A UTF file is a tree: every node is reached once. The nodes of 44 bytes cannot outnumber the file's bytes / 44
+    // (the 18 MB HDE sheet file has a few hundred), so the walk is bounded by both.
+    const size_t maxNodes = b.size() / 44 + 1;
+    std::set<size_t> seen;
+    std::vector<Item> stack = {{0, -1}};
+    while (!stack.empty())
     {
         const Item it = stack.back();
         stack.pop_back();
-        for (u32 rel = it.rel; ++guard < 200000;)
+        for (u32 rel = it.rel;;)
         {
             const size_t n = nodeOff + rel;
-            if (n + 28 > b.size())
+            if (n >= b.size() || b.size() - n < 28) // (no 32-bit wrap of n + 28)
                 break;
+            if (!seen.insert(n).second)
+            {
+                refused = "its UTF tree has a cycle (a node reached twice)";
+                return false;
+            }
+            if (seen.size() > maxNodes)
+            {
+                refused = "its UTF tree has more nodes than the file can hold";
+                return false;
+            }
             const std::string nm = name(U32(b, n + 4));
             if (U32(b, n + 8) & 0x10)
-                stack.push_back({U32(b, n + 16), nm});
+            {
+                int sheet = -1;
+                for (int s = 0; s < 3; ++s)
+                    if (nm == kSheets[s])
+                        sheet = s;
+                stack.push_back({U32(b, n + 16), sheet});
+            }
             else if (nm == "mip0")
                 for (int s = 0; s < 3; ++s)
-                    if (it.parent == kSheets[s])
+                    if (it.sheet == s)
                     {
                         const size_t data = dataOff + U32(b, n + 16), size = U32(b, n + 24);
-                        if (data + size <= b.size())
+                        if (data <= b.size() && size <= b.size() - data) // (no 32-bit wrap of data + size: fixture
+                                                                          // fuzz\flicons\leaf_size_wrap.bin)
                             out[s].assign(b.begin() + data, b.begin() + data + size);
                     }
             const u32 next = U32(b, n);
@@ -95,104 +128,6 @@ static bool FindSheets(const std::vector<u8>& b, std::vector<u8> out[3])
         }
     }
     return !out[0].empty() || !out[1].empty() || !out[2].empty();
-}
-
-static u32 Rgb565(u16 c)
-{
-    const u32 r = (c >> 11) & 31, g = (c >> 5) & 63, b = c & 31;
-    return ((r * 255 / 31) << 16) | ((g * 255 / 63) << 8) | (b * 255 / 31);
-}
-
-// DDS with DXT1 / DXT3 / DXT5 (or 32-bit uncompressed) to top-down 0xAARRGGBB.
-static bool DecodeDds(const std::vector<u8>& d, int& w, int& h, std::vector<u32>& argb)
-{
-    if (d.size() < 128 || memcmp(d.data(), "DDS ", 4) != 0)
-        return false;
-    h = static_cast<int>(U32(d, 12)), w = static_cast<int>(U32(d, 16));
-    const u32 pfFlags = U32(d, 80), fourcc = U32(d, 84), bits = U32(d, 88);
-    if (w <= 0 || h <= 0 || w > 8192 || h > 8192)
-        return false;
-    argb.assign(static_cast<size_t>(w) * h, 0);
-    const u8* p = d.data() + 128;
-    const u8* end = d.data() + d.size();
-    if (!(pfFlags & 4) && bits == 32) // uncompressed BGRA
-    {
-        if (p + static_cast<size_t>(w) * h * 4 > end)
-            return false;
-        for (size_t i = 0; i < argb.size(); ++i, p += 4)
-            argb[i] = (static_cast<u32>(p[3]) << 24) | (p[2] << 16) | (p[1] << 8) | p[0];
-        return true;
-    }
-    int kind = 0;
-    if (fourcc == (0x00545844u | (static_cast<u32>('1') << 24)))
-        kind = 1;
-    else if (fourcc == (0x00545844u | (static_cast<u32>('3') << 24)))
-        kind = 3;
-    else if (fourcc == (0x00545844u | (static_cast<u32>('5') << 24)))
-        kind = 5;
-    if (!kind)
-        return false;
-    const int bw = (w + 3) / 4, bh = (h + 3) / 4, blockBytes = kind == 1 ? 8 : 16;
-    if (p + static_cast<size_t>(bw) * bh * blockBytes > end)
-        return false;
-    for (int by = 0; by < bh; ++by)
-        for (int bx = 0; bx < bw; ++bx, p += blockBytes)
-        {
-            u8 alpha[16];
-            const u8* c = p;
-            if (kind == 3)
-            {
-                for (int i = 0; i < 16; ++i)
-                    alpha[i] = static_cast<u8>(((p[i / 2] >> ((i & 1) * 4)) & 0xF) * 17);
-                c = p + 8;
-            }
-            else if (kind == 5)
-            {
-                u8 a[8] = {p[0], p[1]};
-                if (a[0] > a[1])
-                    for (int i = 1; i < 7; ++i)
-                        a[i + 1] = static_cast<u8>(((7 - i) * a[0] + i * a[1]) / 7);
-                else
-                {
-                    for (int i = 1; i < 5; ++i)
-                        a[i + 1] = static_cast<u8>(((5 - i) * a[0] + i * a[1]) / 5);
-                    a[6] = 0, a[7] = 255;
-                }
-                unsigned long long idx = 0;
-                for (int i = 0; i < 6; ++i)
-                    idx |= static_cast<unsigned long long>(p[2 + i]) << (8 * i);
-                for (int i = 0; i < 16; ++i)
-                    alpha[i] = a[(idx >> (3 * i)) & 7];
-                c = p + 8;
-            }
-            else
-                memset(alpha, 255, sizeof(alpha));
-            const u16 c0 = static_cast<u16>(c[0] | (c[1] << 8)), c1 = static_cast<u16>(c[2] | (c[3] << 8));
-            u32 col[4] = {Rgb565(c0), Rgb565(c1), 0, 0};
-            auto mix = [](u32 x, u32 y, int wx, int wy, int div)
-            {
-                u32 o = 0;
-                for (int s = 0; s < 24; s += 8)
-                    o |= ((((x >> s) & 0xFF) * wx + ((y >> s) & 0xFF) * wy) / div) << s;
-                return o;
-            };
-            bool punch = false;
-            if (c0 > c1 || kind != 1)
-                col[2] = mix(col[0], col[1], 2, 1, 3), col[3] = mix(col[0], col[1], 1, 2, 3);
-            else
-                col[2] = mix(col[0], col[1], 1, 1, 2), col[3] = 0, punch = true;
-            const u32 idx = c[4] | (c[5] << 8) | (c[6] << 16) | (static_cast<u32>(c[7]) << 24);
-            for (int i = 0; i < 16; ++i)
-            {
-                const int x = bx * 4 + (i & 3), y = by * 4 + (i >> 2);
-                if (x >= w || y >= h)
-                    continue;
-                const u32 k = (idx >> (2 * i)) & 3;
-                const u32 a = punch && k == 3 ? 0 : alpha[i];
-                argb[static_cast<size_t>(y) * w + x] = (a << 24) | col[k];
-            }
-        }
-    return true;
 }
 
 // One sheet cell resampled into an atlas cell: white, alpha = coverage; on the icon sheets a dark pixel counts as none
@@ -246,13 +181,14 @@ static void Blit(const std::vector<u32>& src, int sw, int sh, const Cell& c, boo
 
 static bool Decode(const std::vector<u8>& d, int& w, int& h, std::vector<u32>& px)
 {
-    return utf::DecodeTga(d, w, h, px) || DecodeDds(d, w, h, px);
+    return utf::DecodeTga(d, w, h, px) || utf::DecodeDds(d, w, h, px);
 }
 
 bool DecodeAtlas(const std::vector<u8>& b, Atlas& out)
 {
     std::vector<u8> leaf[3];
-    if (!FindSheets(b, leaf))
+    out.refused = nullptr;
+    if (!FindSheets(b, leaf, out.refused))
         return false;
     std::vector<u32> big(static_cast<size_t>(kBigW) * kBigH, 0), smallPx(static_cast<size_t>(kSmallW) * kSmallH, 0);
     int got = 0, sheetPx = 0;
@@ -286,7 +222,7 @@ bool DecodeAtlas(const std::vector<u8>& b, Atlas& out)
 
 bool ReadAtlas(const std::wstring& path, Atlas& out)
 {
-    std::ifstream in(path, std::ios::binary);
+    std::ifstream in(choices::FileOr(path), std::ios::binary);
     if (!in)
         return false;
     const std::vector<u8> b((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());

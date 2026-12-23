@@ -1,9 +1,14 @@
 // Freelancer.exe helper wrappers (fl::): commands, keys, player state, kinematics, target lead, camera and screen projection.
 #include "fl.h"
 
+#include "clock.h"
 #include "fldll.h"
 #include "hostcalls.h"
+#include "input_rules.h"
 #include "log.h"
+#include "target_read.h"
+
+#include <cmath>
 
 namespace fl
 {
@@ -67,7 +72,7 @@ static u32 MapFlags(int cmd)
 {
     static u32 cache[CMD_COUNT];
     static DWORD cacheTick = 0;
-    const DWORD now = GetTickCount();
+    const DWORD now = flclock::WallMs();
     if (!cacheTick || now - cacheTick > 2000)
     {
         memset(cache, 0, sizeof(cache));
@@ -108,6 +113,17 @@ bool FireCommand(int cmd, bool down)
     return handled;
 }
 
+void TapCommand(int cmd)
+{
+    if (cmd <= 0)
+        return;
+    const u32 flags = CommandFlags(cmd);
+    if (flags & CMDF_KEYDOWN)
+        FireCommand(cmd, true);
+    if (flags & CMDF_KEYUP)
+        FireCommand(cmd, false);
+}
+
 typedef bool(__cdecl* WinKeyFn)(UINT msg, WPARAM wParam, LPARAM lParam);
 
 bool SendKey(int vk, bool down)
@@ -117,7 +133,7 @@ bool SendKey(int vk, bool down)
     if (!down)
         lParam |= 0xC0000000; // previous state down, transition up
     return hk::Call<WinKeyFn>(exe::WinKey, static_cast<UINT>(down ? WM_KEYDOWN : WM_KEYUP), static_cast<WPARAM>(vk),
-                              lParam);
+                              static_cast<LPARAM>(inputrules::MarkOwnKey(lParam)));
 }
 
 void TapKey(int vk)
@@ -128,7 +144,8 @@ void TapKey(int vk)
 
 bool SendChar(wchar_t ch)
 {
-    return hk::Call<WinKeyFn>(exe::WinKey, static_cast<UINT>(WM_CHAR), static_cast<WPARAM>(ch), static_cast<LPARAM>(1));
+    return hk::Call<WinKeyFn>(exe::WinKey, static_cast<UINT>(WM_CHAR), static_cast<WPARAM>(ch),
+                              static_cast<LPARAM>(inputrules::MarkOwnKey(1)));
 }
 
 bool GamePaused() { return hk::Call<bool(__cdecl*)()>(exe::GamePaused); }
@@ -174,22 +191,7 @@ bool PlayerKinematics(Kinematics& out)
     return iobj && ReadKinematics(iobj, out);
 }
 
-static void* ReadTarget(void* iobj)
-{
-    const auto getTarget = dll::ObjGetTarget.get<dll::ObjGetObjFn>(iobj);
-    if (!getTarget)
-        return nullptr;
-    __try
-    {
-        void* target = nullptr;
-        getTarget(iobj, &target);
-        return target;
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER)
-    {
-        return nullptr;
-    }
-}
+static void* ReadTarget(void* iobj) { return targetread::Target(iobj); }
 
 // Common.dll CShip::get_tgt_lead_fire_pos(Vector&) on the ship (IObjInspect cobject()); the per-gun
 // IObjInspect::get_tgt_lead_fire_pos needs a gun's sub-object id.
@@ -242,6 +244,14 @@ bool ReadCamera(CameraView& out)
     return cam && ReadCameraAt(cam, out);
 }
 
+bool ReadChaseCamera(CameraView& out)
+{
+    if (!exe::CameraSet.ok())
+        return false;
+    const u32 chase = static_cast<u32>(exe::CameraSet.get()) + 0x1B0;
+    return CurrentCamera() == chase && ReadCameraAt(chase, out);
+}
+
 bool WorldToScreen(const float world[3], float out[3])
 {
     // the current 3D camera (fl.h CameraView; Freelancer's own 0x40F4F0 path reported every point as hidden when
@@ -263,27 +273,25 @@ bool WorldToScreen(const float world[3], float out[3])
 
 bool FlightScreenAxes(float rot[9])
 {
-    if (TurretView())
+    CameraView c;
+    if (ReadChaseCamera(c))
     {
-        Kinematics me;
-        if (!PlayerKinematics(me))
-            return false;
-        memcpy(rot, me.rot, 9 * sizeof(float));
+        memcpy(rot, c.rot, sizeof(c.rot));
         return true;
     }
-    CameraView c;
-    if (!ReadCamera(c))
+    Kinematics me;
+    if (!PlayerKinematics(me))
         return false;
-    memcpy(rot, c.rot, sizeof(c.rot));
+    memcpy(rot, me.rot, 9 * sizeof(float));
     return true;
 }
 
 bool WorldToFlightScreen(const float world[3], float out[3])
 {
-    if (!TurretView())
-        return WorldToScreen(world, out);
     Kinematics me;
     CameraView c;
+    if (ReadChaseCamera(c))
+        return WorldToScreen(world, out);
     if (!ReadCamera(c) || !PlayerKinematics(me))
         return false;
     // the ship's axes as the camera's (rot columns: +x right, +y up, looks along -z, as a camera's)
@@ -299,28 +307,11 @@ bool WorldToFlightScreen(const float world[3], float out[3])
     return true;
 }
 
-static bool ReadAttitude(void* from, const void* to, float& out)
-{
-    const auto attitude = dll::ObjGetAttitudeTowards.get<dll::ObjAttitudeFn>(from);
-    if (!attitude)
-        return false;
-    __try
-    {
-        out = 0;
-        attitude(from, &out, to);
-        return true;
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER)
-    {
-        return false;
-    }
-}
-
 bool TargetAttitude(float& out)
 {
     void* iobj = PlayerIObj();
     void* target = iobj ? ReadTarget(iobj) : nullptr;
-    return target && ReadAttitude(target, iobj, out);
+    return target && targetread::Attitude(target, iobj, out);
 }
 
 bool TargetRadius(float& out)
@@ -343,6 +334,24 @@ bool TargetRadius(float& out)
     }
 }
 
+bool PlayerSphere(float& radius, float centre[3])
+{
+    void* iobj = PlayerIObj();
+    const auto fn = dll::ObjGetPhysicalRadius.get<dll::ObjRadiusFn>(iobj);
+    if (!fn)
+        return false;
+    __try
+    {
+        radius = 0;
+        fn(iobj, &radius, centre);
+        return radius > 0 && std::isfinite(radius) && std::isfinite(centre[0]) && std::isfinite(centre[1]) && std::isfinite(centre[2]);
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return false;
+    }
+}
+
 uintptr_t TargetHandle()
 {
     void* iobj = PlayerIObj();
@@ -356,15 +365,14 @@ bool TargetKinematics(Kinematics& out)
     return target && ReadKinematics(target, out);
 }
 
-// IObjInspect get_id(): the space object id (pub::SpaceObj API).
-static u32 ReadId(void* obj)
+// IObjInspect get_id(): the space object id (pub::SpaceObj API). Its vtable is read inside the guard too: `obj` may be a
+// pointer taken from the game's memory, its object gone.
+u32 ReadId(void* obj)
 {
-    const auto getId = dll::ObjGetId.get<dll::ObjGetIdFn>(obj);
-    if (!getId)
-        return 0;
     __try
     {
-        return getId(obj);
+        const auto getId = dll::ObjGetId.get<dll::ObjGetIdFn>(obj);
+        return getId ? getId(obj) : 0;
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
     {

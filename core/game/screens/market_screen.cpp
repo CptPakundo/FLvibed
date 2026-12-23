@@ -1,12 +1,18 @@
 // The dealer page's reads and actions: market_screen.h. The reads are basepage.cpp's ReadRows / ReadTheirs, the dealer's part of
 // its Update and what its DrawDealer / DrawList / DrawMiddle / DrawDeal read as they drew; the actions its Trade, Quantity, Mount,
-// ToggleTag, Filter, FinalBuy / FinalBack, Select and the dealer's chips, moved unchanged (audit 70b F3b).
+// ToggleTag, Filter, FinalBuy / FinalBack, Select and the dealer's chips, moved unchanged (audit 70b F3b). BUY SHIP goes Direct in single
+// player since audit 178_ U3 (the game's purchase calls, final_rules.h), MOUNT / UNMOUNT since U1 (mount_direct.h); every other
+// action is still the windows' own.
 #include "market_screen.h"
 
+#include "clock.h"
+
 #include "compare_screen.h"
+#include "mount_direct.h"
 #include "parked.h"
 #include "slot_order.h"
 #include "game/baseinfo.h"
+#include "game/dealers.h"
 #include "game/fl.h"
 #include "game/gamedata.h"
 #include "game/hudinfo.h"
@@ -14,6 +20,7 @@
 #include "flexe.h"
 #include "hook.h"
 #include "safemem.h"
+#include "str.h"
 #include "text.h"
 #include "ui/winplates.h"
 
@@ -21,10 +28,14 @@
 
 namespace marketscreen
 {
-// The windows' own fields (docs\research\neuronet-windows-facts.md, FREELANCER_RE "Equipment dealer")
+// The windows' own fields (docs\research\neuronet-windows-facts.md, docs\game\windows.md "Equipment dealer")
 constexpr u32 kFilter = 0x32C, kRow = 0x3A4, kFirst = 0x3C4, kDesc = 0x4F4, kDealerKind = 0x978;
-static const char* const kFilterControl[5] = {"Filter_Weapons", "Filter_Ammo", "Filter_Equipment", "Filter_CargoBay", "Filter_Commodity"};
-static std::wstring g_filterWord[5]; // the filters' words, read once each (they stand for the session, as the old page's did)
+// the stand-ins while a filter's control is not there to read: the commodity dealer builds none, the equipment dealer no Filter_Commodity
+// (NN_Inventory's build 0x4781D7 by the dealer's mode +0x978; docs\game\windows.md "Equipment dealer")
+static const wchar_t* const kFilterStandIn[5] = {L"WEAPONS", L"AMMO", L"EXTERNAL", L"INTERNAL", L"GOODS"};
+// (their pictures': market_model.h kFilterPicture. HUD 2's page stands instead of the window, so with it there is no control at all)
+static std::wstring g_filterWord[5]; // the filters' words as the game's controls gave them, read once each (they stand for the session, as the old page's did)
+static std::string g_filterPicture[5]; // ... and their buttons' pictures, as the words (baseinfo::ButtonPicture)
 static u32 g_window[2];              // the two windows as the last read found them: the actions' windows
 static int g_soonMs = -1;            // an action asks the rows to be read again this soon (ms), -1 none
 
@@ -49,12 +60,12 @@ static void W32(u32 a, u32 v)
     for (int i = 0; i < 4; ++i)
         safemem::Write(a + i, static_cast<u8>(v >> (8 * i)));
 }
-static std::wstring Upper(std::wstring s) // (the pages' kit's: towupper)
+static std::wstring Upper(std::wstring s)
 {
-    for (wchar_t& c : s)
-        c = towupper(c);
-    return s;
+    return str::Upper(std::move(s));
 }
+std::string FilterPicture(int i) { return i < 0 || i > 4 ? "" : g_filterPicture[i].empty() ? kFilterPicture[i] : g_filterPicture[i]; }
+std::wstring FilterWord(int i) { return i < 0 || i > 4 ? L"" : g_filterWord[i].empty() ? kFilterStandIn[i] : g_filterWord[i]; }
 static u32 WindowOf(const Model& m, int side) { return side == kYours ? m.inv : m.dealer; }
 
 // A new reading of a list keeps each row's price from the last (issue 93): the same row as it was (its game row, item, id, health, count, mount) keeps it
@@ -209,32 +220,42 @@ bool CanTag(const Model& m)
 bool Tagged(const Model& m) { return CanTag(m) && m.Focus()->arch == gamedata::TaggedCompare(); }
 int NowFilter(const Model& m) { return static_cast<int>(R32(m.inv + kFilter)); }
 
-// What the dealer asks that the player does not have, at a glance on its row (Shockwave, 7 Nov 2026): the base's market line (gamedata Need) against the player's level
-// and standing with the base's owners - the game's refusal says it only for the selected item. "" when nothing is missing or it cannot be known.
-// yours, when asked: the player's own value in the need's units ("YOU: LEVEL 4", "YOU: REP 5%"), for the card (issue 56).
-static std::wstring NeedWord(u32 arch, std::wstring* yours = nullptr)
+// (what the dealer asks that the player does not have, at a glance on its row - Shockwave, 7 Nov 2026: the game's refusal says it only for the selected
+// item: dealers::NeedWord)
+
+// ---- the final stage's purchase (audit 178_ U3; final_rules.h, flexe.h "the final stage's purchase"): NN_Dealer W in mode 2 and its
+// partner P (W+0x974), the fields the game's ContinueButton handler 0x4822A0 and purchase 0x483AE0 read
+constexpr u32 kPartner = 0x974, kGate = 0x98C, kContinue = 0x9E0, kPrice = 0x9F8, kTradeIn = 0x9FC, kNewShip = 0x348, kPackage = 0x97C;
+constexpr u32 kList = 0x34C, kListOwner = 0x330, kSnapshot = 0x3A8;
+
+static bool Shown(u32 control) // (the +0x6C bits ControlSetProperty clears: FindVisible's test, on the window's own control)
 {
-    const gamedata::BaseFacts& b = gamedata::Base(fl::PlayerBase());
-    for (const gamedata::Need& n : b.needs)
-        if (n.arch == arch)
-        {
-            const int level = baseinfo::PlayerLevel();
-            if (n.level > 0 && level >= 0 && level < n.level)
-            {
-                if (yours)
-                    *yours = L"YOU: LEVEL " + std::to_wstring(level);
-                return L"NEEDS LEVEL " + std::to_wstring(n.level);
-            }
-            float standing = 0;
-            if (n.rep > -1.0f && !b.owner.empty() && baseinfo::Standing(b.owner.c_str(), standing) && standing < n.rep)
-            {
-                if (yours)
-                    *yours = L"YOU: REP " + screens::RepWord(standing);
-                return L"NEEDS REP " + screens::RepWord(n.rep);
-            }
-            return L"";
-        }
-    return L"";
+    u8 b = 0;
+    return control && safemem::Read(control + 0x6C, &b, 1) && (b & 3) != 0;
+}
+
+// The purchase's numbers as the game reads them now (0x483AE0's first half): both lists valued by ListValue against P's snapshot.
+static finalrules::Deal ReadDeal(u32 w)
+{
+    finalrules::Deal d;
+    if (!w || static_cast<int>(R32(w + kDealerKind)) != kFinal || !exe::ListValue.ok() || !exe::PlayerCash.ok() || !exe::PlayerShipArch.ok())
+        return d;
+    const u32 p = R32(w + kPartner);
+    d.partner = p != 0;
+    d.ship = Mem<u32>(exe::PlayerShipArch) != 0;
+    u8 gate = 0;
+    safemem::Read(w + kGate, &gate, 1);
+    d.gate = gate != 0;
+    d.price = static_cast<int32_t>(R32(w + kPrice)), d.tradeIn = static_cast<int32_t>(R32(w + kTradeIn));
+    d.cash = Mem<int32_t>(exe::PlayerCash);
+    if (p)
+    {
+        using ValueFn = int(__cdecl*)(u32, u32, u32);
+        d.dealerSide = hk::Call<ValueFn>(exe::ListValue, w + kList, w + kListOwner, p + kSnapshot);
+        d.playerSide = hk::Call<ValueFn>(exe::ListValue, p + kList, p + kListOwner, p + kSnapshot);
+    }
+    d.read = true;
+    return d;
 }
 
 uint64_t Stamp()
@@ -255,13 +276,13 @@ bool Read(Model& m, u32 root)
     }
     m.dealer = root, m.inv = uiclick::FindVisible(kPartnerName);
     g_window[kYours] = m.inv, g_window[kTheirs] = m.dealer;
-    const u32 now = GetTickCount();
+    const u32 now = flclock::WallMs();
     if (g_soonMs >= 0)
         m.tradeDue = (now + static_cast<u32>(g_soonMs)) | 1, g_soonMs = -1;
     if (m.tradeDue && static_cast<int>(now - m.tradeDue) >= 0) // (the rows move a moment after a trade, a mount, a filter)
         m.rowsDue = 0, m.tradeDue = 0;
     // the rows wait out the slide, then read at once: a read spent during the slide left the page without rows for up to 0.75 s over the game's window
-    // (the owner: "frame-perfect", 7 Nov 2026)
+    // (the maintainer: "frame-perfect", 7 Nov 2026)
     const bool busy = room::NNWindowBusy();
     if (m.wasBusy && !busy)
         m.rowsDue = 0;
@@ -271,24 +292,29 @@ bool Read(Model& m, u32 root)
     {
         m.rowsDue = (now + 750) | 1;
         for (int i = 0; i < 5; ++i)
-            if (g_filterWord[i].empty())
+            if (g_filterWord[i].empty() || g_filterPicture[i].empty())
             {
+                const u32 ctl = uiclick::Find(kFilterControl[i]);
+                if (g_filterPicture[i].empty())
+                    g_filterPicture[i] = baseinfo::ButtonPicture(ctl);
+                if (!g_filterWord[i].empty())
+                    continue;
                 // the game's words, the last one off where the four must stand in one list's width ("EXTERNAL EQUIPMENT")
-                static const wchar_t* const kWords[] = {L"WEAPONS", L"AMMO", L"EXTERNAL", L"INTERNAL", L"GOODS"};
-                g_filterWord[i] = Upper(baseinfo::HintText(uiclick::Find(kFilterControl[i])));
-                const size_t sp = g_filterWord[i].find(L' ');
+                std::wstring w = Upper(baseinfo::HintText(ctl));
+                if (w.empty())
+                    continue; // (no such control in this dealer's window: read at the next dealer that has it, never its stand-in kept for the session)
+                const size_t sp = w.find(L' ');
                 if (sp != std::wstring::npos)
-                    g_filterWord[i].resize(sp);
+                    w.resize(sp);
                 // a long word: the short one where the game's is that word in English (AMMUNITION -> AMMO: "AMMU." read as cut, Shockwave), else its first four and a stop
-                if (g_filterWord[i].size() > 8)
+                if (w.size() > 8)
                 {
-                    if (g_filterWord[i].compare(0, 3, kWords[i], 3) == 0)
-                        g_filterWord[i] = kWords[i];
+                    if (w.compare(0, 3, kFilterStandIn[i], 3) == 0)
+                        w = kFilterStandIn[i];
                     else
-                        g_filterWord[i].resize(4), g_filterWord[i] += L".";
+                        w.resize(4), w += L".";
                 }
-                if (g_filterWord[i].empty())
-                    g_filterWord[i] = kWords[i];
+                g_filterWord[i] = w.empty() ? kFilterStandIn[i] : w;
             }
         if (!room::NNWindowBusy())
         {
@@ -323,18 +349,16 @@ bool Read(Model& m, u32 root)
 void ReadFrame(Model& m)
 {
     for (int i = 0; i < 5; ++i)
-        m.filterWord[i] = g_filterWord[i];
+        m.filterWord[i] = FilterWord(i);
     m.used = m.cap = 0;
     m.cargoRead = baseinfo::Cargo(m.used, m.cap);
     m.filterNow = NowFilter(m);
     m.guns = 0, m.hull = m.shield = m.energy = 0;
     if (m.mode == kEquipment)
-        for (const baseinfo::Item& it : baseinfo::Equipment())
-        {
-            baseinfo::Gun g;
-            if (it.mounted && baseinfo::GunOf(it.arch, g) && g.hullDps >= 0)
-                ++m.guns, m.hull += g.hullDps, m.shield += std::max(0.0f, g.shieldDps), m.energy += std::max(0.0f, g.energyPs);
-        }
+    {
+        const dealers::Fire f = dealers::MountedFire();
+        m.guns = f.guns, m.hull = f.hull, m.shield = f.shield, m.energy = f.energy;
+    }
     m.tagged = gamedata::TaggedCompare();
     // what the mounted launchers fire: their ammo is tagged on both sides (Shockwave, 7 Nov 2026)
     u32 fired[16];
@@ -362,7 +386,7 @@ void ReadFrame(Model& m)
                 r.priceRead = winplates::TextOf(screens::CtlIn(name, w), r.price); // ("" read: the game shows no number on that row)
                 r.priceFresh = true;
             }
-            r.need = side == kTheirs && r.hp < 0 && !m.Final() ? NeedWord(r.arch) : std::wstring();
+            r.need = side == kTheirs && r.hp < 0 && !m.Final() ? dealers::NeedWord(r.arch, exe::DealerLevelGateShow) : std::wstring();
         }
     }
     // the focus's column
@@ -392,7 +416,7 @@ void ReadFrame(Model& m)
             m.errorHelp = screens::TextIn("ErrorHelp");
             // the need against the player's own value, under the game's refusal: that names the need at most (or another reason, a full ship), never the player's own value (issue 56)
             if (m.side != kYours && !m.Final() && m.selected)
-                m.need = NeedWord(r->arch, &m.yours);
+                m.need = dealers::NeedWord(r->arch, exe::DealerLevelGateBuy, &m.yours);
         }
         m.compare = m.mode == kEquipment || (m.Final() && gamedata::Equip(r->arch));
         if (m.compare)
@@ -411,6 +435,7 @@ void ReadFrame(Model& m)
     m.tradeIn = m.Final() ? static_cast<int>(R32(m.dealer + 0x9FC)) : 0;
     m.canBuyFinal = CanBuyFinal();
     m.why = m.Final() && !m.canBuyFinal ? screens::TextIn("ShipBuyProblem") : std::wstring();
+    m.deal = m.Final() ? ReadDeal(m.dealer) : finalrules::Deal();
     m.back = BackStands(), m.routes = RoutesStand();
 }
 
@@ -465,6 +490,23 @@ static bool MountAs(int desc, int unmount)
 }
 static bool Mount(u32, int desc) { return MountAs(desc, 0); }
 static bool Unmount(u32, int desc) { return MountAs(desc, 1); }
+// MOUNT / UNMOUNT direct (single player; audit 178_ U1): the game's checks (mount_rules.h) and InvMount's hardpoint branch without
+// the toggle (mount_direct.cpp), on the player's window of the model (the item: its copy's node).
+static int MountMay(const void* model, int desc) { return mountdirect::May(static_cast<const Model*>(model)->inv, static_cast<u32>(desc), false); }
+static int UnmountMay(const void* model, int desc) { return mountdirect::May(static_cast<const Model*>(model)->inv, static_cast<u32>(desc), true); }
+static bool MountDirect(const void* model, int desc)
+{
+    const bool ok = mountdirect::Direct(static_cast<const Model*>(model)->inv, static_cast<u32>(desc), false);
+    g_soonMs = ok ? 150 : g_soonMs;
+    return ok;
+}
+static bool UnmountDirect(const void* model, int desc)
+{
+    const bool ok = mountdirect::Direct(static_cast<const Model*>(model)->inv, static_cast<u32>(desc), true);
+    g_soonMs = ok ? 150 : g_soonMs;
+    return ok;
+}
+static const hk::Sym* const kMountReplaces[] = {&exe::InvMount, nullptr}; // (the toggle MOUNT / UNMOUNT's Direct stands for)
 static bool Tag(u32, int arch)
 {
     gamedata::TagCompare(gamedata::TaggedCompare() == static_cast<u32>(arch) ? 0 : static_cast<u32>(arch));
@@ -491,6 +533,82 @@ static bool FinalBuy(u32, int)
     uiclick::Click(uiclick::FindVisible("ContinueButton"));
     return true;
 }
+// BUY SHIP's May: the game's checks on the model's numbers (final_rules.h); the window's own answer from the parked window
+// itself (its ContinueButton shown, the gate), for the shadow.
+static int FinalMay(const void* model, int)
+{
+    const Model& m = *static_cast<const Model*>(model);
+    return m.Final() ? finalrules::May(m.deal) : finalrules::kNotRead;
+}
+static int FinalWindowSays(u32 root, int)
+{
+    if (static_cast<int>(R32(root + kDealerKind)) != kFinal)
+        return finalrules::kNotRead;
+    u8 gate = 0;
+    safemem::Read(root + kGate, &gate, 1);
+    const bool ship = exe::PlayerShipArch.ok() && Mem<u32>(exe::PlayerShipArch) != 0;
+    return finalrules::WindowSays(R32(root + kPartner) != 0, ship, gate != 0, Shown(R32(root + kContinue)));
+}
+
+// (the lists' copy and destruction: Common.dll's own, dealers::Lists)
+static bool FinalSymbolsOk()
+{
+    const hk::Sym* const need[] = {&exe::FinalPurchase,   &exe::ListValue,    &exe::PlayerCash,      &exe::PlayerShipArch,  &exe::DockedBaseId,
+                                   &exe::RoomInfoOwner,   &exe::MarketOf,     &exe::SendGoodBuy,     &exe::ClientCollisionGroups,
+                                   &exe::SendCollisionGroups, &exe::DealerListClear, &exe::SendSetCash, &exe::SendEquipment, &exe::SendShipArch,
+                                   &exe::SendHullStatus,  &exe::NavBarUpdate, &exe::WeaponGroups,    &exe::WeaponGroupsReset, &exe::RunCommand,
+                                   &exe::QueueNN,         &exe::ShipBoughtLine, &exe::PlayUiSound};
+    for (const hk::Sym* s : need)
+        if (!const_cast<hk::Sym*>(s)->ok())
+            return false;
+    return dealers::Lists().ok;
+}
+
+// BUY SHIP direct (single player): the button's click sound, then every call the game's purchase 0x483AE0 makes, in its order and
+// with its arguments (flexe.h "the final stage's purchase"), after its own check made again now. A missing symbol or export, or a
+// button of another class, leaves the press to the game's own button (as the runner's route does for a patched handler).
+static bool FinalBuyDirect(const void* model, int arg)
+{
+    const Model& m = *static_cast<const Model*>(model);
+    const u32 w = m.dealer;
+    if (!m.Final() || !w || room::NNWindowBusy())
+        return false;
+    if (!FinalSymbolsOk())
+        return FinalBuy(w, arg);
+    const finalrules::Deal d = ReadDeal(w); // (0x483AE0 sums again at its call; so does this)
+    const u32 p = R32(w + kPartner);
+    if (finalrules::May(d) != finalrules::kMay || !p || !Shown(R32(w + kContinue)))
+        return false;
+    if (!uiclick::ClickSound(R32(w + kContinue)))
+        return FinalBuy(w, arg);
+    const int32_t net = finalrules::Net(d);
+    const dealers::ListFns& lists = dealers::Lists();
+    const u32 base = Mem<u32>(exe::DockedBaseId), ship = R32(w + kNewShip), package = R32(w + kPackage);
+    hk::Call<u32(__thiscall*)(u32, u32)>(exe::MarketOf, static_cast<u32>(exe::RoomInfoOwner.get()), base); // (its answer goes unused: SendGoodBuy is stdcall)
+    hk::Call<void(__stdcall*)(u32, u32, int)>(exe::SendGoodBuy, base, package, 1);
+    alignas(8) u8 equip[16] = {}, groups[16] = {}; // (each a list object of the game's STL: allocator, head, size)
+    lists.equipCopy(equip, reinterpret_cast<const void*>(static_cast<uintptr_t>(p + kList)));
+    lists.groupsCopy(groups, hk::Call<const void*(__cdecl*)()>(exe::ClientCollisionGroups));
+    u32 head = 0;
+    memcpy(&head, groups + 4, 4);
+    for (u32 n = R32(head), k = 0; head && n && n != head && k < 4096; n = R32(n), ++k) // every group's health 1 (node +0xC)
+        *reinterpret_cast<float*>(static_cast<uintptr_t>(n + 0xC)) = 1.0f;
+    hk::Call<void(__cdecl*)(const void*)>(exe::SendCollisionGroups, groups);
+    hk::Call<void(__thiscall*)(u32)>(exe::DealerListClear, w + kListOwner);
+    hk::Call<void(__thiscall*)(u32)>(exe::DealerListClear, p + kListOwner);
+    hk::Call<void(__cdecl*)(int)>(exe::SendSetCash, static_cast<int>(static_cast<uint32_t>(Mem<int32_t>(exe::PlayerCash)) - static_cast<uint32_t>(net)));
+    hk::Call<void(__cdecl*)(const void*)>(exe::SendEquipment, equip);
+    hk::Call<void(__cdecl*)(u32)>(exe::SendShipArch, ship);
+    hk::Call<void(__cdecl*)(float)>(exe::SendHullStatus, 1.0f);
+    hk::Call<void(__cdecl*)(int)>(exe::NavBarUpdate, 1);
+    hk::Call<void(__thiscall*)(u32)>(exe::WeaponGroupsReset, static_cast<u32>(exe::WeaponGroups.get()));
+    hk::Call<void(__cdecl*)(int, int)>(exe::RunCommand, 0x6B, 0);
+    hk::Call<void(__cdecl*)(u32, u32)>(exe::QueueNN, Mem<u32>(exe::ShipBoughtLine), 0u);
+    lists.groupsFree(groups);
+    lists.equipFree(equip);
+    return true;
+}
+
 static bool FinalBack(u32, int)
 {
     const u32 c = uiclick::FindVisible("BackToShipDealer");
@@ -500,6 +618,7 @@ static bool FinalBack(u32, int)
     return true;
 }
 static bool Close(u32, int) { return screens::PressClose(kCloseButton); }
+static const hk::Sym* const kFinalReplaces[] = {&exe::FinalPurchase, nullptr}; // (the purchase BUY SHIP's Direct stands for)
 
 #define MARKET_ACTION(id, name, word, fn)                                                                                                       \
     {id, name, word, nullptr, nullptr, nullptr, fn, nullptr, screens::Route::Borrowed, screens::Route::Borrowed, nullptr, false, screens::Answer::Now, 0, \
@@ -510,15 +629,50 @@ const screens::ActionDesc kActions[] = {
     MARKET_ACTION(kActLess, "less", L"-", Less),
     MARKET_ACTION(kActMore, "more", L"+", More),
     MARKET_ACTION(kActMax, "max", L"MAX", Max),
-    MARKET_ACTION(kActMount, "mount", L"MOUNT", Mount),
-    MARKET_ACTION(kActUnmount, "unmount", L"UNMOUNT", Unmount),
+    // MOUNT / UNMOUNT: Direct in single player (InvMount's calls; audit 178_ U1), the window's own toggle in multiplayer
+    {kActMount, "mount", L"MOUNT", nullptr, MountMay, MountDirect, Mount, nullptr, screens::Route::Direct, screens::Route::Borrowed, nullptr, false,
+     screens::Answer::Now, 0, nullptr, kMountReplaces},
+    {kActUnmount, "unmount", L"UNMOUNT", nullptr, UnmountMay, UnmountDirect, Unmount, nullptr, screens::Route::Direct, screens::Route::Borrowed,
+     nullptr, false, screens::Answer::Now, 0, nullptr, kMountReplaces},
     MARKET_ACTION(kActTag, "tag", L"COMPARE WITH", Tag),
     MARKET_ACTION(kActFilter, "filter", L"FILTER", Filter),
     MARKET_ACTION(kActRoutes, "routes", L"BEST PRICES", Routes),
-    MARKET_ACTION(kActFinalBuy, "buyship", L"BUY SHIP", FinalBuy),
+    // BUY SHIP: Direct in single player (the game's purchase calls; audit 178_ U3), the window's own button in multiplayer
+    {kActFinalBuy, "buyship", L"BUY SHIP", nullptr, FinalMay, FinalBuyDirect, FinalBuy, FinalWindowSays, screens::Route::Direct,
+     screens::Route::Borrowed, nullptr, false, screens::Answer::Now, 0, nullptr, kFinalReplaces},
     MARKET_ACTION(kActFinalBack, "back", L"BACK TO SHIPS", FinalBack),
     MARKET_ACTION(kActClose, "close", L"CLOSE", Close),
 };
 #undef MARKET_ACTION
 const int kActionCount = sizeof(kActions) / sizeof(kActions[0]);
+
+u32 EntryCtl(int side)
+{
+    constexpr int kGameRows = 5; // (the window shows)
+    const u32 w = uiclick::FindVisible(side == kYours ? kPartnerName : kWindowName);
+    const auto row = [&](int i) {
+        char name[16];
+        sprintf_s(name, "ItemView%02d", i + 1);
+        const u32 c = w ? screens::CtlIn(name, w) : 0;
+        return winplates::Shown(c) ? c : 0;
+    };
+    int count = 0;
+    while (count < kGameRows && row(count))
+        ++count;
+    const int at = count ? screens::EntryRow(static_cast<int>(R32(w + kRow)) - static_cast<int>(R32(w + kFirst)), count) : -1;
+    return at < 0 ? 0 : row(at);
+}
+
+const wchar_t* MountWord()
+{
+    const u32 w = uiclick::FindVisible(kPartnerName);
+    const u32 d = w && exe::InvSelected.ok() ? hk::Call<u32(__fastcall*)(u32)>(exe::InvSelected, w) : 0;
+    u8 mounted = 0;
+    if (!d || !safemem::Read(d + 0xC, &mounted, 1))
+        return nullptr;
+    for (const screens::ActionDesc& a : kActions)
+        if (a.id == (mounted ? kActUnmount : kActMount))
+            return a.word;
+    return nullptr;
+}
 } // namespace marketscreen

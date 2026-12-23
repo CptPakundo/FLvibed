@@ -6,7 +6,7 @@
 
 Every aligned line gets the second opinion (SecondOpinion, 1 Nov 2026): two CTC aligners correct the words where both
 agree and Qwen is far off, then every word gets a minimum length. How good the timings are is measured, not assumed:
-bench_words.py (against the owner's hand-placed timings) and health_words.py (symptoms on every line).
+bench_words.py (against the maintainer's hand-placed timings) and health_words.py (symptoms on every line).
 
 The intro movies (data/movies.tsv) and the scene mixes (data/mixes.tsv) are aligned in every run when their audio is at
 hand (out/movies/<movie>.wav, extracted once from the install's .wmv; out/mixes/<mix>.wav from the mix's clip; never
@@ -298,15 +298,15 @@ def place_retry(model, auds, texts):
     return first
 
 
-# The second opinion (1 Nov 2026; the owner: "some words get almost no time at all, others get too much or start too
+# The second opinion (1 Nov 2026; the maintainer: "some words get almost no time at all, others get too much or start too
 # early or too late"; measured by bench_words.py / health_words.py, docs/REVIEW_PROCESS.md "Word timings"). Qwen's
 # aligner has failures no post-processing fixes: a line's last word put on the clip's very end (15 % of all lines had a
 # last word without length), words out of order ("attack." before "We are under"), words unplaced. Two CTC character
 # aligners of a different kind (MMS-300m forced aligner - ctc-forced-aligner's / torchaudio MMS_FA's model - and
 # wav2vec2-base-960h, WhisperX's English default) align the same text; where the two agree within SO_AGREE and Qwen's
 # start is more than SO_FAR away (or unplaced), the word takes their mean. Everywhere else Qwen's start stays (on the
-# owner's hand-placed lines it is the closest of all). Then every word gets at least SO_MIN (in order) and the last word
-# an end after its start. Lines with symptoms 24 % -> 8.5 %; the owner's lines: mean start error 80 -> 71 ms.
+# maintainer's hand-placed lines it is the closest of all). Then every word gets at least SO_MIN (in order) and the last word
+# an end after its start. Lines with symptoms 24 % -> 8.5 %; the maintainer's lines: mean start error 80 -> 71 ms.
 SO_MODELS = ("MahmoudAshraf/mms-300m-1130-forced-aligner", "facebook/wav2vec2-base-960h")
 SO_AGREE, SO_FAR, SO_MIN = 0.12, 0.2, 0.06
 
@@ -417,7 +417,7 @@ class SecondOpinion:
         return starts, end, sum(1 for s in starts if s < 0)
 
 
-# Word ends (1 Nov 2026; the owner: words "get too much" time). Rows store starts (the runtime turns pages on them); the
+# Word ends (1 Nov 2026; the maintainer: words "get too much" time). Rows store starts (the runtime turns pages on them); the
 # review tool's timeline drew a word up to the next one, so a pause between sentences looked like a long last word.
 # Column ends_ms (the runtime reads columns 1-6 only) ends a word where a measured pause (pauses(): the clip's noise
 # floor + 8 dB, >= 0.15 s) begins that runs up to the next word - when that leaves the word END_PER_LETTER per letter
@@ -462,7 +462,7 @@ def fill_ends(row, text, audio, off=0.0):
 
 
 # ------------------------------------------------------------------ the intro movies (data/movies.tsv)
-# Movie mode (26 Oct 2026, the owner: "run the forced alignment on the intros"). The narration runs over music without
+# Movie mode (26 Oct 2026, the maintainer: "run the forced alignment on the intros"). The narration runs over music without
 # pauses, so each line is aligned inside its own window: movies.tsv start - MOVIE_PAD .. end + MOVIE_PAD of the movie's
 # audio track (out/movies/<movie>.wav, extracted with ffmpeg from the install's DATA\MOVIES\<movie>.wmv, never played).
 # Rows: id = the movie, voice = MOVIE_VOICE, text_fnv of the line's text (the runtime finds the line by movie + text

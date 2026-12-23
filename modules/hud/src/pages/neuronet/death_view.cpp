@@ -20,6 +20,7 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
         hole.AddRect(in.text[0], in.text[1], in.text[2], in.text[3]);
     Cover(f.W, H, in.textReady ? hole : Box());
     Title(f, L"NEURAL NET LOG");
+    RecordTag("death.chips"); // (the layout sweep's owners, hud2_sweep.h: a tag's first word)
     if (in.pad)
         return;
     for (const mlogscreen::DeathButton& b : m.buttons)

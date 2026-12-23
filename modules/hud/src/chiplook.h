@@ -1,6 +1,6 @@
 // How the skin's chips and tabs look (modules\hud\docs\UI_HUD2_SKIN.md 4 "Chip", "Tab", "Focus"): drawing only, through
 // core\ui\hud2_kit. Their clicks are skinchip.h's; this half is apart so the pages' draw kit (pages\page_kit.h) can draw a
-// chip without reaching the click box. Drawn by skinchip.cpp.
+// chip without reaching the click box. Drawn by chiplook.cpp.
 #pragma once
 #include "common.h"
 #include "navmap_layout.h"

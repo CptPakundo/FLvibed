@@ -1,0 +1,7 @@
+d3f53edc13f38fd934ba79840b0f65c19b38e56d	HD Edition 0.7.1, the release's Freelancer.exe	Install\Freelancer HD Edition (the test install), 22 Nov 2026
+d926c03e3b63001df6717d105514b33c13384142	HD Edition 0.8 with its installer's option bytes (upstream 935a9c7's and adbef1a's exe too: one blob)	instance hde08: hde_upstream's copy brought to tag 0.8, every file compared by hash (docs\compatibility\README.md 3), 19 Dec 2026; instance hde_upstream (adbef1a)
+4dc0a166ade043e5887d81e27042566410eb60e8	Freelancer, the CD's exe (FileVersion 1.0.0.0, SafeDisc-encrypted; the 1.1 patch keeps it)	research\game\Vanilla (docs\MOD_COMPATIBILITY.md)
+bc3ec1a37da925d76daf254f43d6f73eb1343992	Freelancer 1.1, the CD's exe decrypted (MD5 033C10EB8648DE7A8F2009091672880A)	research\experience\runs\disc_install_2026-10-26\decrypted_exe
+328231f5b6159cf4323d8c3760312c09fbbc791a	Freelancer 1.1, decrypted, with HD Edition's windowed byte (file 0x1B16CC = 0)	instance vanilla11 (docs\MOD_COMPATIBILITY.md)
+d58b4707585481c36c2034a8f39e8cb8476acb04	Frontierspace 1.75.6's Freelancer.exe (an HD Edition 0.6 base)	research\third_party\frontierspace_1.75.6, its FL Mod Manager package (docs\research\stratosphere.md 2.2), 23 Nov 2026
+4c147ea3bfebc2462bab437e7b6175fc15a09760	Frontierspace 1.75.6's Freelancer.exe with HD Edition's windowed byte (file 0x1B16CC = 0: its only difference)	instance frontierspace (the tester's full download, 6 Nov 2026), 23 Nov 2026

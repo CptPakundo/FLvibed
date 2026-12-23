@@ -1,0 +1,7 @@
+core\ui\presets.cpp
+modules\autopilot\src\situation.cpp
+modules\autopilot\src\situation_rules.cpp
+modules\autopilot\src\goalqueue.cpp
+modules\autopilot\src\situation_exec.cpp
+modules\autopilot\src\lookahead.cpp
+modules\autopilot\src\ash_ride.cpp

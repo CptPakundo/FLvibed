@@ -1,0 +1,17 @@
+# A station as the target, over lb_fight.txt+lb_map1.txt: the autopilot's order on it docks (its hint's word).
+# over: its facts in place of the others'
+target.name = "Manhattan Station"
+target.cls = "STATION"
+target.faction = "LIBERTY"
+target.attitude = 2
+target.level = none
+target.shield = none
+target.hull = 1
+target.range = 3200
+target.closing = none
+contacts[3].name = "MANHATTAN STATION"
+contacts[3].range = 3200
+contacts[3].closing = none
+contacts[3].attitude = 2
+pad.entries[7].word = "DOCK"
+pad.entries[7].icon = "DATA\\interface\\HUD\\MNVR_dock.3db"

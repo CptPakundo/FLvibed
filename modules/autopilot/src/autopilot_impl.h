@@ -16,13 +16,15 @@
 #include "game/gameclock.h" // the decision timers' clock (game time)
 #include "game/geom.h"
 #include "game/mission.h"
-#include "game/ordnance.h" // our rounds' flight and burst (WORK_QUEUE Q4 slice 1)
+#include "game/ordnance.h" // our rounds' flight and burst
 #include "game/route.h"
 #include "game/space.h"
 #include "aphost.h"
 #include "log.h"
 #include "game/mprules.h"
 #include "strafe.h" // `strafe_pass`'s pure half (the hull, the pass lines, the schedule)
+#include "focus.h"  // the focus: one record, one rule (who the autopilot fights and why)
+#include "gunshare.h" // which gun shoots what
 #include <deque>
 #include <map>
 #include <set>
@@ -157,12 +159,18 @@ enum class DockKind
     Lane,
 };
 
+constexpr int kHelpAny = 1, kHelpAttackers = 2; // Settings::turretHelper
+
 struct Settings
 {
-    std::string pilot = "pilot_military_hard";    // the game's [Pilot] whose personality the autopilot flies by
+    std::string pilot = "pilot_military_hard";   // the game's [Pilot] whose personality the autopilot flies by
     std::map<std::string, std::string> overrides; // personality fields by ini name ("p.trail_distance = 200")
     int engage = 1;          // combat: 0 = only the chosen target, 1 = then the closest enemy until none is left
-    bool autoFire = true;    // fire the guns (gimbal aim)
+    int role = 0;            // inputrules::Role: what is the autopilot's and what the player's (OwnDuties)
+    bool gunnerLaunches = false; // role 2: missiles, torpedoes and mines too, as the flown fight does (PlanLaunches, HoldMine)
+    // while the guns are the player's, those that cannot fire where the player aims shoot (HelpGuns): 0 nothing, kHelpAny the fight's own
+    // choice of hostiles, kHelpAttackers only who attacks the player
+    int turretHelper = 0;
     bool missiles = true;    // launch missiles by the personality's interval
     int countermeasures = 1; // 0 never; 1 cruise disruptors outside a fight + missiles whose damage matters; 2 every
                              // missile homing on us (see Countermeasures)
@@ -199,6 +207,7 @@ struct Settings
     bool selfBurst = true;       // no round at a target from closer than where one burst at its launch (+150 m)
     bool steerCheck = false;     // debug: the steering frame measured in fights (event steer-check)
     int steerLevel = 2;          // the steering restated into the game's turn frame: 0 off, 1 level, 2 the camera's (aim::LevelSteer)
+    bool steerFloor = true;      // the hard turns' two-frame proportional zone (aim::SetFrameFloor; unit apaim, 30 Nov 2026)
     bool standoff = true;        // the pursuit keeps 1.3 x target speed / our turn rate off a ship (80 m .. 60 % reach)
     bool headonReverse = true;
     float headonShield = 0.25f;  // the head-on pass holds under fire down to this shield fraction (then the evasions)   // a ship flying at us: reverse thrust and a predictive turn, the guns on its lead
@@ -206,7 +215,7 @@ struct Settings
     bool finishTarget = true;    // a live enemy ship stays the target until it dies (hull >= 35 %, within 1 km)
     float lofCaution = 0.35f;    // the friendly-fire corridors' scale (guns 60 / 90 m, missiles 200 / 400 m at 1.0)
     bool fireCovering = true;    // also fire, aimed at the lead, whenever a gun can point at it (CEGun::CanPointAt) -
-                                 // off the nose too: the static hold's orbit, evasion
+                                 // off the nose too: the static hold's orbit, evasion. Off: no gun shoots another target either
     float followDistance = 1500; // follow / escort: the game's follow max distance (m)
     float followOffset[3] = {0, 50, 250}; // follow / escort: offset from the leader (x right, y up, z behind)
     float escortRadius = 2500;            // escort: fight hostiles within this distance
@@ -233,7 +242,7 @@ struct Settings
     // (the `extend` switch and its knobs were deleted 31 Oct 2026, AUD-A1-5: it lost its benchmark - kills/min 2.47 vs
     // 4.10. The extend itself stays under the objective mode's survival stance, with the knobs' values as constants:
     // kExtendQuiet / kExtendMax / kExtendJink / kExtendPatience, autopilot_combat.cpp)
-    bool stagger = true;      // staggered gun fire (the guns started one by one over their refire cycle, then fire-all;
+    bool stagger = true;      // staggered gun fire (the guns started one by one over their refire cycle;
                               // benchmark: dps 85 vs 82, lost per kill 0.21 vs 0.28 - small samples, user: benefit of
                               // the doubt)
     float evadeScale = 0.06f; // evasion: this fraction of shield + hull points lost in 2 s = full evasion
@@ -253,10 +262,9 @@ struct Settings
     // 0 = the target alone (the start before 26 Oct 2026). StartSmart, autopilot.cpp.
     int startSmart = 1;
     // Multiplayer, a server that says nothing about FLvibed (mprules.h, docs\MULTIPLAYER.md "Server permission"): 0 = no
-    // autopilot, 1 = travel only (flying, docking, lanes, gates - no combat), 2 = everything. 1 = the owner's decision (28 Oct
-    // 2026, "good enough for now"): the game's own goto / dock already fly the ship, combat automation is what servers'
-    // rules forbid (bots, aim assistance).
-    int mpAutopilot = 1;
+    // autopilot, 1 = travel only (flying, docking, lanes, gates - no combat), 2 = everything. 2 = the maintainer's word (12 Dec
+    // 2026: "for now we allow the entire autopilot on servers too"; was 1, travel only, 28 Oct); a server's own tag still wins.
+    int mpAutopilot = 2;
     // a Hold the player started (not the objective mode's) fights ships that attack it where fighting is allowed, then
     // holds again at its point (two multiplayer clients holding near Manhattan sat still under Rogue fire
     // for 1.5-5 min, spent every nanobot and battery and died - Hold had no threat branch)
@@ -328,7 +336,7 @@ struct Settings
     // no explosive round while another solid lies beside the ship within the round's blast reach (rays across and 45 deg
     // forward of the nose; M09 s11o9-i2: a torpedo burst on the generator's rock 15 m beside us - dead at full hull)
     bool blastFlank = true;
-    // pre-aggro (speedrun knowledge, source: the mission script - IDEAS A6): the mission ships the step's script is about
+    // pre-aggro (speedrun knowledge, source: the mission script): the mission ships the step's script is about
     // to turn hostile (mission::PendingHostileShips: exact ids by spawn position), neutral within this range (m), count
     // as hostile and are fought; 0 = off
     float preAggro = 0;
@@ -375,7 +383,7 @@ struct Settings
     bool staticHop = true; // the way to a static target's hold through real geometry, by cruise when faster (HopFly)
     float targetDwell = 6; // a live combat target is kept at least this long before the ranking may switch (s)
     // A step's flying condition from the mission script (mission::AdvanceGoals; Source::Hidden): travel there instead of
-    // fighting or flying to a waypoint that does not advance the step - "objectives are triggers" (IDEAS A21)
+    // fighting or flying to a waypoint that does not advance the step - "objectives are triggers" (docs\design\autopilot.md A21)
     bool scriptGoals = true;
     // A37 S3 shadow (a measurement, decides nothing): the arbiter's ported rules run beside ObjectiveDecide at the exits
     // they cover and log `situation shadow agree|differ` (situation_snap.cpp); 0 = nothing runs
@@ -387,7 +395,7 @@ struct Settings
     // look-ahead would do - "autopilot look kill|fly|none ..." once per change of the verdict (lookahead.h, the adapter
     // autopilot_objective.cpp LookLog) - and the game's GetInvincible of a kill candidate under the script's Act_Invulnerable
     bool lookLog = false;
-    // TIMER-DESTROY (docs\WORK_QUEUE.md; lookahead.h TimerDestroy): a "Destroy ..." step the script advances by itself
+    // TIMER-DESTROY (lookahead.h TimerDestroy): a "Destroy ..." step the script advances by itself
     // (mission::StepAdvanceOf "timer": M13 "Destroy the Nomads") is not fought - the speedrun preset stages toward the next
     // step's place and answers only what shoots at it; the default preset fights while it is safe. Off until its verdict
     bool timerDestroy = false;
@@ -426,7 +434,7 @@ struct Settings
     // his spawn (no wait for him to outrun the engine), no missile at him beyond 600 m while he flees. Off until its verdict
     bool spawnCharge = false;
     // ...and (with spawnCharge, spawnStage and chaseKill; ash_ride.h, autopilot_ashride.cpp; Source::Hidden;
-    // the M02 Ashcroft escalation notes' second data pass, private: "The ONE proposal" after its P0 and the owner's 31 Oct correction):
+    // the M02 Ashcroft escalation notes' second data pass, private: "The ONE proposal" after its P0 and the maintainer's 31 Oct correction):
     // the last ship left at shield 0 / hull <= 0.6 to the NPCs, a cruise loop near the fleeing ship's spawn until he
     // appears, a timed intercept at cruise to a station behind him, the coast only at equal cruise speed with him dead
     // ahead on our velocity line and the gap 90-220 m stable 1 s. Off until its verdict
@@ -510,7 +518,7 @@ struct Settings
     bool blindContact = false;    // blind spots at hull contact too (the runners' 0 m), kept unless >= 5 % lost a second
     float blindContactGap = 55;   // ...this far off the hull (m): outside our own torpedo's blast rule (HDE: full damage)
     bool batteryReserve = false;  // a marked big static ahead: 70 % of the batteries kept until its hold is reached
-    // Big-target ordnance from where its burst is clear of us (WORK_QUEUE Q4 slice 1; full DPS,
+    // Big-target ordnance from where its burst is clear of us (full DPS,
     // splash avoided by WHERE we fire from; core\game\ordnance.h). All off until an sprt KEEP.
     bool launchSiteCheck = false;  // a launch at a static / big target only if its round bursts clear of where we will be
     float launchSiteMargin = 20;   // ...beyond its blast + our radius (m)
@@ -518,7 +526,7 @@ struct Settings
     bool ordnanceSite = false;     // a firing position >= ordnance_standoff off the hull, held while a launcher refires
     float ordnanceStandoff = 150;  // ...its hull gap (m)
     bool blindNoPass = false;      // no attack pass (afterburner exit run) at a target with a blind-spot scan
-    // M13-MIMIC item 4 (the owner's direction, docs\research\runners\M13.md Plan 4): the firing site is the one hold for
+    // M13-MIMIC item 4 (the maintainer's direction, docs\research\runners\M13.md Plan 4): the firing site is the one hold for
     // guns and launchers, reached at rush speed, held with a slide round it of standoff_slide m at standoff_slide_speed
     bool standoffHold = false;
     // M13-MIMIC item 5: static_hold_guns counts the guns at the hull point they fire at, not the centre (a city
@@ -592,16 +600,34 @@ struct State
     float pos[3] = {};
     float tacticTime = 0; // seconds in the current tactic
     float time = 0;
+    float dt = 1.0f / 60; // this frame's dt (Update): what runs once a frame steps by it, never by the frame
     float tacticWindow = 0; // loop guard: start of the current 1 s window, changes in it, loop reported
     int tacticChanges = 0;
     bool tacticLoop = false;
     float issueTimer = 0;   // follow: polling interval of the leader check
     bool started = false;   // travel modes: the maneuver has started (op seen)
+    int pointGotoWait = 0;  // goto to a point: frames waited for the steering override to go off (inputrules::PointGotoGate)
     float tractorTimer = 0; // next tractor-all (the fight's loot and travel's destination)
-    // Game state instead of timers: frames run, the frame of our last submitted behaviour (the game
-    // has acted on it once it ran kFramesToAct more frames), and the assessment count (each Assess: combat.assessments)
+    // Game state instead of timers: frames run, our frames in which the world ran (gameclock::WorldFrames moved since the
+    // last: worldSeen), the worldFrames of our last submitted behaviour (the game has acted on it once the world ran
+    // kFramesToAct more frames), and the assessment count (each Assess: combat.assessments)
     // - the fight is over when an assessment taken after the last kill or loss of the target shows nothing to fight.
-    u32 frames = 0, submitFrame = 0;
+    u32 frames = 0, submitFrame = 0, worldFrames = 0, worldSeen = 0;
+
+    // The guns (autopilot_guns.cpp): the last reading, and the seat each gun holds
+    struct Guns
+    {
+        bool players = false; // the first is the player's aim (HelpGuns)
+        float wait = 0;       // s to the next reading of the targets
+        int nTargets = 0, nGuns = 0;
+        u32 targets[gunshare::kTargets] = {}; // [0] the first; 0 the player's aim
+        float at[gunshare::kTargets][3] = {};
+        gunshare::Bearing bearing[gunshare::kGuns];
+        gunshare::Seats seats;
+        gunshare::Attackers attackers; // read while the helper shoots attackers only (ReadAttackers)
+        u32 hitSeq = 0;                // the last hit report taken...
+        bool hitSeqRead = false;       // ...false: the reports so far are old
+    } guns;
 
     // The fight: target bookkeeping, evasion, dodge, extend, retreat, the duel, the target's shield, guns' line of
     // fire, the big-target tactics (flank, blind spot, orbit), the stall
@@ -617,7 +643,8 @@ struct State
         float dodgeTimer = 0;
         std::deque<std::pair<float, float>> hull; // (time, hull) over the last seconds
         u32 kills = 0;
-        bool chosen = false;    // the player chose the target (start with a target): kept until destroyed
+        focus::Record focus;    // the focus (focus.h): target, who set it, when it ends (was `chosen`)
+        const char* focusReason = ""; // the last verdict's reason line (focus::Verdict::reason: a literal)
         float pickTimer = 0;    // next target evaluation
         float outOfRange = 0;   // seconds the target has been out of gun range
         u32 progressTarget = 0; // no-progress rule: the target watched, its hull and our on-target time then
@@ -681,7 +708,6 @@ struct State
         bool shWasUp = true;
         bool wantFire = false;              // last frame's out.fire
         float lineCheckAt = -10;            // guns' line-of-fire check: last time (g.time)
-        float coverAt = -10;                // `fire_covering`: the guns' CanPointAt check, last time (every 0.2 s)
         bool headOn = false;                // `headon_reverse`: the head-on pass is being flown
         float headOnEndAt = -10;            // ...its end (g.time): the 0.8 s hand-over to the pursuit glides from there
         float headOnLead = 0;               // ...its last lead time (s) - where the hand-over starts
@@ -695,7 +721,6 @@ struct State
         float rollDir = 0;                  // ...its sign (+1 / -1): arrived once the angle left changes sign
         int rollWorse = 0;                  // ...checks in a row where the chosen angle reaches no more than now
         float rollHoldUntil = -10;          // ...after an arrival or a drop, no new choice before this (g.time)
-        int covering = 0;                   // how many guns can point at the lead (the last check)
         bool lineBlocked = false;           // ... a friendly / neutral ship is in it
         u32 lineBlocker = 0;                // ... the solar last found on the line (logged once per change)
         u32 assessments = 0, quietFrom = 0; // quietFrom: the first assessment that counts for "the fight is over"
@@ -750,7 +775,7 @@ struct State
         int gunShots = 0;
         float gunMaxShots = 0, gunShotDamage = 0;
         std::map<u16, float> gunElapsed;
-        // Ordnance (WORK_QUEUE Q4: DPS logged per fight): homing rounds launched, and the seconds a launcher had ammo with
+        // Ordnance (DPS logged per fight): homing rounds launched, and the seconds a launcher had ammo with
         // its refire ready (summed per launcher) while fighting - the launches that could have been
         int ordLaunches = 0;
         float ordPossible = 0;
@@ -1036,6 +1061,8 @@ struct State
         // The ride's real speed (measured, learned per lane: route::LearnLaneSpeed): distance along the lane over
         // one-second windows; the top window is the lane's speed.
         float rideWinStart = -1, rideWinAlong = 0, rideTop = 0, rideBegan = 0;
+        u32 maneuverSeen = 0;      // the game's maneuver-result sequence when the ride began (HostManeuverResult)
+        u32 disruptionsSeen = 0;   // its count of code-1 results (trade lane disrupted) then (lane_end.h)
         float laneOrigin[3] = {}, laneDir[3] = {}; // the entry ring and the ride's direction
         float stepStart = 0, planStart = 0;
         u32 system = 0;
@@ -1260,6 +1287,7 @@ extern u32 g_survivalTitle;
 extern bool g_survivalMission;
 extern u32 g_survivalSystem;
 extern bool g_survivalEnded;
+bool SurvivalNow(); // autopilot_objective.cpp: the mission is one to survive, whether the objective mode runs or not
 bool CoastActive(); // `big_coast`: the coast guard flies the ship (autopilot_frame.cpp)
 void CoastAbort(bool dead);   // a coast no frame will finish: ended, the engine back on unless `dead`
 void ForgetCoastAndGrant();   // a new game: the coast's memory and a dock grant forgotten
@@ -1289,14 +1317,17 @@ bool ObjectiveOn();
 void StopImpl(StopReason why, bool cancel, const char* text = nullptr);
 void Stop(StopReason why, const char* text = nullptr); // Stop(const char*) (autopilot.h) for the autopilot's own stops
 // The autopilot's view of the contacts: space::Contacts() (what the game says) with pre_aggro's overlay - the ships
-// SetPreHostile names (mission::PendingHostileShips), neutral now (attitude -0.6 .. 0.6, asked of the game) and within
+// SetPreHostile names (mission::PendingHostileShips), neutral now (attitude.h, asked of the game) and within
 // its range, read as hostile (attitude -0.65, Contact::preHostile) so every hostile test takes them. Every autopilot
 // site reads contacts through this (FindContact too); empty list = no overlay.
 std::vector<space::Contact> Contacts();
 void SetPreHostile(const std::vector<u32>& ships, float range);
 space::Contact FindContact(u32 id);
 int MissionObjectIds(u32* out, int max, const std::vector<space::Contact>& all);
-bool Start(Mode m, u32 target, const float* pos);
+// `who`: whose start onto `target` (a combat start's focus record: focus.h Source). The player's order is Order (only
+// through autopilot::Order and `ap start combat <id>`, which also note the order), the objective mode's Objective; every
+// other start (the big ship's coast) is the autopilot's own, held until the target dies as before.
+bool Start(Mode m, u32 target, const float* pos, focus::Source who = focus::Source::Start);
 // How many starts succeeded so far (the objective's start event: a start of its own, not a kept trip)
 u32 StartSeq();
 // A37 S7 (the side-effect gate's "no formation request when already led"): Start without the restart's free flight and
@@ -1355,6 +1386,39 @@ void BreakAway(const aim::Target& t);
 void ResetSituation();
 void Reassess();
 u32 PickTarget();
+// The focus's impure half (autopilot_focus.cpp; the rule: focus.h)
+const focus::Order& CurrentOrder();
+void NoteOrder(u32 id, const char* device); // the player's order on `id` (a start that is one: `ap start combat <id>`)
+void ForgetOrder(const char* why);          // the order ends (a stop that is not a restart, a new game)
+bool OrderPaused(); // the player's order waits: its target is held at its mission floor (the last ApplyFocus)
+bool FocusHeld(); // the fight's target is held until it dies (was `combat.chosen && g.target`)
+// what the fight is after for the HUD's mark (OW 1873 "the HUD marking the target and showing whether it's your order or the
+// autopilot's own choice"): its target, 0 none (not running, nothing to fight); `by` 1 the player's order, 2 its own choice
+u32 FocusMark(int* by);
+focus::Facts FocusFacts(bool poll, u32 pick); // the live facts for focus::Decide (`poll`: the ranking's 0.5 s turn)
+// The verdict applied: the target and the record; the game's selection when the verdict says so. `rejoin`: the escort's
+// rejoin pick (no dwell / chase clock restart, the selection left to the fight's first frame: as before).
+void ApplyFocus(const focus::Verdict& v, bool rejoin = false);
+// The game's selection, who wrote it last: every autopilot selection goes through SelectAs (the one write path);
+// NoteSelection once a frame (Update) sees any other change, the player's; PlayerPicked = the player wrote last and it
+// names an object (an escort's leader write keeps off it); AdoptPick: a hostile such pick in a fight = the player's order
+// (focus.h Adopts; any other a fight takes back).
+bool SelectAs(u32 id);
+void NoteSelection();
+bool PlayerPicked();
+void AdoptPick();
+focus::Answer FitsTarget(u32 id);
+focus::Limits LimitsNow();                // what stands in the way of a start or an order now (autopilot.cpp)
+std::string RefusalText(focus::Why why); // in the log's words; "" of No
+bool TakesOrder(); // a fight, an escort or the gunner runs: an order on a hostile needs no start
+void ForgetPick(); // a fight begins: picks made before it are no picks "afterwards"
+// the steps every run's frame shares (autopilot_frame.cpp), and the run that flies nothing (autopilot_gunner.cpp)
+bool ShipDied();
+void RunClock(float dt);
+void CountShots(float dt);
+void UpdateGunner(float dt, Out& out);
+void DropFocus();   // the target is gone (destroyed, given up by the chase limit, the escort back to its leader)
+void GiveUpFocus(); // the no-progress rule gave the target up: an order waits, a held start's hold passes on
 float OurDps();      // hull + shield points per second we take off our targets
 float PointsLeft(const space::Contact& c); // hull + shield (while up) left
 Situation Assess();
@@ -1363,7 +1427,16 @@ const Odds& FightOdds(const ai::Self& self);
 float RecentDamage(float hull);
 const MissileEconomy& Economy();
 void TrackOwnMissiles();
-bool LineOfFireBlocked(u32 target, const float tpos[3], float radius, float past, float pastRadius);
+bool LineOfFireBlocked(u32 target, const float tpos[3], float radius, float past, float pastRadius, bool log = true);
+bool HurtLately(const ai::Self& self); // we lost hull or shield in the last 3 s, by the hit points at each call
+bool MayShootToo(const space::Contact& c, bool hurt); // a hostile the fight may shoot beside its target: the ranking's own rules (HurtLately)
+bool MayHelpShoot(const space::Contact& c, bool attackersOnly); // the turret helper's: nobody told it to fight
+// autopilot_guns.cpp
+void ReadGuns(const float first[3], float range, float dt); // every 0.2 s: the hostiles in reach, the first at its aim point, and which gun bears on which
+bool GunsReach();                    // a gun bears on the first
+bool GunsHeld(float range);          // g.target's line of fire is blocked: the guns hold fire (read every 0.2 s)
+void ShareGuns(float dt, Out& out);  // the guns that shoot another target than the first, and their points
+std::string GunsCommand();
 void RollApply(float dt, float want, float maxRate); // hold a roll rate about the nose (rad/s), at most maxRate
 bool BarrelRoll(float dt, float rate);               // a barrel roll in progress: flown this frame (true)
 void BarrelStart(float minGap, const char* where);    // begin one (a full turn) unless one runs or the gap is not up
@@ -1374,8 +1447,16 @@ ordnance::Round RoundOf(const space::Weapon& w); // a launcher's round for core\
 MissileGeom MissileGeometry(u32 target, const space::Weapon& w, float flight, float targetRadius);
 int DuelChoose(unsigned long long key, float ratio, int attackers);
 void DuelLog();
-void DamageAndRepairs(float dt, Out& out, ai::Self& self);
+void MeasureDamage(float dt, const ai::Self& self); // what we lose, every frame
+void DamageAndRepairs(float dt, Out& out, ai::Self& self); // that, and the repairs
 void UpdateCombat(float dt, Out& out);
+// the fight's parts the gunner shares (autopilot_combat.cpp)
+void CountDealt(const space::Contact& c); // what the target (g.target's contact) loses, every frame
+void TrackTargetShield();                 // its shield's fall and its failure, every frame
+bool OnNose(const aim::Target& t);        // in gun reach, and the lead within fire_cone of the ship's nose
+// Missiles and torpedoes at g.target, which must be the ship's selected target too: they home on that one. `strafeLaunch`: a pass's hull
+// point is on the nose.
+void PlanLaunches(const aim::Target& t, float hull, bool aligned, bool strafeLaunch, float dt, Out& out);
 // autopilot_combat_tactics.cpp
 void DuelAccount(float dt, float dealtFrac, float lostFrac);
 bool BlindSpot(u32 target, float gunRange, float world[3], float* fireWorld = nullptr);
@@ -1385,6 +1466,8 @@ void PvpDuel(float dt, Out& out);
 // autopilot_combat_static.cpp
 float HullGap(const float from[3], const float centre[3]);
 float HoldGap();
+bool HoldMine(const space::Contact& tc, const fl::Kinematics& k); // lay a mine now: sliding along the hull of a target that stands still
+void HoldFacts(const space::Contact& tc); // the gunner's: a static target counts as held, its platforms read (g.hold)
 bool StaticHold(u32 target, Out& out);
 bool StaticPass(u32 target, Out& out);
 void StrafePassLog(const char* end);

@@ -4,6 +4,7 @@
 
 #include "hud_bus.h"
 
+#include "clock.h"
 #include "fluf.h"
 
 namespace
@@ -130,7 +131,7 @@ DWORD g_tractorTick = 0;
 void NoteTractorFail(int reason)
 {
     g_tractorReason = reason;
-    g_tractorTick = GetTickCount();
+    g_tractorTick = flclock::WallMs();
     ++g_tractorSerial;
 }
 u32 ReadTractorFail(int* reason, u32* ageMs)
@@ -138,7 +139,7 @@ u32 ReadTractorFail(int* reason, u32* ageMs)
     if (reason)
         *reason = g_tractorReason;
     if (ageMs)
-        *ageMs = GetTickCount() - g_tractorTick;
+        *ageMs = flclock::WallMs() - g_tractorTick;
     return g_tractorSerial;
 }
 

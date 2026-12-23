@@ -209,7 +209,7 @@ static float HoldGapBase()
 float HoldGap() { return g.hold.city ? cityhold::Gap(HoldGapBase()) : HoldGapBase(); }
 
 // `city_hold_side`: the hostile armed solars guarding a static target - from the live objects, never by name: a solar
-// other than the target, hostile to the player by the game's attitude (<= -0.6, HostileContact's cut), whose active guns
+// other than the target, hostile to the player by the game's attitude (attitude.h), whose active guns
 // the game's own turret test (space::GunsCovering: CEGun::CanPointAt + GetMunitionRange) says can point at and reach the
 // target's centre - or, when none can point there, one of type WEAPONS_PLATFORM (FLHookSDK Enums.hpp ObjectType
 // WeaponPlatform = 1 << 12; solararch.ini dyson_city_platform `type = WEAPONS_PLATFORM`, 8 nomad_dyson_turret01 in
@@ -228,7 +228,7 @@ static int GuardPlatforms(u32 target, const float tpos[3], float radius, u32* id
         if (Len3(dc) > radius + 3000.0f)
             continue;
         float att = 0;
-        if (!space::AttitudeToPlayer(c.id, att) || att > -0.6f)
+        if (!space::AttitudeToPlayer(c.id, att) || !attitude::Hostile(att))
             continue;
         float pt[1][3] = {{tpos[0], tpos[1], tpos[2]}};
         int cnt = 0;
@@ -240,6 +240,47 @@ static int GuardPlatforms(u32 target, const float tpos[3], float radius, u32* id
         ++n;
     }
     return n;
+}
+
+// The platforms guarding a static target, and whether `city_hold_side` applies to it: g.hold's city facts
+static int ReadCity(const space::Contact& tc, float radius, u32* ids, float (*pos)[3])
+{
+    g.hold.city = false;
+    if (!g_set.cityHoldSide)
+        return 0;
+    const int np = GuardPlatforms(tc.id, tc.pos, radius, ids, pos, 8);
+    g.hold.cityPlatforms = np;
+    g.hold.city = cityhold::AwayDir(tc.pos, pos, np, g.hold.cityAway);
+    if (!g.hold.city)
+    {
+        static u32 saidOff = 0;
+        if (saidOff != tc.id)
+            events::Push("autopilot city-hold off target=%u platforms=%d: no side to take, today's hold", tc.id, np);
+        saidOff = tc.id;
+    }
+    return np;
+}
+
+static float StaticRadius(const space::Contact& tc)
+{
+    float radius = 0;
+    for (const space::Obstacle& o : space::Obstacles(tc.pos, 50))
+        if (o.id == tc.id)
+            radius = o.radius;
+    return std::max(radius, 30.0f);
+}
+
+// The gunner's target, nobody's hold flown: a static one counts as held, so the launch rules of a hold guard the player too (PlanLaunches,
+// HoldMine). Its platforms are read when it becomes the target. A run's State ends with its mode, so no flown hold starts from these.
+void HoldFacts(const space::Contact& tc)
+{
+    g.hold.on = tc.id && !tc.ship && tc.maxHit > 0;
+    if (!g.hold.on || g.hold.target == tc.id)
+        return;
+    g.hold.target = tc.id;
+    u32 ids[8] = {};
+    float pos[8][3] = {};
+    ReadCity(tc, StaticRadius(tc), ids, pos);
 }
 
 // `city_hold_side`'s platform-cover score of points: per point, the guarding platforms' guns that can point at it, reach
@@ -262,6 +303,36 @@ static void PlatformCover(const u32* ids, const float (*ppos)[3], int np, const 
                 cover[i] += counts[i];
         }
     }
+}
+
+// All mines too ("all weapons, all missiles and all mines until each generator was destroyed"), only sliding along the hull at near-zero
+// distance ("deploying mines while at a distance isn't helpful. Players deployed mines because they orbited / moved laterally at a distance of
+// near zero from the generator's outer hull" - a mine leaves behind the ship and seeks over metres: from the old 60 m hold none hit).
+bool HoldMine(const space::Contact& tc, const fl::Kinematics& k)
+{
+    if (!g_set.staticHoldMines || g.time - g.hold.mineAt <= 1.5f)
+        return false;
+    const float gapNow = HullGap(k.pos, tc.pos);
+    const float toT[3] = {tc.pos[0] - k.pos[0], tc.pos[1] - k.pos[1], tc.pos[2] - k.pos[2]};
+    const float tl = std::max(1.0f, Len3(toT));
+    const float along = Dot3(k.vel, toT) / tl;
+    const float lateral = sqrtf(std::max(0.0f, Dot3(k.vel, k.vel) - along * along));
+    if (gapNow < 0 || gapNow >= g_set.staticHoldMineGap || lateral <= 3.0f)
+        return false;
+    // (`city_hold_side`: a mine seeks the nearest hull and bursts there - that hull >= 100 m off, or none)
+    if (g.hold.city && !cityhold::OrdnanceOk(gapNow, gapNow))
+    {
+        static Throttle said;
+        if (said.Due(g.time, 2))
+            events::Push("autopilot city-hold launch-held target=%u kind=mine impact=%.0f hull=%.0f need=%.0f", tc.id, gapNow, gapNow,
+                         cityhold::kOrdnanceClear);
+        return false;
+    }
+    if (!OwnDuties().launches)
+        return false;
+    g.hold.mineAt = g.time;
+    events::Push("autopilot hold-mine target=%u gap=%.0f lateral=%.0f", tc.id, gapNow, lateral);
+    return true;
 }
 
 bool StaticHold(u32 target, Out& out)
@@ -330,11 +401,7 @@ bool StaticHold(u32 target, Out& out)
             }
         }
     }
-    float radius = 0;
-    for (const space::Obstacle& o : space::Obstacles(tc.pos, 50))
-        if (o.id == target)
-            radius = o.radius;
-    radius = std::max(radius, 30.0f);
+    const float radius = StaticRadius(tc);
     g_holdTargetR = radius;
     // (big_pass - a target of radius 500 m or more fought in attack passes, not held - was off after its tests and
     // deleted 31 Oct 2026, AUD-A1-5; `big_coast` first: the coast in, then the hold)
@@ -371,22 +438,7 @@ bool StaticHold(u32 target, Out& out)
         // `city_hold_side`: the platforms guarding the target, read once per hold choice (their side decides the point)
         u32 platIds[8] = {};
         float platPos[8][3] = {};
-        int np = 0;
-        g.hold.city = false;
-        if (g_set.cityHoldSide)
-        {
-            np = GuardPlatforms(target, tc.pos, radius, platIds, platPos, 8);
-            g.hold.cityPlatforms = np;
-            g.hold.city = cityhold::AwayDir(tc.pos, platPos, np, g.hold.cityAway);
-            if (!g.hold.city)
-            {
-                static u32 saidOff = 0;
-                if (saidOff != target)
-                    events::Push("autopilot city-hold off target=%u platforms=%d: no side to take, today's hold", target,
-                                 np);
-                saidOff = target;
-            }
-        }
+        const int np = ReadCity(tc, radius, platIds, platPos);
         // the point on a side: the real hull there - a ray from just outside the target's sphere to its centre (from
         // farther out it met the structures around first - M13 St03: the sphere's towers put hold points 500 m out) -
         // and the hold's gap beyond it
@@ -436,7 +488,7 @@ bool StaticHold(u32 target, Out& out)
                 if (ac.id && !space::SightBlocker(ac.pos, p, id))
                     score += 100; // in that attacker's line
             }
-            // `hold_shelter` (M13-MIMIC item 3b; the owner, 31 Oct 2026, the barrier generators: "the ship stays out in
+            // `hold_shelter` (M13-MIMIC item 3b; the maintainer, 31 Oct 2026, the barrier generators: "the ship stays out in
             // the open and tanking a lot of hits ... scan by ray the surrounding area to figure out a safer position"):
             // fighters move, so the shelter is geometry - each of 26 directions with no solid within 400 m of the
             // point is an open line of fire (40 each: a fully open point weighs ~10 attackers' lines)
@@ -606,7 +658,7 @@ bool StaticHold(u32 target, Out& out)
     const bool atPoint = g.hold.at ? far < reach + 150.0f : far < reach;
     if (atPoint && !g.hold.at)
         events::Push("autopilot static-hold at point dist=%.0f speed=%.0f", far, speed);
-    // Every gun on the target (`static_hold_guns`; the owner, 28 Oct 2026, M13: "too close to the generator and not
+    // Every gun on the target (`static_hold_guns`; the maintainer, 28 Oct 2026, M13: "too close to the generator and not
     // firing everything it has"): held with the nose on the target, the game's own test per gun (CEGun::CanPointAt at
     // its 5 deg, the tolerance its CanFire accepts) - fewer guns that can point at the centre than are fitted = the hold
     // backs off 20 m (each 1.5 s, while it can still reach), for this target.
@@ -750,33 +802,7 @@ bool StaticHold(u32 target, Out& out)
             }
             memcpy(out.stationPos, g.hold.pos, sizeof(out.stationPos));
         }
-        // all mines too ("all weapons, all missiles and all mines until each generator was destroyed")
-        // ...only sliding along the hull at near-zero distance ("deploying mines while at a distance
-        // isn't helpful. Players deployed mines because they orbited / moved laterally at a distance of near zero from the
-        // generator's outer hull" - a mine leaves behind the ship and seeks over metres: from the old 60 m hold none hit)
-        if (g_set.staticHoldMines && g.time - g.hold.mineAt > 1.5f)
-        {
-            const float gapNow = HullGap(k.pos, tc.pos);
-            const float toT[3] = {tc.pos[0] - k.pos[0], tc.pos[1] - k.pos[1], tc.pos[2] - k.pos[2]};
-            const float tl = std::max(1.0f, Len3(toT));
-            const float along = Dot3(k.vel, toT) / tl;
-            const float lateral = sqrtf(std::max(0.0f, Dot3(k.vel, k.vel) - along * along));
-            // (`city_hold_side`: a mine seeks the nearest hull and bursts there - that hull >= 100 m off, or none)
-            const bool cityMineOk = !g.hold.city || cityhold::OrdnanceOk(gapNow, gapNow);
-            if (gapNow >= 0 && gapNow < g_set.staticHoldMineGap && lateral > 3.0f && !cityMineOk)
-            {
-                static Throttle said;
-                if (said.Due(g.time, 2))
-                    events::Push("autopilot city-hold launch-held target=%u kind=mine impact=%.0f hull=%.0f need=%.0f",
-                                 target, gapNow, gapNow, cityhold::kOrdnanceClear);
-            }
-            else if (gapNow >= 0 && gapNow < g_set.staticHoldMineGap && lateral > 3.0f && mprules::Autopilot() == mprules::Allow::Full)
-            {
-                g.hold.mineAt = g.time;
-                out.mine = true;
-                events::Push("autopilot hold-mine target=%u gap=%.0f lateral=%.0f", target, gapNow, lateral);
-            }
-        }
+        out.mine = HoldMine(tc, k);
     }
     else
     {
@@ -845,7 +871,7 @@ bool StaticPass(u32 target, Out& out)
     fl::Kinematics k = {};
     if (!tc.id || tc.ship || tc.maxHit <= 0 || !fl::PlayerKinematics(k))
         return false;
-    // `blind_no_pass` (WORK_QUEUE Q4 slice 1): never at an armed one, as StaticHold - a blind spot dropped mid-fight
+    // `blind_no_pass`: never at an armed one, as StaticHold - a blind spot dropped mid-fight
     // started the pass's afterburner exit run under the turrets (research\experience\legs\
     // 2026-10-30_0135_M13-dt60b-1-1_i1, the death)
     if (g_set.blindNoPass && g.combat.blindTarget == target && g.combat.blindGuns >= 4)
@@ -877,7 +903,7 @@ bool StaticPass(u32 target, Out& out)
         // `big_coast` (from the runners' city generators: "cruise to the first one, then ENGINE
         // KILL a bit outside weapons range and start firing missiles and torpedoes, then all weapons as they come in
         // range. Engine kill supposedly helps delay enemy NPCs for a few seconds. Max damage on the generator, then
-        // movement when enemy fire starts coming in"; FREELANCER_RE: no drag while the engine is killed - out of cruise
+        // movement when enemy fire starts coming in"; docs\game: no drag while the engine is killed - out of cruise
         // the ship coasts at ~105 m/s): a huge target is opened by a coast in, the nose and every weapon on it
         // (distances to the real hull, the game's ray test: the city generators' radius is 915 m, their hull ~430 m
         // from the centre - the first try measured from the radius and ended the coast at once, "close", 700 m out)
@@ -1024,7 +1050,7 @@ void StrafePassLog(const char* end)
 }
 
 // `strafe_pass` (the M13 battleship-down escalation notes' second data pass, private: "Proposal", escalation step 2; the pure half strafe.h,
-// tests\strafe_test.cpp; Source::Hidden + Meta: the turret count is game data a player never sees, the passes the
+// tests\unit\strafe_test.cpp; Source::Hidden + Meta: the turret count is game data a player never sees, the passes the
 // runners' way): at a big armed hull - 4+ guns by the game's own turret test (space::GunsCovering), not dockable, still,
 // long and elongated by the game's ray test (strafe::Measure: the long local axis, its ends, the width per side) - no
 // hold: lengthwise passes along that axis, the line strafe::kGapWant off the hull, the gap read live by a ray from us to

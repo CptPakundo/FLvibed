@@ -1,0 +1,31 @@
+# The panels grow, shrink and move as a transition (h2_grow.h; the maintainer 17 Dec 03:11): three hostiles leave the contact list and come
+# back; the target goes (its card with it: what stands under it moves up) and comes back; the Neural Net says a line in its panel; a
+# hostile that comes and goes five times in a second, for which the list stays as it is. Over fight+edges:
+# flbench core --middle-clip <this> --middle-out <folder>.
+clip	9	60
+0	contacts[0].solar = false
+0	contacts[1].solar = false
+0	contacts[2].solar = false
+0.5	contacts[0].solar = true
+0.5	contacts[1].solar = true
+0.5	contacts[2].solar = true
+1.7	contacts[0].solar = false
+1.7	contacts[1].solar = false
+1.7	contacts[2].solar = false
+3	target.id = none
+4.2	target.id = 4
+5.2	edges.nn.said.text = "Warning. Your cargo has been jettisoned and is now drifting in open space behind your ship."
+5.2	edges.nn.said.severity = 1
+5.2	edges.nn.said.live = 1
+5.2	edges.nn.said.age = 0 -> 2 in 2
+7.5	contacts[0].solar = true
+7.5	contacts[1].solar = true
+7.5	contacts[2].solar = true
+7.6	contacts[2].solar = false
+7.7	contacts[2].solar = true
+7.8	contacts[2].solar = false
+7.9	contacts[2].solar = true
+8	contacts[2].solar = false
+8.1	contacts[2].solar = true
+8.2	contacts[2].solar = false
+8.3	contacts[2].solar = true

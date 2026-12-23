@@ -1,9 +1,11 @@
 // The extras that run under both interfaces (extras.h): their places in core's frame and passes, their give-back and their verbs.
 #include "extras.h"
 
+#include "clock.h"
 #include "dimouse.h"
 #include "game/fl.h"
 #include "game/hostcalls.h"
+#include "game/hudhold.h"
 #include "game/hudsize.h"
 #include "game/hudwake.h"
 #include "game/modslots.h"
@@ -26,19 +28,31 @@ void SetCursorFeed(const CursorFeed& feed) { g_feed = feed; }
 
 // The classic HUD is selected: HUD 2 sets the feed only while it is (the door's Enter to its Leave).
 static bool ClassicHud() { return !g_feed.eligible; }
-// The cues run: always with HUD 2 (each by its own switch), on the classic HUD only with classic_cues (the owner's answer to card Q4 of audit 102_:
-// "Keep, off by default"). Off, they run as out of flight: nothing kept, nothing drawn, a fresh read when they come back.
-static bool CuesHere() { return !ClassicHud() || hudrows::classicCues; }
+// The cues run (hud_rows.h CuesOn). Off, they run as out of flight: nothing kept, nothing drawn, a fresh read when they come back.
+static bool CuesHere() { return hudrows::CuesOn(ClassicHud()); }
 
 static void Cues(float dt, bool flying, bool autopilot)
 {
-    const bool here = CuesHere();
+    const bool here = CuesHere() && !hudhold::Held(); // (hud_hidden hides the cues with the HUD: core\game\hudhold.h)
+    if (here)
+        shieldcue::Prepare();
     shieldcue::Update(dt, flying && here);
-    reticlecue::Update(dt, flying && here, autopilot);
+    // (the classic HUD's alone: HUD 2's own colours say it, over the whole HUD - the autopilot's wheel coming on and leaving it, the green
+    // of a battery or a nanobot used: h2\h2_life.h)
+    reticlecue::Update(dt, flying && here && ClassicHud(), autopilot);
 }
 
 static int GameTextPercent() { return hudsize::GameTextPercent(hudrows::g.gameTextSize, hudsize::g_preset, ClassicHud()); }
-static void GameText(bool menu) { gametext::Frame(GameTextPercent(), menu); }
+// (the door's Leave runs earlier in core's frame than this: on the switch frame windowtext has given the open window's text back, and this writes
+// the classic size before the game draws it)
+static void GameText(bool menu)
+{
+    static bool menuSeen = false, classicWas = false, known = false;
+    const bool classic = ClassicHud();
+    menuSeen = menuSeen || menu;
+    gametext::Frame(GameTextPercent(), hudsize::GameTextNow(menu, menuSeen, known && classic != classicWas));
+    classicWas = classic, known = true;
+}
 
 static struct
 {
@@ -70,13 +84,13 @@ static void Cursor(float dt, bool padOwns, bool flyingFree, bool (*onlyHudOpen)(
     const u32 b = known ? (fl::MouseButtons() & 7u) : 0;
     // the pad in control: its own aim moves the game's cursor and its steering engages mouse flight, so neither counts - a real mouse hands the device back to
     // the keyboard and mouse (padOwns false: the K&M rule at once)
-    // ... and with the pad the cursor is its aim: never idle-hidden (the owner, 7 Nov 2026: it vanished with the target centred, the stick at rest 3 s)
+    // ... and with the pad the cursor is its aim: never idle-hidden (the maintainer, 7 Nov 2026: it vanished with the target centred, the stick at rest 3 s)
     const bool activity = padOwns ? true
-                                  : !known || mx != mxWas || my != myWas || b != 0 || b != bWas || Mem<u8>(exe::MouseFlightEngaged) != 0;
+                                  : !known || mx != mxWas || my != myWas || b != 0 || b != bWas || fl::MouseSteers() > 0;
     mxWas = mx, myWas = my, bWas = b;
     // (the fail-safe: every non-flight state shows it the same frame - the pause menu by the game's own paused flag too, a mode change at once, before the
     // mode's 3-frame debounce settles)
-    // HUD 2 selected: its feed says when its flight HUD rests. The classic HUD (no feed: the owner's decision 62, 13 Nov 2026): the game's HUD does not fade,
+    // HUD 2 selected: its feed says when its flight HUD rests. The classic HUD (no feed: the maintainer's decision 62, 13 Nov 2026): the game's HUD does not fade,
     // so free flight with only the HUD up is the rest, but for an in-flight scene (the letterbox; unread: no hide)
     const bool classic = !g_feed.eligible;
     const bool hudRests = classic ? exe::LetterboxAmount.ok() && Mem<float>(exe::LetterboxAmount) <= 0.0f : g_feed.eligible();
@@ -97,9 +111,9 @@ static void Cursor(float dt, bool padOwns, bool flyingFree, bool (*onlyHudOpen)(
         g_feed.hidden(hide);
 }
 
-// The game's hover help - the mouse-over label (Rollover: "Rogues - Ken Norris" beside the cursor) and the mouse-over box (ToolTip: "NeuroNet", "Police
-// Base / Fort Bush") - only for an intentional hover: in flight after a real mouse move (motion, wheel, buttons: the host's physical-mouse tick) within the
-// last 3 s, not for a cursor resting on a HUD button while the stick, the autopilot or nothing flies. The NeuroNet windows, the bases, the menus, a modal
+// The game's hover help - the ToolTip (beside the cursor: "Rogues - Ken Norris", "Police Base / Fort Bush", a button's "NeuroNet") and the
+// Rollover (top left: a button's long hint; docs\game\ui.md "The hover help") - only for an intentional hover: in flight after a real mouse
+// move (motion, wheel, buttons: the host's physical-mouse tick) within the last 3 s, not for a cursor resting on a HUD button while the stick, the autopilot or nothing flies. The NeuroNet windows, the bases, the menus, a modal
 // menu over the flight and the paused game (the pause / load / save menus) keep the game's own. Otherwise, at the UI pass's entry (after the game's update
 // started it, before anything draws), the shown help is hidden the game's own way (ui::HideHoverHelp, its shown and update bits: its hover timer starts
 // over instead of showing it again the next frame): it never reaches the screen, and the game shows it again on the next real hover. HUD 2 on both
@@ -113,7 +127,7 @@ void HoverHelp(bool space, bool menuOver)
     if (g_hoverAid)
         ui::HitTest(g_hoverX, g_hoverY, false);
     const u32 mt = dimouse::LastRealTick();
-    g_hoverAllowed = !space || menuOver || fl::GamePaused() || (mt != 0 && GetTickCount() - mt < 3000);
+    g_hoverAllowed = !space || menuOver || fl::GamePaused() || (mt != 0 && flclock::WallMs() - mt < 3000);
     if (!g_hoverAllowed)
         g_hoverHides += static_cast<u32>(ui::HideHoverHelp(3));
 }
@@ -121,14 +135,14 @@ void HoverHelp(bool space, bool menuOver)
 // Under the game's UI pass, after HUD 2's glass: the shield cue (screen-edge effects under the HUD).
 static void Under(void* device, bool shieldCue)
 {
-    if (shieldCue && CuesHere())
+    if (shieldCue && CuesHere() && !hudhold::Held())
         shieldcue::Render(device);
 }
 
 // Over the flight, before HUD 2's panels: the shield cue when the under pass did not run, the reticle cue unless a modal menu holds the flight HUD.
 static void Over(void* device, bool menuOver, bool noUnderPass)
 {
-    if (!CuesHere())
+    if (!CuesHere() || hudhold::Held())
         return;
     if (noUnderPass)
         shieldcue::Render(device);

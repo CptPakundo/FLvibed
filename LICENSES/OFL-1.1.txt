@@ -1,0 +1,10 @@
+HUD 2's house typefaces are licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
+
+They are shipped unmodified, as their designers and Google Fonts published them: Antonio, Asap and Asap Condensed, Barlow
+Condensed and Barlow Semi Condensed, Big Shoulders (and its Stencil and Text styles), Cabin and Cabin Condensed, DINish,
+Economica, League Gothic, Saira Condensed and Saira ExtraCondensed, Sofia Sans Condensed and Sofia Sans Extra Condensed,
+Yanone Kaffeesatz.
+
+Each family's licence text, with its copyright notice and Reserved Font Names, is beside its font files:
+modules/hud/data/typefaces/OFL_*.txt in the source, EXE\FLvibed\typefaces\OFL_*.txt in an install. The list
+typefaces.tsv in the same folder names every file, its SHA-256, its licence text and the address it was fetched from.

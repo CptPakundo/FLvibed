@@ -49,7 +49,7 @@ std::string Quote(const std::string& s)
     return o + "\"";
 }
 
-std::string SetName(const std::wstring& face, int px, int weight)
+std::string SetName(const std::wstring& face, int px, int weight, bool italic)
 {
     std::string f;
     for (wchar_t c : face)
@@ -58,7 +58,7 @@ std::string SetName(const std::wstring& face, int px, int weight)
     if (f.empty())
         f = "face";
     char b[96];
-    snprintf(b, sizeof b, "%s-%d-%d", f.c_str(), px, weight);
+    snprintf(b, sizeof b, "%s-%d-%d%s", f.c_str(), px, weight, italic ? "-i" : "");
     return b;
 }
 
@@ -70,6 +70,16 @@ void IconAtlas(int cell, Texture& out)
     for (int i = 0; i < flicons::Count; ++i)
         out.boxes.push_back({std::string("icon:") + flicons::kIconNames[i] + "." + std::to_string(cell), (i % flicons::kCols) * cell,
                              (i / flicons::kCols) * cell, cell, cell});
+}
+
+void PictureTexture(const std::string& key, int w, int h, const std::string& print, Texture& out)
+{
+    out = Texture();
+    out.picture = true;
+    out.set = "pic:" + key;
+    out.w = w, out.h = h;
+    out.print = print;
+    out.boxes.push_back({out.set, 0, 0, w, h});
 }
 
 unsigned long long LayerHash(const std::vector<hud2kit::Vertex>& v)
@@ -111,7 +121,7 @@ bool CopyOpenPass(Pass& out, std::vector<std::unique_ptr<Texture>>& textures, st
 // ---------------------------------------------------------------- naming a triangle's texture
 // The box a triangle samples: its texture coordinates' centre in texels, inside exactly one box (the boxes keep two
 // empty texels between them); a font's white block (4 x 4 at the origin) is "white". Every corner must lie in that box
-// too (a triangle across two boxes would sample both: no list can say that).
+// too, a glyph's grown by its one texel of padding (a triangle across two boxes would sample both: no list can say that).
 struct Named
 {
     std::string name;
@@ -140,9 +150,12 @@ static bool NameOf(const Texture& t, const hud2kit::Vertex* v, Named& out, std::
         out.name = "white", out.white = true;
         return true;
     }
+    // (a glyph's quad is its box padded by one texel each side, in the two empty texels round it: hud2_kit.cpp Glyphs; a
+    // clipped quad keeps some of the box, so its centre lies within the padded box, apart from a neighbour's)
+    const double pad = t.font ? 1.0 : 0.0;
     const Box* hit = nullptr;
     for (const Box& b : t.boxes)
-        if (inside(cu, cv, b.x, b.y, b.w, b.h))
+        if (inside(cu, cv, b.x - pad, b.y - pad, b.w + 2 * pad, b.h + 2 * pad))
         {
             if (hit)
                 return error = "a triangle of " + t.set + " falls in two boxes (" + hit->name + ", " + b.name + ")", false;
@@ -152,7 +165,7 @@ static bool NameOf(const Texture& t, const hud2kit::Vertex* v, Named& out, std::
         return error = "a triangle of " + t.set + " samples no glyph, icon or white texel (texel " + Num(cu) + ", " +
                        Num(cv) + ")",
                false;
-    if (!corners(hit->x, hit->y, hit->w, hit->h))
+    if (!corners(hit->x - pad, hit->y - pad, hit->w + 2 * pad, hit->h + 2 * pad))
         return error = "a triangle of " + hit->name + " reaches past its box", false;
     out.name = hit->name, out.bx = hit->x, out.by = hit->y, out.bw = hit->w, out.bh = hit->h;
     return true;
@@ -251,7 +264,25 @@ bool ListJson(const Meta& meta, const Pass* under, const Pass& over, const std::
              std::to_string(t.weight) + ", \"ascent\": " + std::to_string(t.ascent) + ", \"line\": " +
              std::to_string(t.lineHeight) + ", \"glyphs\": " + std::to_string(t.boxes.size()) + ", \"print\": \"" + print + "\"}";
     }
-    o += "],\n\"textures\": [";
+    o += "],\n";
+    // the look pictures this list draws with, each named once with its size and fingerprint (only when one is drawn: a
+    // list without one reads as before)
+    std::vector<const Texture*> pictures;
+    for (const Pass* p : {under, &over})
+        for (int li = 0; p && li < hud2kit::LCount; ++li)
+            if (p->tex[li] && p->tex[li]->picture && !p->v[li].empty() &&
+                std::none_of(pictures.begin(), pictures.end(), [&](const Texture* t) { return t->set == p->tex[li]->set; }))
+                pictures.push_back(p->tex[li]);
+    if (!pictures.empty())
+    {
+        o += "\"pictures\": [";
+        for (size_t i = 0; i < pictures.size(); ++i)
+            o += (i ? ",\n " : "\n ") + std::string("{\"name\": ") + Quote(pictures[i]->set) + ", \"w\": " +
+                 std::to_string(pictures[i]->w) + ", \"h\": " + std::to_string(pictures[i]->h) + ", \"print\": " +
+                 Quote(pictures[i]->print) + "}";
+        o += "],\n";
+    }
+    o += "\"textures\": [";
     for (size_t i = 0; i < textures.size(); ++i)
         o += (i ? ", " : "") + Quote(textures[i]);
     o += "],\n\"passes\": " + passes + ",\n\"marks\": [";

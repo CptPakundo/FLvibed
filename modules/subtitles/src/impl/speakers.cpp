@@ -276,6 +276,12 @@ u32 Rgb(const std::wstring& speaker, bool hostileNow)
     return it->second.rgb;
 }
 
+bool Identifies(const std::wstring& speaker)
+{
+    auto it = g_table.find(speaker);
+    return it != g_table.end() && it->second.tier != Tier::Story;
+}
+
 bool Hostile(const std::wstring& speaker, const std::string& lineId)
 {
     auto it = g_table.find(speaker);
@@ -283,14 +289,6 @@ bool Hostile(const std::wstring& speaker, const std::string& lineId)
         return false;
     auto m = it->second.byMission.find(Group(lineId));
     return (m != it->second.byMission.end() ? m->second : it->second.stance) == "hostile";
-}
-
-std::wstring Names()
-{
-    std::wstring all;
-    for (const auto& e : g_table)
-        all += e.first;
-    return all;
 }
 
 std::string Report(const std::string& filter)

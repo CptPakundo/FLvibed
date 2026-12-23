@@ -248,6 +248,7 @@ void ResolveAll(Sym* const* syms, size_t count, const char* who)
     }
     QueryPerformanceCounter(&t1);
     QueryPerformanceFrequency(&freq);
+    startclock::AddWithin("symbol scans", static_cast<double>(t1.QuadPart - t0.QuadPart) / freq.QuadPart);
     Log("%s: Freelancer.exe symbols: %d v1.1, %d found by signature, %d unresolved (%.1f ms)", who, counts[SymV11],
         counts[SymScanned], counts[SymMissing] + counts[SymAmbiguous],
         1000.0 * (t1.QuadPart - t0.QuadPart) / freq.QuadPart);
@@ -893,6 +894,19 @@ void* Detour(uintptr_t target, void* dest, size_t stolen, const char* name, cons
     return e.stubOut;
 }
 
+bool PassThrough(void* original)
+{
+    for (size_t i = 0; original && i < g_hooks.size(); ++i)
+        if (g_hooks[i].stubOut == original)
+        {
+            // (the stubs and trampolines are pool memory, never freed: the JMP keeps a valid target after the DLL goes)
+            StubSet(g_hooks[i].stubIn, g_hooks[i].tramp);
+            g_hooks.erase(g_hooks.begin() + static_cast<std::ptrdiff_t>(i));
+            return true;
+        }
+    return false;
+}
+
 static volatile LONG g_adoptPending = 0;
 
 bool NoteCaller(const void* ret)
@@ -1021,6 +1035,35 @@ void* Detour(Sym& target, void* dest, size_t stolen, const char* feature)
         return nullptr;
     }
     return Detour(target.get(), dest, stolen, target.name, feature);
+}
+
+bool Untouched(Sym& s)
+{
+    std::vector<u8> bytes, mask;
+    return s.kind == Code && s.get() && ParseSig(s.sig, bytes, mask) &&
+           MatchAt(bytes.data(), mask.data(), bytes.size(), s.addr - static_cast<u32>(s.off), -1);
+}
+
+bool Calls(Sym& site, Sym& callee)
+{
+    if (!callee.get() || !Untouched(site))
+        return false;
+    const u8* const at = Ptr(site.addr);
+    return at[0] == 0xE8 && site.addr + 5 + *reinterpret_cast<const i32*>(at + 1) == callee.addr;
+}
+
+bool TakeCall(Sym& site, Sym& callee, void* fn, const char* feature)
+{
+    const uintptr_t at = site.get();
+    const char* why = !at || !callee.get() ? "not this game's code" : !Calls(site, callee) ? "another mod's stands there" : nullptr;
+    const i32 rel = static_cast<i32>(reinterpret_cast<uintptr_t>(fn) - (at + 5));
+    if (!why && !Write(at + 1, &rel, sizeof(rel)))
+        why = "it could not be written";
+    if (why)
+        Log("Call %s (v1.1 0x%06X) left alone: %s (it was for: %s)", site.name, site.va, why, feature);
+    else
+        Log("Call %s (0x%06X) taken over: %s", site.name, static_cast<u32>(at), feature);
+    return !why;
 }
 
 // Matches of a parsed signature in the code sections of a loaded module: count, and the first one. -1 on a fault.
@@ -1233,6 +1276,34 @@ void* PatchVtable(void** vtable, int index, void* fn)
     return old;
 }
 
+static bool SlotHolds(void** slot, void* fn)
+{
+    __try
+    {
+        return *slot == fn;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return false;
+    }
+}
+
+bool UnpatchVtable(void** vtable, int index, void* mine, void* previous)
+{
+    if (!vtable || !mine || !previous)
+        return false;
+    if (!SlotHolds(&vtable[index], mine) || !Write(reinterpret_cast<uintptr_t>(&vtable[index]), &previous, sizeof(previous)))
+        return false;
+    const uintptr_t slot = reinterpret_cast<uintptr_t>(&vtable[index]);
+    for (size_t i = 0; i < g_patches.size(); ++i)
+        if (g_patches[i].slot == slot)
+        {
+            g_patches.erase(g_patches.begin() + static_cast<std::ptrdiff_t>(i));
+            break;
+        }
+    return true;
+}
+
 void* PatchImport(HMODULE module, const char* dllName, const char* funcName, void* fn)
 {
     void** slot = ImportSlot(module, dllName, funcName);
@@ -1248,34 +1319,79 @@ void* PatchImport(HMODULE module, const char* dllName, const char* funcName, voi
     return old;
 }
 
+// The walk itself: every offset it follows inside the image (SizeOfImage), every read under SEH. `bad`: the table could not be
+// read or points outside the image; the module then has no such import as far as a caller knows (null), never a fault.
+static void** ImportSlotIn(u8* base, const char* dllName, const char* funcName, bool& bad)
+{
+    __try
+    {
+        auto dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+        if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0 || dos->e_lfanew > 0x10000)
+            return bad = true, nullptr;
+        auto nt = reinterpret_cast<IMAGE_NT_HEADERS32*>(base + dos->e_lfanew);
+        if (nt->Signature != IMAGE_NT_SIGNATURE || nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR32_MAGIC)
+            return bad = true, nullptr;
+        const DWORD size = nt->OptionalHeader.SizeOfImage;
+        const IMAGE_DATA_DIRECTORY& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+        if (!dir.VirtualAddress)
+            return nullptr;
+        auto inside = [size](DWORD rva, DWORD n) { return rva < size && n <= size - rva; };
+        for (DWORD at = dir.VirtualAddress;; at += sizeof(IMAGE_IMPORT_DESCRIPTOR))
+        {
+            if (!inside(at, sizeof(IMAGE_IMPORT_DESCRIPTOR)))
+                return bad = true, nullptr;
+            const IMAGE_IMPORT_DESCRIPTOR* imp = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + at);
+            if (!imp->Name)
+                return nullptr;
+            if (!inside(imp->Name, 1))
+                return bad = true, nullptr;
+            if (_stricmp(reinterpret_cast<char*>(base + imp->Name), dllName) != 0)
+                continue;
+            const DWORD namesAt = imp->OriginalFirstThunk ? imp->OriginalFirstThunk : imp->FirstThunk;
+            for (DWORD k = 0;; ++k)
+            {
+                const DWORD nameRva = namesAt + k * sizeof(IMAGE_THUNK_DATA32), iatRva = imp->FirstThunk + k * sizeof(IMAGE_THUNK_DATA32);
+                if (!inside(nameRva, sizeof(IMAGE_THUNK_DATA32)) || !inside(iatRva, sizeof(IMAGE_THUNK_DATA32)))
+                    return bad = true, nullptr;
+                const IMAGE_THUNK_DATA32* names = reinterpret_cast<IMAGE_THUNK_DATA32*>(base + nameRva);
+                if (!names->u1.AddressOfData)
+                    break;
+                if (IMAGE_SNAP_BY_ORDINAL32(names->u1.Ordinal))
+                    continue;
+                if (!inside(names->u1.AddressOfData, sizeof(IMAGE_IMPORT_BY_NAME)))
+                    return bad = true, nullptr;
+                auto byName = reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + names->u1.AddressOfData);
+                if (strcmp(reinterpret_cast<char*>(byName->Name), funcName) != 0)
+                    continue;
+                return reinterpret_cast<void**>(&reinterpret_cast<IMAGE_THUNK_DATA32*>(base + iatRva)->u1.Function);
+            }
+        }
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        bad = true;
+        return nullptr;
+    }
+}
+
+// A module whose import table cannot be read is logged once (the last one only: the walks ask it for several names in a row).
+// Seen 3 Dec 2026 (lane dgvcrash): on a background test start under dgVoodoo the focus guard's walk over every module
+// (host\focus.cpp PatchFocusImports, in FLvibed's DllMain) read an address outside a module and the game died at once (the
+// frame handlers above it looped into a stack overflow).
 void** ImportSlot(HMODULE module, const char* dllName, const char* funcName)
 {
     if (!module)
         return nullptr;
-    auto base = reinterpret_cast<u8*>(module);
-    auto dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
-    auto nt = reinterpret_cast<IMAGE_NT_HEADERS32*>(base + dos->e_lfanew);
-    const IMAGE_DATA_DIRECTORY& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
-    if (!dir.VirtualAddress)
-        return nullptr;
-
-    for (auto imp = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress); imp->Name; ++imp)
+    bool bad = false;
+    void** slot = ImportSlotIn(reinterpret_cast<u8*>(module), dllName, funcName, bad);
+    static HMODULE s_lastBad = nullptr;
+    if (bad && module != s_lastBad)
     {
-        if (_stricmp(reinterpret_cast<char*>(base + imp->Name), dllName) != 0)
-            continue;
-        auto names = reinterpret_cast<IMAGE_THUNK_DATA32*>(
-            base + (imp->OriginalFirstThunk ? imp->OriginalFirstThunk : imp->FirstThunk));
-        auto iat = reinterpret_cast<IMAGE_THUNK_DATA32*>(base + imp->FirstThunk);
-        for (; names->u1.AddressOfData; ++names, ++iat)
-        {
-            if (IMAGE_SNAP_BY_ORDINAL32(names->u1.Ordinal))
-                continue;
-            auto byName = reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + names->u1.AddressOfData);
-            if (strcmp(reinterpret_cast<char*>(byName->Name), funcName) != 0)
-                continue;
-            return reinterpret_cast<void**>(&iat->u1.Function);
-        }
+        s_lastBad = module;
+        char path[MAX_PATH] = {};
+        GetModuleFileNameA(module, path, MAX_PATH);
+        Log("ImportSlot: the import table of %s (%p) cannot be read or leaves its image: its imports skipped", path, module);
     }
-    return nullptr;
+    return slot;
 }
 } // namespace hk

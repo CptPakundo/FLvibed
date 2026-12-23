@@ -1,7 +1,7 @@
 // FLvibed - the pad's held A in the NeuroNet windows and the ship dealer's final stage: when a hold fires, what it does there, and the stops the side keys walk; which
-// list of a dealer the right stick moves. Header only; unit test tests\dealer_rules_test.cpp; the live part is padbases.cpp UpdateWindow.
+// list of a dealer the right stick moves. Header only; unit test tests\unit\dealer_rules_test.cpp; the live part is padbases.cpp UpdateWindow.
 //
-// The final stage is NN_Dealer in its ship mode, a dealer window to the pad, with one more control: BUY SHIP (docs\FREELANCER_RE.md "The ship dealer's final stage").
+// The final stage is NN_Dealer in its ship mode, a dealer window to the pad, with one more control: BUY SHIP (docs\game\windows.md "The ship dealer's final stage").
 #pragma once
 
 namespace dealerrules
@@ -64,7 +64,7 @@ enum class Stop
 // The stop after `from` in direction `dir` (below 0 backwards); `from` when there is no other.
 inline Stop NextStop(Stop from, int dir, bool yours, bool dealers, bool buyShip)
 {
-    // left to right as they stand, no wrap (the owner, 7 Nov 2026: "dpad left will move us over to our side, and dpad right moves us back to dealer side.
+    // left to right as they stand, no wrap (the maintainer, 7 Nov 2026: "dpad left will move us over to our side, and dpad right moves us back to dealer side.
     // Simple and intuitive" - a wrap sent Right from the dealer's list to the player's)
     // (the ship dealer's final stage keeps the ring: BUY SHIP one press from either list)
     const bool there[3] = {yours, dealers, buyShip};

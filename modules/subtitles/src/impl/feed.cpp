@@ -2,6 +2,7 @@
 #include "feed.h"
 
 #include "data.h"
+#include "clock.h"
 
 #include <deque>
 
@@ -18,7 +19,7 @@ static u32 g_seq = 0;
 void Push(const char* channel, const char* what, const std::wstring& speaker, const std::wstring& text)
 {
     char head[96];
-    sprintf_s(head, "%u %u %s %s | ", ++g_seq, GetTickCount(), channel, what);
+    sprintf_s(head, "%u %u %s %s | ", ++g_seq, flclock::WallMs(), channel, what);
     g_ring.push_back({g_seq, head + data::Narrow(speaker) + " | " + data::Narrow(text)});
     if (g_ring.size() > 200)
         g_ring.pop_front();

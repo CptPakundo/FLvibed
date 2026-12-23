@@ -1,4 +1,4 @@
-// Extended HUD 2's skin over the game's non-flight windows (modules\hud\docs\UI_HUD2_EXTENDED.md 9-10): on whenever HUD 2 is selected (the classic HUD
+// Extended HUD 2's skin over the game's non-flight windows (docs\design\hud2_skin.md): on whenever HUD 2 is selected (the classic HUD
 // is the game's own look, untouched; `ui_style`, which gave HUD 2 the game's own menus, was retired 13 Nov 2026). The game's windows, rows, buttons, texts and flows stay: only their
 // ART is taken away (state bit 1 on art children; the own mesh handle +0x84 = -1 on windows / buttons that draw their
 // art themselves, after the draw slot was checked against the signed base draw) and HUD 2 glass is drawn under the UI
@@ -36,10 +36,12 @@ bool PadOwns(); // the pad is the device, as this frame's Update said
 // From the overlay pass (promptbar::Draw calls it first): what must sit over the game's own UI - the confirm dialog's
 // focus (its native dimming box covers the under-pass glass). Nothing when the skin is off.
 void DrawOver(void* device);
-// Over the game's UI, under the prompt lane: the dialogs (skindialog.*), their scrim and what fell to native says so. Any mode; nothing when the skin is off.
+// Over the game's UI, under the prompt lane: a window that fell to native says so. Any mode; nothing when the skin is off.
 void DrawModal(void* device);
-// Over the game's UI, under the dialogs: the nav map's marks and panels (navskin::DrawOver).
+// Over the game's UI: the nav map's marks and panels (navskin::DrawOver).
 void DrawMap(void* device);
+// ... with HUD 2's page over the map (h2_dock.h OverMap): the map's marks, names and route alone, under that page's panels
+void DrawMapCanvas(void* device);
 // A modal menu is shown now (pause, save / load, Options - the scrim's families - or the confirm dialog) while the skin
 // is on (false while it is off). From OnRenderUnderHud before the skin's own pass: the registry is brought current
 // first (on the host's UI generation: a compare when nothing changed), then a few cached state reads - no search.
@@ -50,6 +52,9 @@ void GiveBack(); // a fault's: the windows' art and colours back, the game's own
 // After the game's UI pass (the overlay's last slot): the hover help skinover draws in HUD 2's look was hidden for that pass alone; its shown bit goes back, so
 // the game's own state (rest timer, placing, a click's dismissal) runs on as without the skin.
 void GiveHelpBack();
-// Debug: uiskin state | windows | restore | rescan | seams | loadplace <0|1> | hover <x> <y> | hover off (TEST ONLY: the game's hover at a pixel)
+// After the game's UI pass, before the docked words draw (the strip's slot): the room bar's and the NeuroNet box's buttons under HUD 2's words were
+// hidden for that pass alone (audit 316_); their shown bit goes back, so every other read sees the game's own state.
+void GiveWordIconsBack();
+// Debug: uiskin state | ask | windows | restore | rescan | seams | loadplace <0|1> | hover <x> <y> | hover off (TEST ONLY: the game's hover at a pixel)
 std::string Command(std::istream& in);
 } // namespace uiskin

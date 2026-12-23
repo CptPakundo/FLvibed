@@ -1,9 +1,20 @@
 // Minimal Direct3D 8 overlay renderer: glyph atlas fonts, text, images, quads and screen region readback.
 #include "render.h"
 
+#include "clock.h"
 #include "hook.h"
 #include "log.h"
+#include "prof.h"
+#include "render_copy.h"
+#include "render_state.h"
+#include "fontcache.h"
+#include "letters.h"
+#include "letterworker.h"
 
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <memory>
 #include <vector>
 
 namespace render
@@ -12,8 +23,7 @@ namespace render
 namespace dev
 {
 constexpr int GetBackBuffer = 16, CreateTexture = 20, BeginScene = 34, EndScene = 35, SetViewport = 40,
-              GetViewport = 41, SetRenderState = 50, ApplyStateBlock = 54, CaptureStateBlock = 55,
-              DeleteStateBlock = 56, CreateStateBlock = 57, SetTexture = 61, SetTextureStageState = 63,
+              GetViewport = 41, SetRenderState = 50, SetTexture = 61, SetTextureStageState = 63,
               DrawPrimitiveUP = 72, SetVertexShader = 76, SetPixelShader = 88;
 }
 constexpr int Release = 2, Surface_GetDesc = 8, Tex_LockRect = 16, Tex_UnlockRect = 17;
@@ -27,35 +37,82 @@ struct Vertex
 constexpr u32 kFvf = 0x004 | 0x040 | 0x100; // XYZRHW | DIFFUSE | TEX1
 
 static void* g_dev = nullptr;
-static u32 g_stateBlock = 0;
 static const Font* g_font = nullptr;
 static std::vector<Vertex> g_verts;
 
-void SetDevice(void* device)
-{
-    if (device != g_dev)
-        g_stateBlock = 0;
-    g_dev = device;
-}
+void SetDevice(void* device) { g_dev = device; }
 
 static void* g_grabSurface = nullptr; // GrabRegion's staging surface (below)
 static int g_grabW = 0, g_grabH = 0;
 
-// Before every device Reset: the state block, and GrabRegion's staging surface (CreateImageSurface; kept between grabs,
-// recreated on the next one) - nothing of FLvibed's but MANAGED textures outlives a Reset (the Alt+Enter
+// Before every device Reset: GrabRegion's staging surface (CreateImageSurface; kept between grabs, recreated on the next
+// one) - nothing of FLvibed's but MANAGED textures outlives a Reset (the Alt+Enter
 // freeze audit; the surface is system memory, released anyway so no wrapper's pool mapping can make it count).
 static u32 g_resets = 0;
 u32 DeviceResets() { return g_resets; }
 
+static void* g_resolveSurface = nullptr; // ResolveBackBuffer's target (below): DEFAULT pool, so released before every Reset
+static u32 g_resolveW = 0, g_resolveH = 0, g_resolveFormat = 0;
+
+static std::vector<void (*)()> g_atLost; // (AtDeviceLost)
+void AtDeviceLost(void (*release)())
+{
+    if (std::find(g_atLost.begin(), g_atLost.end(), release) == g_atLost.end())
+        g_atLost.push_back(release);
+}
+
 void OnDeviceLost()
 {
     ++g_resets;
-    if (g_dev && g_stateBlock)
-        VCall<HRESULT>(g_dev, dev::DeleteStateBlock, g_stateBlock);
-    g_stateBlock = 0;
+    for (void (*release)() : g_atLost)
+        release();
     if (g_grabSurface)
         VCall<ULONG>(g_grabSurface, Release);
     g_grabSurface = nullptr, g_grabW = g_grabH = 0;
+    if (g_resolveSurface)
+        VCall<ULONG>(g_resolveSurface, Release);
+    g_resolveSurface = nullptr, g_resolveW = g_resolveH = g_resolveFormat = 0;
+}
+
+// The HD darkening (docs\game\rendering.md "The HD darkening is the card's resolve"): on a multisampled back buffer the card
+// resolves each block of HUD 2's small text one of two ways by the surface's history, 3-8 levels apart; one resolve of the
+// whole surface before the text's draw gave the bench's (the lighter) value. The resolve: CopyRects from the back buffer into a
+// render target of its size without multisampling, on the GPU (no read-back: GrabRegion's system-memory copy breaks every later
+// Reset under d3d8to9, ReadbackSafe), the target released before every Reset (OnDeviceLost). Only on a multisampled back buffer:
+// any other does nothing (vanilla's).
+bool ResolveBackBuffer(void* device)
+{
+    if (!device)
+        return false;
+    SetDevice(device);
+    constexpr int CreateRenderTarget = 25, CopyRects = 28;
+    void* bb = nullptr;
+    if (FAILED(VCall<HRESULT>(g_dev, dev::GetBackBuffer, 0u, 0u /*MONO*/, &bb)) || !bb)
+        return false;
+    u32 desc[8] = {}; // D3DSURFACE_DESC (d3d8): Format, Type, Usage, Pool, Size, MultiSampleType, Width, Height
+    bool ok = false;
+    static int s_said = -1;
+    if (SUCCEEDED(VCall<HRESULT>(bb, Surface_GetDesc, static_cast<void*>(desc))) && desc[5] != 0)
+    {
+        if (g_resolveSurface && (g_resolveW != desc[6] || g_resolveH != desc[7] || g_resolveFormat != desc[0]))
+        {
+            VCall<ULONG>(g_resolveSurface, Release);
+            g_resolveSurface = nullptr;
+        }
+        if (!g_resolveSurface &&
+            SUCCEEDED(VCall<HRESULT>(g_dev, CreateRenderTarget, static_cast<UINT>(desc[6]), static_cast<UINT>(desc[7]), desc[0],
+                                     0u /*D3DMULTISAMPLE_NONE*/, FALSE, &g_resolveSurface)) &&
+            g_resolveSurface)
+            g_resolveW = desc[6], g_resolveH = desc[7], g_resolveFormat = desc[0];
+        ok = g_resolveSurface && SUCCEEDED(VCall<HRESULT>(g_dev, CopyRects, bb, static_cast<const RECT*>(nullptr), 0u,
+                                                          g_resolveSurface, static_cast<const POINT*>(nullptr)));
+    }
+    if (s_said != (ok ? 1 : 0)) // once per outcome: whether the resolve runs on this back buffer
+        s_said = ok ? 1 : 0,
+        Log("render: the back buffer's resolve before HUD 2's text %s (format %u, multisample %u, %ux%u)",
+            ok ? "on" : desc[5] ? "failed" : "off - not multisampled", desc[0], desc[5], desc[6], desc[7]);
+    VCall<ULONG>(bb, Release);
+    return ok;
 }
 
 void OnDeviceReset() {}
@@ -75,22 +132,9 @@ bool ReadbackSafe()
     if (checked == g_dev)
         return safe;
     checked = g_dev;
-    safe = false;
-    void* code = (*static_cast<void***>(g_dev))[0]; // QueryInterface: the device implementation's module
-    HMODULE m = nullptr;
-    char path[MAX_PATH] = {}, sys[MAX_PATH] = {}, wow[MAX_PATH] = {};
-    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           static_cast<LPCSTR>(code), &m) &&
-        GetModuleFileNameA(m, path, MAX_PATH))
-    {
-        if (char* slash = strrchr(path, '\\'))
-            *slash = 0;
-        GetSystemDirectoryA(sys, MAX_PATH);
-        GetSystemWow64DirectoryA(wow, MAX_PATH);
-        safe = (sys[0] && _stricmp(path, sys) == 0) || (wow[0] && _stricmp(path, wow) == 0);
-    }
-    Log("render: back-buffer readback %s (device code in %s)", safe ? "on" : "off - not the system's Direct3D 8",
-        path[0] ? path : "?");
+    const char* what = "";
+    safe = rendercopy::CodeOf(g_dev, &what).systemDir;
+    Log("render: back-buffer readback %s (the device code %s)", safe ? "on" : "off - not the system's Direct3D 8", what);
     return safe;
 }
 
@@ -148,6 +192,33 @@ bool GrabRegion(int x, int y, int w, int h, std::vector<u32>& out)
     return ok;
 }
 
+bool CopyRegion(Image& img, int x, int y, int w, int h)
+{
+    if (!g_dev)
+        return false;
+    if (img.texture && img.device != g_dev)
+        img = Image(); // (another device's: dropped, as FreeImage does)
+    static void* s_gateSaid = nullptr; // the allow-list's answer, once per device
+    if (s_gateSaid != g_dev)
+    {
+        const char* what = "";
+        const rendercopy::Gate gate = rendercopy::GateOf(g_dev, &what);
+        s_gateSaid = g_dev;
+        Log("render: the back buffer's copy on the card %s - the device code %s", rendercopy::GateName(gate), what);
+    }
+    void* tex = img.texture;
+    const rendercopy::Why why = rendercopy::CopyRegion(g_dev, x, y, w, h, tex);
+    if (tex)
+        img.texture = tex, img.device = g_dev, img.w = w, img.h = h, img.target = true;
+    else
+        img = Image();
+    static int s_said = -1; // once per outcome
+    if (s_said != static_cast<int>(why))
+        s_said = static_cast<int>(why),
+        Log("render: the back buffer's copy on the card (no read-back) %s (%dx%d)", rendercopy::WhyName(why), w, h);
+    return why == rendercopy::Why::Ok;
+}
+
 bool Viewport(int& x, int& y, int& w, int& h)
 {
     x = y = w = h = 0;
@@ -192,26 +263,91 @@ void FreeFont(Font& font)
     // choice), so a rebuild that failed after this must not leave the old copy standing for an empty glyph table
     font.coverage.clear();
     font.texW = font.texH = 0;
+    font.grows = false, font.asks.clear(), font.sent = 0;
 }
 
 // Every font object BuildFont was asked to fill (FontDump's list; each caller's fonts are statics, so the pointers stay
 // valid for the module's life). Only a pointer comparison per build.
-static std::vector<const Font*> g_built;
+static std::vector<Font*> g_built;
 
-bool BuildFont(Font& font, const wchar_t* face, int px, int weight, const std::wstring& chars)
+static u32 g_builds = 0, g_lettersTaken = 0;
+// what came into `font` (letters.h Into) onto its texture: the boxes alone, or all of it where the atlas grew
+static void Put(Font& font, const letters::Grown& g)
+{
+    if (!g.taller && !g.emptied && g.put.empty())
+        return;
+    if (g.taller)
+    {
+        void* tex = nullptr;
+        if (FAILED(VCall<HRESULT>(g_dev, dev::CreateTexture, static_cast<UINT>(font.texW), static_cast<UINT>(font.texH), 1u, 0u, 21u /*A8R8G8B8*/, 1u /*MANAGED*/, &tex)) || !tex)
+        {
+            Log("render: CreateTexture %dx%d failed: %ls %d px keeps no letter past its own", font.texW, font.texH, font.face.c_str(), font.px);
+            return FreeFont(font); // (its owner builds it again)
+        }
+        VCall<ULONG>(font.texture, Release);
+        font.texture = tex;
+    }
+    const int from = g.taller ? 0 : g.emptied ? font.letterRow : g.put.front().y;
+    int to = font.texH;
+    if (!g.taller && !g.emptied)
+    {
+        to = 0;
+        for (const RasterGlyph& r : g.put)
+            to = std::max(to, r.y + r.g.h);
+    }
+    struct
+    {
+        int pitch;
+        u8* bits;
+    } lr = {};
+    const RECT rows = {0, from, font.texW, to};
+    if (to <= from || FAILED(VCall<HRESULT>(font.texture, Tex_LockRect, 0u, static_cast<void*>(&lr), &rows, 0u)))
+        return;
+    if (g.taller || g.emptied)
+        for (int y = from; y < to; ++y)
+            memset(lr.bits + static_cast<size_t>(y - from) * lr.pitch, 0, static_cast<size_t>(font.texW) * 4);
+    const auto box = [&](int x, int y, int w, int h) { // (white, its coverage as alpha: AtlasArgb's texels)
+        for (int yy = std::max(y, from); yy < std::min(y + h, to); ++yy)
+        {
+            u32* const d = reinterpret_cast<u32*>(lr.bits + static_cast<size_t>(yy - from) * lr.pitch) + x;
+            const u8* const a = font.coverage.data() + static_cast<size_t>(yy) * font.texW + x;
+            for (int xx = 0; xx < w; ++xx)
+                d[xx] = static_cast<u32>(a[xx]) << 24 | 0x00FFFFFF;
+        }
+    };
+    if (g.taller)
+    {
+        for (int y = 0; y < 4; ++y)
+            for (int x = 0; x < 4; ++x)
+                reinterpret_cast<u32*>(lr.bits + static_cast<size_t>(y) * lr.pitch)[x] = 0xFFFFFFFF;
+        for (const auto& [c, q] : font.glyphs)
+            box(static_cast<int>(lroundf(q.u0 * static_cast<float>(font.texW))), static_cast<int>(lroundf(q.v0 * static_cast<float>(font.texH))), q.w, q.h);
+    }
+    else
+        for (const RasterGlyph& r : g.put)
+            box(r.x, r.y, r.g.w, r.g.h);
+    VCall<HRESULT>(font.texture, Tex_UnlockRect, 0u);
+}
+
+// `font` filled from what `raster` makes of its face, px, weight and characters, and its atlas uploaded
+template <class F> static bool Build(Font& font, const FaceAsk& ask, const std::wstring& chars, F raster)
 {
     if (std::find(g_built.begin(), g_built.end(), &font) == g_built.end())
         g_built.push_back(&font);
     FreeFont(font);
-    if (!g_dev || px < 4)
+    if (!g_dev || ask.px < 4)
         return false;
-    font.face = face;
-    font.px = px;
-    font.weight = weight;
+    const flclock::CostTimer took;
+    font.face = ask.face;
+    font.px = ask.px;
+    font.weight = ask.weight;
+    font.italic = ask.italic;
+    font.chars = chars;
+    font.grows = false;
 
     // the device-free half: GDI raster and packing (fontraster.cpp); the metrics count once the face resolved
     Raster ras;
-    const bool rasterised = RasterizeFont(ras, face, px, weight, chars);
+    const bool rasterised = raster(ras);
     if (ras.metrics)
         font.ascent = ras.ascent, font.lineHeight = ras.lineHeight;
     if (!rasterised)
@@ -239,10 +375,90 @@ bool BuildFont(Font& font, const wchar_t* face, int px, int weight, const std::w
     AtlasArgb(ras, reinterpret_cast<u32*>(lr.bits), static_cast<size_t>(lr.pitch) / 4); // (fontraster: the bench's image too)
     FillFont(font, ras);
     VCall<HRESULT>(tex, Tex_UnlockRect, 0u);
-    font.texture = tex;
-    Log("render: font %ls %d px (weight %d), %zu glyphs, atlas %dx%d", face, px, weight, font.glyphs.size(), texW,
-        texH);
+    font.texture = tex, font.device = g_dev, font.build = ++g_builds, font.grows = true;
+    if (letters::Set kept; fontcache::Letters(kept, ask.face, ask.px, ask.weight, ask.italic, {}, fontcache::Folder()) && !kept.glyphs.empty())
+        Put(font, letters::Into(font, kept, nullptr)); // (those met before)
+    Log("render: font %ls %d px (weight %d), %zu glyphs, atlas %dx%d, %.1f ms", ask.face, ask.px, ask.weight, font.glyphs.size(), texW,
+        texH, took.Ms());
     return true;
+}
+
+bool BuildFont(Font& font, const wchar_t* face, int px, int weight, const std::wstring& chars)
+{
+    return Build(font, {face, px, weight, false}, chars, [&](Raster& r) { return RasterizeFont(r, face, px, weight, chars); });
+}
+bool BuildFace(Font& font, const FaceAsk& ask, const std::wstring& chars)
+{
+    return Build(font, ask, chars, [&](Raster& r) { return fontcache::Rasterize(r, ask.face, ask.px, ask.weight, chars, ask.italic, fontcache::Folder()); });
+}
+
+namespace
+{
+struct FontAsk // what one font asked (its face by value: the worker reads this alone)
+{
+    u32 build = 0; // (which: a font is moved about by its owner)
+    std::wstring face, asked;
+    int px = 0, weight = 0;
+    bool italic = false, ok = false;
+    letters::Set made;
+};
+struct LettersJob
+{
+    std::vector<FontAsk> fonts;
+    std::atomic<bool> done{false}; // set last (also where the job was dropped unrun: each `ok` false, asked again)
+    struct End
+    {
+        std::shared_ptr<LettersJob> job;
+        ~End() { job->done = true; }
+    };
+};
+std::shared_ptr<LettersJob> g_lettersJob;
+} // namespace
+
+u32 LettersTaken() { return g_lettersTaken; }
+void TakeLetters()
+{
+    if (!g_dev)
+        return;
+    if (g_lettersJob && g_lettersJob->done)
+    {
+        const std::shared_ptr<LettersJob> job = std::move(g_lettersJob);
+        g_lettersJob.reset();
+        for (const FontAsk& a : job->fonts)
+            for (Font* f : g_built)
+                if (f->build == a.build && f->grows && f->texture && f->device == g_dev && a.ok)
+                    Put(*f, letters::Into(*f, a.made, &a.asked)), ++g_lettersTaken;
+    }
+    if (g_lettersJob)
+        return;
+    std::shared_ptr<LettersJob> job;
+    for (const Font* f : g_built)
+        if (f->grows && f->device == g_dev && f->asks.size() > f->sent)
+        {
+            if (!job)
+                job = std::make_shared<LettersJob>();
+            FontAsk a;
+            a.build = f->build, a.face = f->face, a.px = f->px, a.weight = f->weight, a.italic = f->italic, a.asked = f->asks.substr(f->sent);
+            job->fonts.push_back(std::move(a));
+        }
+    if (!job)
+        return;
+    const auto end = std::make_shared<LettersJob::End>();
+    end->job = job;
+    if (!letterworker::Run([end] {
+            for (FontAsk& a : end->job->fonts)
+            {
+                std::vector<std::wstring> each;
+                for (const wchar_t c : a.asked)
+                    each.push_back(std::wstring(1, c)); // (a letter for itself: this layer looks a glyph up by its character alone)
+                a.ok = fontcache::Letters(a.made, a.face.c_str(), a.px, a.weight, a.italic, each, fontcache::Folder());
+            }
+        }))
+        return;
+    for (Font* f : g_built)
+        if (f->grows && f->device == g_dev)
+            f->sent = f->asks.size();
+    g_lettersJob = job;
 }
 
 const Font* FontOfTexture(const void* texture)
@@ -300,6 +516,8 @@ struct Batch
     size_t first;          // first vertex
     bool additive = false; // SRCALPHA / ONE
     bool linear = false;   // linear filtering (sprites); point for 1:1 text
+    bool wrap = false;     // the texture repeated (Triangles' wrap); else clamped
+    bool opaque = false;   // the texture's alpha not drawn (a CopyRegion image: Image::target), the vertex colour's alone
 };
 static std::vector<Batch> g_batches;
 
@@ -404,7 +622,7 @@ void Sprite(const Image& img, float cx, float cy, float w, float h, float angle,
 {
     if (!g_font || g_soft || !img.texture || img.device != g_dev)
         return;
-    g_batches.push_back({img.texture, g_verts.size(), additive, true});
+    g_batches.push_back({img.texture, g_verts.size(), additive, true, false, img.target});
     const float c = std::cos(angle), s = std::sin(angle), hw = w * 0.5f, hh = h * 0.5f;
     auto at = [&](float dx, float dy, float u, float v)
     { return Vertex{cx + dx * c - dy * s - 0.5f, cy + dx * s + dy * c - 0.5f, 0, 1, argb, u, v}; };
@@ -417,13 +635,28 @@ void Quad(const Image& img, const float xy[8], const float uv[8], const u32 argb
 {
     if (!g_font || g_soft || !img.texture || img.device != g_dev)
         return;
-    g_batches.push_back({img.texture, g_verts.size(), additive, true});
+    g_batches.push_back({img.texture, g_verts.size(), additive, true, false, img.target});
     auto at = [&](int i)
     { return Vertex{xy[i * 2] - 0.5f, xy[i * 2 + 1] - 0.5f, 0, 1, argb[i], uv[i * 2], uv[i * 2 + 1]}; };
     const Vertex a = at(0), b = at(1), c = at(2), d = at(3);
     g_verts.insert(g_verts.end(), {a, b, c, a, c, d});
     g_batches.push_back({g_font->texture, g_verts.size()}); // following Box / Text calls
 }
+
+void Triangles(const Image* img, const TriVertex* v, size_t count, bool additive, bool wrap)
+{
+    if (!g_font || g_soft || !v || count < 3)
+        return;
+    count -= count % 3;
+    void* tex = img && img->texture && img->device == g_dev ? img->texture : g_font->texture;
+    g_batches.push_back({tex, g_verts.size(), additive, true, wrap});
+    g_verts.reserve(g_verts.size() + count);
+    for (size_t i = 0; i < count; ++i)
+        g_verts.push_back({v[i].x - 0.5f, v[i].y - 0.5f, v[i].z, v[i].rhw, v[i].argb, v[i].u, v[i].v});
+    g_batches.push_back({g_font->texture, g_verts.size()}); // following Box / Text calls
+}
+
+void* Device() { return g_dev; }
 
 bool SetFont(const Font& font)
 {
@@ -610,6 +843,9 @@ static void SetTSS(u32 stage, u32 type, u32 value)
     VCall<HRESULT>(g_dev, dev::SetTextureStageState, stage, type, value);
 }
 
+static PassEndFn g_passEnd = nullptr; // (the pass recorder, while it records)
+void SetPassListener(PassEndFn fn) { g_passEnd = fn; }
+
 void End(bool ownScene)
 {
     if (g_soft) // software target: already drawn
@@ -623,10 +859,29 @@ void End(bool ownScene)
         g_font = nullptr;
         return;
     }
-    if (!g_stateBlock && FAILED(VCall<HRESULT>(g_dev, dev::CreateStateBlock, 1u /*D3DSBT_ALL*/, &g_stateBlock)))
-        g_stateBlock = 0;
-    if (g_stateBlock)
-        VCall<HRESULT>(g_dev, dev::CaptureStateBlock, g_stateBlock);
+    if (g_passEnd) // (the pass recorder: the batches as the loop below draws them)
+    {
+        std::vector<OpenBatch> open;
+        for (size_t i = 0; i < g_batches.size(); ++i)
+        {
+            const size_t first = g_batches[i].first;
+            const size_t last = i + 1 < g_batches.size() ? g_batches[i + 1].first : g_verts.size();
+            if (last > first)
+                open.push_back({g_batches[i].texture, g_verts.data() + first, last - first, g_batches[i].additive, g_batches[i].linear});
+        }
+        g_passEnd(open);
+    }
+    perf::Scope ps("render.End"); // (the device's part: the states, the draw calls; log.h)
+    prof::Submit pf("submit.render", static_cast<u32>(g_verts.size()), static_cast<u32>(g_batches.size())); // (the HUD 2 profile, prof.h; TEST ONLY)
+    renderstate::Saved kept; // (every state set below, and stream 0, which DrawPrimitiveUP leaves empty)
+    if (!renderstate::Save(kept, g_dev, renderstate::kStream0)) // (nothing drawn; said once)
+    {
+        static bool s_said = false;
+        if (!s_said)
+            s_said = true, Log("render: the device does not tell its states (read %u refused): nothing of FLvibed's is drawn over the game", renderstate::g_stats.refusedGet);
+        g_font = nullptr;
+        return;
+    }
 
     int sw = 0, sh = 0;
     ScreenSize(sw, sh);
@@ -640,48 +895,57 @@ void End(bool ownScene)
     {
         if (sw > 0)
             VCall<HRESULT>(g_dev, dev::SetViewport, static_cast<void*>(&vp));
-        SetRS(7, 0);     // ZENABLE
-        SetRS(14, 0);    // ZWRITEENABLE
-        SetRS(8, 3);     // FILLMODE solid
-        SetRS(15, 0);    // ALPHATESTENABLE
-        SetRS(27, 1);    // ALPHABLENDENABLE
-        SetRS(19, 5);    // SRCBLEND srcalpha
-        SetRS(20, 6);    // DESTBLEND invsrcalpha
-        SetRS(171, 1);   // BLENDOP add
-        SetRS(22, 1);    // CULLMODE none
-        SetRS(28, 0);    // FOGENABLE
-        SetRS(29, 0);    // SPECULARENABLE
-        SetRS(52, 0);    // STENCILENABLE
-        SetRS(137, 0);   // LIGHTING
-        SetRS(152, 0);   // CLIPPLANEENABLE
-        SetRS(168, 0xF); // COLORWRITEENABLE
-        VCall<HRESULT>(g_dev, dev::SetPixelShader, 0u);
-        VCall<HRESULT>(g_dev, dev::SetVertexShader, kFvf);
-        VCall<HRESULT>(g_dev, dev::SetTexture, 1u, static_cast<void*>(nullptr));
-        SetTSS(0, 1, 4);  // COLOROP modulate
-        SetTSS(0, 2, 2);  // COLORARG1 texture
-        SetTSS(0, 3, 0);  // COLORARG2 diffuse
-        SetTSS(0, 4, 4);  // ALPHAOP modulate
-        SetTSS(0, 5, 2);  // ALPHAARG1 texture
-        SetTSS(0, 6, 0);  // ALPHAARG2 diffuse
-        SetTSS(0, 11, 0); // TEXCOORDINDEX
-        SetTSS(0, 24, 0); // TEXTURETRANSFORMFLAGS
-        SetTSS(0, 13, 3); // ADDRESSU clamp
-        SetTSS(0, 14, 3); // ADDRESSV clamp
-        SetTSS(0, 16, 1); // MAGFILTER point (1:1 texels)
-        SetTSS(0, 17, 1); // MINFILTER point
-        SetTSS(0, 18, 0); // MIPFILTER none
-        SetTSS(1, 1, 1);  // stage 1 COLOROP disable
-        SetTSS(1, 4, 1);  // stage 1 ALPHAOP disable
+        auto states = [] // (again after a caller's own drawing: Call)
+        {
+            SetRS(7, 0);     // ZENABLE
+            SetRS(14, 0);    // ZWRITEENABLE
+            SetRS(8, 3);     // FILLMODE solid
+            SetRS(15, 0);    // ALPHATESTENABLE
+            SetRS(27, 1);    // ALPHABLENDENABLE
+            SetRS(19, 5);    // SRCBLEND srcalpha
+            SetRS(20, 6);    // DESTBLEND invsrcalpha
+            SetRS(171, 1);   // BLENDOP add
+            SetRS(22, 1);    // CULLMODE none
+            SetRS(28, 0);    // FOGENABLE
+            SetRS(29, 0);    // SPECULARENABLE
+            SetRS(52, 0);    // STENCILENABLE
+            SetRS(137, 0);   // LIGHTING
+            SetRS(152, 0);   // CLIPPLANEENABLE
+            SetRS(168, 0xF); // COLORWRITEENABLE
+            VCall<HRESULT>(g_dev, dev::SetPixelShader, 0u);
+            VCall<HRESULT>(g_dev, dev::SetVertexShader, kFvf);
+            VCall<HRESULT>(g_dev, dev::SetTexture, 1u, static_cast<void*>(nullptr));
+            SetTSS(0, 1, 4);  // COLOROP modulate
+            SetTSS(0, 2, 2);  // COLORARG1 texture
+            SetTSS(0, 3, 0);  // COLORARG2 diffuse
+            SetTSS(0, 4, 4);  // ALPHAOP modulate
+            SetTSS(0, 5, 2);  // ALPHAARG1 texture
+            SetTSS(0, 6, 0);  // ALPHAARG2 diffuse
+            SetTSS(0, 11, 0); // TEXCOORDINDEX
+            SetTSS(0, 24, 0); // TEXTURETRANSFORMFLAGS
+            SetTSS(0, 13, 3); // ADDRESSU clamp
+            SetTSS(0, 14, 3); // ADDRESSV clamp
+            SetTSS(0, 16, 1); // MAGFILTER point (1:1 texels)
+            SetTSS(0, 17, 1); // MINFILTER point
+            SetTSS(0, 18, 0); // MIPFILTER none
+            SetTSS(1, 1, 1);  // stage 1 COLOROP disable
+            SetTSS(1, 4, 1);  // stage 1 ALPHAOP disable
+        };
+        states();
+        bool opaque = false; // ALPHAOP as set above; an opaque batch's (and back after it) only where one is drawn
         for (size_t i = 0; i < g_batches.size(); ++i)
         {
             const size_t first = g_batches[i].first;
             const size_t last = i + 1 < g_batches.size() ? g_batches[i + 1].first : g_verts.size();
             if (last <= first)
                 continue;
+            if (g_batches[i].opaque != opaque)
+                opaque = g_batches[i].opaque, SetTSS(0, 4, opaque ? 3 : 4); // ALPHAOP selectarg2 (diffuse) / modulate
             SetRS(20, g_batches[i].additive ? 2 : 6);   // DESTBLEND one / invsrcalpha
             SetTSS(0, 16, g_batches[i].linear ? 2 : 1); // MAGFILTER linear / point
             SetTSS(0, 17, g_batches[i].linear ? 2 : 1); // MINFILTER
+            SetTSS(0, 13, g_batches[i].wrap ? 1 : 3);   // ADDRESSU wrap / clamp
+            SetTSS(0, 14, g_batches[i].wrap ? 1 : 3);   // ADDRESSV
             VCall<HRESULT>(g_dev, dev::SetTexture, 0u, g_batches[i].texture);
             VCall<HRESULT>(g_dev, dev::DrawPrimitiveUP, 4u /*TRIANGLELIST*/, static_cast<UINT>((last - first) / 3),
                            static_cast<const void*>(g_verts.data() + first), static_cast<UINT>(sizeof(Vertex)));
@@ -689,8 +953,7 @@ void End(bool ownScene)
         if (ownScene)
             VCall<HRESULT>(g_dev, dev::EndScene);
     }
-    if (g_stateBlock)
-        VCall<HRESULT>(g_dev, dev::ApplyStateBlock, g_stateBlock);
+    renderstate::Restore(kept);
     g_font = nullptr;
 }
 } // namespace render

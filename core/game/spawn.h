@@ -2,10 +2,11 @@
 // pub::SpaceObj::Create, pub::AI::SubmitState with the [Pilot] personality), from the game's NPC templates
 // (DATA\MISSIONS\npcships.ini [NPCShipArch]: ship_archetype, loadout, level, pilot, state_graph). Test aid for
 // controlled combat benchmarks (the same enemies every time, a steady stream) and later for scripted scenarios.
-// Facts: docs\FREELANCER_RE.md "Spawning ships". One instance for the whole logic (core\game).
+// Facts: docs\game\spawning.md "Spawning ships". One instance for the whole logic (core\game).
 #pragma once
 #include "common.h"
 
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -18,6 +19,10 @@ struct Request
                            // or "player": a private reputation hostile to the player only (a clean arena)
     float distance = 1500; // from the player's ship (m), on a random bearing in the horizontal plane
     float spread = 300;    // random offset around that point (m)
+    // TEST ONLY (lane sensecue's staging): the bearing from the player's ship, degrees clockwise from its nose in its own
+    // plane (at=<deg>; NaN, the default: random in the horizontal plane) - a group spawned on one bearing arrives together
+    float at = NAN;
+    bool aggro = true; // (aggro=0, TEST ONLY: allow_player_targeting left at its default off - it never picks the player)
     // Job block over the template's pilot; "" = keep it. The default is the game's solo job with scene toughness
     // HARDEST: with basic_job_no_formation (HARD) a lone spawn of levels 1-4 judged the scene too tough and never
     // engaged (encounter NPCs come in groups). Templates' pilots often carry formation jobs (wingmen that
@@ -41,7 +46,7 @@ std::vector<u32> Alive();
 void CheckClearAt(float hull);
 
 // Debug: `spawn <npc> <faction> [count] [distance] [job=<block>|keep] [pilot=<nick>] [order=trail|none|idle]
-// [base=live|default] [force=0|1] [level=n]`, `spawn list`, `spawn clear`, `spawn clearat <hull 0..1>|off` (the game
+// [base=live|default] [force=0|1] [level=n]`, `spawn list`, `spawn attitude <-1..1>` (TEST ONLY), `spawn clear`, `spawn clearat <hull 0..1>|off` (the game
 // despawns ours the frame the player's hull falls to that fraction: test damage without harness poll lag).
 bool Command(const std::string& cmd, const std::string& rest, std::string* reply);
 } // namespace spawn

@@ -9,9 +9,11 @@
 #include "../chiplook.h"
 #include "../skinkit.h"
 #include "page_view.h"
+#include "game/promptfit.h"
 #include "game/screens/compare_model.h"
 #include "game/screens/places_model.h"
 #include "game/screens/status_rules.h"
+#include "str.h" // (Upper: the one rule of capitals)
 
 #include <algorithm>
 #include <cwchar>
@@ -36,6 +38,7 @@ struct Box
 };
 inline void Ground(float x0, float y0, float x1, float y1, float alpha = 1)
 {
+    RecordTag("ground.fill"); // (the layout sweep's owners, hud2_sweep.h: the ground is every page's backdrop, the sweep leaves it out)
     if (x1 > x0 && y1 > y0)
         Rect(x0, y0, x1 - x0, y1 - y0, Argb(0x060716, alpha));
 }
@@ -88,7 +91,24 @@ struct Frame
 {
     float W, H, left, right, top, bottom, titleY;
 };
-inline void Title(const Frame& f, const std::wstring& word) { Text(f.left, f.titleY, word, 0.044f * f.H, Argb(kInk, 1)); }
+// The page frame on a W x H screen (pixels): the deck's side columns `side` wide (a share of W: deckmode::SideW), the title on
+// the strip's middle line (`strip`: the strip's rect x0, y0, x1, y1; nullptr when it was not read: 0.07 H). Pure, so the layout
+// sweep (tests\unit\pages_sweep_test.cpp) lays the pages out in the frame the game gives them; the game's read: nnpage_kit.h Bounds.
+inline Frame Bounds(float W, float H, float side, const float* strip)
+{
+    Frame f;
+    f.W = W, f.H = H;
+    f.left = side * W, f.right = W - f.left;
+    f.titleY = strip ? (strip[1] + strip[3]) / 2 : 0.07f * H;
+    f.top = 0.135f * H, f.bottom = 0.865f * H;
+    return f;
+}
+// The page's title on the strip's line (the layout sweep's owner "title": the view tags what it draws after it).
+inline void Title(const Frame& f, const std::wstring& word)
+{
+    RecordTag("title.word");
+    Text(f.left, f.titleY, word, 0.044f * f.H, Argb(kInk, 1));
+}
 
 // ---- chips
 // One chip at (x, y), `h` high, its word's width: its click box `action` / `arg` recorded in `out` while it is `on` (a
@@ -102,6 +122,138 @@ inline float ChipAt(const page::ViewIn& in, page::ViewOut& out, float x, float y
         box = out.nHits, out.hits[out.nHits++] = {r.x0, r.y0, r.x1, r.y1, action, arg};
     skinchip::Chip(r, word, size, !on ? skinchip::Look::Disabled : box >= 0 && box == in.hover ? skinchip::Look::Hover : skinchip::Look::Plain);
     return r.x1 + 0.012f * in.H;
+}
+
+// ---- the prompt lane's mouse hints: the chips and words a page puts in the lane, level with CLOSE (the pad has its prompts there)
+// A view lists them left to right; DrawLane puts each where the page always did, or - while the open chat line shares the lane
+// (ViewIn::share, audit 185_ U5 STATE 6) - by core\game\promptfit.h Share: closed up, or a row up where the page leaves room; never hidden,
+// never smaller. The line's place goes back in out.line.
+struct LaneRow
+{
+    enum Place
+    {
+        At,      // at `at`
+        After,   // after the one before (its chip gap) and `extra`
+        AtLeast  // at `at`, or after the one before where that is further
+    };
+    struct Item
+    {
+        bool chip = false;
+        std::wstring word;
+        int action = 0, arg = 0;
+        bool on = true;
+        Place place = At;
+        float at = 0, extra = 0;
+        const char* tag = "lane.chips"; // (the layout sweep's owner "lane")
+    };
+    static constexpr int kMax = 8;
+    Item items[kMax];
+    int n = 0;
+    void Chip(Place p, float at, const std::wstring& word, int action, int arg = 0, bool on = true)
+    {
+        if (n < kMax)
+            items[n++] = {true, word, action, arg, on, p, at, 0, "lane.chips"};
+    }
+    void Words(Place p, float at, const std::wstring& word, float extra = 0, const char* tag = "lane.words")
+    {
+        if (n < kMax)
+            items[n++] = {false, word, 0, 0, true, p, at, extra, tag};
+    }
+};
+constexpr float kLaneWordsH = 0.026f; // the lane's words (of H)
+
+// The lowest edge of what a page drew above the lane in x0..x1 this frame (the recorder's items but the lane's, the ground and the
+// line; its holes, where the game's 3D shows; the game's text it shows through its hole): where a second row must keep clear of.
+inline float ContentFloor(const page::ViewIn& in, const page::ViewOut& out, float x0, float x1)
+{
+    float floor = 0;
+    auto take = [&](float a, float b, float c, float d)
+    {
+        if (c > x0 && a < x1 && b < in.laneY)
+            floor = std::max(floor, d);
+    };
+    if (in.share.drawn)
+        for (const hud2kit::Drawn& d : *in.share.drawn)
+        {
+            const std::string tag = d.tag ? d.tag : "";
+            const std::string owner = tag.substr(0, tag.find('.'));
+            // (a clipped text, TextClipped's 'C', was not recorded before audit 296_: left out, so the lane stands where it stood)
+            if (owner != "lane" && owner != "ground" && owner != "chatline" && d.cut != 'C')
+                take(d.x0, d.y0, d.x1, d.y1);
+        }
+    for (int i = 0; i < in.holes.n; ++i)
+        take(in.holes.r[i][0], in.holes.r[i][1], in.holes.r[i][2], in.holes.r[i][3]);
+    for (int i = 0; i < out.holes.n; ++i)
+        take(out.holes.r[i][0], out.holes.r[i][1], out.holes.r[i][2], out.holes.r[i][3]);
+    if (in.textOk)
+        take(in.text[0], in.text[1], in.text[2], in.text[3]);
+    return floor;
+}
+
+// The lane's hints drawn; `chip(x, y, h, word, action, arg, on)` draws one chip and returns the x after it (a view's: ChipAt below with
+// its out; a shell's: its click box's). While the lane is shared, the plan in out.line.
+template <class ChipFn> inline void DrawLane(const page::ViewIn& in, page::ViewOut& out, const LaneRow& row, ChipFn chip)
+{
+    const float H = in.H, gap = 0.012f * H, wordsH = kLaneWordsH * H, chipSize = skinrules::kChipWord * in.laneH / skinrules::kChipLow;
+    float x[LaneRow::kMax], w[LaneRow::kMax], px[LaneRow::kMax];
+    float next = 0, spread = in.share.left, packed = in.share.left;
+    for (int i = 0; i < row.n; ++i)
+    {
+        const LaneRow::Item& it = row.items[i];
+        w[i] = it.chip ? TextWidth(it.word, chipSize) + 0.03f * H : TextWidth(it.word, wordsH);
+        if (it.place == LaneRow::At || i == 0)
+            x[i] = it.at + (it.place == LaneRow::After ? it.extra : 0);
+        else
+            x[i] = it.place == LaneRow::After ? next + it.extra : std::max(it.at, next + it.extra);
+        next = x[i] + w[i] + gap;
+        spread = std::max(spread, x[i] + w[i]);
+        // closed up: each after the one before, a chip's gap between chips, a little more beside words
+        px[i] = i == 0 ? x[0] : px[i - 1] + w[i - 1] + (it.chip && row.items[i - 1].chip ? gap : 0.02f * H);
+        packed = std::max(packed, px[i] + w[i]);
+    }
+    float dy = 0;
+    const float* at = x;
+    if (in.share.on)
+    {
+        promptfit::ShareIn s;
+        s.left = in.share.left, s.right = in.share.right, s.spread = spread, s.packed = packed;
+        s.need = in.share.need, s.needMin = in.share.needMin, s.gap = 0.02f * H;
+        const float rowY0 = in.share.lineTop - 0.008f * H - in.laneH;
+        s.needLeast = in.share.needLeast;
+        if (row.n > 0)
+            s.secondRow = rowY0 >= ContentFloor(in, out, row.n ? std::min(x[0], px[0]) : 0, std::max(spread, packed)) + 0.008f * H;
+        const promptfit::ShareOut o = promptfit::Share(s);
+        out.line.set = true, out.line.x0 = o.lineX0, out.line.words = o.words, out.line.least = o.least, out.line.step = o.step;
+        at = o.packed ? px : x;
+        dy = o.lift ? rowY0 - in.laneY : 0;
+    }
+    // drawn chips first, then the words: the order every page drew its lane in before the row (the recorded texts stay in that order)
+    for (int pass = 0; pass < 2; ++pass)
+        for (int i = 0; i < row.n; ++i)
+        {
+            const LaneRow::Item& it = row.items[i];
+            if (it.chip != (pass == 0))
+                continue;
+            RecordTag(it.tag);
+            if (it.chip)
+                chip(at[i], in.laneY + dy, in.laneH, it.word, it.action, it.arg, it.on);
+            else
+                Text(at[i], in.laneMid + dy, it.word, wordsH, Argb(kChrome, 1));
+        }
+}
+inline void DrawLane(const page::ViewIn& in, page::ViewOut& out, const LaneRow& row)
+{
+    DrawLane(in, out, row, [&](float x, float y, float h, const std::wstring& word, int action, int arg, bool on) { return ChipAt(in, out, x, y, h, word, action, arg, on); });
+}
+// The shared lane's plan where the page put no hint this frame: the line takes the row.
+inline page::ViewOut::LinePlan LaneAlone(const page::ViewIn::LaneShare& share)
+{
+    promptfit::ShareIn s;
+    s.left = s.spread = s.packed = share.left, s.right = share.right, s.need = share.need, s.needMin = share.needMin, s.needLeast = share.needLeast;
+    const promptfit::ShareOut o = promptfit::Share(s);
+    page::ViewOut::LinePlan p;
+    p.set = true, p.x0 = o.lineX0, p.words = o.words, p.least = o.least, p.step = o.step;
+    return p;
 }
 
 // A box the mouse can click that draws nothing itself (a row; `action` -1: one that only keeps the mouse off what lies under
@@ -203,7 +355,7 @@ inline float HereFacts(const Frame& f, float y, float x1, const screens::Here& h
     return Fact(f, y, x1, h.docked ? L"BASE" : L"ZONE", h.place);
 }
 // A list of places under a rule and its title, nearest first, a row each (its name in `rgbOf(place)`, its distance, what it
-// is) down to the frame's foot; a list cut there says so beside its title ("8 OF 20": the owner, 7 Nov 2026). Nothing when empty.
+// is) down to the frame's foot; a list cut there says so beside its title ("8 OF 20": the maintainer, 7 Nov 2026). Nothing when empty.
 template <class RgbOf>
 inline void PlaceList(const Frame& f, float y, float x0, float x1, const wchar_t* title, const std::vector<screens::Place>& list, RgbOf rgbOf)
 {

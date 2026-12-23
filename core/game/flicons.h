@@ -1,4 +1,4 @@
-// FLvibed - the game's flat icon sheets as one texture atlas for FLvibed's own HUD (HUD 2, modules\hud\docs\UI_HUD2.md 1.5):
+// FLvibed - the game's flat icon sheets as one texture atlas for FLvibed's own HUD (HUD 2, docs\design\hud2_flight.md 1.6):
 // HDE's DATA\INTERFACE\buttontextures_flaticons.txm (falls back to buttontextures.txm, the file buttontextures.ini
 // names), its texture library entries Montage64 (the maneuver bar's icons, 4 x 4 cells of 256 px), Montage32 (contacts,
 // panels, equipment, 8 x 8 cells of 128 px) and HUD_targetingelement (the brackets / arrow / lead art), each a square
@@ -50,7 +50,7 @@ enum Icon : int
     Lead,    // the four-triangle lead marker
     Count
 };
-// The icons' names as written in the design bench's display lists (icon:<name>.<cell>; tools\hudbench\FORMAT.md): the
+// The icons' names as written in the design bench's display lists (icon:<name>.<cell>; tools\bench\FORMAT.md): the
 // enum's names, in its order.
 constexpr const char* kIconNames[Count] = {"Cruise",  "Map",      "Free",     "Goto",  "Dock",      "Formation", "Comms",
                                            "Player",  "Fighter",  "Enemy",    "Station", "JumpGate", "Lane",      "Waypoint",

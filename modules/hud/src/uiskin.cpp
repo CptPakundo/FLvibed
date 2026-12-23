@@ -1,5 +1,5 @@
 // Extended HUD 2's skin over the game's non-flight windows - see uiskin.h. The design and the build rules:
-// modules\hud\docs\UI_HUD2_EXTENDED.md 9-10 (10.1 pinned); the geometry, colours and order: tools\uimock\hud2x.py (its plates are
+// docs\design\hud2_skin.md and modules\hud\docs\UI_HUD2_SKIN.md; the geometry, colours and order: tools\uimock\hud2x.py (its plates are
 // re-expressed here relative to each window's own controls, so the plates follow the window's open slide and every
 // aspect); the technique, offsets and the per-screen art lists: research\evidence\controller_ui\hud2x_feasibility.md
 // and research\experience\runs\hud2x_layers_2026-10-25\ (the probe that measured them was folded in here, 25 Oct 2026).
@@ -19,15 +19,24 @@
 // and drawn native; the rescan after the letterbox writes them again.
 #include "uiskin.h"
 
+#include "game/hudsize.h"
 #include "game/fl.h"
 #include "game/hostcalls.h"
-#include "flexe.h"
+#include "game/nntabs.h"
+#include "game/nnwin.h"
 #include "game/room.h"
+#include "flexe.h"
 #include "ui/glyphs.h"
 #include "safemem.h"
+#include "h2_dock.h" // OverMap
+#include "hud2.h" // DockStands
 #include "hudhost.h"
 #include "skin_rules.h"
-#include "skindialog.h"
+#include "binds_screen.h"
+#include "h2_ask.h"
+#include "h2/h2_plate.h" // (the one plate: DrawModPlates)
+#include "h2_game.h" // Grounds
+#include "h2_menus.h"
 #include "skinkit.h"
 #include "skinlists.h"
 #include "skinload.h"
@@ -44,10 +53,16 @@
 #include "ui/uiopt.h"
 #include "ui/winplates.h"
 #include "pages/pagerun.h"
+#include "pages/sight.h"
 #include "uistrip.h"
 #include "windowtext.h"
 #include "game/deckmode.h"
 #include "game/render.h"
+#include "game/screens/dialog_screen.h"
+#include "game/screens/missionbox_screen.h"
+#include "game/screens/tutorial_screen.h"
+#include "game/screens/modwindows.h"
+#include "game/screens/trade_screen.h"
 
 #include <sstream>
 #include <vector>
@@ -60,9 +75,11 @@ using namespace hud2kit;
 using namespace winplates;
 
 Context g_c;
-float g_dt = 0, g_scrim = 0, g_dialogScrim = 0, g_frameScrim = 0; // the frame's step; the eased scrims, 0..1 of their peak
+float g_dt = 0, g_scrim = 0, g_frameScrim = 0; // the frame's step; the eased scrims, 0..1 of their peak
+float g_mapPeak = skinrules::kScrimFullMap;    // the full-screen map's ground at its darkest, as the last page or slide had it
 const int kFamPlayerInfo = FamilyIndex("playerinfo");
 bool g_applied = false; // something is written
+bool g_wasOn = false;   // the skin was on at the last pass
 u32 g_reclears = 0, g_ownRefused = 0;
 float g_lastMs = 0;
 u32 g_scenes = 0;
@@ -155,6 +172,98 @@ void GiveBoxBack()
             W8(b.a.ctl + kState, static_cast<u8>(st | 2));
     }
     g_boxHides.clear();
+}
+
+// The docked room bar's and NeuroNet box's icons under HUD 2's words (audit 316_ A1): the words stood on plates that only covered the game's buttons, so
+// any frame without the plates showed the game's icons - the close of every NeuroNet window, about 0.5 s (audit 308_). Now each button a word stands for
+// (nnstrip::WordControls) loses bit 1 for the game's UI pass alone, from the skin's under pass to the overlay's strip slot (GiveWordIconsBack): every read
+// outside the pass - the words' own, the plates', the hit test, the harness - sees the game's state. Only a shown button whose parent is the room bar or
+// the box (their vtables checked) is touched; given back as GiveBoxBack does, only while the game still shows it (bit 0) and our clear still holds.
+std::vector<Art> g_wordIcons;
+u32 g_wordIconHides = 0;
+void GiveWordIconsBackNow()
+{
+    for (const Art& a : g_wordIcons)
+    {
+        u8 st = 0;
+        if (StartsWithName(a.ctl, a.name) && R8(a.ctl + kState, st) && (st & 1) && !(st & 2))
+            W8(a.ctl + kState, static_cast<u8>(st | 2));
+    }
+    g_wordIcons.clear();
+}
+// The room bar's own slide (audit 316_ A4, 342_): the job board, the news, the ship dealer and repair open and close through the NavBar, whose 0x441EA0 builds
+// a child "ScaledBackground" of the bar at +0x3E8 from the window's .cmp (0x4424F0: NEWS_background, INV_biginforcard_center, repair_bakgrnd) and grows or
+// shrinks it from the centre for the slide (0x55E360), freed at the next build. 304_'s hide covers the NeuroNet box's own (+0x508) only, so the classic
+// background grew and shrank under HUD 2 for ~0.3 s at those opens and closes. Hidden by bit 1 alone each frame, only while it hangs under the bar with that
+// name; it is only the slide's art (no window, nothing to click), freed by the game: nothing given back.
+constexpr u32 kBarSlideBackground = 0x3E8;
+u32 g_barSlideHides = 0;
+void HideBarSlideBackground()
+{
+    for (const Win& w : g_wins)
+        if (w.fam == kFamNavBar && Valid(w.root, w.vt))
+        {
+            u32 c = 0, parent = 0;
+            char n[33] = {};
+            u8 st = 0;
+            if (R32(w.root + kBarSlideBackground, c) && c && R32(c + kParent, parent) && parent == w.root && RBytes(c + kName, n, 32) &&
+                !strcmp(n, "ScaledBackground") && R8(c + kState, st) && (st & 2) && W8(c + kState, static_cast<u8>(st & ~2)))
+                ++g_barSlideHides;
+            return;
+        }
+}
+void HideWordIcons()
+{
+    std::vector<u32> ctls;
+    u32 flies = 0;
+    // (with HUD 2's pages on, the game's own buttons stand only once the room's page is given up here - closed after its fault, until the
+    // room is left: h2dock::GaveUp -, the way out; on every other frame they are hidden, a frame between two pages too: they stood ~45
+    // frames as the map slid in at 240 a second, the bench 21 Dec 2026, OW 2469)
+    const bool ours = hud2::DockStands() || h2dock::Slides();
+    // (and in a room's scene: skipped, the game has its bar back at once while the black bars still open, some 20 frames before the room's
+    // page may stand; its art too then, which the skin's own writes leave to the game for as long as a scene plays)
+    if (g_modalOpen || (g_scene && !h2dock::Owns()) || h2dock::GaveUp())
+        return;
+    // (HUD 2's page or head standing, the docked frame not read yet - the bar sliding back in as a page over the map closes -: the room's own
+    // buttons alone, wherever they are; the game's large room icons stood one frame over the closing map page, remnant 3, OW 2428)
+    // (and with HUD 2's pages on, the same, whatever stands: no older words are drawn to name the controls by)
+    if ((!g_docked.live && ours) || h2dock::Owns())
+    {
+        if (g_docked.live)
+            nnstrip::WordControls(g_docked, ctls); // (those it names, the room's own besides)
+        for (const room::Hotspot& h : room::Hotspots())
+            ctls.push_back(h.ctl);
+        for (int i = 0; i < nntabs::Count(nnwin::Multiplayer()); ++i) // (and the Neural Net's buttons beside them, as nnstrip's TabWords)
+            ctls.push_back(nnwin::BoxButton(nntabs::kTabs[i].cmd));
+        // (and the window's own switch: it flies with the slide as a bare icon, docs\game\ui.md "A shown switch button"; in flight too, where
+        // the box is no window of the skin's)
+        flies = h2dock::Slides() ? nnwin::OpenSwitch() : 0;
+        ctls.push_back(flies);
+    }
+    else if (!g_docked.live || !nnstrip::WordControls(g_docked, ctls))
+        return;
+    u32 bar = 0, box = 0;
+    const size_t art = ctls.size(); // (from here on their art, found under them by its name)
+    for (const Win& w : g_wins)
+        if ((w.fam == kFamNavBar || w.fam == kFamNNBox) && Valid(w.root, w.vt))
+        {
+            (w.fam == kFamNavBar ? bar : box) = w.root;
+            for (const char* n : kFamilies[w.fam].art)
+                if (g_scene && n)
+                    ctls.push_back(Child(w.root, n));
+        }
+    for (size_t i = 0; i < ctls.size(); ++i)
+    {
+        const u32 c = ctls[i];
+        u32 parent = 0;
+        u8 st = 0;
+        Art a = {c, {}};
+        if (!c || !R32(c + kParent, parent) || !parent || (parent != bar && parent != box && c != flies && i < art) ||!RBytes(c + kName, a.name, sizeof(a.name) - 1) ||
+            !R8(c + kState, st) || (st & 3) != 3 || !W8(c + kState, static_cast<u8>(st & ~2)))
+            continue;
+        g_wordIcons.push_back(a);
+        ++g_wordIconHides;
+    }
 }
 
 void HideOwn(Win& w, u32 ctl)
@@ -266,26 +375,15 @@ bool Native(const Win& w) { return Fell(w.root); }
 // A window's writes, from the registry's Resolve while the skin is on.
 void WriteWindow(Win& w)
 {
-    if (Native(w))
+    if (Native(w) || dialogscreen::IsDialog(w.fam)) // (a question box: out of sight while HUD 2 draws it, h2_ask.h, else the game's, whole)
         return;
     const FamilyDef& f = kFamilies[w.fam];
     const u32 roots[2] = {w.root, w.partner};
-    std::vector<u32> words;
-    if (skindialog::IsDialog(w.fam, w.root))
-    {
-        bool menu = false;
-        for (const Win& m : g_wins)
-            menu |= m.fam == kFamMainMenu && Shown(m.root);
-        if (!skindialog::Prepare(w, menu, words))
-            return;
-    }
     for (const char* n : f.art)
         if (n)
             for (u32 r : roots)
                 if (r)
                     HideArt(w, Child(r, n));
-    for (u32 c : words)
-        HideArt(w, c);
     HideOwnAll(w);
     if (w.fam == kFamMainMenu) // its direct children: every `bImg` (art)
     {
@@ -309,7 +407,7 @@ void WriteWindow(Win& w)
             for (int i = 0; i < hides.nArt; ++i)
                 HideArt(w, hides.art[i]);
             HideMapFrame(w);
-            // docked, the full-screen map stood over the room bar's icons, the room's actions and the NeuroNet box's icons (Shockwave and the owner,
+            // docked, the full-screen map stood over the room bar's icons, the room's actions and the NeuroNet box's icons (Shockwave and the maintainer,
             // 7 Nov 2026): hidden with the map's own art, given back with it. The box's switch buttons stay: the map hangs under one
             if (navnew::On())
                 for (const Win& o : g_wins)
@@ -594,11 +692,18 @@ void ApplyTip()
     // what the player does not see - a resting cursor on STATUS's REPUTATION heading showed the game's faction frame's "FRIENDLY" under a row (audit 133_
     // item 6, measured 14 Nov 2026 with the cursor moved through the device layer). The game's help is hidden there as on a word, and not drawn again.
     const bool underPage = pagerun::Standing();
+    // The card's ToolTip goes back to the game (RestoreTip) before the help below looks, so a ToolTip the game still holds up when the card goes is hidden
+    // for this pass like any help it shows: given back after the look, it was drawn once with its last box by the game's UI pass ("Launch into Space"
+    // and a "..." box after each docked close and at the room bar's opens, audit 316_ / 332_, 342_).
+    const u32 cardTip = want && NameIs(want, "ToolTip") ? want : 0;
+    if (g_tip && g_tip != cardTip)
+        RestoreTip();
     for (int i = 0; i < 2; ++i)
     {
         g_helpHid[i] = 0;
         u8 hs = 0;
-        if (onWords || underPage) // (hidden for this pass while the game shows it; not drawn by HUD 2 either)
+        // (over the map its page's panels are such a page; the long hint, which would lie on the place's plate, stays away: the legend says the marks)
+        if (onWords || underPage || h2dock::TalkBegins() || (i == 1 ? h2dock::OverMap() : h2dock::OnMapCard(cx, cy))) // (hidden for this pass while the game shows it; not drawn by HUD 2 either)
         {
             skinover::HelpClear(i);
             if (shadow[i] && R8(shadow[i] + kState, hs) && (hs & 3) == 3 && W8(shadow[i] + kState, static_cast<u8>(hs & ~2)))
@@ -610,10 +715,7 @@ void ApplyTip()
         else
             skinover::HelpClear(i);
     }
-    if (want && !NameIs(want, "ToolTip"))
-        want = 0;
-    if (g_tip && g_tip != want)
-        RestoreTip();
+    want = cardTip;
     u8 st = 0;
     if (!want || !R8(want + kState, st))
         return;
@@ -640,11 +742,10 @@ void RestoreAll()
 {
     GiveHelpBackNow();
     skinover::HelpClear(0), skinover::HelpClear(1);
-    skindialog::Clear();
-    skinmenu::GiveBack();
     RestoreWord();
     navskin::Unbind();
     GiveBoxBack();
+    GiveWordIconsBackNow();
     RestoreTip();
     Restore(g_page);
     g_pageGen = 0xFFFFFFFFu;
@@ -658,9 +759,8 @@ void RestoreAll()
 void Fall(Win& w, const char* why)
 {
     Restore(w);
-    skindialog::Forget(w.root);
     g_fell.push_back(w.root);
-    g_fellAt = GetTickCount64();
+    g_fellAt = flclock::WallMs64();
     Log("skin: %s goes native until it closes (%s)", kFamilies[w.fam].label, why);
 }
 
@@ -675,7 +775,6 @@ void PruneFell()
         if (!live)
             g_fell.erase(g_fell.begin() + static_cast<std::ptrdiff_t>(i));
     }
-    skindialog::Prune();
 }
 
 // every frame: the art bits the game re-showed cleared again (the NavBar's frame / tab do it each frame)
@@ -692,12 +791,12 @@ void Reclear()
 {
     for (Win& w : g_wins)
     {
-        // the map's info card is made on the first selection, after Bind: picked up here when it appears (the owner, 7 Nov 2026: still over VIEW with a waypoint)
+        // the map's info card is made on the first selection, after Bind: picked up here when it appears (the maintainer, 7 Nov 2026: still over VIEW with a waypoint)
         if (w.fam == kFamNavMap && Shown(w.root) && !Native(w) && !navskin::NativeAsked())
         {
             for (const char* name : {"NavMapInfoCard", "NavMapInfoText", "NavMapInfoTitle", "NavMapMissionObjectiveScroll"})
                 HideArt(w, Child(w.root, name));
-            // the game's waypoint list: HUD 2's ROUTE section shows it (navskin Waypoints; the owner, 7 Nov 2026)
+            // the game's waypoint list: HUD 2's ROUTE section shows it (navskin Waypoints; the maintainer, 7 Nov 2026)
             for (int i = 1; i <= 8; ++i)
             {
                 char box[40], text[40];
@@ -706,6 +805,9 @@ void Reclear()
                 HideArt(w, Child(w.root, box));
                 HideArt(w, Child(w.root, text));
             }
+            if (h2dock::OverMap()) // (the page asks the abort question in HUD 2's one box: h2_dockmap.cpp Abort)
+                for (const char* name : {"NavMapAbortYesButton", "NavMapAbortNoButton"})
+                    HideArt(w, Child(w.root, name));
         }
         ReclearList(w.art);
     }
@@ -782,7 +884,7 @@ inline float Hf(float f) { return f * g_H; }
 using skinkit::Rim;
 inline void Glass(float x0, float y0, float x1, float y1, int corners, float fill = 0.85f) { skinkit::Plate(x0, y0, x1, y1, corners, fill); }
 inline void RuleAt(float x0, float x1, float y, float a = 130 / 255.0f) { skinkit::Rule(x0, x1, y, a); }
-inline void FocusFill(float x0, float y0, float x1, float y1, float fill = 0.32f) { skinkit::Focus(x0, y0, x1, y1, fill); }
+inline void FocusFill(float x0, float y0, float x1, float y1) { skinkit::Focus(x0, y0, x1, y1); }
 // The confirm dialog's focus: its own dimming box (kept, decided) is drawn over the UI pass's glass and dimmed the fill
 // to (33, 27, 54) - so the confirm's focus box is remembered here and drawn in the overlay pass (DrawOver).
 Box g_overFocus;
@@ -897,7 +999,7 @@ u32 SelectionFor(const Win& w, u32 hov)
 
 u32 g_focusCtl = 0; // the control the focus stands on this frame: its word goes to INK
 
-// The drawn element of the hovered control (the one focus style: modules\hud\docs\UI_HUD2_EXTENDED.md 10 "Focus").
+// The drawn element of the hovered control (the one focus style: docs\design\hud2_skin.md 3 "Focus").
 bool FocusBox(const Win& w, u32 hov, Box& out)
 {
     hov = SelectionFor(w, hov);
@@ -957,7 +1059,7 @@ bool FocusBox(const Win& w, u32 hov, Box& out)
 
 // The bottom of a rich text as it reads now (pixels; 0 unknown): its projected top + the text's own height, at most the
 // box's (past that the game's scroll bar takes over). RichTextWin (exe::VtText): +0x35C the box's height, +0x380 the laid
-// out text's height, read 4 Nov 2026 at 1280x800: 187 and 110 for five lines (FREELANCER_RE "Job board"). GitHub issue 13: the
+// out text's height, read 4 Nov 2026 at 1280x800: 187 and 110 for five lines (docs\game\windows.md "Job board"). GitHub issue 13: the
 // box runs 51 px past the plate's fixed foot there, so a job of seven or eight lines ran out of the window.
 int g_jobHeightTest = 0; // debug `uiskin jobheight <px>`: the text's height as read (0: the game's). A raw text set on this
                          // control ended the game on 4 Nov 2026 (its vt[0xA8] message 0x1D): never write text to it that way
@@ -979,12 +1081,19 @@ void PaintUnderline(float x, float y)
     const float u = Hf(0.0045f);
     Line(x - Hf(0.030f), y - u * 1.6f, x + Hf(0.030f), y - u * 1.6f, u, Argb(kActive, 1));
 }
+winplates::DockedGeo g_geoDocked; // the geometry pass's docked frame, this frame (the paint pass rebuilds g_docked round its LB / RB)
 void PaintBumpers(float x0, float x1, float cy)
 {
-    Glyph(glyphs::LB, x0 - Hf(0.030f), cy, Hf(0.032f), Argb(kChrome, 1));
-    Glyph(glyphs::RB, x1 + Hf(0.030f), cy, Hf(0.032f), Argb(kChrome, 1));
+    // HUD 2's room words stand (the last pass's) or will this frame (their fit on the geometry pass's frame: on their first frame - a NeuroNet's close,
+    // a room's entry - the last pass had none, and this LB stood one frame, audit 262_): the bar carries its own LB / RB (nnstrip.cpp DrawRoom). Its
+    // plate covered these where it is wider than the game's glass; under the pad form's narrowest bar (its badges under the bar, MP at 4:3 / 5:4, audit
+    // 251_) this LB stood beside it as a second one
+    if (nnstrip::RoomLeft() > 0 || nnstrip::RoomWordsFit(g_geoDocked))
+        return;
+    Glyph(glyphs::LB, x0 - Hf(0.030f), cy, hudsize::SignH(g_H), Argb(kChrome, 1));
+    Glyph(glyphs::RB, x1 + Hf(0.030f), cy, hudsize::SignH(g_H), Argb(kChrome, 1));
 }
-const Ops kOps = {WriteWindow, Restore, PaintPlate, TabPlate, PaintGlass, PaintUnderline, PaintBumpers};
+const Ops kOps = {WriteWindow, Restore, PaintPlate, TabPlate, PaintGlass, PaintUnderline, PaintBumpers, h2menus::TakesCaught};
 
 bool DrawWindow(const Win& w, u32 hov) // true: it drew the focus
 {
@@ -992,16 +1101,13 @@ bool DrawWindow(const Win& w, u32 hov) // true: it drew the focus
         return false;
     if (pagerun::Covers(w.fam)) // (the page is the window: no plate, no focus)
         return false;
-    if (skindialog::IsDialog(w.fam, w.root)) // (their own pass; a dialog that stays the game's keeps today's mark on the confirm alone)
-    {
-        if (skindialog::Skinned(w.root) || w.fam != kFamConfirm)
-            return skindialog::Skinned(w.root);
-    }
+    if (dialogscreen::IsDialog(w.fam) && w.fam != kFamConfirm) // (a question box HUD 2 could not draw: the mark on the confirm alone)
+        return false;
     WindowPass pass;
     WindowPlates(w, pass);
     const int page = pass.page;
     const u32 currentTab = pass.currentTab;
-    const bool haveTabFocus = pass.haveTabFocus && !(w.fam == kFamMainMenu && skinmenu::Focused()); // (one focus per screen: CONTINUE has it)
+    const bool haveTabFocus = pass.haveTabFocus;
     Box tabFocus = pass.tabFocus;
     // the save description's field (its own art hidden): a visible field
     if (const u32 d = w.field)
@@ -1097,7 +1203,7 @@ void OneCurrentTab(Win& w)
 
 u32 FocusedControl()
 {
-    // (every frame: at 4 Hz the highlight stood for frames on a spot its control had left, the owner, 6 Nov 2026)
+    // (every frame: at 4 Hz the highlight stood for frames on a spot its control had left, the maintainer, 6 Nov 2026)
     const u32 hit = static_cast<u32>(ui::HitTest(static_cast<float>(fl::MouseX()), static_cast<float>(fl::MouseY())));
     const u32 focus = hit ? hit : static_cast<u32>(ui::Hovered());
     char name[16] = {};
@@ -1121,7 +1227,7 @@ void Draw(void* device)
     } paint;
     // (the same text size as HUD 2's pass: hud2kit rebuilds its fonts when it changes)
     const uiopt::UiOptions& o = uiopt::Get();
-    const float k = std::min(1.3f, std::max(0.8f, o.hudScale / 100.0f)) * std::min(1.5f, std::max(0.8f, o.textSize / 100.0f));
+    const float k = std::min(1.5f, std::max(0.8f, o.textSize / 100.0f));
     if (!Begin(device, g_sw, g_sh, std::max(8, static_cast<int>(0.026f * g_H * k + 0.5f))))
         return;
     SetAlpha(1), SetOffset(0, 0);
@@ -1148,14 +1254,20 @@ void Draw(void* device)
     for (const Win& w : g_wins)
         neural |= (w.fam == kFamInventory || w.fam == kFamLog || w.fam == kFamPlayerInfo || w.fam == kFamHelp) && Shown(w.root) && !Native(w);
     neural |= nnstrip::ScrimAlpha() > 0; // (the strip knows the map)
+    // (with HUD 2's pages on, the older docked look is never drawn - the Neural Net windows' scrim and skin, the room's plates, the older
+    // map's words -: their pages, or the head of a slide, stand for them; on any other frame nothing of ours does (h2dock::Owns, OW 2469))
+    const bool older = !h2dock::Owns();
+    const auto neuralFam = [](int fam) { return fam == kFamInventory || fam == kFamLog || fam == kFamPlayerInfo || fam == kFamHelp || fam == kFamNavMap; };
+    neural = neural && older;
     g_frameScrim = skinrules::EaseStep(g_frameScrim, neural && !g_scene, g_dt, hudrows::g.skinMotion);
-    if (!g_modalOpen)
-        skinkit::Scrim(pagerun::Standing() ? 1.0f : navnew::Grown() || nnstrip::ScrimAlpha() > 0 ? skinrules::kScrimFullMap : skinrules::kScrimMap, g_frameScrim); // (one scrim from MAP to INVENTORY: R8; the map's number, the owner's)
+    if (!g_modalOpen) // (the game running on behind - a window's slide under HUD 2's head: no darker than the pages' one value, OW 2455)
+        skinkit::Scrim(std::min(pagerun::Standing() ? 1.0f : navnew::Grown() || nnstrip::ScrimAlpha() > 0 ? skinrules::kScrimFullMap : skinrules::kScrimMap, h2dock::RunsOn() ? h2::kRunsOnGround : 1.0f), g_frameScrim); // (one scrim from MAP to INVENTORY: R8; the map's number, the owner's)
     pagerun::DrawUnder();
     // the docked frame while the game draws it (not under a modal menu: the NavBar is not drawn while paused)
-    // (not in a NeuroNet window's close: the game hides the bar's and the box's art that frame while their controls
-    // still read shown - the empty plates stood one frame, 26 Oct 2026, research\experience\runs\dealer_close_2026-10-26)
-    if (bar && !g_modalOpen && !g_scene && FullyShown(bar->root) && !room::NNWindowClosing())
+    // (in a NeuroNet window's close too, since audit 316_: it was left out because the game hides the bar's and the box's art that frame while
+    // their controls still read shown - the empty plates stood one frame, 26 Oct 2026, research\experience\runs\dealer_close_2026-10-26 - but HUD 2's
+    // words fill the plates now, and without them the game's icons stood for the close's two slides, audit 308_ A1)
+    if (older && bar && !g_modalOpen && !g_scene && FullyShown(bar->root))
     {
         g_dockedFrame = !conversation; // (the focus on the bar's buttons: not while hidden)
         g_dockedLane = true;
@@ -1168,14 +1280,15 @@ void Draw(void* device)
     g_focusCtl = 0;
     bool focused = false, window = false;
     for (Win& w : g_wins)
-        if (w.fam != kFamNavBar && w.fam != kFamNNBox && Shown(w.root) && (!g_scene || SceneSkinned(w.fam)) &&
-            !(w.fam == kFamMainMenu && g_modalOpen)) // (the main menu's plates never over a modal screen's scrim)
+        if (w.fam != kFamNavBar && w.fam != kFamNNBox && (older || !neuralFam(w.fam)) && Shown(w.root) && (!g_scene || SceneSkinned(w.fam)) &&
+            !(w.fam == kFamMainMenu && g_modalOpen) && // (the main menu's plates never over a modal screen's scrim)
+            !sight::Out(w.root)) // (out of sight, its page draws it whole)
         {
             g_platesPainted = 0;
             const int drew = DrawGuarded(w, hov);
             if (drew < 0)
                 Fall(w, "a fault in its pass");
-            else if (!Native(w) && !pagerun::Standing() &&!skindialog::Skinned(w.root) && PlateMissing(w)) // (a dialog's plate is skindialog's, over the UI pass)
+            else if (!Native(w) && !pagerun::Standing() && !pagerun::Covers(w.fam) && PlateMissing(w))
                 Fall(w, "no plate could stand");
             focused |= drew > 0, window = true;
         }
@@ -1197,19 +1310,11 @@ void Draw(void* device)
             }
     FocusWordStep(g_focusCtl);
     PagePaint();
-    {
-        u32 menu = 0;
-        for (const Win& w : g_wins)
-            if (w.fam == kFamMainMenu && Shown(w.root) && !g_modalOpen && !Native(w))
-                menu = w.root;
-        if (menu)
-            skinmenu::Draw(menu);
-    }
     const Win* map = nullptr;
     for (const Win& w : g_wins)
         if (w.fam == kFamNavMap)
             map = &w;
-    navskin::Draw(g_scene || g_modalOpen ? nullptr : map, g_c.pad);
+    navskin::Draw(g_scene || g_modalOpen || !older ? nullptr : map, g_c.pad);
     if (!g_scene)
         windowtext::DrawMarquees(); // (the dealers' long row names)
     SetKeepDestAlpha();
@@ -1228,28 +1333,101 @@ void Update(float dt, const Context& c)
 bool On() { return g_c.enabled && g_c.skin; }
 bool PadOwns() { return g_c.pad; }
 
+// A MOD'S BUTTONS ON OUR PLATES (OW 2454: "Our plates ... anything clickable/that is a button is plated"): each piece of a mod's window that
+// answers a click (modwindows.h Piece::clicks), in a panel of it that our frame stands round (Panel::takes and shows, as h2_game.cpp ModFrames),
+// gets a key chip's plate in the look the last frame drew (h2game::ModPlateLook: its frame colour, its ground, Dark Mode's black and thin
+// line), here in the pass UNDER the game's UI, so the mod's own drawing and words stand in front of it; brighter under the mouse. Its press
+// stays the mod's (nothing here takes one), and no button sign: no controller button presses a mod's button (the question box's rule,
+// a29e139ba). Fails closed: no frame of ours round it, a bare hot spot alone in its panel (no drawing of the mod's: Panel::shows) - no plate.
+static void DrawModPlates()
+{
+    h2game::ModPlateInk k;
+    if (modwindows::Panels().empty() || !h2game::ModPlateLook(k))
+        return;
+    const float mx = static_cast<float>(fl::MouseX()), my = static_cast<float>(fl::MouseY());
+    for (const modwindows::Window& w : modwindows::Shown())
+        for (const ui::Piece& p : w.pieces)
+        {
+            if (!p.clicks || !(p.x1 - p.x0 >= 8) || !(p.y1 - p.y0 >= 8))
+                continue;
+            const float cx = (p.x0 + p.x1) / 2, cy = (p.y0 + p.y1) / 2;
+            if (std::none_of(modwindows::Panels().begin(), modwindows::Panels().end(),
+                             [&](const modwindows::Panel& q) { return q.takes && q.shows && cx >= q.x0 && cx < q.x1 && cy >= q.y0 && cy < q.y1; }))
+                continue;
+            const bool hot = mx >= p.x0 && mx < p.x1 && my >= p.y0 && my < p.y1;
+            // TODAY'S PLATE, the one description our own buttons stand on (h2\h2_plate.h PlateBody, as h2_winparts.cpp ButtonPlate draws it):
+            // its cut, its fill of the frame's colour mixed to white, its rim; under the hand as ours under the hand. (ButtonPlate's cut is
+            // its unit's twice: the painter's CutBox takes it times the painter's unit again; the same here, so the two plates are one)
+            const float u = k.u > 0 ? k.u : g_H / 1080.0f;
+            const int kind = h2game::g_testPlateKind >= 0 ? h2game::g_testPlateKind // (TEST ONLY: the fallback's picture)
+                             : p.kind == ui::kPieceButton ? h2::kPlateVerb
+                             : p.kind == ui::kPieceRow    ? h2::kPlateRow
+                                                          : h2::PlateKindGuess(p.x1 - p.x0, p.y1 - p.y0, static_cast<float>(g_sh));
+            // (an entry under the hand as every list's of ours: its ground as its neighbours', the hand's yellow round it, h2\h2_plate.h HandDraw)
+            const bool hand = h2::PlateInHand(kind, hot ? h2::kPlateHover : h2::kPlateAtRest);
+            const h2::PlateBody pb = h2::PlateBodyOf(hot && !hand ? 1 : 0, k.dark);
+            const float c = std::min(pb.cut * u * u, std::min(p.y1 - p.y0, p.x1 - p.x0) / 2), t = h2::PlateRimPx(pb, u);
+            const auto box = [&](float in, float* xy) {
+                const float x0 = p.x0 + in, y0 = p.y0 + in, x1 = p.x1 - in, y1 = p.y1 - in;
+                const float v[] = {x0 + c, y0, x1, y0, x1, y1 - c, x1 - c, y1, x0, y1, x0, y0 + c};
+                std::copy(v, v + 12, xy);
+            };
+            float xy[12], inner[12];
+            box(0, xy), box(t, inner);
+            hud2kit::Poly(xy, 6, hud2kit::Argb(h2::plate::Mix(k.frame, k.white, pb.white), pb.a));
+            const u32 rim = hud2kit::Argb(k.frame, h2::PlateRimA(pb, k.dark ? k.line : 0));
+            for (int i = 0; i < 6; ++i) // (the rim: the band between the outline and the same outline `t` in, side by side)
+            {
+                const int j = (i + 1) % 6;
+                const float q[] = {xy[2 * i], xy[2 * i + 1], xy[2 * j], xy[2 * j + 1], inner[2 * j], inner[2 * j + 1], inner[2 * i], inner[2 * i + 1]};
+                hud2kit::Poly(q, 4, rim);
+            }
+            // (THE ONE PLATE'S ACCENTS over it, h2\h2_plate.h, where the windows' look names them: the same drawing HUD 2's own windows wear
+            // over their plates, from the piece's box, its kind - what the game's own control says it is (ui::Piece::kind: a button acts, a
+            // list's row is chosen), from its box alone only where that says nothing: a control never seen needs no hand work - and whether
+            // the pointer is on it; its coats laid in their order, the light one over, not added: this pass has no adding)
+            h2::PlateOut o;
+            if (k.plate > 0)
+            {
+                h2::PlateInk ink;
+                ink.look = k.plate, ink.u = k.u > 0 ? k.u : g_H / 1080.0f, ink.H = static_cast<float>(g_sh);
+                ink.frame = k.frame, ink.white = k.white, ink.dark = k.inkDark;
+                h2::PlateDraw({p.x0, p.y0, p.x1, p.y1, kind, hot && !hand ? h2::kPlateHover : h2::kPlateAtRest}, ink, o);
+            }
+            if (hand)
+            {
+                h2::HandAsk ask;
+                ask.x0 = p.x0, ask.y0 = p.y0, ask.x1 = p.x1, ask.y1 = p.y1, ask.cut = c, ask.edge = k.handEdge, ask.rgb = k.hand;
+                ask.reach = 8 * u, ask.dark = k.dark, ask.glow = k.glow, ask.bar = kind == h2::kPlateRow ? std::max(2.0f, roundf(3 * h2::HandBar(k.dark) * u)) : 0.0f;
+                h2::HandDraw(ask, o);
+            }
+            skinkit::Coats(o);
+        }
+}
+
 void RenderUnder(void* device)
 {
     perf::Scope ps("uiskin");
     const double t0 = perf::Now();
-    static bool wasOn = false;
+    GiveWordIconsBackNow(); // (normally given back after the last UI pass already: GiveWordIconsBack)
     nnstrip::BeginPass();
     navskin::BeginPass();
     g_on = On();
     if (!g_on)
     {
-        if (g_applied || g_tip || wasOn)
+        if (g_applied || g_tip || g_wasOn)
             RestoreAll(), g_genSeen = 0xFFFFFFFFu;
-        wasOn = false;
+        g_wasOn = false;
+        pagerun::Ground(false);
         // (the skin off under HUD 2: the controller off, or a leave's frame; the classic HUD's own pass, with the game's name card, is the door's)
         winplates::ClassicPass(device, g_c.enabled, g_c.pad, false);
         return;
     }
-    if (!wasOn)
+    if (!g_wasOn)
     {
         RestoreAll(); // (the geometry pass's windows carry no writes: the rescan finds them again and writes)
         g_genSeen = 0xFFFFFFFFu;
-        wasOn = true;
+        g_wasOn = true;
     }
     const bool scene = LetterboxNow() > 0.001f;
     if (scene != g_scene)
@@ -1269,6 +1447,8 @@ void RenderUnder(void* device)
     PruneFell();
     NoteUnknownRoots();
     PageRule();
+    pagerun::Ground(true); // (the windows our menu pages stand for, before anything below reads where they are)
+    h2menus::Under(device);
     if (navskin::TakeFailure()) // (one window fails, one window goes native: its writes back at once)
         for (Win& w : g_wins)
             if (w.fam == kFamNavMap && Valid(w.root, w.vt))
@@ -1293,16 +1473,61 @@ void RenderUnder(void* device)
     }
     Reclear();
     ApplyTip();
-    {
-        const Win* menu = nullptr;
-        for (const Win& w : g_wins)
-            if (w.fam == kFamMainMenu && Shown(w.root) && !Native(w))
-                menu = &w;
-        static const std::vector<u32> none;
-        skinmenu::Layout(menu ? menu->root : 0, menu ? menu->tabs : none, !g_scene);
-    }
     Geometry(device);
-    Draw(device);
+    g_geoDocked = winplates::g_docked;
+    const auto ground = [](const float* xy, int n, float light) { hud2kit::Poly(xy, n, hud2kit::Argb(0x060716, 0.85f * light)); };
+    // (a page that goes: what the game drew under it, its ground with it, goes in its light - h2_dock.h PictureNow; the whole screen's is the map's)
+    // (a pane's own, the dealer's ship on its ground: after the panes' grounds below, or the ground lay over the ship for the frames the page
+    // still stands)
+    float at[4] = {}, light = 0;
+    const render::Image* const last = device && g_sh >= 100 && !g_scene ? h2dock::PictureNow(at, light) : nullptr;
+    const bool whole = last && at[2] >= static_cast<float>(g_sw);
+    const auto picture = [&] {
+        if (!last || (render::SetDevice(device), !render::BeginPlain()))
+            return false;
+        render::Sprite(*last, at[0] + at[2] / 2, at[1] + at[3] / 2, at[2], at[3], 0, hud2kit::Argb(0xFFFFFF, light), false);
+        return render::End(false), true;
+    };
+    const bool pictured = whole && picture();
+    // (HUD 2's own docked page has its own panels; while a Neural Net window slides to one, HUD 2's head stands for it and the game's
+    // window gets no older plates either: they stood at the top centre as the map opened from a room - remnant 5, OW 2428)
+    if (!hud2::DockStands() && !h2dock::Slides())
+    {
+        if (device && g_sh >= 100 && !g_scene && !pictured && h2dock::MapGround() > 0 && Begin(device, g_sw, g_sh, std::max(8, static_cast<int>(0.026f * g_H + 0.5f)))) // (the map gone in flight: its ground goes)
+            SetAlpha(1), SetOffset(0, 0), skinkit::Scrim(g_mapPeak, h2dock::MapGround()), End();
+        Draw(device);
+        if (device && g_sh >= 100 && !modwindows::Panels().empty() && Begin(device, g_sw, g_sh, std::max(8, static_cast<int>(0.026f * g_H + 0.5f)))) // (a mod's window in our frame)
+            SetAlpha(1), SetOffset(0, 0), h2game::Grounds(ground, true), DrawModPlates(), End();
+    }
+    else if (device && g_sh >= 100 && Begin(device, g_sw, g_sh, std::max(8, static_cast<int>(0.026f * g_H + 0.5f))))
+    {
+        SetAlpha(1), SetOffset(0, 0);
+        const Win* map = nullptr; // (the page over the nav map: the map itself is drawn as ever, its scrim and the game's window grown)
+        for (const Win& w : g_wins)
+            if (w.fam == kFamNavMap && Shown(w.root) && h2dock::OverMap())
+                map = &w;
+        g_frameScrim = 0; // (the older look's)
+        // (the full-screen map's ground: the flight hidden while it is paused; the game running on behind, seen through it, OW 2455. It
+        // comes with the press and goes with the page: skin_rules.h MapCome)
+        g_mapPeak = h2dock::RunsOn() ? std::min(skinrules::kScrimFullMap, h2::kRunsOnGround) : skinrules::kScrimFullMap;
+        if (!g_scene && !pictured)
+            skinkit::Scrim(g_mapPeak, h2dock::MapGround());
+        pagerun::DrawUnder();
+        if (map)
+            navskin::Draw(g_scene || g_modalOpen ? nullptr : map, g_c.pad);
+        // (but the ground of its free panes, under the game's own 3D: so dark that the thing is read, not the room behind it - a dealer's own
+        // ships stand there as large as life; the game running on behind, no darker than the page's one value, OW 2455)
+        if (h2dock::RunsOn())
+            h2game::Grounds([](const float* xy, int n, float light) { hud2kit::Poly(xy, n, hud2kit::Argb(0x060716, std::min(0.85f, h2::kRunsOnGround) * light)); });
+        else
+            h2game::Grounds(ground);
+        DrawModPlates(); // (a mod's buttons on our plates, over its ground, under its own drawing)
+        End();
+    }
+    if (last && !whole)
+        picture();
+    HideWordIcons(); // (last: the paint pass above read the game's state, its hit test included)
+    HideBarSlideBackground();
     g_lastMs =static_cast<float>((perf::Now() - t0) * 1000.0);
 }
 
@@ -1314,7 +1539,7 @@ bool ModalOpen()
         return false;
     Refresh();
     for (const Win& w : g_wins)
-        if ((kFamilies[w.fam].modal || (skindialog::Pauses(w.fam) && skindialog::IsDialog(w.fam, w.root))) && Valid(w.root, w.vt) && Shown(w.root))
+        if ((kFamilies[w.fam].modal || dialogscreen::IsDialog(w.fam)) && Valid(w.root, w.vt) && Shown(w.root))
             return true;
     return false;
 }
@@ -1329,26 +1554,19 @@ void DrawMap(void* device)
         return;
     SetAlpha(1), SetOffset(0, 0);
     skinkit::SetScreen(static_cast<float>(sw), static_cast<float>(sh));
-    navskin::DrawOver();
+    const bool older = !h2dock::Owns(); // (the older map's words, strip and room words: never with HUD 2's pages on, OW 2469)
+    if (older)
+        navskin::DrawOver();
     pagerun::DrawOver();
-    if (!nnstrip::Draw()) // (over the game's UI: the map's viewport runs under it)
+    if (older && !nnstrip::Draw()) // (over the game's UI: the map's viewport runs under it)
         nnstrip::DrawRoom();
     End();
     pagerun::DrawAfter();
 }
 
-void DrawModal(void* device)
+void DrawMapCanvas(void* device)
 {
-    if (!g_on || !device)
-        return;
-    bool open = false, any = false;
-    for (const Win& w : g_wins)
-        if (skindialog::Skinned(w.root) && Shown(w.root))
-            any = true, open |= skindialog::Pauses(w.fam); // (the cargo demand dims nothing: the world runs on under it)
-    const ULONGLONG now = GetTickCount64();
-    const bool note = g_fellAt && now - g_fellAt < 4000;
-    g_dialogScrim = skinrules::EaseStep(g_dialogScrim, open, g_dt, hudrows::g.skinMotion);
-    if (g_dialogScrim <= 0 && !note && !any)
+    if (!g_on || !device || !h2dock::OverMap())
         return;
     int sw = 0, sh = 0;
     render::SetDevice(device);
@@ -1356,13 +1574,30 @@ void DrawModal(void* device)
         return;
     SetAlpha(1), SetOffset(0, 0);
     skinkit::SetScreen(static_cast<float>(sw), static_cast<float>(sh));
-    skinkit::Scrim(skinrules::kScrimModal, g_dialogScrim);
-    const u32 hov = any ? FocusedControl() : 0;
-    for (Win& w : g_wins)
-        if (skindialog::Skinned(w.root) && Shown(w.root) && !skindialog::Draw(w, hov))
-            Fall(w, "its boxes cannot be read or do not fit");
-    if (note) // a window in the game's ornate look would read as a new bug: one line says it is on purpose
-        Text(sw * 0.05f, sh * 0.90f, L"THIS WINDOW KEEPS THE GAME'S LOOK", skinkit::Px(0.024f), Argb(kAmber, 1));
+    navlayout::Rect keep[24];
+    float at[24][4];
+    const int n = h2dock::MapPanels(at, 24);
+    for (int i = 0; i < n; ++i)
+        keep[i] = {at[i][0], at[i][1], at[i][2], at[i][3]};
+    navskin::DrawCanvas(keep, n);
+    End();
+    // (the map comes out of its ground as the page's panels come: skin_rules.h MapCome; a pass of its own, over the names, which a pass draws last)
+    if (h2dock::MapVeil() > 0 && Begin(device, sw, sh, std::max(8, static_cast<int>(0.026f * sh + 0.5f))))
+        SetAlpha(1), SetOffset(0, 0), skinkit::Scrim(g_mapPeak, h2dock::MapVeil()), End();
+}
+
+void DrawModal(void* device)
+{
+    if (!g_on || !device || !g_fellAt || flclock::WallMs64() - g_fellAt >= 4000)
+        return;
+    int sw = 0, sh = 0;
+    render::SetDevice(device);
+    if (!render::ScreenSize(sw, sh) || sh < 100 || !Begin(device, sw, sh, std::max(8, static_cast<int>(0.026f * sh + 0.5f))))
+        return;
+    SetAlpha(1), SetOffset(0, 0);
+    skinkit::SetScreen(static_cast<float>(sw), static_cast<float>(sh));
+    // a window in the game's ornate look would read as a new bug: one line says it is on purpose
+    Text(sw * 0.05f, sh * 0.90f, L"THIS WINDOW KEEPS THE GAME'S LOOK", skinkit::Px(0.024f), Argb(kAmber, 1));
     End();
 }
 
@@ -1378,21 +1613,21 @@ void DrawOver(void* device)
         return;
     SetAlpha(1), SetOffset(0, 0);
     skinkit::SetScreen(static_cast<float>(sw), static_cast<float>(sh));
-    // (over the dialog's text: a lighter fill than under the glass, the edges and bar carry the mark)
-    FocusFill(g_overFocus.x0, g_overFocus.y0, g_overFocus.x1, g_overFocus.y1, 0.22f);
+    FocusFill(g_overFocus.x0, g_overFocus.y0, g_overFocus.x1, g_overFocus.y1);
     End();
 }
 
 void GiveBack() { RestoreAll(); }
 
 void GiveHelpBack() { GiveHelpBackNow(); }
+void GiveWordIconsBack() { GiveWordIconsBackNow(), pagerun::GroundDrawn(); }
 
 void Shutdown()
 {
     RestoreAll();
     g_genSeen = 0xFFFFFFFFu;
     g_ops = nullptr;
-    g_on = false;
+    g_on = g_wasOn = false; // (back on in the same room, no window opened or closed meanwhile: its art is written again all the same)
     g_c = {};
 }
 std::string Command(std::istream& in)
@@ -1441,6 +1676,13 @@ std::string Command(std::istream& in)
         skinover::Sheet(on != 0);
         return std::string("uiskin cursorsheet ") + (on ? "1" : "0");
     }
+    if (what == "cursorskin") // cursorskin <0|1>: TEST ONLY - 0: the skin draws no cursor, the game's own shows (skinover.h CursorSkin)
+    {
+        int on = 1;
+        in >> on;
+        skinover::CursorSkin(on != 0);
+        return std::string("uiskin cursorskin ") + (on ? "1" : "0");
+    }
     if (what == "lists") // the save lists' rows that fit (skinlists.cpp)
         return skinlists::Status();
     if (what == "loadplace") // loadplace <0|1>: the loading screen tries the player's base and system (the probe of UI_HUD2_SKIN.md 6.4)
@@ -1468,6 +1710,68 @@ std::string Command(std::istream& in)
         hk::Call<void(__cdecl*)(u32, u32)>(exe::CargoDemandOpen, ship, good);
         return "uiskin cargodemand: opened";
     }
+    if (what == "binds") // the bindings screen: its hand, where its pieces stand (binds_screen.h)
+        return h2binds::Status();
+    if (what == "ask") // ask [nodraw|undrawn|draw]: the question box HUD 2 draws: which, its focus, where its answers stand (h2_ask.h)
+    {
+        std::string test;
+        in >> test;
+        return h2ask::Status(test);
+    }
+    if (what == "trade") // trade ...: the game's trade window in a world with one player, what it sends written down instead (core\game\screens\trade_test.cpp)
+        return tradescreen::Command(in);
+    if (what == "menus") // menus [undrawn|draw|act <row> [<act>]]: the menu HUD 2 draws, its rows; that row in hand and its act ("" A's) as its button gives it (h2_menus.h)
+    {
+        std::string verb, act;
+        int row = -1;
+        if (in >> verb >> row && verb == "act")
+            return (in >> act, h2menus::Act(row, act)) ? "menus: taken" : "menus: not taken";
+        return h2menus::Status(verb);
+    }
+    // popup [ok|ynl|tutorial|<buttons> <caption ids> <text ids>] | popup answer <ok|yes|no|later> | popup words [own|told] (TEST ONLY, single player): the game's
+    // mission message box as a mission script opens it (server.dll pub::Player::PopUpDialog: ok = OK, ynl = YES / NO / LATER, both
+    // "MISSION" 1350 / 1840 as audit 180_ U0's baseline; tutorial = M01's first box, m01a.ini Act_Popupdialog = 21891, 21925),
+    // answered by a click on the game's own button (core\game\screens\missionbox_screen.h); no word: the buttons shown
+    if (what == "popup")
+    {
+        std::string a;
+        in >> a;
+        if (a == "answer")
+        {
+            std::string b;
+            in >> b;
+            const int k = b == "ok" ? missionbox::Ok : b == "yes" ? missionbox::Yes : b == "no" ? missionbox::No : b == "later" ? missionbox::Later : -1;
+            return "uiskin popup answer " + b + ": " + (missionboxscreen::Answer(k) ? "clicked" : "no such button shown");
+        }
+        if (a == "words") // (what the tutorial's table makes of the box that stands: core\game\screens\tutorial_screen.h)
+        {
+            std::string how;
+            in >> how;
+            return tutorialscreen::Report(how);
+        }
+        if (a == "ok")
+            return missionboxscreen::Open(8, 1350, 1840);
+        if (a == "ynl")
+            return missionboxscreen::Open(7, 1350, 1840);
+        if (a == "tutorial")
+            return missionboxscreen::Open(8, 21891, 21925);
+        if (!a.empty())
+        {
+            u32 caption = 0, text = 0;
+            in >> caption >> text;
+            const u32 buttons = static_cast<u32>(strtoul(a.c_str(), nullptr, 10));
+            if (!buttons || !caption || !text)
+                return "usage: uiskin popup [ok|ynl|tutorial|<buttons> <caption ids> <text ids>] | popup answer <ok|yes|no|later>";
+            return missionboxscreen::Open(buttons, caption, text);
+        }
+        const unsigned shown = missionboxscreen::Shown();
+        std::ostringstream put;
+        put << "uiskin popup: shown=0x" << std::hex << shown << std::dec;
+        for (int i = 0; i < missionbox::kButtons; ++i)
+            if (shown & (1u << i))
+                put << " " << missionbox::kButtonName[i];
+        return put.str();
+    }
     if (what == "rescan")
     {
         g_genSeen = 0xFFFFFFFFu;
@@ -1483,7 +1787,7 @@ std::string Command(std::istream& in)
     if (what == "windows" || what == "state" || what.empty())
     {
         o << "uiskin on=" << g_on << " style=" << (g_c.skin ? 1 : 0) << " pad=" << g_c.pad << " gen=" << g_gen
-          << (g_genHost ? " (host counter)" : " (poll 500 ms)") << " rescans=" << g_rescans << " reclears=" << g_reclears
+          << (g_genHost ? " (host counter)" : " (poll 500 ms)") << " rescans=" << g_rescans << " reclears=" << g_reclears << " dockicons=" << g_wordIconHides << " barslide=" << g_barSlideHides
           << " ownRefused=" << g_ownRefused << " reposed=" << g_reposed << "/" << g_reposeFaults << " reposeRefused=" << g_reposeRefused << " modal=" << g_modalOpen << " docked=" << g_dockedFrame
           << " scene=" << g_scene << " scenes=" << g_scenes << " tip=" << (g_tip ? 1 : 0) << " tipHides=" << g_tipHides << " helpHides=" << g_helpHides << " cursor=" << g_wordCursor
           << " ms=" << g_lastMs << " windows=" << g_wins.size() << " page=" << g_page.art.size() << "/" << g_page.own.size() << " fell=" << g_fell.size() << " "

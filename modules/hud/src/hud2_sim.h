@@ -1,5 +1,5 @@
 // HUD 2's debug states (`hud2 sim <name>[+comm] | list | off`, modules\hud\docs\UI_HUD2_PRESETS.md 6 step 2): the names and the
-// parse, pure (tests\hud2_sim_test.cpp). What each state fills is hud2.cpp Simulate; the lint (`hud2 lint`) reads the
+// parse, pure (tests\unit\hud2_sim_test.cpp). What each state fills is hud2.cpp Simulate; the lint (`hud2 lint`) reads the
 // frame each one draws.
 #pragma once
 #include "game/hudwake.h"
@@ -8,7 +8,7 @@
 namespace hud2sim
 {
 // The first five are the original mock-up states (unchanged); the rest are the presets' other contexts (UI_SPEC.json
-// hud2_presets contexts: autopilot, turret, formation, jump, letterbox, comms; plus the 1.4 / 6 step 2 cases loot,
+// hud2_presets contexts: autopilot, turret, formation, jump, letterbox, comms; plus the hud2_presets.md 1.3 / UI_HUD2_PRESETS.md 6 step 2 cases loot,
 // capital, combat with no target, the target off screen). "comm" alone = a dock approach under a timer with the comm
 // surface showing; "+comm" puts the comm surface over any of them (lane+comm, ap+comm).
 inline constexpr const char* kNames[] = {"combat",    "travel", "cruise",    "dock",    "lane",     "ap",

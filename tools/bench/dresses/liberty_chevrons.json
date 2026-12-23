@@ -1,0 +1,46 @@
+{
+  "_about": "Liberty, the broken row (personas_r2 houses LIx, the maintainer's choice for Liberty in r3: arch2.py geom 'LIx'): a flight of DETACHED chevrons opening away from the ship (q = qd + 0.95 |Y + 21.5| / w: the arms lean toward the crown from the band's middle), small beside the ship circle and taller outward (half height 8.5 + 1.75 n px, within Y -45 .. -6 + 14 grow), dark between them (gap 0.46 of the pitch); the hull: short leaning dashes (qd - 0.55 (-55.5 - Y) / w, Y -62.5 .. -49, gap 0.40); the second line at Y +14; the r3 hold (edge band) under fire, the lit body under fire the capture's own magenta (159, 47, 111) as the r3 hold tiles draw it.",
+  "name": "Liberty, chevrons (LIx)",
+  "glassRim": [110, 110, 255],
+  "hold": {"gate": "fire", "bandPx": 3, "alpha": 0.85, "rgb": [94, 140, 234], "edgeWhite": 0.30, "lumMin": 0.75,
+           "body": [159, 47, 111], "bodyShare": 1.0},
+  "rows": [
+    {
+      "meter": "shield",
+      "_shape": "half height (8.5 + 1.75 n) / 11.5 of the band's half width, centred on the band's middle; a chevron: its tip at the middle",
+      "shapes": [[-0.27, -1, 0.27, -1, 0.27, 0, 0.27, 1, -0.27, 1, -0.27, 0]],
+      "lean": -0.95, "leanAbs": true, "pivotV": 0, "gapPx": 0,
+      "vScale0": 0.739, "vScaleStep": 0.152, "vMin": -2.04, "vMax": 1.35, "growPx": 14, "growFromDeg": 13, "growDeg": 4,
+      "body": [70, 115, 228], "bodyAlpha": 0.95, "shadeIn": 0.83, "shadeOut": 1.05, "bodyLight": 0.06,
+      "unlit": [12, 15, 39], "unlitAlpha": 0.6, "outline": [70, 105, 210], "outlineAlpha": 0.85,
+      "rimPx": 1.4, "rimWhite": 0.30, "rimAlpha": 1.0, "glowPx": 4.5, "glowAlpha": 0.30,
+      "motifs": [
+        {"count": 1, "size": 2.4, "alpha": 0.85, "white": 0.30, "gain": 2.0},
+        {"tex": "kioncanring", "count": 1, "size": 1.6, "alpha": 1.0, "white": 0.50, "gain": 6.0, "floor": 0.30},
+        {"tex": "planetflare", "count": 1, "size": 2.4, "alpha": 0.95, "white": 0.45, "gain": 2.0, "floor": 0.05},
+        {"tex": "lightningaxm", "count": 1, "size": 6.0, "alpha": 1.0, "white": 0.45, "gain": 4.0, "floor": 0.10},
+        {"tex": "smokecard", "count": 0, "pitchPx": 46, "alpha": 0.85, "white": 0.30, "gain": 1.6},
+        {"tex": "hexagon", "count": 0, "pitchPx": 10, "alpha": 0.85, "white": 0.30, "gain": 2.0}
+      ]
+    },
+    {
+      "meter": "hull",
+      "_shape": "short dashes: Y -62.5 .. -49 of the hull band (centre -50.5, half width 10.5), leaning 0.55 about Y -55.5",
+      "shapes": [[-0.30, -1.14, 0.30, -1.14, 0.30, 0.14, -0.30, 0.14]],
+      "lean": -0.55, "pivotV": -0.476, "gapPx": 0, "align": true,
+      "body": [205, 80, 82], "bodyAlpha": 0.95, "shadeIn": 0.74, "shadeOut": 0.94, "bodyLight": 0.06,
+      "unlit": [26, 16, 30], "unlitAlpha": 0.6, "outline": [120, 40, 50], "outlineAlpha": 0.85,
+      "rimPx": 1.4, "rimWhite": 0.30, "rimAlpha": 0.9, "glowPx": 0, "glowAlpha": 0,
+      "motifs": [{"count": 1, "size": 1.3, "alpha": 0.60, "white": 0.30, "gain": 4.0, "floor": 0.3}]
+    },
+    {
+      "meter": "shield", "extra": true, "from": 4,
+      "_shape": "the second line at Y +14 (0.9 px sigma), the rim's colour x 0.8",
+      "shapes": [[-0.5, 3.03, 0.5, 3.03, 0.5, 3.19, -0.5, 3.19]],
+      "gapPx": 0, "hub": false,
+      "body": [70, 70, 210], "bodyAlpha": 0.8, "shadeIn": 1.0, "shadeOut": 1.0, "bodyLight": 0,
+      "unlit": [70, 70, 210], "unlitAlpha": 0.8, "outlineAlpha": 0,
+      "rimPx": 0, "glowPx": 0, "motifs": [{"count": 1, "alpha": 0, "unlit": 0}]
+    }
+  ]
+}

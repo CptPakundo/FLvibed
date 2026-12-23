@@ -67,6 +67,7 @@ int Open(int module, const volatile u32* seq, volatile u32* ack, const char* in,
     Add(channel, "reload", false, ReloadVerb);
     Add(channel, "unload", false, UnloadVerb);
     Add(channel, "hooks", false, HooksVerb);
+    Add(channel, "choices", true, chosen::Verb);
     return channel;
 }
 
@@ -103,7 +104,9 @@ void Poll(int channel)
             handler = v.handler;
             break;
         }
+    faultwatch::VerbBegin(); // (TEST ONLY, faultwatch.h: what a verb reads is the harness's)
     handler(channel, line, c.reply, c.replyLen);
+    faultwatch::VerbEnd();
     MemoryBarrier();
     *c.ack = *c.seq;
 }

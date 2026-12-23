@@ -2,7 +2,7 @@
 // escalation notes' second data pass, private: "The ONE proposal", adapted to its P0 fact: in HDE an engine kill at cruise ends cruise - the
 // speed holds ~300 m/s while killed, the engine back on drops to ~90 m/s within 0.5 s and a new ~8.5 s charge is needed,
 // so the runners' short engine-kill taps do not hold cruise speed here). The pure half: facts in, verdict out - no game
-// call, no statics - so tests\ash_ride_test.cpp drives it. The impure adapter: autopilot_ashride.cpp.
+// call, no statics - so tests\unit\ash_ride_test.cpp drives it. The impure adapter: autopilot_ashride.cpp.
 // The four rules, each from the recordings (the data pass's table, R1-R3):
 //  1. leave the last escort at shield 0 / hull <= 0.6 (the runners: 0.36-0.59) to the NPCs (King / the police killed it
 //     23-30 s later); back to killing it when it still lives 35 s on, or a leash / nag of the fight would fire;
@@ -12,7 +12,7 @@
 //     ~5 s, ~300 only at +10-12 s): arrive as he reaches cruise; past him, pass and turn at cruise (R1's head-on pass and
 //     U-turn);
 //  4. the coast (engine kill) only when he is at >= 295 m/s, we are at cruise and the gap is 90-220 m, stable >= 1 s.
-// The owner's correction (binding; the data pass's "R3's taps keep cruise in vanilla" was an inference from
+// The maintainer's correction (binding; the data pass's "R3's taps keep cruise in vanilla" was an inference from
 // OCR'd speeds, not a fact): an engine kill out of cruise never redirects the velocity - the ship coasts straight on its
 // velocity vector (turning the nose changes only where the guns point) and cruise is lost (HDE P0: engine back on -> ~90
 // m/s, a new 8.5 s charge). So: no taps anywhere; a coast is a straight line - it starts only with him dead ahead on our
@@ -52,7 +52,7 @@ FallbackResult LeftFallback(float leftS, bool escortAlive, const float me[3], co
                             const std::vector<lookahead::StageLeash>& leashes);
 
 // ---- 2. the loop
-// How the loop's radius is chosen (measured, 31 Oct 2026, tests\ash_ride_test.cpp states it):
+// How the loop's radius is chosen (measured, 31 Oct 2026, tests\unit\ash_ride_test.cpp states it):
 //  - the game's top turn rate is the flight model's (steering torque / angular drag, the slower of pitch and yaw:
 //    Starflier 25000 / 15000 = 1.667 rad/s, flight::Model::turnRate);
 //  - the velocity of a cruising ship follows the nose at a lower rate: the FLMotion traces of every leg flown 30-31 Oct
@@ -113,7 +113,7 @@ constexpr float kTrackLat = 200;   // ...and within this of his line
 constexpr float kJoinMax = 1200;   // the join point lies at most this far behind the station (a ~45 deg join)
 // The intercept's steering turns at the full rate beyond this angle off (rad; SteerTo's fullAngle) - the way estimate
 // counts turns at the cruise turn radius (CruiseTurnRadius, the measured top), so the steering must fly them so: in the
-// closed-loop run (tests\ash_ride_test.cpp, M02) 31 of 32 start phases reach the coast window at the measured 1.23 rad/s
+// closed-loop run (tests\unit\ash_ride_test.cpp, M02) 31 of 32 start phases reach the coast window at the measured 1.23 rad/s
 // with a 0.12 rad band, 15 of 32 with the fight's 0.35 band at 1.0 rad/s (late: a slow turn costs more way than counted)
 constexpr float kSteerFullAngle = 0.12f;
 constexpr float kLoopFullAngle = 0.35f; // the loop: calm proportional turns (it asks only half the top rate)
@@ -121,7 +121,7 @@ constexpr float kLoopFullAngle = 0.35f; // the loop: calm proportional turns (it
 // his speed reads now: s to his cruise speed (0 when at kHisTop), and the metres he flies in the next T s.
 float HisTimeToTop(float hisSpeed, float tSince);
 float HisAdvance(float hisSpeed, float tSince, float T);
-// Ours (the owner's point 4: leaving cruise costs the charge): the metres we fly in the next T s - `chargeLeftS` s more at
+// Ours (the maintainer's point 4: leaving cruise costs the charge): the metres we fly in the next T s - `chargeLeftS` s more at
 // the engine's speed (lookahead::kOurCharge.slow, 80 m/s; 0 when the charge is done or we cruise), then the ramp at
 // flight::Model's 60 m/s^2 (kOurRamp) from our speed (at least the engine's) to kOurCharge.top, then that speed.
 constexpr float kOurRamp = 60; // m/s^2 (EngineEquipConsts CRUISING_SPEED / CRUISE_ACCEL_TIME, flight.h)

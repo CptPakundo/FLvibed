@@ -1,6 +1,7 @@
 // Subtitles for the scene mixes: loads mixes.tsv, starts a track on the mix's sound and shows its lines on its clock.
 #include "mixcues.h"
 
+#include "clock.h"
 #include "flexe.h"
 #include "hook.h"
 #include "log.h"
@@ -11,6 +12,7 @@
 #include "mix_cues.h"
 #include "str.h"
 #include "movie_words.h"
+#include "scenes.h"
 #include "speakers.h"
 
 #include <algorithm>
@@ -39,17 +41,10 @@ static double g_t0 = 0;
 static size_t g_next = 0;
 static Track g_track;
 static u32 g_base = 0; // the base the track started in (another base, space or the menu ends it)
+static u32 g_scene = 0; // the scene script that started it (scenes.h; 0: none known, then room::InScene alone says its end)
 static std::string g_last = "none";
 
-static double Now()
-{
-    static LARGE_INTEGER f = {};
-    if (!f.QuadPart)
-        QueryPerformanceFrequency(&f);
-    LARGE_INTEGER t;
-    QueryPerformanceCounter(&t);
-    return static_cast<double>(t.QuadPart) / f.QuadPart;
-}
+static double Now() { return flclock::SpeechSec(); } // (still while a pause holds the mix's sound)
 
 // The rows after the header, which must start with the columns `col0` `col1` (another layout fails closed: no rows,
 // logged - a column order changed by the review would put the wrong text on screen).
@@ -219,7 +214,7 @@ bool OnSound(u32 id)
         return false;
     g_cur = &it->second;
     g_t0 = Now(), g_next = 0, g_track = Track{};
-    g_base = Mem<u32>(exe::PlayerBase);
+    g_base = Mem<u32>(exe::PlayerBase), g_scene = scenes::Now();
     g_last = "playing " + g_cur->id;
     Log("mix %s starts: %zu lines, %.1f s", g_cur->id.c_str(), g_cur->lines.size(), g_cur->lastEnd);
     return true;
@@ -245,6 +240,11 @@ void Tick()
     const u32 base = Mem<u32>(exe::PlayerBase);
     if (base != g_base)
         return End(base ? "another base" : "left the base", true);
+    // (its scene skipped, or over: the game stopped its sound with it - of a skipped one display::EndScenes takes the line on screen in
+    // this frame, one that ended by itself leaves its last line its reading time)
+    if (g_scene)
+        if (const scenes::State s = scenes::Of(g_scene); s != scenes::kPlays)
+            return End(s == scenes::kSkipped ? "the player skipped its scene" : "its scene is over", false);
     static std::vector<size_t> due;
     Due(g_cur->windows, g_next, t, due);
     for (const size_t i : due)
@@ -259,8 +259,10 @@ void Tick()
         std::vector<float> starts = ln.wordStarts;
         for (float& s : starts)
             s = s < 0 ? s : std::max(0.0f, s - late);
+        display::FromScene(g_scene);
         display::Show(display::Category::Story, ln.speaker, rel, ln.text, w.end - static_cast<float>(t), 0, false,
                       starts.empty() ? nullptr : &starts);
+        display::FromScene(0);
     }
     bool skipped = false;
     if (g_track.Ended(t, g_cur->lastEnd, room::InScene(), skipped))
@@ -286,15 +288,9 @@ std::string Describe()
              (g_track.sawScene ? ", scene seen" : ", no scene seen");
     else
         s += g_last;
+    if (const int faults = scenes::Faults())
+        s += "; " + std::to_string(faults) + " fault(s) reading the game's scene list";
     return s;
 }
 
-std::wstring Text()
-{
-    std::wstring all;
-    for (const auto& m : g_mixes)
-        for (const Line& ln : m.second.lines)
-            all += ln.speaker + ln.text;
-    return all;
-}
 } // namespace mixcues

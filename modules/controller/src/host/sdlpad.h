@@ -1,5 +1,5 @@
-// FLvibed controller host - the opt-in SDL3 gamepad backend (`pad_backend` 1; WORK_QUEUE Q5 slice 1, IDEAS U29): SDL3
-// 3.4.18 linked statically (build.cmd, tools\sdl3\build_sdl3.cmd) and run on one host thread of its own. The logic asks
+// FLvibed controller host - the opt-in SDL3 gamepad backend (`pad_backend` 1; docs\design\controller.md U29): SDL3
+// 3.4.18 linked statically (build.cmd, tools\build\sdl3\build_sdl3.cmd) and run on one host thread of its own. The logic asks
 // through HostApi v33 (api.h SdlPad / SdlPadRumble); the pure pieces (button / axis mapping, the glyph vendor, the
 // backend choice) are modules\controller\src\pad_backend.h.
 #pragma once
@@ -19,6 +19,8 @@ void Triggers(const u8* left, const u8* right);
 void TriggerRumble(u16 left, u16 right, u32 ms);
 // HostApi v42 SdlPadTouchRead: the touchpad as of the thread's newest read.
 void Touch(SdlPadTouch* out);
+// HostApi v59 SdlPadMotionRead: the gyro as of the thread's newest read (all zero with no pad, no gyro, or the thread stopped).
+void Motion(SdlPadMotion* out);
 // The open pad's device path (the waveform's endpoint is found from it). False with none open.
 bool Path(char* out, int len);
 // SDL's name of the open pad (the waveform's endpoint by name where no ContainerId says it: Wine). False with none open.
@@ -26,7 +28,7 @@ bool Name(char* out, int len);
 // HostApi v38 SdlPadFilter: a mapper's injected keys and mouse dropped while the pad has input. `on`: padbackend::FilterFlags (the mouse hook only with kFilterMouse).
 void Filter(int on, float stickDeadzone, float triggerThreshold);
 // The host-side debug command `sdlpad [status] | attach <xbox|ps5|switchpro> [slot] | detach [slot|all] | send ... | touch ...`
-// (WORK_QUEUE Q5 slice 2; TEST ONLY: refused in multiplayer and while SDL is not running): SDL virtual test pads on
-// the backend's thread, their state and their read-back in shm.h v3 (tools\harness\flctl.core.ps1 *-FLSdlPad*).
+// (TEST ONLY: refused in multiplayer and while SDL is not running): SDL virtual test pads on
+// the backend's thread, their state and their read-back in shm.h v3 (tools\test\harness\flctl.core.ps1 *-FLSdlPad*).
 void Command(const char* args, bool multiplayer, char* reply, int len);
 } // namespace sdlpad

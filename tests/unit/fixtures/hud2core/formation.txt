@@ -1,0 +1,8 @@
+# Flying in formation (nav.block: lines by context), over calm.txt+edges.txt.
+# over: its facts in place of the others'
+edges.nn.objective = none
+edges.nn.protect = none
+edges.nn.maneuver = "FORMATION"
+edges.nn.dest = "Walker"
+edges.nn.time = none
+edges.nn.info = "FORMATION WALKER"

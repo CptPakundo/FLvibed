@@ -1,6 +1,6 @@
 // FLvibed controller host - the DualSense grips' stream (hapticwave.h). The pad's coils are two channels of a four-channel USB audio device: the render endpoint whose ContainerId
 // is the pad's. WASAPI shared and event driven, a session of its own, the mix format read at open and refused when it has no back pair (wavesynth::WaveFormatRefusal). What
-// is new to the DLL is looked up at run time, so it still loads on Windows 7. Unproven on any pad: the owner's card, P5 (docs\research\pad-native-features.md).
+// is new to the DLL is looked up at run time, so it still loads on Windows 7. Unproven on any pad: the maintainer's card, P5 (docs\research\pad-native-features.md).
 #include "hapticwave.h"
 
 #include "log.h"
@@ -99,7 +99,7 @@ static IMMDevice* FindEndpoint(const GUID& container)
     return found;
 }
 
-// The render endpoint by its name, where no ContainerId says which it is (Wine's device tree has none: the owner, 7 Nov 2026, feature parity): the one active
+// The render endpoint by its name, where no ContainerId says which it is (Wine's device tree has none: the maintainer, 7 Nov 2026, feature parity): the one active
 // endpoint whose friendly name holds the pad's name or "DualSense" (wavesynth::EndpointNameMatches). Two such endpoints is no answer: two pads, which is which.
 // `count` says how many matched. The caller releases it.
 static IMMDevice* FindEndpointByName(const char* padName, int& count)

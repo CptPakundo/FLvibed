@@ -1,0 +1,4 @@
+# The contact list's filter the player at the mouse picked (h2_model.h Model::filter, ListFilter): Ships, over keyboard.txt -
+# the list's five filter tabs under its header, the game's own icons (h2_picread.h kFilterIcons), Ships lit (h2_panels_list.cpp ListTabs).
+# over: its facts in place of the others'
+filter = 1

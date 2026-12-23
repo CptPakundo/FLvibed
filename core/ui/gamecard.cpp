@@ -2,6 +2,8 @@
 // HUD with the HUD module off, and uistrip's card stands by the same rules.
 #include "ui/gamecard.h"
 
+#include "clock.h"
+
 #include "flexe.h"
 #include "game/baseinfo.h"
 #include "game/deckmode.h"
@@ -46,7 +48,7 @@ bool TipCorner(u32 tip, float& x, float& y)
 // same set padbases treats as modal (OwnModalOpen). Cheap flags, so Draw checks them every frame too (no 0.1 s lag).
 bool OwnModalOpen() { return options_page::IsOpen() || views::OskOpen(); }
 
-// A modal menu over the base (pause, save / load, options, confirm, FLvibed's own): no card (UI_HUD2_EXTENDED.md 10).
+// A modal menu over the base (pause, save / load, options, confirm, FLvibed's own): no card.
 bool ModalOpen()
 {
     if (OwnModalOpen())
@@ -250,7 +252,7 @@ void NativeCard(bool scene)
         g_native.tip = 0, g_native.who = nullptr, g_native.placed = "-";
         return;
     }
-    const double now = static_cast<double>(GetTickCount64()) / 1000.0;
+    const double now = static_cast<double>(flclock::WallMs64()) / 1000.0;
     // the hover's start / end is found at most 10 Hz; a cached hover is re-checked each frame by two byte reads
     if (!g_native.tip || now >= g_native.nextFind)
     {

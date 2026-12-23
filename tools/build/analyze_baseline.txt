@@ -1,0 +1,182 @@
+# MSVC /analyze baseline (tools\build\analyze_check.ps1 -Update): count<TAB>file|code|message, numbers as #. A NEW key or a
+# higher count fails the check. Written from build\analyze\analyze.log; do not edit by hand.
+2	core\fluf.cpp|C28159|Consider using 'GetTickCount#' instead of 'GetTickCount'. Reason: GetTickCount overflows roughly every # days.  Code that does not take that into account can loop indefinitely.  GetTickCount# operates on # bit values and does not have that problem
+4	core\fluf.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	core\fluf.cpp|C6322|Empty _except block.
+27	core\game\ai.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+3	core\game\ai.cpp|C6322|Empty _except block.
+4	core\game\aimlead.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+16	core\game\baseinfo.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	core\game\baseinfo.cpp|C6322|Empty _except block.
+5	core\game\commwin.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+2	core\game\commwin.cpp|C6322|Empty _except block.
+3	core\game\coreframe.cpp|C28159|Consider using 'GetTickCount#' instead of 'GetTickCount'. Reason: GetTickCount overflows roughly every # days.  Code that does not take that into account can loop indefinitely.  GetTickCount# operates on # bit values and does not have that problem
+3	core\game\debugverbs.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+10	core\game\dockqueue_game.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+2	core\game\dockqueue_game.cpp|C6322|Empty _except block.
+1	core\game\fl.cpp|C28159|Consider using 'GetTickCount#' instead of 'GetTickCount'. Reason: GetTickCount overflows roughly every # days.  Code that does not take that into account can loop indefinitely.  GetTickCount# operates on # bit values and does not have that problem
+8	core\game\fl.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	core\game\fl.cpp|C6322|Empty _except block.
+2	core\game\flicons.cpp|C28112|A variable (g_state) which is accessed via an Interlocked function must always be accessed via an Interlocked function. See line #:  It is not always safe to access a variable which is accessed via the Interlocked* family of functions in any other way.
+6	core\game\flight.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+2	core\game\flight.cpp|C6322|Empty _except block.
+1	core\game\handheld.cpp|C6387|'GetModuleHandleA("kernel#.dll")' could be '#':  this does not adhere to the specification for the function 'GetProcAddress'.
+2	core\game\handheld.cpp|C6387|'GetModuleHandleA("ntdll.dll")' could be '#':  this does not adhere to the specification for the function 'GetProcAddress'.
+1	core\game\handheld.cpp|C6387|'user' could be '#':  this does not adhere to the specification for the function 'GetProcAddress'.
+1	core\game\hitlook.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+26	core\game\hudinfo.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+6	core\game\hudinfo.cpp|C6322|Empty _except block.
+1	core\game\leadprobe.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	core\game\leadprobe.cpp|C6322|Empty _except block.
+14	core\game\menu.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	core\game\menu.cpp|C6322|Empty _except block.
+12	core\game\menus_probe.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+2	core\game\modslots.h|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+2	core\game\modslots.h|C6322|Empty _except block.
+1	core\game\moviescreen.cpp|C4456|declaration of 'p' hides previous local declaration
+1	core\game\moviescreen.cpp|C6246|Local declaration of 'p' hides declaration of the same name in outer scope. For additional information, see previous declaration at line '#' of 'core\game\moviescreen.cpp'.
+2	core\game\moviescreen.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+6	core\game\navview.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+3	core\game\navview.cpp|C6322|Empty _except block.
+4	core\game\neuronet_probe.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+4	core\game\nnwin.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	core\game\render.cpp|C6031|Return value ignored: 'GetSystemWow#DirectoryA'.
+1	core\game\render.cpp|C6387|'lr.bits+static_cast<size_t>y*lr.pitch' could be '#':  this does not adhere to the specification for the function 'memcpy'.
+1	core\game\render.cpp|C6387|'lr.bits+static_cast<size_t>yy*lr.pitch' could be '#':  this does not adhere to the specification for the function 'memcpy'.
+19	core\game\room.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+5	core\game\room.cpp|C6322|Empty _except block.
+2	core\game\route.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	core\game\route.cpp|C6322|Empty _except block.
+1	core\game\screens\missionbox_screen.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+5	core\game\screens\nnhelp_screen.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	core\game\screens\nnhelp_screen.cpp|C6322|Empty _except block.
+1	core\game\session.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	core\game\shipname.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	core\game\space_debug.cpp|C6262|Function uses '#' bytes of stack.  Consider moving some data to heap.
+1	core\game\space_debug.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+10	core\game\space_dock.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	core\game\space_dock.cpp|C6322|Empty _except block.
+5	core\game\space_nav.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	core\game\space_nav.cpp|C6322|Empty _except block.
+6	core\game\space_rays.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+5	core\game\space_rounds.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+12	core\game\space_ship.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+2	core\game\space_ship.cpp|C6322|Empty _except block.
+2	core\game\space_universe.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	core\game\space_universe.cpp|C6322|Empty _except block.
+2	core\game\space_weapons.cpp|C28159|Consider using 'GetTickCount#' instead of 'GetTickCount'. Reason: GetTickCount overflows roughly every # days.  Code that does not take that into account can loop indefinitely.  GetTickCount# operates on # bit values and does not have that problem
+6	core\game\space_weapons.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+2	core\game\space_weapons.cpp|C6322|Empty _except block.
+19	core\game\space.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+6	core\game\space.cpp|C6322|Empty _except block.
+6	core\game\spawn.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	core\game\spawn.cpp|C6322|Empty _except block.
+7	core\hook.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+2	core\hook.cpp|C6322|Empty _except block.
+2	core\host\chatlines.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	core\host\chatlines.cpp|C6322|Empty _except block.
+1	core\host\crashlog_rules.h|C6385|Reading invalid data from 's':  the readable size is '#' bytes, but '-#' bytes may be read.
+5	core\host\crashlog.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+2	core\host\crashlog.cpp|C6322|Empty _except block.
+1	core\host\crashlog.cpp|C6387|'ep' could be '#':  this does not adhere to the specification for the function 'g_prev'.
+1	core\host\crashlog.cpp|C6387|'GetModuleHandleA("kernel#.dll")' could be '#':  this does not adhere to the specification for the function 'GetProcAddress'.
+1	core\host\crashlog.cpp|C6387|'GetModuleHandleA("ntdll.dll")' could be '#':  this does not adhere to the specification for the function 'GetProcAddress'.
+1	core\host\dimouse.cpp|C28112|A variable (g_rawStatus) which is accessed via an Interlocked function must always be accessed via an Interlocked function. See line #:  It is not always safe to access a variable which is accessed via the Interlocked* family of functions in any other way.
+10	core\host\events.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+4	core\host\events.cpp|C6322|Empty _except block.
+1	core\host\events.cpp|C6387|'GetModuleHandleA("ntdll.dll")' could be '#':  this does not adhere to the specification for the function 'GetProcAddress'.
+1	core\host\faultwatch.cpp|C28112|A variable (g_frame) which is accessed via an Interlocked function must always be accessed via an Interlocked function. See line #:  It is not always safe to access a variable which is accessed via the Interlocked* family of functions in any other way.
+1	core\host\faultwatch.cpp|C28112|A variable (g_hold) which is accessed via an Interlocked function must always be accessed via an Interlocked function. See line #:  It is not always safe to access a variable which is accessed via the Interlocked* family of functions in any other way.
+1	core\host\faultwatch.cpp|C28112|A variable (g_inFrame) which is accessed via an Interlocked function must always be accessed via an Interlocked function. See line #:  It is not always safe to access a variable which is accessed via the Interlocked* family of functions in any other way.
+1	core\host\faultwatch.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	core\host\focus.cpp|C6387|'GetModuleHandleA("ntdll.dll")' could be '#':  this does not adhere to the specification for the function 'GetProcAddress'.
+1	core\host\focus.cpp|C6387|'w' could be '#':  this does not adhere to the specification for the function 'GetWindowThreadProcessId'.
+4	core\host\input.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+3	core\host\input.cpp|C6322|Empty _except block.
+11	core\host\pagehost.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+3	core\host\router.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+2	core\host\router.cpp|C6387|'GetModuleHandleA("ntdll.dll")' could be '#':  this does not adhere to the specification for the function 'GetProcAddress'.
+1	core\host\tractorhook.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+15	core\host\uibtn.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+6	core\host\uibtn.cpp|C6322|Empty _except block.
+4	core\host\uihooks.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	core\host\uihooks.cpp|C6387|'GetModuleHandleA("common.dll")' could be '#':  this does not adhere to the specification for the function 'GetProcAddress'.
+2	core\hud_bus.cpp|C28159|Consider using 'GetTickCount#' instead of 'GetTickCount'. Reason: GetTickCount overflows roughly every # days.  Code that does not take that into account can loop indefinitely.  GetTickCount# operates on # bit values and does not have that problem
+2	core\safemem.h|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	core\ui\flufaware.cpp|C6011|Dereferencing NULL pointer 'x'.
+2	core\ui\gamecard.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+2	core\ui\views.h|C4459|declaration of 'device' hides global declaration
+7	core\ui\winplates.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	modules\autopilot\src\autopilot_combat_static.cpp|C4127|conditional expression is constant
+1	modules\autopilot\src\autopilot_settings.cpp|C6262|Function uses '#' bytes of stack.  Consider moving some data to heap.
+1	modules\autopilot\src\barbutton.cpp|C28159|Consider using 'GetTickCount#' instead of 'GetTickCount'. Reason: GetTickCount overflows roughly every # days.  Code that does not take that into account can loop indefinitely.  GetTickCount# operates on # bit values and does not have that problem
+1	modules\autopilot\src\barbutton.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	modules\autopilot\src\barbutton.cpp|C6322|Empty _except block.
+1	modules\autopilot\src\lookahead.cpp|C6011|Dereferencing NULL pointer 'best'.
+1	modules\autopilot\src\lookahead.cpp|C6011|Dereferencing NULL pointer 'nearest'.
+3	modules\controller\src\host\hapticwave.cpp|C28112|A variable (g_state) which is accessed via an Interlocked function must always be accessed via an Interlocked function. See line #:  It is not always safe to access a variable which is accessed via the Interlocked* family of functions in any other way.
+2	modules\controller\src\host\hapticwave.cpp|C28159|Consider using 'GetTickCount#' instead of 'GetTickCount'. Reason: GetTickCount overflows roughly every # days.  Code that does not take that into account can loop indefinitely.  GetTickCount# operates on # bit values and does not have that problem
+14	modules\controller\src\host\main.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	modules\controller\src\host\sdlpad.cpp|C28112|A variable (g_hookMouse) which is accessed via an Interlocked function must always be accessed via an Interlocked function. See line #:  It is not always safe to access a variable which is accessed via the Interlocked* family of functions in any other way.
+1	modules\controller\src\host\sdlpad.cpp|C28112|A variable (g_inUse) which is accessed via an Interlocked function must always be accessed via an Interlocked function. See line #:  It is not always safe to access a variable which is accessed via the Interlocked* family of functions in any other way.
+3	modules\controller\src\host\sdlpad.cpp|C28112|A variable (g_status) which is accessed via an Interlocked function must always be accessed via an Interlocked function. See line #:  It is not always safe to access a variable which is accessed via the Interlocked* family of functions in any other way.
+6	modules\controller\src\host\sdlpad.cpp|C28159|Consider using 'GetTickCount#' instead of 'GetTickCount'. Reason: GetTickCount overflows roughly every # days.  Code that does not take that into account can loop indefinitely.  GetTickCount# operates on # bit values and does not have that problem
+1	modules\controller\src\impl\controller_flight.cpp|C28159|Consider using 'GetTickCount#' instead of 'GetTickCount'. Reason: GetTickCount overflows roughly every # days.  Code that does not take that into account can loop indefinitely.  GetTickCount# operates on # bit values and does not have that problem
+1	modules\controller\src\impl\controller_internal.h|C4505|'flv_controller_impl::ctl::ModeName': unreferenced function with internal linkage has been removed
+1	modules\controller\src\impl\controller_menus.cpp|C6054|String 'low' might not be zero-terminated.
+1	modules\controller\src\impl\controller_settings.cpp|C6387|'f' could be '#':  this does not adhere to the specification for the function 'fclose'. See line # for an earlier location where this can occur
+1	modules\controller\src\impl\controller_settings.cpp|C6387|'f' could be '#':  this does not adhere to the specification for the function 'fprintf'.
+1	modules\controller\src\impl\gamepad.cpp|C6011|Dereferencing NULL pointer 'g_host->SdlPad'.
+2	modules\controller\src\impl\gamepad.cpp|C6011|Dereferencing NULL pointer 'g_host'.
+1	modules\controller\src\impl\newgame.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+2	modules\controller\src\impl\padbases.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	modules\controller\src\impl\padbases.cpp|C6322|Empty _except block.
+1	modules\controller\src\impl\padmenus.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	modules\display\src\winmode.cpp|C6031|Return value ignored: 'GetSystemWow#DirectoryA'.
+2	modules\hud\src\extras\gametext.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+3	modules\hud\src\hud2_data.cpp|C28159|Consider using 'GetTickCount#' instead of 'GetTickCount'. Reason: GetTickCount overflows roughly every # days.  Code that does not take that into account can loop indefinitely.  GetTickCount# operates on # bit values and does not have that problem
+1	modules\hud\src\hud2_data.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	modules\hud\src\hud2_data.cpp|C6322|Empty _except block.
+1	modules\hud\src\hud2_parts.cpp|C4189|'kh': local variable is initialized but not referenced
+1	modules\hud\src\hud2_record.cpp|C28199|Using possibly uninitialized memory '*c':  The variable has had its address taken but no assignment to it has been discovered.
+11	modules\hud\src\hudvis.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+7	modules\hud\src\hudvis.cpp|C6322|Empty _except block.
+3	modules\hud\src\mapcells.cpp|C28159|Consider using 'GetTickCount#' instead of 'GetTickCount'. Reason: GetTickCount overflows roughly every # days.  Code that does not take that into account can loop indefinitely.  GetTickCount# operates on # bit values and does not have that problem
+8	modules\hud\src\modelslot.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+2	modules\hud\src\navnew.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	modules\hud\src\navnew.cpp|C6322|Empty _except block.
+1	modules\hud\src\navskin.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	modules\hud\src\nnpage_kit.h|C28183|'file[i]' could be '#', and is a copy of the value found in 'file[i]':  this does not adhere to the specification for the function '_stricmp'.
+2	modules\hud\src\nnpage_kit.h|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	modules\hud\src\nnpage_kit.h|C6387|'file[i]' could be '#':  this does not adhere to the specification for the function '_stricmp'.
+1	modules\hud\src\nnpage.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	modules\hud\src\npcicons.cpp|C6336|Arithmetic operator has precedence over question operator, use parentheses to clarify intent.
+1	modules\hud\src\pages\dealers\inventory_view.cpp|C6336|Arithmetic operator has precedence over question operator, use parentheses to clarify intent.
+2	modules\hud\src\pages\pageinput.h|C6282|Incorrect operator.
+1	modules\hud\src\pages\pagerun.cpp|C4100|'i': unreferenced parameter
+1	modules\hud\src\reticle_view.cpp|C6240|(<expression> && <non-zero constant>) always evaluates to the result of <expression>:  Did you intend to use the bitwise-and (`&`) operator? If not, consider removing the redundant '<non-zero constant>' and the `&&` operator.
+2	modules\hud\src\reticle_view.cpp|C6326|Potential comparison of a constant with another constant.
+7	modules\hud\src\skinlists.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	modules\hud\src\skinload.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	modules\hud\src\skinmenu.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+2	modules\hud\src\uiskin.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+2	modules\hud\src\uistrip.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	modules\hud\src\windowtext.cpp|C4189|'H': local variable is initialized but not referenced
+6	modules\hud\src\windowtext.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+3	modules\movies\src\host\main.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	modules\movies\src\impl\movies.cpp|C6011|Dereferencing NULL pointer 'pend'.
+1	modules\npc\src\stallrec.cpp|C6387|'f' could be '#':  this does not adhere to the specification for the function 'fclose'. See line # for an earlier location where this can occur
+1	modules\npc\src\stallrec.cpp|C6387|'f' could be '#':  this does not adhere to the specification for the function 'fprintf'.
+1	modules\npc\src\stallrec.cpp|C6387|'f' could be '#':  this does not adhere to the specification for the function 'fputc'. See line # for an earlier location where this can occur
+1	modules\npc\src\stallrec.cpp|C6387|'f' could be '#':  this does not adhere to the specification for the function 'fputs'.
+17	modules\subtitles\src\host\main.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	modules\subtitles\src\host\main.cpp|C6322|Empty _except block.
+7	modules\subtitles\src\impl\display.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	modules\subtitles\src\impl\display.cpp|C6322|Empty _except block.
+1	modules\subtitles\src\impl\feed.cpp|C28159|Consider using 'GetTickCount#' instead of 'GetTickCount'. Reason: GetTickCount overflows roughly every # days.  Code that does not take that into account can loop indefinitely.  GetTickCount# operates on # bit values and does not have that problem
+1	modules\subtitles\src\impl\impl.cpp|C28159|Consider using 'GetTickCount#' instead of 'GetTickCount'. Reason: GetTickCount overflows roughly every # days.  Code that does not take that into account can loop indefinitely.  GetTickCount# operates on # bit values and does not have that problem
+2	modules\subtitles\src\impl\impl.cpp|C6320|Exception-filter expression is the constant EXCEPTION_EXECUTE_HANDLER. This might mask exceptions that were not intended to be handled.
+1	modules\subtitles\src\impl\impl.cpp|C6387|'f' could be '#':  this does not adhere to the specification for the function 'fclose'. See line # for an earlier location where this can occur
+1	modules\subtitles\src\impl\impl.cpp|C6387|'f' could be '#':  this does not adhere to the specification for the function 'fwrite'.
+1	modules\subtitles\src\impl\impl.cpp|C6387|'GetModuleHandleA("server.dll")' could be '#':  this does not adhere to the specification for the function 'GetProcAddress'.
+1	modules\subtitles\src\impl\movie.cpp|C28112|A variable (g_sampleBusy) which is accessed via an Interlocked function must always be accessed via an Interlocked function. See line #:  It is not always safe to access a variable which is accessed via the Interlocked* family of functions in any other way.

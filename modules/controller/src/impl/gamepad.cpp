@@ -74,18 +74,20 @@ static bool OnWine()
     return wine;
 }
 
-// A PlayStation or Nintendo pad in the HID list (padbackend::HidCandidate). RawInput: XInput hides the vendor, and this costs no device access.
-static bool HidListHasCandidate(bool last)
+// What the HID list holds for the native route (padbackend::HidSeen: kSeenPlay a PlayStation or Nintendo pad, kSeenSteam a Steam Controller (2026) when
+// `steamOn`). RawInput: XInput hides the vendor, and this costs no device access.
+static int HidListSeen(int last, bool steamOn)
 {
     UINT n = 0;
     if (GetRawInputDeviceList(nullptr, &n, sizeof(RAWINPUTDEVICELIST)) != 0)
         return last;
     if (n == 0)
-        return false;
+        return 0;
     std::vector<RAWINPUTDEVICELIST> list(n);
     n = GetRawInputDeviceList(list.data(), &n, sizeof(RAWINPUTDEVICELIST));
     if (n == static_cast<UINT>(-1)) // (a device arrived between the two calls: the next look reads it)
         return last;
+    int seen = 0;
     for (UINT i = 0; i < n && i < list.size(); ++i)
     {
         if (list[i].dwType != RIM_TYPEHID)
@@ -95,33 +97,37 @@ static bool HidListHasCandidate(bool last)
         UINT size = sizeof(info);
         if (GetRawInputDeviceInfoW(list[i].hDevice, RIDI_DEVICEINFO, &info, &size) == static_cast<UINT>(-1))
             continue;
-        if (!padbackend::HidCandidate(info.hid.dwVendorId, info.hid.usUsagePage, info.hid.usUsage, false))
+        const int first = padbackend::HidSeen(steamOn, info.hid.dwVendorId, info.hid.dwProductId, info.hid.usUsagePage, info.hid.usUsage, false);
+        if (first & padbackend::kSeenSteam)
+            seen |= padbackend::kSeenSteam;
+        if (!(first & padbackend::kSeenPlay))
             continue;
         wchar_t path[512] = {};
         UINT chars = 512;
         const bool named = GetRawInputDeviceInfoW(list[i].hDevice, RIDI_DEVICENAME, path, &chars) != static_cast<UINT>(-1);
-        if (!padbackend::HidCandidate(info.hid.dwVendorId, info.hid.usUsagePage, info.hid.usUsage, named && wcsstr(path, L"IG_")))
-            continue;
-        return true;
+        seen |= padbackend::HidSeen(false, info.hid.dwVendorId, info.hid.dwProductId, info.hid.usUsagePage, info.hid.usUsage, named && wcsstr(path, L"IG_")) &
+                padbackend::kSeenPlay;
     }
-    return false;
+    return seen;
 }
 
-bool Gamepad::Candidate(float dt)
+int Gamepad::Candidate(float dt)
 {
     if (candidateForced_ >= 0)
-        return candidateForced_ != 0;
+        return candidateForced_ != 0 ? padbackend::kSeenPlay : 0;
     hidTimer_ -= dt;
+    if (steamSeenFor_ != steamDirect)
+        steamSeenFor_ = steamDirect, hidTimer_ = 0; // (the setting moved: look now)
     if (hidTimer_ <= 0)
     {
         hidTimer_ = padbackend::kHidRescan;
-        candidate_ = HidListHasCandidate(candidate_);
+        seen_ = HidListSeen(seen_, steamDirect);
     }
-    return candidate_;
+    return seen_;
 }
 
 // ---------------------------------------------------------------- the device layer: the system's XInput or the test pads
-// The device-layer test pads (shm.h v2, IDEAS T36): while a test tool sets devActive, XInputGetState / SetState are
+// The device-layer test pads (shm.h v2, tools\test\research.md T36): while a test tool sets devActive, XInputGetState / SetState are
 // answered from shared memory instead of the system's XInput, so the test pad goes through everything a real pad does.
 static ShmBlock* DevBlock()
 {
@@ -167,7 +173,7 @@ static void SetState(DWORD slot, XINPUT_VIBRATION* v)
         g_setState(slot, v);
 }
 
-// ---------------------------------------------------------------- the SDL3 backend (pad_backend 1, WORK_QUEUE Q5 slice 1)
+// ---------------------------------------------------------------- the SDL3 backend (pad_backend 1)
 // SDL runs in the host on its own thread (modules\controller\src\host\sdlpad.cpp, HostApi v33); this side keeps it running while
 // pad_backend is 1, reads its newest state into the XInput form every reader below uses (the focus gate, the virtual
 // pad's merge, the dead zones, the hold times: unchanged), and logs its changes. XInput reads the pad while SDL starts,
@@ -192,10 +198,14 @@ bool Gamepad::ReadSdl(XINPUT_STATE& out, bool& ok, bool fallback)
         return false;
     }
     if (!sdlOn_)
+    {
+        sdlMode_ = fallback ? padbackend::NativeStartMode(sdlFallback, steamDirect) : 1;
         Log("pad backend: SDL3 starting (%s; SDL_Init runs on the host's own thread)",
-            fallback ? "no XInput pad, a PlayStation or Nintendo pad in the HID list" : "pad_backend 1");
+            !fallback ? "pad_backend 1" : padbackend::StartTakesSteam(sdlMode_) ? "a PlayStation, Nintendo or Steam Controller (2026) pad in the HID list (pad_steam_direct)"
+                                                                               : "a PlayStation or Nintendo pad in the HID list");
+    }
     sdlOn_ = true;
-    const int status = g_host->SdlPad(fallback ? 2 : 1, &sdl_);
+    const int status = g_host->SdlPad(sdlMode_, &sdl_);
     if (status != sdlStatusWas_)
     {
         if (status == padbackend::kSdlRunning)
@@ -216,7 +226,11 @@ bool Gamepad::ReadSdl(XINPUT_STATE& out, bool& ok, bool fallback)
     if (sdl_.connected != sdlConnectedWas_)
     {
         if (sdl_.connected)
+        {
             Log("pad backend: SDL3 pad %s (type %d, %04X:%04X)", sdl_.name, sdl_.type, sdl_.vendor, sdl_.product);
+            if (!steamTold_ && padbackend::StartTakesSteam(sdlMode_) && padbackend::SteamTriton(sdl_.vendor, sdl_.product))
+                steamTold_ = true, Log("STEAM CONTROLLER READ DIRECTLY (pad_steam_direct): Steam Input's layout should be off for it; its back buttons, grips and gyro are bindable");
+        }
         else
             Log("pad backend: SDL3 pad disconnected");
         sdlConnectedWas_ = sdl_.connected;
@@ -281,8 +295,23 @@ void Gamepad::ReadReal(XINPUT_STATE& out, bool& ok, float dt)
     }
     // XInput read first, every frame it would have been: with no candidate in the HID list nothing below changes what is read
     const bool hostHas = g_host && g_host->SdlPad;
-    const bool want = fallback_.Want(sdlFallback, hostHas, sdlFallback && hostHas && Candidate(dt),
+    if (sdlOn_ && hostHas && sdlMode_ != padbackend::NativeStartMode(sdlFallback, steamDirect)) // a setting moved: SDL starts again in the other mode
+    {
+        g_host->SdlPad(0, nullptr);
+        Log("pad backend: SDL3 stopped (pad_steam_direct %d, pad_sdl_fallback %d) - it starts again if a pad needs it", steamDirect ? 1 : 0, sdlFallback ? 1 : 0);
+        sdlOn_ = sdlSource_ = handsOnSdl_ = false;
+        sdlStatusWas_ = sdlConnectedWas_ = 0;
+        sdlVendor_ = 0;
+        steamTold_ = steamEmptyTold_ = false;
+        Filter(false);
+    }
+    const int seen = hostHas ? Candidate(dt) : 0;
+    const bool want = fallback_.Want(sdlFallback || steamDirect, hostHas, hostHas && padbackend::NativeWanted(sdlFallback, steamDirect, seen),
                                      sdlOn_ && sdlStatusWas_ == padbackend::kSdlRunning && !sdl_.connected, dt);
+    // fails closed, said once: a Steam Controller (2026) is in the HID list and SDL read no pad in time (Steam hides it, or the pad sleeps): XInput reads Steam's pad as today
+    if (steamDirect && (seen & padbackend::kSeenSteam) && !(seen & padbackend::kSeenPlay) && fallback_.Rested() && !steamEmptyTold_)
+        steamEmptyTold_ = true, Log("pad_steam_direct: SDL3 found no pad to read in %.0f s - XInput reads Steam's pad as today (a look again in %.0f s)",
+                                    padbackend::kFallbackEmpty, padbackend::kFallbackRest);
     if (!want && !sdlOn_)
     {
         handsOnSdl_ = xinputBeside_ = false;
@@ -300,7 +329,9 @@ void Gamepad::ReadReal(XINPUT_STATE& out, bool& ok, float dt)
         const auto input = [this](const XINPUT_GAMEPAD& g) {
             return padbackend::HasInput(g.wButtons, g.sThumbLX, g.sThumbLY, g.sThumbRX, g.sThumbRY, g.bLeftTrigger, g.bRightTrigger, stickDeadzone, triggerThreshold);
         };
-        onSdl = hands_.OnSdl(sdlOk, sdlOk && input(sdl.Gamepad), ok, ok && input(out.Gamepad), dt);
+        // (an extra button alone - a paddle, a grip - is the pad's input too: XInput's 16 bits do not hold it, and a mirror would else take the hands)
+        const bool sdlInput = sdlOk && (input(sdl.Gamepad) || (sdl_.buttons & padbackend::kExtraButtons) != 0);
+        onSdl = hands_.OnSdl(sdlOk, sdlInput, ok, ok && input(out.Gamepad), dt);
     }
     if (onSdl != handsOnSdl_)
     {
@@ -423,7 +454,8 @@ void Gamepad::Update(float dt)
     {
         // the focus gate (focus_gate.h): the real pad's held inputs as bits, those held across the gate's opening
         // dropped until released
-        constexpr u32 kStickL = 1u << 18, kStickR = 1u << 19;
+        constexpr u32 kStickL = 1u << 28, kStickR = 1u << 29;
+        const u32 extra = sdlSource_ && sdl_.connected ? sdl_.buttons & padbackend::kExtraButtons : 0; // (XInput has none)
         const XINPUT_GAMEPAD& g = xs.Gamepad;
         auto deflected = [this](i32 x, i32 y) {
             const float fx = x / 32767.0f, fy = y / 32767.0f;
@@ -431,11 +463,11 @@ void Gamepad::Update(float dt)
         };
         u32 down = 0;
         if (ok)
-            down = g.wButtons | (g.bLeftTrigger / 255.0f > triggerThreshold ? PAD_LT : 0) |
+            down = g.wButtons | extra | (g.bLeftTrigger / 255.0f > triggerThreshold ? PAD_LT : 0) |
                    (g.bRightTrigger / 255.0f > triggerThreshold ? PAD_RT : 0) |
                    (deflected(g.sThumbLX, g.sThumbLY) ? kStickL : 0) | (deflected(g.sThumbRX, g.sThumbRY) ? kStickR : 0);
         const u32 live = realHeld_.Filter(ignoreReal, down);
-        buttons = g.wButtons & live & 0xFFFF;
+        buttons = (g.wButtons | extra) & live;
         if (live & kStickL)
             lx = g.sThumbLX, ly = g.sThumbLY;
         if (live & kStickR)
@@ -481,7 +513,7 @@ void Gamepad::Update(float dt)
         buttons |= PAD_RT;
     cur_.buttons = buttons;
 
-    for (int i = 0; i < 18; ++i)
+    for (int i = 0; i < 28; ++i)
         holdTime_[i] = (buttons & (1u << i)) ? holdTime_[i] + dt : 0;
 
     if (rumbling_)
@@ -515,7 +547,7 @@ Gamepad Gamepad::SwappedAB() const
 
 float Gamepad::HeldTime(u32 b) const
 {
-    for (int i = 0; i < 18; ++i)
+    for (int i = 0; i < 28; ++i)
         if (b == (1u << i))
             return holdTime_[i];
     return 0;
@@ -582,6 +614,15 @@ bool Gamepad::Touch(SdlPadTouch& out) const
         return false;
     g_host->SdlPadTouchRead(&out);
     return out.pads > 0;
+}
+
+bool Gamepad::Motion(SdlPadMotion& out) const
+{
+    out = {};
+    if (!g_host || !g_host->SdlPadMotionRead || !sdlSource_ || !sdl_.connected || (ignoreReal && OutputIsReal()))
+        return false;
+    g_host->SdlPadMotionRead(&out);
+    return out.gyro != 0;
 }
 
 bool Gamepad::OutputIsReal() const

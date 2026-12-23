@@ -22,6 +22,9 @@ u32 EnteringShip(float dist)
         bool goingIn;
         bool lockedIn;
         float eta; // to the entrance at its closing speed (s)
+        float closing = 0; // closing speed on the entrance, smoothed over the velocity samples (m/s)
+        int samples = 0;   // velocity samples so far (an ETA only from the second: audit 162_)
+        bool closingIn = false; // goingIn before its 600 m cut: the ETA's reach stays the 2 km of the race
     };
     static std::map<u32, Seen> seen;
     g.dock.lockedIn = 0;
@@ -34,7 +37,7 @@ u32 EnteringShip(float dist)
     std::map<u32, Seen> now;
     for (const space::Contact& c : Contacts())
     {
-        if (!c.ship || c.id == me || c.health == 0 || c.attitude <= -0.6f)
+        if (!c.ship || c.id == me || c.health == 0 || attitude::Hostile(c.attitude))
             continue;
         const float d[3] = {c.pos[0] - g.dock.bayP2[0], c.pos[1] - g.dock.bayP2[1], c.pos[2] - g.dock.bayP2[2]};
         const float r = Len3(d);
@@ -58,7 +61,15 @@ u32 EnteringShip(float dist)
                                     (c.pos[2] - it->second.pos[2]) / dt};
                 const float closing = r > 1 ? -(v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / r : 0.0f; // > 0: in
                 s.goingIn = Len3(v) < 600 && (closing > 5 || r < 60);
-                s.eta = !s.goingIn ? 1e9f : closing > 1 ? r / closing : 0.0f;
+                // The ETA that starts a rush: from the second velocity sample on, both going in, on the closing speed
+                // smoothed (a running mean: half this sample, half the last smoothed value). One sample from two
+                // positions 50 ms apart said 8.0 s for a ship that never went in, and the rush cost 3 s at the
+                // New York -> Colorado gate: tests\game\route_eta.ps1, audit 162_.
+                s.samples = it->second.samples + 1;
+                s.closing = s.samples >= 2 ? 0.5f * (closing + it->second.closing) : closing;
+                s.closingIn = s.goingIn;
+                const bool trusted = s.samples >= 2 && it->second.closingIn;
+                s.eta = !s.goingIn || !trusted ? 1e9f : s.closing > 1 ? r / s.closing : r < 60 ? 0.0f : 1e9f;
                 s.goingIn = s.goingIn && r < 600;
                 // Locked in = in the docking animation (the user's moment: "as the NPC is locked in the docking
                 // animation (their docking lights flash red)"): on the bay's approach line - within 40 m
@@ -137,7 +148,7 @@ static void StartFormationShortcut(u32 ship, float dist, const char* why)
     g.dock.formationTried = true;
     g.dock.formationAt = g.time;
     g.dock.formationTakenIn = false;
-    space::SetTarget(ship);
+    SelectAs(ship);
     MarkSubmit();
     ai::Maneuver(ai::OpFormation, false);
     events::Push("autopilot fast-dock formation-shortcut busy-by=%u dist=%.0f%s", ship, dist, why);
@@ -169,7 +180,7 @@ static int FormationShortcutState()
                  g.dock.formationTakenIn ? "ended" : "no effect", g.time - g.dock.formationAt);
     g.dock.formationAt = -1;
     g.dock.formationEndAt = g.time;
-    space::SetTarget(g.target);
+    SelectAs(g.target);
     return 2;
 }
 
@@ -273,7 +284,7 @@ void QueuedShortcut()
 
 // The player-style approach of a fast dock (g_set.fastDock): to the outer approach point p2 of the bay the game will
 // assign, at full speed, braking late, and the dock request just before p2 - the docking cutscene starts at p2
-// (docs\FREELANCER_RE.md "Docking geometry"). True while it flies the ship (also on the frame the request goes out);
+// (docs\game\combat.md "Docking geometry"). True while it flies the ship (also on the frame the request goes out);
 // false when it does not apply (no bays: lane rings, ships) - the game's own dock then.
 // dock_regain (M06's Hood: granted at 8 m / 182 m/s, then the game's dock crawled at 11 m/s while the moving
 // Hood pulled away 217 -> 635 m for 63 s; M04's Benford the same, 51 s - fail states): after a request the distance to
@@ -318,7 +329,7 @@ bool DockRegain(float dt, u32 target)
             events::Push("autopilot fast-dock grant not followed (%.0f m, crawling %.0f s): the game's dock",
                          tc.distance, g.dock.grantCrawlFor);
             g.dock.grantHanded = true;
-            space::SetTarget(target);
+            SelectAs(target);
             MarkSubmit();
             ai::Maneuver(ai::OpDock, false);
             g.dock.fastRequestAt = g.time;
@@ -395,7 +406,7 @@ bool FastApproach(float dt, Out& out)
     if (g.dock.fastRequested)
         return false; // the game's dock from here (QueuedShortcut runs beside it: UpdateTravel, the dock mode)
     if (g.target && fl::TargetId() != g.target)
-        space::SetTarget(g.target);
+        SelectAs(g.target);
     fl::Kinematics k = {};
     if (!fl::PlayerKinematics(k))
         return true;
@@ -437,7 +448,7 @@ bool FastApproach(float dt, Out& out)
             }
         }
         // A lane ring has no bays: its ride starts at a lane hardpoint (get_lane_start for the side the ship is on), in
-        // the lane's direction - approached like a bay's p2 along the lane axis (docs\FREELANCER_RE.md "Lane ride").
+        // the lane's direction - approached like a bay's p2 along the lane axis (docs\game "Lane ride").
         // lane_toward: the ring the ride should head to (0 = the way the ship's side gives).
         float start[3], dir[3];
         const u32 toward = g.dock.laneTowardPlan ? g.dock.laneTowardPlan : g_set.laneToward;
@@ -565,7 +576,7 @@ bool FastApproach(float dt, Out& out)
     // 0 -> 4 at the dock, 4 for the rest of M13). Lined up, the aim is 200 m past the mount, at full speed.
     float aim[3];
     for (int i = 0; i < 3; ++i)
-        aim[i] = g.dock.fastKind == DockKind::Lane ? g.dock.bayP2[i] + g.dock.bayAxis[i] * 10.0f
+        aim[i] = g.dock.fastKind == DockKind::Lane ? g.dock.bayP2[i] + g.dock.bayAxis[i] * avoid::kLaneAim
                  : g.dock.fastKind == DockKind::Airlock && g.dock.fastLined
                      ? g.dock.bayMount[i] - g.dock.bayAxis[i] * 200.0f
                  : g.dock.fastLined ? g.dock.bayP2[i]

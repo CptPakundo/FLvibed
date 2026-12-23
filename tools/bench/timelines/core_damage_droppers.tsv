@@ -1,0 +1,8 @@
+# The mine dropper hit three times and destroyed, the counter-measure dropper worn: each the only one of its kind, so
+# shown on the D-pad's cross or the supplies' strip alone (h2_damage.h). tools\bench\h2timeline.h's lines.
+clip	10	60
+1.0	weapons.launchers[1].health = 0.8
+2.0	weapons.launchers[2].health = 0.7
+2.5	weapons.launchers[1].health = 0.4
+4.0	weapons.launchers[1].health = 0.15
+6.0	weapons.launchers[1].health = 0

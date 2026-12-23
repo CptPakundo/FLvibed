@@ -1,0 +1,7 @@
+# Where the HUD Bench looks for mod packages (classic\install.cpp KnownPackages): a game folder whose files match a package file
+# for file is named "base + that mod" when FL Mod Manager left no record of it (a mod copied in by hand, or a full download). A
+# row: a folder (relative to the FLvibed folder, or a whole path; %NAME% is the environment's), then 0 when the folder is a
+# package (a folder with script.xml: an FL Mod Manager mod) or 1 when packages stand one level down, then why. FL Mod Manager's
+# own mods folder is found by itself when its linking is on (tools\setup\flmm_state.h: a hard link's other name).
+folder	depth	why
+research\third_party	1	the mod packages read for FLvibed's research (Frontierspace 1.75.6: docs\research\flmm.md, stratosphere.md)

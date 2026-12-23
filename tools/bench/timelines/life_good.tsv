@@ -1,0 +1,3 @@
+# Something good in calm flight: the shield is back, the HUD turns green for a moment (OW 1079, 1677; h2_life.h)
+0.1	situation.good = 1
+0.12	situation.good = none

@@ -1,8 +1,9 @@
 // core\game\universe_data.h. The rules are those of the text parsers this replaced (space_universe.cpp before 29 Oct
 // 2026), kept exactly - a later key in a section overrides an earlier one, a field's flags override a damage entry of
-// the same zone - and tests\universe_test.cpp proves the tables identical to theirs on every system of the install.
+// the same zone - and tests\unit\universe_test.cpp proves the tables identical to theirs on every system of the install.
 #include "game/universe_data.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -82,6 +83,21 @@ System ParseSystem(const std::string& dataDir, const std::string& systemFile, Id
                 base = v;
             else if (k == "dock_with")
                 dockWith = v;
+            else if (k == "goto" && s.type == "object")
+            {
+                const size_t c1 = v.find(',');
+                std::string to = v.substr(0, c1);
+                while (!to.empty() && (to.back() == ' ' || to.back() == '\t'))
+                    to.pop_back();
+                while (!to.empty() && (to.front() == ' ' || to.front() == '\t'))
+                    to.erase(0, 1);
+                if (!to.empty())
+                {
+                    const u32 sys = id(to.c_str());
+                    if (std::find(out.neighbours.begin(), out.neighbours.end(), sys) == out.neighbours.end())
+                        out.neighbours.push_back(sys);
+                }
+            }
         }
         if (s.type == "zone" && !nick.empty() && damage > strictDamage)
         {
@@ -130,6 +146,41 @@ System ParseSystem(const std::string& dataDir, const std::string& systemFile, Id
             }
         if (!why.empty())
             out.strict[id(f.zone.c_str())] = {why, excl};
+    }
+    return out;
+}
+
+bool Equal(const System& a, const System& b)
+{
+    if (a.levels != b.levels || a.dockRings != b.dockRings || a.fieldKinds != b.fieldKinds ||
+        a.neighbours != b.neighbours || a.strict.size() != b.strict.size() || a.lethal.size() != b.lethal.size())
+        return false;
+    for (const auto& z : a.strict)
+    {
+        const auto o = b.strict.find(z.first);
+        if (o == b.strict.end() || o->second.why != z.second.why || o->second.exclusions != z.second.exclusions)
+            return false;
+    }
+    for (size_t i = 0; i < a.lethal.size(); ++i)
+        if (memcmp(&a.lethal[i], &b.lethal[i], sizeof(LethalSphere)) != 0)
+            return false;
+    return true;
+}
+
+std::vector<std::pair<u32, System>> BuildSystems(const std::string& dataDir, const std::vector<ini::Section>& universe,
+                                                 const std::vector<u32>& systems, const std::vector<u32>& have, IdFn id,
+                                                 float lethalDamage, float strictDamage)
+{
+    std::vector<std::pair<u32, System>> out;
+    std::vector<u32> done = have;
+    for (const u32 sys : systems)
+    {
+        if (!sys || std::find(done.begin(), done.end(), sys) != done.end())
+            continue;
+        done.push_back(sys);
+        const std::string file = SystemFile(universe, sys, id);
+        if (!file.empty())
+            out.push_back({sys, ParseSystem(dataDir, file, id, lethalDamage, strictDamage)});
     }
     return out;
 }

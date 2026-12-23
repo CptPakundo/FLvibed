@@ -1,0 +1,81 @@
+# The top left and the edges' facts over fight.txt or calm.txt (h2_model.h Edges, h2_edges_model.h; --model
+# fight.txt+edges.txt): the Neural Net panel by context (a mission headline with a protected ship, the standing place, the
+# news dot), two warnings (shield failing with its battery answer, a missile with no countermeasures left), a payout with
+# loot and a short notice, two context prompts, two allies, the own ship's name and class. Made-up values in the game's
+# own forms (hud2_data.cpp's alerts, hud2_notice.h's lines).
+edges.nn.key.glyph = 16
+edges.nn.key.key = none
+edges.nn.key.hold = false
+edges.nn.news = true
+edges.nn.objective = "Escort the convoy to Planet Manhattan"
+edges.nn.protect = 0.64
+edges.nn.protect_name = "Rhineland Transport"
+edges.nn.maneuver = none
+edges.nn.dest = none
+edges.nn.progress = none
+edges.nn.place = none
+edges.nn.where = "New York · Liberty Space"
+edges.nn.event = none
+edges.nn.time = "TIME 1:42"
+edges.nn.info = none
+edges.nn.radiation = false
+edges.nn.lag = false
+
+edges.warnings[0].kind = 0
+edges.warnings[0].answer.glyph = 13
+edges.warnings[0].answer.key = none
+edges.warnings[0].answer.hold = false
+edges.warnings[0].out = false
+edges.warnings[0].left = 2.4
+edges.warnings[1].kind = 2
+edges.warnings[1].answer.glyph = none
+edges.warnings[1].answer.key = none
+edges.warnings[1].answer.hold = none
+edges.warnings[1].out = true
+edges.warnings[1].left = 1.8
+
+edges.notes[0].kind = 5
+edges.notes[0].detail = "Out of range"
+edges.notes[0].left = 2.0
+
+edges.notice.gain = 12500
+edges.notice.cash = 48210
+edges.notice.loot[0].name = "Light Hull Plating"
+edges.notice.loot[0].count = 3
+edges.notice.loot[0].full = false
+edges.notice.loot[1].name = "Nanobots"
+edges.notice.loot[1].count = 5
+edges.notice.loot[1].full = true
+edges.notice.more = 0
+edges.notice.alpha = 1
+
+edges.prompts[0].key.glyph = 1
+edges.prompts[0].key.key = none
+edges.prompts[0].key.hold = true
+edges.prompts[0].word = "REVERSE"
+edges.prompts[0].lane = 0
+edges.prompts[1].key.glyph = 2
+edges.prompts[1].key.key = none
+edges.prompts[1].key.hold = false
+edges.prompts[1].word = "TURRET"
+edges.prompts[1].lane = 1
+
+allies[0].id = 301
+allies[0].name = "Juni"
+allies[0].hull = 0.82
+allies[0].shield = 0.4
+allies[0].attitude = 2
+allies[0].foe = "KRESS"
+allies[1].id = 302
+allies[1].name = "Liberty Navy Patriot"
+allies[1].hull = 0.35
+allies[1].shield = none
+allies[1].attitude = 2
+allies[1].foe = none
+
+edges.ship.name = "Patriot"
+edges.ship.cls = "Light Fighter"
+
+edges.tip.text = none
+edges.tip.x = none
+edges.tip.y = none

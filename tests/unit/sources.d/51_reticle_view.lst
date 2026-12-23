@@ -1,0 +1,2 @@
+# the holographic reticle's arch builder (GitHub 86; tests\unit\reticle_view_test.cpp)
+modules\hud\src\reticle_view.cpp

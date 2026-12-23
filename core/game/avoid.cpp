@@ -1,5 +1,6 @@
 // Obstacle avoidance for the autopilot's steering: the path around obstacles ahead, ray scans and wheel aiming.
 #include "game/avoid.h"
+#include "game/framerate.h"
 
 #include <algorithm>
 #include <cmath>
@@ -54,6 +55,31 @@ bool Clear(const std::vector<Body>& bodies, V p, V dir, float len)
 // The clearance kept beyond an obstacle's radii (Steer and PathLength alike).
 float Keep(const space::Obstacle& o, V aim, float radii, float shipRadius, float speed, float turnRate, float margin)
 {
+    const float keep = Berth(o, shipRadius, speed, turnRate, margin);
+    if (!o.zone)
+        return keep;
+    // The berth never forbids the destination (California Minor's docking ring sits ~300 m above the
+    // planet's zone - the 600 m berth pushed the ship off the bay's approach and it circled the ring for minutes):
+    // where the aim point lies inside it, the berth shrinks to what the aim point leaves (the zone itself still
+    // stands).
+    const float aimGap = Len(aim - Of(o.pos)) - radii; // the aim point's clearance from the zone's surface
+    return std::max(margin, std::min(keep, aimGap - margin));
+}
+
+// The bodies a run goes round as a whole, none inside another's clearance: their centres and the radius the run keeps
+struct Round
+{
+    V c;
+    float R;
+};
+} // namespace
+
+bool GoneRound(const space::Obstacle& o) { return o.zone || (!o.asteroid && !o.ship && o.radius >= 300); }
+
+float Margin(float speed) { return std::max(10.0f, 0.05f * speed); }
+
+float Berth(const space::Obstacle& o, float shipRadius, float speed, float turnRate, float margin)
+{
     if (!o.zone)
         return margin;
     // A lethal zone (planet / sun core) kills on contact: the game's own berth - its goto (measured 19 Oct 2026,
@@ -66,13 +92,67 @@ float Keep(const space::Obstacle& o, V aim, float radii, float shipRadius, float
     // model's turn rate), at least two ship radii. Starflier at cruise ~250-300 m (the 15 m that grazed Pittsburgh
     // stays far off); a modded faster or more sluggish ship gets more, a nimbler one less.
     const float turnRadius = speed / std::max(0.1f, turnRate);
-    const float keep = std::max(margin, std::max(2 * shipRadius, 0.5f * speed + 0.5f * turnRadius));
-    // The berth never forbids the destination (California Minor's docking ring sits ~300 m above the
-    // planet's zone - the 600 m berth pushed the ship off the bay's approach and it circled the ring for minutes):
-    // where the aim point lies inside it, the berth shrinks to what the aim point leaves (the zone itself still
-    // stands).
-    const float aimGap = Len(aim - Of(o.pos)) - radii; // the aim point's clearance from the zone's surface
-    return std::max(margin, std::min(keep, aimGap - margin));
+    return std::max(margin, std::max(2 * shipRadius, 0.5f * speed + 0.5f * turnRadius));
+}
+
+float Window(float speed, float turnRate, float shipRadius)
+{
+    // ~5 s of travel; at least what the ship needs to turn round (its turning radius at this speed x 2) plus 10 ship radii -
+    // from the ship's own flight model, not a fixed 600 m (adaptive to ships a mod makes faster or slower).
+    return std::max(speed * 5, 2 * speed / std::max(0.1f, turnRate) + 10 * shipRadius);
+}
+
+namespace
+{
+std::vector<Round> Rounds(V a, V b, const std::vector<space::Obstacle>& bodies, float shipRadius, float speed, float turnRate, u32 ignore)
+{
+    const float margin = Margin(speed);
+    std::vector<Round> all, out;
+    for (const space::Obstacle& o : bodies)
+    {
+        if ((ignore && o.id == ignore) || !GoneRound(o))
+            continue;
+        const float radii = o.radius + shipRadius;
+        const V c = Of(o.pos);
+        float R = radii + Keep(o, b, radii, shipRadius, speed, turnRate, margin);
+        R = std::min(R,
+                     std::min(Len(a - c), Len(b - c)) * 0.999f); // an end inside the clearance: only round what is left
+        all.push_back({c, R});
+    }
+    for (size_t i = 0; i < all.size(); ++i)
+    {
+        // A body inside another's clearance (a planet inside its own death zone: M04 counted Leeds twice, 2046 m for the
+        // ~1470 flown) is gone round with it.
+        bool nested = false;
+        for (size_t j = 0; j < all.size() && !nested; ++j)
+            nested = j != i && Len(all[j].c - all[i].c) + all[i].R <= all[j].R + (j < i ? 0.01f : -0.01f);
+        if (!nested)
+            out.push_back(all[i]);
+    }
+    return out;
+}
+
+// How much longer the run from `a` to `b` is round one of them than straight (m; 0: the straight run clears it), in the plane of
+// the two ends and the centre
+float DetourRound(V a, V b, const Round& body, float shipRadius, float speed, float turnRate)
+{
+    const V c = body.c;
+    const float R = body.R, straight = Len(b - a);
+    const V u = (b - a) * (1 / straight);
+    const float along = Dot(c - a, u);
+    const float t = std::clamp(along, 0.0f, straight);
+    if (Len(a + u * t - c) >= R)
+        return 0;
+    // The steering bends only once the clearance is inside its look-ahead window: straight until then, from there the shortest
+    // way round the sphere - the tangent from each end and the arc between them. (Leeds from 20 km: the ideal path alone said
+    // 900 m extra, the window 1140, flown ~1220.)
+    const float lat2 = Dot(c - a, c - a) - along * along, reach = R + Window(speed, turnRate, shipRadius);
+    const float bend = lat2 >= reach * reach ? 0.0f : std::clamp(along - std::sqrt(reach * reach - lat2), 0.0f, t);
+    const V p = a + u * bend;
+    const float cp = Len(p - c), cb = Len(b - c);
+    const float theta = std::acos(std::clamp(Dot(p - c, b - c) / (cp * cb), -1.0f, 1.0f));
+    const float arc = theta - std::acos(std::min(1.0f, R / cp)) - std::acos(std::min(1.0f, R / cb));
+    return arc > 0 ? std::max(0.0f, bend + std::sqrt(cp * cp - R * R) + std::sqrt(cb * cb - R * R) + R * arc - straight) : 0.0f;
 }
 } // namespace
 
@@ -83,61 +163,9 @@ float PathLength(const float from[3], const float to[3], const std::vector<space
     const float straight = Len(b - a);
     if (straight < 1)
         return straight;
-    const V u = (b - a) * (1 / straight);
-    const float margin = std::max(10.0f, 0.05f * speed);
-    struct Sphere
-    {
-        V c;
-        float R;
-    };
-    std::vector<Sphere> spheres;
-    for (const space::Obstacle& o : bodies)
-    {
-        if (ignore && o.id == ignore)
-            continue;
-        // Only bodies a run goes round as a whole (lethal zones, planets, big stations): field rocks and ships are the
-        // steering's business on the way and cost little.
-        if (!o.zone && (o.asteroid || o.ship || o.radius < 300))
-            continue;
-        const float radii = o.radius + shipRadius;
-        const V c = Of(o.pos);
-        float R = radii + Keep(o, b, radii, shipRadius, speed, turnRate, margin);
-        R = std::min(R,
-                     std::min(Len(a - c), Len(b - c)) * 0.999f); // an end inside the clearance: only round what is left
-        spheres.push_back({c, R});
-    }
     float extra = 0;
-    for (size_t i = 0; i < spheres.size(); ++i)
-    {
-        const V c = spheres[i].c;
-        const float R = spheres[i].R;
-        // A body inside another's clearance (a planet inside its own death zone: M04 counted Leeds twice, 2046 m for the
-        // ~1470 flown) is gone round with it.
-        bool nested = false;
-        for (size_t j = 0; j < spheres.size() && !nested; ++j)
-            nested = j != i && Len(spheres[j].c - c) + R <= spheres[j].R + (j < i ? 0.01f : -0.01f);
-        if (nested)
-            continue;
-        const float along = Dot(c - a, u);
-        const float t = std::clamp(along, 0.0f, straight);
-        if (Len(a + u * t - c) >= R)
-            continue;
-        // The steering bends only once the clearance is inside its look-ahead window (Steer: ~5 s of travel, at least
-        // twice the turning radius + 10 ship radii): straight until then, from there the shortest way round the sphere -
-        // the tangent from each end and the arc between them, in the plane of the two ends and the centre. (Leeds from
-        // 20 km: the ideal path alone said 900 m extra, the window 1140, flown ~1220.)
-        const float window = std::max(speed * 5, 2 * speed / std::max(0.1f, turnRate) + 10 * shipRadius);
-        const float lat2 = Dot(c - a, c - a) - along * along, reach = R + window;
-        const float bend = lat2 >= reach * reach ? 0.0f : std::clamp(along - std::sqrt(reach * reach - lat2), 0.0f, t);
-        const V p = a + u * bend;
-        const float cp = Len(p - c), cb = Len(b - c);
-        const float theta = std::acos(std::clamp(Dot(p - c, b - c) / (cp * cb), -1.0f, 1.0f));
-        const float arc = theta - std::acos(std::min(1.0f, R / cp)) - std::acos(std::min(1.0f, R / cb));
-        if (arc <= 0)
-            continue;
-        const float around = bend + std::sqrt(cp * cp - R * R) + std::sqrt(cb * cb - R * R) + R * arc;
-        extra += std::max(0.0f, around - straight);
-    }
+    for (const Round& r : Rounds(a, b, bodies, shipRadius, speed, turnRate, ignore))
+        extra += DetourRound(a, b, r, shipRadius, speed, turnRate);
     return straight + extra;
 }
 
@@ -156,17 +184,13 @@ Result Steer(const Input& in, const std::vector<space::Obstacle>& obstacles, Mem
     const V u = (aim - p) * (1 / goal);
     const float speed = Len(v);
     const V vdir = speed > 1 ? v * (1 / speed) : u;
-    // The window: ~5 s of travel, not beyond the aim; at least what the ship needs to turn round (its turning radius at
-    // this speed x 2) plus 10 ship radii - from the ship's own flight model, not a fixed 600 m (
-    // adaptive to ships a mod makes faster or slower).
-    const float window =
-        std::min(goal, std::max(speed * 5, 2 * speed / std::max(0.1f, in.turnRate) + 10 * in.shipRadius));
+    const float window = std::min(goal, Window(speed, in.turnRate, in.shipRadius)); // (not beyond the aim)
     bool mines = false;
     for (const space::Obstacle& o : obstacles)
         mines |= o.mine;
     r.strict = mines || in.strict;
     // Margin: room for steering error; more in a minefield (contact is costly there).
-    const float margin = (r.strict ? 2.0f : 1.0f) * std::max(10.0f, 0.05f * speed);
+    const float margin = (r.strict ? 2.0f : 1.0f) * Margin(speed);
     std::vector<Body> bodies;
     for (const space::Obstacle& o : obstacles)
     {
@@ -230,7 +254,14 @@ Result Steer(const Input& in, const std::vector<space::Obstacle>& obstacles, Mem
         endFree |= Len(end - b.c) < b.need;
     // A sideways direction for points sitting right on a body's centre line.
     const V side = Unit(Cross(u, std::fabs(u.y) < 0.9f ? V{0, 1, 0} : V{1, 0, 0}));
-    for (int it = 0; it < prm.iterations; ++it)
+    // The rounds: a band started from the straight line runs them all; a warm band (the last frame's, above) runs them per
+    // SECOND - `iterations` per anchor frame (framerate::kAnchorFps: 4320 a second) - so it settles in the same seconds at
+    // every frame rate as it did at 144 fps (was: `iterations` each frame, 900 rounds a second at 30 fps and 4320 at 144:
+    // the band smoothed ~5x faster at 144)
+    const int rounds = mem.active ? framerate::Rounds(prm.iterations, in.dt, mem.carry) : prm.iterations;
+    if (!mem.active)
+        mem.carry = 0;
+    for (int it = 0; it < rounds; ++it)
     {
         // Pull straight (shortest, least bending) ...
         for (int i = 2; i < n; ++i)

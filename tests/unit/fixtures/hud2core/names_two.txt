@@ -1,0 +1,10 @@
+# Pilots by first and last name, as the game names them: at the HUD's size Large each goes on under itself, the fullest the target list is
+# in a real fight (OW 2785, 2794), over fight.txt or lb_fight.txt.
+# over: its facts in place of the others'
+target.name = "Dustin Leinenbach"
+contacts[0].name = "Oskar Nordlander"
+contacts[1].name = "Rachel Kressinger"
+contacts[2].name = "Emil Dettweiler"
+contacts[3].name = "Dustin Leinenbach"
+contacts[4].name = "Konrad Halberstadt"
+contacts[5].name = "Greta Mercersmith"

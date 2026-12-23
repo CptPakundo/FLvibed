@@ -22,7 +22,7 @@ static std::map<int, HoldState> g_holding;
 static float g_frameDt = 0;
 
 // A hold ends with its release: the map's mask says so, or the map does not list the command and so says nothing. Without it a slide up or down held on vanilla's or a
-// mod's key map never stopped (the game re-reads the held commands only on a key-up, 0x4D812D). tests\strafe_release.ps1.
+// mod's key map never stopped (the game re-reads the held commands only on a key-up, 0x4D812D). tests\game\strafe_release.ps1.
 static bool EndsWithKeyUp(int cmd)
 {
     if (fl::CommandFlags(cmd) & fl::CMDF_KEYUP)
@@ -38,6 +38,15 @@ static bool EndsWithKeyUp(int cmd)
     return true;
 }
 
+static bool g_inTap = false; // a command of FLvibed's own is being fired, a tap's or a hold's (OnKeyCmd skips it: the pad's Apply answered it, and
+                             // the autopilot's are not the player's)
+static void Fire(int cmd, bool down)
+{
+    g_inTap = true;
+    fl::FireCommand(cmd, down);
+    g_inTap = false;
+}
+
 // Send the events a key bound to `cmd` would produce (per its keymap.ini "state" mask).
 void Hold(int cmd, bool want, inputrules::Owner owner)
 {
@@ -49,7 +58,7 @@ void Hold(int cmd, bool want, inputrules::Owner owner)
         h.repeat -= g_frameDt;
         if (h.repeat <= 0)
         {
-            fl::FireCommand(cmd, true);
+            Fire(cmd, true);
             h.repeat = 1.0f / 15.0f;
         }
     }
@@ -59,22 +68,17 @@ void Hold(int cmd, bool want, inputrules::Owner owner)
     fl::SetHeld(cmd, want);
     if (want && (flags & fl::CMDF_KEYDOWN))
     {
-        fl::FireCommand(cmd, true);
+        Fire(cmd, true);
         h.repeat = 1.0f / 15.0f;
     }
     if (!want && EndsWithKeyUp(cmd))
-        fl::FireCommand(cmd, false);
+        Fire(cmd, false);
 }
 
-static bool g_inTap = false; // a pad tap is being fired (OnKeyCmd skips it: Apply answered it)
 void Tap(int cmd)
 {
-    const u32 flags = fl::CommandFlags(cmd);
     g_inTap = true;
-    if (flags & fl::CMDF_KEYDOWN)
-        fl::FireCommand(cmd, true);
-    if (flags & fl::CMDF_KEYUP)
-        fl::FireCommand(cmd, false);
+    fl::TapCommand(cmd);
     g_inTap = false;
 }
 
@@ -116,16 +120,7 @@ void TickSteerRelease()
 void ReleaseAll()
 {
     for (auto& h : g_holding)
-    {
-        if (h.second.down)
-        {
-            fl::SetHeld(h.first, false);
-            if (EndsWithKeyUp(h.first))
-                fl::FireCommand(h.first, false);
-            h.second.down = false;
-            h.second.owner = inputrules::OwnerNone;
-        }
-    }
+        Hold(h.first, false);
     ReleaseSteer();
     dimouse::Reset();
 }
@@ -165,6 +160,7 @@ void SetFrameDt(float dt)
     g_frameDt = dt;
     ++g_frame;
 }
+float FrameDt() { return g_frameDt; }
 u32 Frame() { return g_frame; }
 float& LastSteerX()
 {
@@ -177,6 +173,7 @@ float& LastSteerY()
     return y;
 }
 bool SteerActive() { return g_steerActive; }
+bool SteerOverrideOn() { return g_steerActive || g_steerStopFrames > 0; }
 float SteerX() { return g_steerX; }
 float SteerY() { return g_steerY; }
 

@@ -22,6 +22,4 @@ void Tick();
 void Stop();
 // Debug `state`: lines loaded, the track playing and where.
 std::string Describe();
-// Every loaded line's speaker and text (the font's characters: display::SeedGlyphs).
-std::wstring Text();
 } // namespace mixcues

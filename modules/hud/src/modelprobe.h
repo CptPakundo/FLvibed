@@ -1,4 +1,4 @@
-// The model probe (audit R3b, 12 Nov 2026; ..\audit_2026-11-12\25_research_3d_models.md): a test verb that draws an
+// The model probe (audit R3b, 12 Nov 2026; docs\game\bases.md "A model drawn with no game control"): a test verb that draws an
 // item's 3D model turning in a square of its own, from HUD 2's pass under the UI, so no game window takes part. Since audit
 // 70b F7 it draws through the model slot (modelslot.h), the component pages use, so its samples are the slot's tests.
 // Reached only through the debug channel, which exists only with the test switch (core\common.h TestSwitch).

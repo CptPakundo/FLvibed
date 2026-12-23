@@ -5,12 +5,23 @@
 
 #include "fldll.h"
 #include "flexe.h"
+#include "game/difficulty.h"
 #include "game/flight.h"
 #include "game/baseinfo.h"
+#include "game/equiplost.h"
+#include "game/flhash.h"
+#include "game/gameclock.h"
+#include "game/rangerate.h"
 #include "game/hudinfo.h"
+#include "game/ini.h"
+#include "game/iserver.h"
+#include "str.h"
 #include "text.h"
 
+#include <map>
+#include <set>
 #include <sstream>
+#include <unordered_map>
 
 namespace space
 {
@@ -100,6 +111,362 @@ static void EquipmentList(u32 client, char* out, size_t size)
     {
         sprintf_s(out, size, "equipment: fault reading the list");
     }
+}
+
+// Debug `partshot` (TEST ONLY): a part of the player's own ship hit by a shot the way the game does it: the client's own report of a hit
+// (its beam's 0x53F790: IServer SPMunitionCollision {munition arch, shooter, object, sub-object, place}), the server laying the
+// munition's damage on that sub-object (Server.dll 0x6D0D500 -> EqObj::munition_hit 0x6CE9350 -> damage_equip 0x6CEA4A0) and telling
+// the client. One call a shot; the shooter 0: none
+struct PartRow
+{
+    u32 id = 0, type = 0, arch = 0;
+    float health = -1;
+    char hp[32] = {};
+};
+// the most shots of one call, sent within one frame (2500 took a gun, 5000 an engine: docs\game\ships_equipment.md)
+constexpr int kMostPartShots = 10000;
+static int ReadParts(void* ship, PartRow* out, int max)
+{
+    const Accessors& acc = Acc();
+    const Api& a = GetApi();
+    if (!acc.CanWalk() || !acc.equipType || !acc.equipHealth || !ship || !acc.equipId || !acc.equipArch || !a.archId ||
+        !IsClass(ship, "??_7CShip@@6BCEqObj@@@"))
+        return -1;
+    int n = 0;
+    __try
+    {
+        EquipWalk walk(ship, -1); // every class
+        for (void* e = walk.Next(); e && n < max; e = walk.Next())
+        {
+            PartRow& r = out[n++];
+            r.id = acc.equipId(e), r.type = acc.equipType(e), r.health = acc.equipHealth(e);
+            if (const void* arch = acc.equipArch(e))
+                r.arch = a.archId(arch, nullptr);
+            if (r.type & kExternalClasses)
+                if (const char* hp = Mem<const char*>(reinterpret_cast<uintptr_t>(e) + kExternalHardpoint))
+                    strncpy_s(r.hp, hp, _TRUNCATE);
+        }
+    }
+    __except (AccessViolation(GetExceptionCode()))
+    {
+        return -1;
+    }
+    return n;
+}
+static const char* SendPartShot(u32 munition, u32 ship, u32 sub, int shots)
+{
+    struct
+    {
+        u32 munition, shooter, object;
+        u16 sub, pad;
+        float at[3];
+    } info = {munition, 0, ship, static_cast<u16>(sub), 0, {0, 0, 0}};
+    static_assert(sizeof info == 0x1C, "SSPMunitionCollisionInfo");
+    __try
+    {
+        void* server = Mem<void*>(exe::ServerIface.get());
+        const u32 client = Mem<u32>(exe::OwnClientId.get());
+        if (!server || !client)
+            return "no server or client";
+        typedef void(__thiscall * Fn)(void*, const void*, u32);
+        for (int i = 0; i < shots; ++i)
+            reinterpret_cast<Fn>((*reinterpret_cast<void***>(server))[iserver::kSPMunitionCollision / 4])(server, &info, client);
+        return nullptr;
+    }
+    __except (AccessViolation(GetExceptionCode()))
+    {
+        return "a fault calling the server";
+    }
+}
+
+// ---- TEST ONLY `munitions`, `shots`, `poses`: the readers of core\game\screens\threat_screen.cpp held to the game's data and to
+// each other
+// How many munitions could not be read since launch
+static std::string Unread()
+{
+    const MunitionFailures f = MunitionsUnread();
+    return " unread since launch: no munition=" + std::to_string(f.unknown) + " faults=" + std::to_string(f.faults);
+}
+
+// Every [Munition], [Mine] of the install's equipment files against its loaded archetype: each number read is the file's, and
+// the torpedo's hp_type number is no other hp_type's.
+static std::string MunitionsReport()
+{
+    static const auto getEquipment =
+        reinterpret_cast<const void*(__cdecl*)(u32)>(GetProcAddress(GetModuleHandleA("common.dll"), "?GetEquipment@Archetype@@YAPAUEquipment@1@I@Z"));
+    if (!getEquipment)
+        return "munitions: no GetEquipment";
+    const std::string unread = Unread(); // (before this report's own reads)
+    struct Blast
+    {
+        float hull = 0, energy = 0, radius = 0;
+    };
+    struct Motor
+    {
+        float delay = 0, accel = 0, time = 0;
+    };
+    std::map<std::string, Blast> blasts;
+    std::map<std::string, Motor> motors;
+    std::vector<ini::Section> all;
+    for (const std::string& f : ini::DataFiles("equipment"))
+        for (ini::Section& s : ini::Read(f))
+            all.push_back(std::move(s));
+    const auto num = [](const ini::Section& s, const char* k) {
+        const std::string* v = s.Get(k);
+        return v ? static_cast<float>(atof(v->c_str())) : 0.0f;
+    };
+    const auto word = [](const ini::Section& s, const char* k) {
+        const std::string* v = s.Get(k);
+        return v ? str::Lower(*v) : std::string();
+    };
+    for (const ini::Section& s : all)
+        if (s.type == "explosion")
+            blasts[word(s, "nickname")] = {num(s, "hull_damage"), num(s, "energy_damage"), num(s, "radius")};
+        else if (s.type == "motor")
+            motors[word(s, "nickname")] = {num(s, "delay"), num(s, "accel"), num(s, "lifetime")};
+    int n = 0, mines = 0, lost = 0, wrong = 0, seekers = 0;
+    std::map<std::string, std::set<u32>> hp; // each hp_type's word: the numbers the loaded archetypes hold for it
+    std::map<std::string, int> kinds;
+    std::ostringstream bad;
+    for (const ini::Section& s : all)
+    {
+        const bool mine = s.type == "mine";
+        if (!mine && s.type != "munition")
+            continue;
+        const std::string name = word(s, "nickname");
+        const void* arch = getEquipment(flhash::CreateId(name));
+        const MunitionRead m = MunitionOf(arch);
+        ++n, mines += mine ? 1 : 0;
+        if (!m.arch || m.arch != flhash::CreateId(name))
+        {
+            ++lost;
+            continue;
+        }
+        const auto e = blasts.find(word(s, "explosion_arch"));
+        const Blast b = e == blasts.end() ? Blast() : e->second;
+        const std::string seek = word(s, "seeker"), cd = word(s, "cruise_disruptor"), type = word(s, "hp_type");
+        const float own = mine ? 0 : num(s, "hull_damage"), drain = mine ? 0 : num(s, "energy_damage");
+        const auto near = [](float a, float b2) { return std::fabs(a - b2) <= 0.001f * std::max(1.0f, std::fabs(b2)); };
+        bool ok = near(m.hull, own + b.hull) && near(m.energy, drain + b.energy) && near(m.blast, b.radius) && near(m.life, num(s, "lifetime")) &&
+                  m.mine == mine && (!mine || near(m.seekDist, num(s, "seek_dist"))) && m.seeker == (seek == "lock" ? 2 : seek == "dumb" ? 1 : 0) &&
+                  m.cruiseDisruptor == (cd == "true") && m.torpedo == (type == "hp_torpedo");
+        if (m.Homes())
+        {
+            const auto mo = motors.find(word(s, "motor"));
+            const Motor d = mo == motors.end() ? Motor() : mo->second;
+            ++seekers;
+            const bool flight = near(m.seekerRange, num(s, "seeker_range")) && std::fabs(m.seekerFovDeg - num(s, "seeker_fov_deg")) < 0.05f &&
+                                near(m.maxTurn, num(s, "max_angular_velocity")) && near(m.detonationDist, num(s, "detonation_dist")) &&
+                                near(m.motorDelay, d.delay) && near(m.motorAccel, d.accel) && near(m.motorTime, d.time);
+            if (!flight && wrong < 12)
+                bad << "\n  " << name << " seeker " << m.seekerRange << "/" << num(s, "seeker_range") << " fov " << m.seekerFovDeg << "/" << num(s, "seeker_fov_deg")
+                    << " turn " << m.maxTurn << "/" << num(s, "max_angular_velocity") << " fuse " << m.detonationDist << "/" << num(s, "detonation_dist") << " motor "
+                    << m.motorDelay << "," << m.motorAccel << "," << m.motorTime << "/" << d.delay << "," << d.accel << "," << d.time;
+            ok = ok && flight;
+        }
+        if (!mine)
+            hp[type].insert(m.hpType);
+        ++kinds[m.mine ? "mine" : m.cruiseDisruptor ? "disruptor" : m.torpedo ? "torpedo" : m.seeker == 2 ? "lock" : m.seeker == 1 ? "dumb" : "gun"];
+        if (!ok && ++wrong <= 12)
+            bad << "\n  " << name << " hull " << m.hull << "/" << own + b.hull << " energy " << m.energy << "/" << drain + b.energy << " blast " << m.blast << "/"
+                << b.radius << " life " << m.life << "/" << num(s, "lifetime") << " seeker " << m.seeker << "/" << seek << " cd " << m.cruiseDisruptor << "/" << cd
+                << " torpedo " << m.torpedo << "/" << type << " seek " << m.seekDist << "/" << num(s, "seek_dist");
+    }
+    std::ostringstream o;
+    o << "munitions in the files=" << n << " (mines " << mines << ", seekers " << seekers << ") not loaded=" << lost << " other than their file=" << wrong
+      << unread << " | kinds";
+    for (const auto& k : kinds)
+        o << " " << k.first << "=" << k.second;
+    o << " | hp_type";
+    for (const auto& h : hp)
+    {
+        o << " " << (h.first.empty() ? "(none)" : h.first) << "=";
+        for (u32 v : h.second)
+            o << v << ",";
+    }
+    return o.str() + bad.str();
+}
+
+// The player's own rounds in flight, all of them: where each one is and flies (whom a shot was meant for, from the game's own flight)
+static std::string OwnShotsReport()
+{
+    float me[3] = {};
+    if (!InSpace() || !ObjectPos(Mem<u32>(exe::PlayerShipId), me))
+        return "shots: not flying";
+    std::ostringstream o;
+    o.setf(std::ios::fixed), o.precision(2);
+    const std::vector<RoundRead> rounds = RoundsNear(me, 1e6f, nullptr, true);
+    o << "own rounds=" << rounds.size();
+    for (const RoundRead& r : rounds)
+        o << "\nown id=" << r.id << " key=" << r.key << " left=" << r.left << " pos=" << r.pos[0] << "," << r.pos[1] << "," << r.pos[2] << " vel=" << r.vel[0]
+          << "," << r.vel[1] << "," << r.vel[2] << " arch=" << r.what.arch;
+    return o.str();
+}
+
+static std::string ShotsReport()
+{
+    const u32 player = InSpace() ? Mem<u32>(exe::PlayerShipId) : 0;
+    float me[3] = {};
+    if (!player || !ObjectPos(player, me))
+        return "shots: not flying";
+    std::ostringstream o;
+    o.setf(std::ios::fixed), o.precision(2);
+    const auto what = [&](const MunitionRead& w) {
+        if (!w.arch)
+            o << " UNREAD munition";
+        else
+            o << " arch=" << w.arch << " hull=" << w.hull << " energy=" << w.energy << " life=" << w.life << " seeker=" << w.seeker << " torpedo=" << w.torpedo
+              << " cd=" << w.cruiseDisruptor << " mine=" << w.mine << " seek=" << w.seekDist;
+    };
+    const auto flight = [&](const float p[3], const float v[3], float left) {
+        o << " dist=" << std::sqrt((p[0] - me[0]) * (p[0] - me[0]) + (p[1] - me[1]) * (p[1] - me[1]) + (p[2] - me[2]) * (p[2] - me[2]))
+          << " speed=" << std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) << " left=" << left << " pos=" << p[0] << "," << p[1] << "," << p[2];
+    };
+    const std::vector<RoundRead> rounds = RoundsNear(me, 1e6f);
+    o << "shots player=" << player << " rounds=" << rounds.size() << Unread();
+    for (size_t i = 0; i < rounds.size() && i < 12; ++i)
+        o << "\nround owner=" << rounds[i].owner, flight(rounds[i].pos, rounds[i].vel, rounds[i].left), what(rounds[i].what);
+    for (const Missile& m : Missiles())
+        o << "\nguided id=" << m.id << " owner=" << m.owner << " target=" << m.targetId << " vel=" << m.velOk, flight(m.pos, m.vel, m.left), what(m.what);
+    for (const Mine& m : Mines())
+        o << "\nmine id=" << m.id << " owner=" << m.owner << " vel=" << m.velOk, flight(m.pos, m.vel, m.left), what(m.what);
+    return o.str();
+}
+
+// The degrees between two attitudes (3x3, rows): the turn that takes one to the other
+static float TurnApart(const float a[9], const float b[9])
+{
+    float trace = 0;
+    for (int i = 0; i < 9; ++i)
+        trace += a[i] * b[i];
+    return std::acos(std::max(-1.0f, std::min(1.0f, (trace - 1) / 2))) * 57.29578f;
+}
+
+static std::string PosesReport()
+{
+    const Api& a = GetApi();
+    const u32 player = InSpace() ? Mem<u32>(exe::PlayerShipId) : 0;
+    if (!a.ok || !player || !a.velocity)
+        return "poses: not flying";
+    std::ostringstream o;
+    o.setf(std::ios::fixed), o.precision(2);
+    o << "poses player=" << player;
+    for (const u32 cls : {kClassShip, kClassSolar})
+    {
+        std::vector<void*> objs;
+        Collect(a, cls, Mem<u32>(exe::PlayerSystem), objs);
+        for (void* p : objs)
+        {
+            const u32 id = ObjectId(a, p);
+            float me[3], sp[3], sr[9], cp[3], cr[9];
+            ObjectMotion m;
+            const bool server = ServerPose(a, id, sp, sr), client = ClientPose(a, id, cp, cr);
+            if (!ObjectPos(player, me) || !(server || client))
+                continue;
+            const float* at = server ? sp : cp;
+            const float* rot = server ? sr : cr;
+            const float d = std::sqrt((at[0] - me[0]) * (at[0] - me[0]) + (at[1] - me[1]) * (at[1] - me[1]) + (at[2] - me[2]) * (at[2] - me[2]));
+            GunReachRead g;
+            const bool armed = GunReach(id, g);
+            if (cls == kClassSolar && !armed)
+                continue; // (the armed ones)
+            float att = 2;
+            const bool asked = AttitudeToPlayer(id, att);
+            ObjectMotionOf(id, m);
+            const float* v = m.vel;
+            const float speed = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+            o << "\n" << (cls == kClassShip ? "ship " : "solar ") << id << " dist=" << d << " arch=" << m.arch << " server=" << server << " client=" << client;
+            if (server && client)
+                o << " apart=" << std::sqrt((sp[0] - cp[0]) * (sp[0] - cp[0]) + (sp[1] - cp[1]) * (sp[1] - cp[1]) + (sp[2] - cp[2]) * (sp[2] - cp[2]))
+                  << "m," << TurnApart(sr, cr) << "deg";
+            o << " vel=" << m.velOk << " speed=" << speed;
+            if (m.velOk && speed > 20)
+                o << " nose_off_path=" << std::acos(std::max(-1.0f, std::min(1.0f, -(rot[2] * v[0] + rot[5] * v[1] + rot[8] * v[2]) / speed))) * 57.29578f;
+            o << " attitude=" << (asked ? att : NAN) << " reach=" << g.Reach() << " guns=" << g.guns;
+        }
+    }
+    return o.str();
+}
+
+// Debug `rangerate [id]`: each ship's closing speed (rangerate.h) both ways - the reader ClosingSpeed (its physics velocity against the
+// player's), and its distance against the one this verb read last for it (the game clock; a gap outside the window reads "-"): the check
+static std::string RangeRateReport(u32 only)
+{
+    static std::unordered_map<u32, std::pair<float, double>> last;
+    const u32 player = InSpace() ? Mem<u32>(exe::PlayerShipId) : 0;
+    if (!player)
+        return "rangerate: not flying";
+    const double now = gameclock::NowSec();
+    std::ostringstream o;
+    o.setf(std::ios::fixed);
+    o.precision(1);
+    o << "rangerate t=" << now << " player=" << player;
+    for (const Contact& c : Contacts())
+    {
+        if (!c.ship || c.id == player || (only && c.id != only))
+            continue;
+        float byVel = 0, byDist = 0;
+        const bool okVel = ClosingSpeed(c.id, byVel);
+        bool okDist = false;
+        if (const auto it = last.find(c.id); it != last.end())
+            okDist = rangerate::FromDistances(it->second.first, it->second.second, c.distance, now, byDist);
+        last[c.id] = {c.distance, now};
+        o << "\n" << c.id << " dist=" << c.distance << " att=" << c.attitude << " targets_player=" << (c.targetsPlayer ? 1 : 0) << " closing_vel=";
+        if (okVel)
+            o << byVel;
+        else
+            o << "-";
+        o << " closing_dist=";
+        if (okDist)
+            o << byDist;
+        else
+            o << "-";
+    }
+    return o.str();
+}
+
+// Debug `gunrange [id]`: GunReach (the game's own farthest active gun range, and muzzle velocity x lifetime over every active unguided
+// gun) with each gun's numbers. No id: the player's, then every ship within 5 km.
+static std::string GunRangeReport(u32 only)
+{
+    const Api& a = GetApi();
+    const u32 player = InSpace() ? Mem<u32>(exe::PlayerShipId) : 0;
+    if (!a.ok || !player)
+        return "gunrange: not flying";
+    std::vector<u32> ids;
+    if (only)
+        ids.push_back(only);
+    else
+    {
+        ids.push_back(player);
+        for (const Contact& c : Contacts())
+            if (c.ship && c.id != player && c.distance < 5000)
+                ids.push_back(c.id);
+    }
+    std::ostringstream o;
+    o.setf(std::ios::fixed);
+    o.precision(1);
+    o << "gunrange";
+    for (const u32 id : ids)
+    {
+        void* ship = ClientFind(a, id, true);
+        o << "\n" << id << (id == player ? " (player)" : "");
+        if (!ship || !IsClass(ship, "??_7CShip@@6BCEqObj@@@"))
+            o << " not a ship";
+        else
+        {
+            Weapon w[16];
+            const int n = ReadWeapons(ship, w, 16);
+            for (int i = 0; i < n; ++i)
+                o << " gun(" << w[i].archId << (w[i].active ? "" : " inactive") << (w[i].homing ? " homing" : "") << " v=" << w[i].muzzleVelocity
+                  << " life=" << w[i].lifetime << ")";
+            GunReachRead g;
+            const bool ok = GunReach(id, g);
+            o << " reader=" << (ok ? 1 : 0) << " game_reach=" << g.game << " all_reach=" << g.all << " guns=" << g.guns << " reach=" << g.Reach();
+        }
+        ClientRelease(a, ship);
+    }
+    return o.str();
 }
 
 bool Command(const std::string& cmd, const std::string& rest, std::string* reply, std::string (*name)(u32 ids))
@@ -372,6 +739,50 @@ bool Command(const std::string& cmd, const std::string& rest, std::string* reply
         *reply = out.str();
         return true;
     }
+    if (cmd == "partshot") // partshot [<sub-object id> [shots] [munition arch | 0] [object id]]: TEST ONLY - the own ship's parts (id, class bit, arch, health), or another ship's or solar's and its collision groups; with an id, that part hit
+    {
+        std::istringstream in(rest);
+        u32 sub = 0, munition = 0, object = 0;
+        int shots = 1;
+        in >> sub >> shots >> munition >> object;
+        std::ostringstream out;
+        if (!InSpace() || Multiplayer() || !exe::ServerIface.ok() || !exe::OwnClientId.ok())
+        {
+            *reply = "partshot: only flying in single player";
+            return true;
+        }
+        if (sub)
+        {
+            shots = std::max(1, std::min(shots, kMostPartShots));
+            if (!munition) // (none named: the first own gun's)
+                for (const Weapon& w : PlayerWeapons())
+                    if (w.projArch && GetApi().archId && !munition)
+                        munition = GetApi().archId(reinterpret_cast<const void*>(w.projArch), nullptr);
+            const char* why = munition ? SendPartShot(munition, object ? object : PlayerShipId(), sub, shots) : "no munition";
+            out << "partshot sub=" << sub << " shots=" << shots << " munition=" << munition << (why ? std::string(": NOT sent, ") + why : " sent") << "\n";
+        }
+        if (object)
+        {
+            *reply = out.str() + GroupsText(object);
+            return true;
+        }
+        PartRow rows[96];
+        const int n = ReadParts(PlayerCShip(), rows, 96);
+        for (int i = 0; i < n; ++i)
+        {
+            char line[200];
+            sprintf_s(line, "id=%u class=0x%X arch=%u health=%.4f hp=%s\n", rows[i].id, rows[i].type, rows[i].arch, rows[i].health,
+                      rows[i].hp[0] ? rows[i].hp : "-");
+            out << line;
+        }
+        out << "parts " << n << "; destroyed events" << (equiplost::Installed() ? "" : " NOT read (HUD 2's core is off)") << ":";
+        static unsigned seq = 0; // (since the last call; the first call counts from now)
+        static bool first = true;
+        for (int k : equiplost::Since(seq, first))
+            out << (k == equiplost::kGun ? " gun" : k == equiplost::kShield ? " shield" : k == equiplost::kEngine ? " engine" : k == equiplost::kThruster ? " thruster" : k == equiplost::kCmDropper ? " cm-dropper" : " mine-dropper");
+        *reply = out.str();
+        return true;
+    }
     if (cmd == "equipall") // equipall: the player's equipment per EquipmentClass bit (0..15): class, active, ammo
     {
         // Research (PlayerCountermeasures read 0 with a dropper of 28 - no countermeasure was ever dropped).
@@ -400,11 +811,26 @@ bool Command(const std::string& cmd, const std::string& rest, std::string* reply
                       "%u dist=%.0f closing=%.0f target=%u%s owner=%u cd=%d homing=%d damage=%.0f blast=%.0f "
                       "pos=%.1f,%.1f,%.1f\n",
                       m.id, m.distance, m.closing, m.targetId, m.targetsPlayer ? " (player)" : "", m.owner,
-                      m.cruiseDisruptor ? 1 : 0, m.homing ? 1 : 0, m.hullDamage, m.blastRadius, m.pos[0], m.pos[1],
+                      m.what.cruiseDisruptor ? 1 : 0, m.what.Homes() ? 1 : 0, m.what.hull, m.what.blast, m.pos[0], m.pos[1],
                       m.pos[2]);
             out << line;
         }
         *reply = out.str();
+        return true;
+    }
+    if (cmd == "munitions") // munitions: TEST ONLY - every munition's and mine's loaded fields against the install's files
+    {
+        *reply = MunitionsReport();
+        return true;
+    }
+    if (cmd == "shots") // shots [own]: TEST ONLY - every projectile in flight but the player's rounds (12 rounds at most), its owner, flight and munition; own: the player's rounds
+    {
+        *reply = rest == "own" ? OwnShotsReport() : ShotsReport();
+        return true;
+    }
+    if (cmd == "poses") // poses: TEST ONLY - each ship and armed solar: its pose by the server and by the client, velocity, archetype, attitude, reach
+    {
+        *reply = PosesReport();
         return true;
     }
     if (cmd == "repnames") // repnames: each ship's name, its record and the cached text (namecut.h)
@@ -453,6 +879,40 @@ bool Command(const std::string& cmd, const std::string& rest, std::string* reply
             out << line << (!pilot.empty() ? text::Utf8(pilot) : c.nameIds && name ? name(c.nameIds) : "") << "\n";
         }
         *reply = out.str();
+        return true;
+    }
+    // worldbits [list]: TEST ONLY (audit 338_ part 3, determinism): one hash over the exact bits of every object's position and
+    // hull (the server's answers, nearest first) and the player's position, so two runs' worlds compare below a metre per frame;
+    // `list`: each ship's id and position as bits
+    if (cmd == "worldbits")
+    {
+        const Api& a = GetApi();
+        float me[3] = {};
+        const bool have = a.ok && InSpace() && Location(a, Mem<u32>(exe::PlayerShipId), me);
+        u32 h = 2166136261u, hs = 2166136261u, ships = 0;
+        auto mix = [](u32& x, const void* p, size_t n)
+        {
+            for (size_t i = 0; i < n; ++i)
+                x = (x ^ static_cast<const u8*>(p)[i]) * 16777619u;
+        };
+        mix(h, me, sizeof(me));
+        std::ostringstream out, list;
+        const std::vector<Contact> all = have ? Contacts() : std::vector<Contact>();
+        for (const Contact& c : all)
+        {
+            mix(h, &c.id, 4), mix(h, c.pos, sizeof(c.pos)), mix(h, &c.health, 4);
+            if (!c.ship)
+                continue;
+            ++ships, mix(hs, &c.id, 4), mix(hs, c.pos, sizeof(c.pos)), mix(hs, &c.health, 4);
+            u32 b[3];
+            memcpy(b, c.pos, sizeof(b));
+            char line[96];
+            sprintf_s(line, "%u %08X %08X %08X\n", c.id, b[0], b[1], b[2]);
+            list << line;
+        }
+        char head[160];
+        sprintf_s(head, "worldbits n=%u hash=%08X ships=%u shiphash=%08X\n", static_cast<u32>(all.size()), h, ships, hs);
+        *reply = std::string(head) + (rest == "list" ? list.str() : std::string());
         return true;
     }
     if (cmd == "track") // track [range m]: ships and loot near the player with positions (a harness samples motion)
@@ -504,6 +964,26 @@ bool Command(const std::string& cmd, const std::string& rest, std::string* reply
         else
             ok = ObjectPos(static_cast<u32>(v[0]), p);
         *reply = ok ? GunPointReport(p) : "gunpoint: no point (no target?)";
+        return true;
+    }
+    if (cmd == "gunarcs") // gunarcs [x y z]: PlayerGunArcs, each gun's arc as 64 parts from the tail by port over the nose to the tail
+    {
+        float p[3] = {}, r = 0;
+        std::istringstream in(rest);
+        const bool at = (in >> p[0] >> p[1] >> p[2]) || TargetBody(p, r);
+        GunArc a[kMostGuns];
+        const int n = PlayerGunArcs(at ? p : nullptr, a, kMostGuns);
+        *reply = "gunarcs " + std::to_string(n) + "\n";
+        for (int i = 0; i < n; ++i)
+        {
+            std::string s;
+            for (int k = 31; k >= 0; --k)
+                s += a[i].left >> k & 1 ? '#' : '.';
+            s += '|';
+            for (int k = 0; k < 32; ++k)
+                s += a[i].right >> k & 1 ? '#' : '.';
+            *reply += "sub " + std::to_string(a[i].id) + " bears=" + std::to_string(a[i].bears) + " " + s + "\n";
+        }
         return true;
     }
     if (cmd == "docked") // docked: the docked readers' client-side sources against the server's (baseinfo.h)
@@ -725,16 +1205,50 @@ bool Command(const std::string& cmd, const std::string& rest, std::string* reply
         *reply = o.str();
         return true;
     }
-    if (cmd == "godmode") // godmode on|off|status: test aid - the game's own invincibility flag (command line -g)
-    {
+    if (cmd == "godmode") // godmode on|off|status: test aid - the game's own invincibility flag (command line -g),
+    {                     // in force at once (the login's damage scale sent now) and at every later load
         if (!exe::GodMode.ok())
         {
             *reply = "godmode unresolved";
             return true;
         }
+        float sent = -2.0f; // (-2: status only, nothing sent)
+        const char* why = "";
         if (rest == "on" || rest == "off")
+        {
+            // the login's own request, sent now: the flag is read only there, so on its own it would wait for the next login
             Mem<u8>(exe::GodMode) = rest == "on" ? 1 : 0;
+            const float scale = rest == "on" ? 0.0f : difficulty::Chosen();
+            sent = scale < 0 ? -1.0f : difficulty::Send(scale, &why);
+            if (scale < 0)
+                why = "unresolved symbols";
+        }
         *reply = std::string("godmode ") + (Mem<u8>(exe::GodMode) ? "on" : "off");
+        if (sent >= 0)
+        {
+            char s[64];
+            sprintf_s(s, " (damage scale %.2f sent)", sent);
+            *reply += s;
+        }
+        else if (sent > -2.0f)
+            *reply += std::string(" (not sent: ") + why + ")";
+        const float held = difficulty::Held(); // (what the server holds now: a request just sent arrives a frame later)
+        char h[48];
+        if (held >= 0)
+            sprintf_s(h, ", server scale %.2f", held);
+        else
+            sprintf_s(h, ", server scale unknown");
+        *reply += h;
+        return true;
+    }
+    if (cmd == "difficulty") // difficulty [0-3]: TEST ONLY - the level picked as a New Game menu picks it (difficulty.h); the option and the server's scale
+    {
+        const char* why = nullptr;
+        const bool pick = !rest.empty(), ok = pick && difficulty::Choose(atoi(rest.c_str()), &why);
+        char s[160];
+        sprintf_s(s, "difficulty%s%s: option %.2f (level %d), server scale %.2f", !pick ? "" : ok ? " chosen" : " refused: ", pick && !ok && why ? why : "",
+                  difficulty::Chosen(), difficulty::LevelOf(difficulty::Chosen()), difficulty::Held());
+        *reply = s;
         return true;
     }
     if (cmd == "cash") // cash <amount>: TEST ONLY - the player's money changed by the server's own call a mission's reward makes (pub::Player::AdjustCash, single player)
@@ -758,6 +1272,54 @@ bool Command(const std::string& cmd, const std::string& rest, std::string* reply
         const u32 id = static_cast<u32>(strtoul(rest.c_str(), nullptr, 0));
         *reply = AttitudeToPlayer(id, att) ? "attitude " + std::to_string(id) + " " + std::to_string(att)
                                            : "attitude unknown";
+        return true;
+    }
+    if (cmd == "invincible") // invincible <id>: GetInvincible's outputs, the hull, its floor and AtInvincibleFloor's verdict
+    {
+        const u32 id = static_cast<u32>(strtoul(rest.c_str(), nullptr, 0));
+        bool inv = false, second = false;
+        float loss = 0, health = -1;
+        if (!Invincible(id, inv, second, loss))
+        {
+            *reply = "invincible unread";
+            return true;
+        }
+        for (const Contact& c : Contacts())
+            if (c.id == id)
+                health = c.health;
+        char line[160];
+        sprintf_s(line, "invincible %u game=%d,%d,%.3f hull=%.3f floor=%.3f at_floor=%d", id, inv ? 1 : 0, second ? 1 : 0,
+                  loss, health, InvincibleHullFloor(loss), AtInvincibleFloor(id, health) ? 1 : 0);
+        *reply = line;
+        return true;
+    }
+    if (cmd == "zones" && rest.rfind("tables", 0) == 0) // zones tables [off | on | reset | check]: SystemZonesCheck
+    {
+        std::string arg = rest.substr(6);
+        arg.erase(0, arg.find_first_not_of(' '));
+        *reply = SystemZonesCheck(arg);
+        return true;
+    }
+    if (cmd == "rounds" && rest.rfind("hits", 0) == 0) // rounds hits on|off|dump: TEST ONLY - hits per shooter, predicted damage, measured loss
+    {
+        std::string arg = rest.substr(4);
+        arg.erase(0, arg.find_first_not_of(' '));
+        *reply = RoundHits(arg);
+        return true;
+    }
+    if (cmd == "rangerate") // rangerate [id]: each ship's (or one's) closing speed, from the velocities and from the distance since the last call
+    {
+        *reply = RangeRateReport(static_cast<u32>(strtoul(rest.c_str(), nullptr, 0)));
+        return true;
+    }
+    if (cmd == "gunrange") // gunrange [id]: a ship's (default: the player's and every ship within 5 km) farthest active gun range, two ways
+    {
+        *reply = GunRangeReport(static_cast<u32>(strtoul(rest.c_str(), nullptr, 0)));
+        return true;
+    }
+    if (cmd == "rounds" && rest.rfind("tables", 0) == 0) // rounds tables: the shield damage tables (RoundTablesCheck)
+    {
+        *reply = RoundTablesCheck();
         return true;
     }
     if (cmd == "rounds") // rounds [horizon s]: gun rounds in flight toward the player (IncomingRounds) + all CBeams
@@ -785,7 +1347,8 @@ bool Command(const std::string& cmd, const std::string& rest, std::string* reply
           << rs.size() << " (" << dmg << " hull dmg within " << horizon << " s)";
         for (size_t i = 0; i < rs.size() && i < 8; ++i)
             o << "\n  owner " << rs[i].owner << " dmg " << rs[i].hullDamage << " miss " << rs[i].miss << " m in "
-              << rs[i].tHit << " s";
+              << rs[i].tHit << " s munition " << rs[i].munition << " shield_mod " << rs[i].shieldMod << " shield_dmg "
+              << rs[i].shieldDamage;
         *reply = o.str();
         return true;
     }

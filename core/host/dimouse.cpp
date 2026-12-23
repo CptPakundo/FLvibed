@@ -1,5 +1,6 @@
 // The virtual mouse (core\dimouse.h): input injection, the host core's since P2.
 #include "all.h"
+#include "clock.h"
 
 #define DIRECTINPUT_VERSION 0x0800
 #include <dinput.h>
@@ -42,6 +43,7 @@ static void ResolveTarget()
 {
     if (!g_hasTarget)
         return;
+    faultwatch::FocusRead(); // (TEST ONLY: the target reaches the game's cursor)
     g_pendX = g_targetX - static_cast<float>(fl::MouseX());
     g_pendY = g_targetY - static_cast<float>(fl::MouseY());
 }
@@ -70,7 +72,7 @@ static bool MotionViaState()
 {
     if (Mem<u8>(exe::MouseObj, fl::MOUSE_FLAGS) & 0x40)
         return true;
-    return (GetTickCount() - g_lastDataTick) > 250; // buffered path not in use
+    return (flclock::WallMs() - g_lastDataTick) > 250; // buffered path not in use
 }
 
 static bool g_background = false; // out of focus with keep-running: reads of the unacquired device are virtual
@@ -119,7 +121,7 @@ static void TakeInjected(bool& injected, bool& hardware)
 }
 
 // ------------------------------------------------------------------ the raw mouse (setting `mouse_raw`, rawmouse_rules.h)
-// The game's DirectInput mouse carries a speed-dependent gain (3-4 px per raw count slow, 5.7-7 fast; docs\FREELANCER_RE.md "## Mouse"):
+// The game's DirectInput mouse carries a speed-dependent gain (3-4 px per raw count slow, 5.7-7 fast; docs\game\input.md "## Mouse"):
 // a Raw Input listener of the host, on its own thread with a message-only window, counts the mouse's own motion, and the read that
 // carries motion takes those counts in place of the device's lX / lY. It never takes the mouse from another part of the process: the
 // mouse's raw input (usage page 1, usage 2) is registered only when nobody in the process has it, never with RIDEV_NOLEGACY (the game
@@ -173,7 +175,7 @@ static void NoteRaw(const RAWINPUT& ri)
     InterlockedExchangeAdd(injected ? &g_rawInjX : &g_rawHwX, m.lLastX);
     InterlockedExchangeAdd(injected ? &g_rawInjY : &g_rawHwY, m.lLastY);
     InterlockedIncrement(injected ? &g_rawInjMoves : &g_rawHwMoves);
-    InterlockedExchange(&g_rawLastMove, static_cast<LONG>(GetTickCount()));
+    InterlockedExchange(&g_rawLastMove, static_cast<LONG>(flclock::WallMs()));
     InterlockedExchange(&g_rawHeard, 1);
 }
 
@@ -357,7 +359,7 @@ void SetRaw(bool on)
 static void RawVerify()
 {
     static DWORD last = 0;
-    const DWORD now = GetTickCount();
+    const DWORD now = flclock::WallMs();
     if (g_rawStatus != kRawOn || now - last < 1000)
         return;
     last = now;
@@ -385,7 +387,7 @@ static rawmouse::Source RawMotion(bool acquired, bool dropInjected, LONG& x, LON
     in.hwEvents = InterlockedExchange(&g_rawHwMoves, 0), in.injEvents = InterlockedExchange(&g_rawInjMoves, 0);
     in.hwX = InterlockedExchange(&g_rawHwX, 0), in.hwY = InterlockedExchange(&g_rawHwY, 0);
     in.injX = InterlockedExchange(&g_rawInjX, 0), in.injY = InterlockedExchange(&g_rawInjY, 0);
-    in.msSinceRaw = g_rawHeard ? GetTickCount() - static_cast<DWORD>(g_rawLastMove) : ~0u;
+    in.msSinceRaw = g_rawHeard ? flclock::WallMs() - static_cast<DWORD>(g_rawLastMove) : ~0u;
     in.diX = x, in.diY = y;
     const bool wasSilent = g_rawState.passThrough;
     const rawmouse::ReadOut out = rawmouse::Decide(in, g_rawState);
@@ -427,7 +429,7 @@ static HRESULT WINAPI GetDeviceStateHook(void* self, DWORD cb, void* data)
             if (mask & (1L << i))
                 st->rgbButtons[i] &= 0x7F;
     if (st->lX || st->lY || st->lZ || (st->rgbButtons[0] | st->rgbButtons[1] | st->rgbButtons[2]) & 0x80)
-        g_lastRealTick = GetTickCount();
+        g_lastRealTick = flclock::WallMs();
     for (int i = 0; i < (cb >= sizeof(DIMOUSESTATE2) ? 8 : 4); ++i)
         g_realButton[i] = (st->rgbButtons[i] & 0x80) != 0;
     if (MotionViaState())
@@ -471,7 +473,7 @@ static HRESULT WINAPI GetDeviceDataHook(void* self, DWORD cbObj, DIDEVICEOBJECTD
         return hr;
 
     ++g_dataCalls;
-    g_lastDataTick = GetTickCount();
+    g_lastDataTick = flclock::WallMs();
     DWORD n = *inOut;
     const LONG mask = g_injectedButtons;
     bool injected = false, hardware = false;
@@ -513,7 +515,7 @@ static HRESULT WINAPI GetDeviceDataHook(void* self, DWORD cbObj, DIDEVICEOBJECTD
                 {
                     rgdod[n].dwOfs = axis[a];
                     rgdod[n].dwData = static_cast<DWORD>(value[a]);
-                    rgdod[n].dwTimeStamp = GetTickCount();
+                    rgdod[n].dwTimeStamp = flclock::WallMs();
                     rgdod[n].dwSequence = ++g_sequence;
                     rgdod[n].uAppData = 0;
                     ++n;
@@ -542,7 +544,7 @@ static HRESULT WINAPI GetDeviceDataHook(void* self, DWORD cbObj, DIDEVICEOBJECTD
                 rgdod[kept++] = rgdod[i];
         *inOut = n = kept;
     }
-    const DWORD now = GetTickCount();
+    const DWORD now = flclock::WallMs();
     auto push = [&](DWORD ofs, DWORD value)
     {
         if (n >= capacity)
@@ -593,7 +595,7 @@ static void ClampInBorderless()
 {
     static DWORD lastCheck = 0;
     static bool covers = false, set = false; // set: the flag is ours
-    const DWORD now = GetTickCount();
+    const DWORD now = flclock::WallMs();
     if (now - lastCheck >= 500)
     {
         lastCheck = now;
@@ -642,6 +644,8 @@ void Update()
 
 void MoveBy(float dx, float dy)
 {
+    if (g_hasTarget)
+        faultwatch::FocusWrite(2, _ReturnAddress(), dx, dy); // (TEST ONLY, faultwatch.h: who drops a target)
     g_hasTarget = false;
     g_pendX += dx;
     g_pendY += dy;
@@ -649,6 +653,8 @@ void MoveBy(float dx, float dy)
 
 void MoveTo(float x, float y)
 {
+    if (!g_hasTarget || x != g_targetX || y != g_targetY)
+        faultwatch::FocusWrite(0, _ReturnAddress(), x, y); // (TEST ONLY, faultwatch.h: who sets each target)
     g_hasTarget = true;
     g_targetX = x;
     g_targetY = y;
@@ -656,6 +662,8 @@ void MoveTo(float x, float y)
 
 void ReleaseTarget()
 {
+    if (g_hasTarget)
+        faultwatch::FocusWrite(1, _ReturnAddress(), g_targetX, g_targetY);
     g_hasTarget = false;
     g_pendX = g_pendY = 0;
 }

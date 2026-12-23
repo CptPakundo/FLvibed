@@ -8,6 +8,9 @@
 namespace autopilot
 {
 // ------------------------------------------------------------------ frame
+// A goto to a point waits at most this many frames for the steering override to go off (a release takes 3)
+constexpr int kPointGotoMaxWait = 10;
+
 // A dock port held while we requested none (our runs and the dock mode set fastRequested / started): a mission's own
 // Act_DockRequest flies the ship (M12's core exit after the power cell: the objective mode restarted a
 // travel 0.15 s after the game granted it, the request died, and the ship sat in the core until the jump hole's 600 s
@@ -116,7 +119,7 @@ static bool followPrev = false;
 static bool followOwn = false; // `follow_own`: our own flight holds the follow (the game's kept ending)
 
 // Keep following `leader` (Mode::Follow, Escort's rejoin) by the game's follow while it holds. The game ends a re-issued
-// follow by itself near a slow leader (op 19 <-> 17: the bar's free-flight button blinking - the owner, 28 Oct 2026, M05;
+// follow by itself near a slow leader (op 19 <-> 17: the bar's free-flight button blinking - the maintainer, 28 Oct 2026, M05;
 // gate mpb21's probe: 7-15 flips per instance, each follow ended 0.15-0.19 s after its issue, also in escorts, which had
 // no back-off at all). Each such end is logged with the situation (`follow ended`). Once a follow ended within 1 s,
 // `follow_own` (on) flies it ourselves for as long as the leader stays within 1.25 x follow_distance and at engine
@@ -231,6 +234,56 @@ static void KeepFollowing(u32 leader, int op, Out& out)
         Follow(leader);
 }
 
+// Our ship destroyed: stop before anything reads the fight (was: on the death frame the target vanished with our
+// ship and counted as a kill, nanobots were tapped at hull 0 and the stop said "fled").
+// Dead = relative health exactly 0, the game's own value for a destroyed ship (pub::SpaceObj::SetRelativeHealth(ship,
+// 0) is how a ship is killed; a teardown for a dock reads 0 too). A sliver of hull is alive: was <= 0.0005, and set
+// ab11 i5 (M13) flew on at hull (0, 0.0005) for 2.5 min - shields refilling, no death camera - while
+// every restart of the objective mode stopped "player died" at once (36 times) until the checkpoint limit. The death
+// camera stops us too (controller.cpp, "player-death"), should a death frame ever read above 0.
+bool ShipDied()
+{
+    if (ai::PlayerHealth() != 0.0f)
+        return false;
+    // What was left went in the killing blow (was: never counted - a death read lost 0.53).
+    if (g.combat.totalHp > 0 && !g.combat.hp.empty())
+        g.combat.lost += g.combat.hp.back().second / g.combat.totalHp;
+    StopImpl(StopReason::PlayerDied, false);
+    return true;
+}
+
+void RunClock(float dt)
+{
+    g.time += dt;
+    g.dt = dt;
+    ++g.frames;
+    if (const u32 wf = gameclock::WorldFrames(); wf != g.worldSeen) // (the settle counts these: SubmitSettled)
+    {
+        g.worldSeen = wf;
+        ++g.worldFrames;
+    }
+    g.tacticTime += dt;
+}
+
+// Guns: count shots (refire timer restarts) and, while we wanted fire, the shots possible.
+void CountShots(float dt)
+{
+    for (const space::Weapon& w : space::PlayerWeapons())
+    {
+        if (w.homing || w.ammo >= 0 || w.refire <= 0)
+            continue;
+        const auto it = g.stats.gunElapsed.find(w.subObj);
+        if (it != g.stats.gunElapsed.end() && w.elapsed < it->second)
+        {
+            ++g.stats.gunShots;
+            g.stats.gunShotDamage += w.hullDamage;
+        }
+        g.stats.gunElapsed[w.subObj] = w.elapsed;
+        if (g.combat.wantFire && w.active)
+            g.stats.gunMaxShots += dt / w.refire;
+    }
+}
+
 static void UpdateModes(float dt, Out& out)
 {
     out = Out();
@@ -254,25 +307,10 @@ static void UpdateModes(float dt, Out& out)
         Stop(OurDock(object) ? StopReason::Docking : StopReason::MissionControls);
         return;
     }
-    // Our ship destroyed: stop before anything reads the fight (was: on the death frame the target vanished with our
-    // ship and counted as a kill, nanobots were tapped at hull 0 and the stop said "fled").
-    // Dead = relative health exactly 0, the game's own value for a destroyed ship (pub::SpaceObj::SetRelativeHealth(ship,
-    // 0) is how a ship is killed; a teardown for a dock reads 0 too). A sliver of hull is alive: was <= 0.0005, and set
-    // ab11 i5 (M13) flew on at hull (0, 0.0005) for 2.5 min - shields refilling, no death camera - while
-    // every restart of the objective mode stopped "player died" at once (36 times) until the checkpoint limit. The death
-    // camera stops us too (controller.cpp, "player-death"), should a death frame ever read above 0.
-    const float health = ai::PlayerHealth();
-    if (health == 0.0f)
-    {
-        // What was left went in the killing blow (was: never counted - a death read lost 0.53).
-        if (g.combat.totalHp > 0 && !g.combat.hp.empty())
-            g.combat.lost += g.combat.hp.back().second / g.combat.totalHp;
-        StopImpl(StopReason::PlayerDied, false);
+    if (ShipDied())
         return;
-    }
-    g.time += dt;
-    ++g.frames;
-    g.tacticTime += dt;
+    RunClock(dt);
+    aim::SetFrameFloor(g_set.steerFloor); // (the steering's floor, core\game\aim.cpp: `steer_floor`)
     out.active = true;
     const int op = Op();
     Countermeasures(dt, out);
@@ -294,21 +332,7 @@ static void UpdateModes(float dt, Out& out)
     TrackOwnMissiles();
     if (g_set.rollTest != 0) // debug `ap set roll_test <rad/s>`: the roll engine alone, in any mode (direction, rate)
         RollApply(dt, g_set.rollTest, 10.0f);
-    // Guns: count shots (refire timer restarts) and, while we wanted fire, the shots possible.
-    for (const space::Weapon& w : space::PlayerWeapons())
-    {
-        if (w.homing || w.ammo >= 0 || w.refire <= 0)
-            continue;
-        const auto it = g.stats.gunElapsed.find(w.subObj);
-        if (it != g.stats.gunElapsed.end() && w.elapsed < it->second)
-        {
-            ++g.stats.gunShots;
-            g.stats.gunShotDamage += w.hullDamage;
-        }
-        g.stats.gunElapsed[w.subObj] = w.elapsed;
-        if (g.combat.wantFire && w.active)
-            g.stats.gunMaxShots += dt / w.refire;
-    }
+    CountShots(dt);
 
     // Damage and repairs in every mode (a fight does them inside UpdateCombat): hold, travel, follow, dock, a rejoining
     // escort - the situation they read (attackers on us) is assessed here twice a second.
@@ -345,6 +369,21 @@ static void UpdateModes(float dt, Out& out)
         {
             if (g.hasPos)
             {
+                // Once the steering override is off: a steer reaching the game's goto to a point, the pad's at rest or a release's
+                // zero, flies it straight along the nose (inputrules::PointGotoGate)
+                const inputrules::PointGoto gate =
+                    inputrules::PointGotoGate(flightio::SteerOverrideOn(), g.pointGotoWait, kPointGotoMaxWait);
+                if (gate == inputrules::PointGoto::Wait)
+                {
+                    flightio::ReleaseSteer();
+                    ++g.pointGotoWait;
+                    break;
+                }
+                if (gate == inputrules::PointGoto::SubmitLate)
+                    events::Push("autopilot goto: the steering override still on after %d frames, the point submitted anyway "
+                                 "(it may fly straight)",
+                                 g.pointGotoWait);
+                g.pointGotoWait = 0;
                 ai::Directive d;
                 d.op = ai::OpGoto;
                 d.hasPos = true;
@@ -355,7 +394,7 @@ static void UpdateModes(float dt, Out& out)
             else
             {
                 if (g.target)
-                    space::SetTarget(g.target);
+                    SelectAs(g.target);
                 g.dock.toRange = g.mode == Mode::Dock && DockBeyondRange();
                 const int want = g.mode == Mode::Goto || g.dock.toRange ? ai::OpGoto
                                  : g.mode == Mode::Dock                 ? ai::OpDock
@@ -440,34 +479,41 @@ static void UpdateModes(float dt, Out& out)
             if (g.combat.seekTimer <= 0)
             {
                 g.combat.seekTimer = 0.5f;
-                if (const u32 pick = PickTarget())
+                // the one focus rule (focus.h): the player's order first, else the ranking's pick
+                // (the rejoin always took its pick: no keep rule - g.target is the leader here, not a fight's target -
+                // and no `engage` 0, the fight's own rule; the order's facts as at the poll)
+                focus::Facts f = FocusFacts(false, 0);
+                f.poll = true, f.pick = PickTarget();
+                const focus::Verdict v = focus::Decide(g.combat.focus, f);
+                if (v.orderEnds || v.rec.target)
+                    ApplyFocus(v, true); // (the pick's "autopilot target" event is the apply's)
+                if (v.rec.target)
                 {
-                    g.target = pick;
                     g.combat.pickTimer = 0.5f;
                     // A new fight: its "no enemy" time starts over (was: still past the 4 s of the last one, so a
                     // target not selected on its first frame sent the escort straight back to Rejoin).
                     g.combat.lostEnemy = false;
                     g.combat.lootTime = 0;
-                    events::Push("autopilot target id=%u", pick);
                     SetTactic(Tactic::Engage);
                     break;
                 }
             }
-            if (fl::TargetId() != g.escorted)
-                space::SetTarget(g.escorted); // the escorted ship stays selected while rejoining
+            if (fl::TargetId() != g.escorted && !PlayerPicked())
+                SelectAs(g.escorted); // the escorted ship stays selected while rejoining (never over the player's pick)
             break;
         }
         UpdateCombat(dt, out);
         if (g.mode == Mode::Escort && g.tactic == Tactic::Rejoin)
         {
-            g.target = 0;
-            space::SetTarget(g.escorted);
+            DropFocus();
+            if (!PlayerPicked())
+                SelectAs(g.escorted);
         }
         break;
     case Mode::Combat:
         // Disable, not destroy (missions: "Disable Enemy's Engines", M02 Cosmo at 50 %): the chosen target at or below
         // disable_at of its hull ends the fight at once, checked every frame (a harness poll would overshoot).
-        if (g_set.disableAt > 0 && g.combat.chosen && g.target)
+        if (g_set.disableAt > 0 && FocusHeld())
         {
             const space::Contact c = FindContact(g.target);
             if (c.id && c.health >= 0 && c.health <= g_set.disableAt)
@@ -954,13 +1000,15 @@ static void LethalGuard(Out& out)
 }
 
 // Level-off (on a long flight to a distant waypoint the ship stayed banked, the camera skewed).
-// The player has no roll control (USER_Z_ROTATE / UNROTATE are polled by nothing) and FLvibed's steering - the game's
+// The plain 1.1 player has no roll key (USER_Z_ROTATE / UNROTATE sit only in keymap.ini's IDR_CHASECAM group, which the
+// game never activates; the HD Edition and the mods add them to IDR_COCKPIT; the HUD camera sums their floats, core\host\
+// input.cpp; read 21 Dec 2026, roll_facts section 7) and FLvibed's steering - the game's
 // own mouse flight - never levels: measured, a -56 deg bank stayed (0.3 deg/s), the game's auto-level toggle (0x612700
 // -> IBehaviorManager::update_current_behavior_auto_level) changed nothing in free flight. The game's Goto levels a ship
 // in ~2 s (-22 -> -1 deg). So on a travel's straight run (an Arrive step, the nose on its aim within 2 deg, nothing
 // lethal and no hull ahead) a bank over 15 deg held 1.5 s hands the run to the game's Goto toward the same aim until the
 // bank is under 3 deg (at most 4 s), then free flight again. Setting `level_off`.
-// Since 28 Oct 2026 (evening; the owner: the ship "levels off in a non-smooth way when the autopilot is moving to an
+// Since 28 Oct 2026 (evening; the maintainer: the ship "levels off in a non-smooth way when the autopilot is moving to an
 // objective after it had to turn to face it" - the Goto took the steering and flew its own aim for up to 4 s): the roll
 // engine (RollApply, verified: +1 rad/s raised the bank 15 deg per 0.3 s, -1 brought it back to 0.1 deg, linear, no
 // drift after) levels the ship itself - a roll rate of -2 x the bank (rad/s), at most half the ship's own top roll rate:
@@ -1204,7 +1252,7 @@ static void LevelOff(float dt, Out& out)
     events::Push("autopilot level-off roll=%.0f speed=%.0f", roll, speed);
 }
 
-// The coast (`big_coast`; the owner, 29 Oct 2026, the runners' Dyson city generators: "cruise to the first one, then
+// The coast (`big_coast`; the maintainer, 29 Oct 2026, the runners' Dyson city generators: "cruise to the first one, then
 // ENGINE KILL a bit outside weapons range and start firing missiles and torpedoes, then all weapons as they come in range
 // ... Killing the engine when in cruise engine only works when NO additional engine-related input is sent ... No
 // stopping, no throttle action. Just engine kill"; "Do not re-engage when taking a hit, only when shields are almost
@@ -1323,7 +1371,7 @@ static void ChaseCoast(Out& out)
     if (g_chaseCoast.phase == 0)
     {
         // (`ash_ride`: its gate owns the start against the ship it rode to - he >= 295 m/s, we at cruise, he dead ahead on
-        // our VELOCITY line and parallel (a coast is a straight line: the owner), the gap 90-220 m stable 1 s)
+        // our VELOCITY line and parallel (a coast is a straight line: the maintainer), the gap 90-220 m stable 1 s)
         // (hm is read above with his speed; unread, its velocity is zero and the gate refuses)
         bool rideStart = false;
         if (tc.id && AshRideCoast(id, gap, f.hisSpeed, hm.vel, f.mySpeed, k.vel, rel, f.cruising,
@@ -1593,20 +1641,38 @@ static bool ServerWordEnds()
         StopImpl(StopReason::Command, true, "the server's word");
         return true;
     }
-    if (allow == mprules::Allow::Travel && g.mode == Mode::Combat)
+    if (allow == mprules::Allow::Travel && (g.mode == Mode::Combat || g.mode == Mode::Gunner))
     {
-        Log("autopilot: fight ended by %s", mprules::Source().c_str());
+        Log("autopilot: %s ended by %s", ModeName(g.mode), mprules::Source().c_str());
         StopImpl(StopReason::Restart, true, "the server's word");
         return true;
     }
     return false;
 }
 
+// "What it does" changed while it is on: a run that is not the setting's ends. The guns alone it takes up at once; the ship it never takes
+// unasked.
+static bool RoleEnds()
+{
+    if (!Active() || OwnDuties().steers == (g.mode != Mode::Gunner))
+        return false;
+    StopImpl(StopReason::PlayerInput, true, "what it does has changed");
+    if (!OwnDuties().steers)
+        Start(Mode::Gunner, 0, nullptr);
+    return true;
+}
+
 void Update(float dt, Out& out)
 {
     TrackSystemEntry();
-    if (ServerWordEnds())
+    NoteSelection(); // (who wrote the game's selection last: a fight adopts a player's hostile pick as the order)
+    if (ServerWordEnds() || RoleEnds())
         return;
+    if (g.mode == Mode::Gunner)
+    {
+        UpdateGunner(dt, out);
+        return;
+    }
     UpdateModes(dt, out);
     AshRideFrame(out); // (`ash_ride`: the loop / the intercept at cruise over the mode; the safety guards below outrank it)
     GeometryGuard(dt, out);

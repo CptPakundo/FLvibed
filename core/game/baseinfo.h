@@ -1,10 +1,10 @@
-// FLvibed - what Extended HUD 2's docked overlay (modules\hud\src\uistrip.*, modules\hud\docs\UI_HUD2_EXTENDED.md 10) reads from
+// FLvibed - what Extended HUD 2's docked overlay (modules\hud\src\uistrip.*, docs\design\hud2_skin.md 4) reads from
 // the game: the base, room, system, credits, cargo and ship for the context strip; a pending dealer purchase; the price
 // marks' verdicts; the equipment compare; the ship dealer's selection and refusal; a room character's name card; the
 // job board's type word. Every value is the game's own (its UI objects' fields pinned by signed code sites in
 // core\flexe.h "Extended HUD 2 readers", server.dll / Common.dll exports, the game's data) and fails closed: unknown =
 // -1 / "" / false, never guessed. Cheap: names cached by id; the callers refresh at most 10 Hz. Facts:
-// docs\FREELANCER_RE.md "Extended HUD 2 readers". Compiled into each module part that uses it (core\game).
+// docs\game\windows.md "Extended HUD 2 readers". Compiled into each module part that uses it (core\game).
 #pragma once
 #include "common.h"
 
@@ -18,6 +18,7 @@ namespace baseinfo
 bool Docked();
 // The base's display name ("Planet Manhattan"), "" unknown.
 std::wstring BaseName();
+std::wstring BaseNameOf(u32 base); // ... of any base by its id; "" for 0 or unknown
 // The room as a word from its nickname ("Li01_01_ShipDealer" -> "SHIP DEALER"), "" unknown.
 std::wstring RoomName();
 std::string RoomKey(); // the room's nickname less the base's (Bar, Trader, ShipDealer): what a room button's hotspot label says
@@ -72,12 +73,35 @@ enum Deal
     DealLow,   // selling: a low offer (red circle)
 };
 Deal DealOf(u32 markCtl);
-// A good's price at this base (pub::Market::GetPrice), -1 unknown; the verdict the game's marks would give, on the dealer's list or the player's (GoodInfo +0x5C..+0x68, 0x47CEFF).
+// A good's price at this base (pub::Market::GetPrice), -1 unknown; the verdict the game's marks would give, on the dealer's list or the player's
+// (0x47CEFF), and what it is measured against: the good's own low price (that or less) and high price (that or more), goods.ini's
+// *_buy_price (the dealer's list) / *_sell_price (the player's) x its price, as GoodInfo +0x5C..+0x68 holds them.
+struct DealBounds
+{
+    float low = -1, high = -1;
+};
+bool DealBoundsOf(u32 arch, bool playerSide, DealBounds& out); // false: no such good
 float PriceHere(u32 good);
 Deal DealFor(u32 arch, bool playerSide);
 // A good's volume per unit, -1 unknown; its base price (GoodInfo), -1 unknown.
 float VolumeOf(u32 arch);
 float BasePrice(u32 arch);
+// Where a good is bought and sold, at every base the player knows: the rows of the game's trade route window (NN_CommodityByBase's
+// BuildCommodityByBaseRows 0x46F6D0, docs\game\bases.md) by the same rule, with no window open: every base of the universe the window lists
+// (exe::BaseListed) and the player's visits know (bit 4 of its space object's, or its own), the price there (the base's market's, else the
+// good's own) and whether the base sells it. KnowsMarkets: the rule can be asked here (its exports and symbols were found).
+struct KnownMarket
+{
+    u32 base = 0;
+    std::wstring name, system;
+    long long price = 0;
+    bool sells = false;
+};
+bool KnowsMarkets();
+bool KnownMarkets(u32 arch, u32 good, std::vector<KnownMarket>& out); // false: the bases were not read (never the same as none known)
+void TestKnownFault();                                                // TEST ONLY `hud2 core dock fault prices`: the next walk meets a bad read, as a real one
+// The file of a good's picture, a one-texture model under DATA\ (goods.ini item_icon: GoodInfo +0x78; the game's own string), null none.
+const char* IconFile(u32 arch);
 // A gun's numbers from its archetype: damage per shot (hull, munition + explosion), shots per second, range (m).
 struct Gun
 {
@@ -86,13 +110,17 @@ struct Gun
     float damage = -1, rate = -1, range = -1;
     // per second, as the compare line shows them (critique 3, 6: per shot misled - DAMAGE +500 % for a slower gun with
     // +43 % hull DPS): hull damage x rate; shield damage x rate = (hull x HULL_DAMAGE_FACTOR + energy_damage) x rate
-    // (FREELANCER_RE "Shield damage per hit"; weapon_equip.ini / constants.ini); energy = power_usage x rate;
+    // (docs\game "Shield damage per hit"; weapon_equip.ini / constants.ini); energy = power_usage x rate;
     // speed = muzzle velocity (m/s). -1 unknown.
     float hullDps = -1, shieldDps = -1, energyPs = -1, speed = -1;
     std::vector<u32> hpTypes; // the hardpoint types it mounts on (hp_gun_type)
     bool homing = false;      // a missile launcher (its munition seeks)
 };
 bool GunOf(u32 arch, Gun& out);
+// The material files a ship's or a thing's model is drawn with (its ini's material_library lines, as written there). Its model file
+// names materials these files hold: where the game has none of its kind in sight they are not loaded, and the model draws nothing
+std::vector<std::string> MaterialFiles(u32 arch, bool ship);
+float HullToShield(); // what a shield takes of a hit's hull damage (constants.ini [ShieldEquipConsts] HULL_DAMAGE_FACTOR)
 // The equipment dealer's selected gun and the mounted gun it would compete with (a mounted gun sharing a hardpoint
 // type, else the first of the same kind). False when either is unknown / not a gun.
 bool CompareSelected(Gun& selected, Gun& mounted);
@@ -114,9 +142,12 @@ struct ShipOffer
     int refusal = 0;       // the game's: 0 none, 1 level, 2 other (IDS 0x7001E), 3 credits
     int level = -1;        // the level it needs (refusal 1)
     long long price = -1;  // the offered ship's price
-    long long budget = -1; // the credits plus the current ship's trade-in, as the game compares them
+    long long budget = -1; // the credits, the current ship's hull and its equipment, as the game compares them
     long long credits = -1;
 };
+// What the base gives for the player's ship's hull, as the final stage takes it off the price (exe::ShipTradeIn, its damage counted);
+// under 0: not read
+long long HullTradeIn();
 bool SelectedShip(ShipOffer& out);
 
 // ---- room characters (the host's live list: room::SetCharacterSource's objects)
@@ -126,9 +157,14 @@ struct Card
 {
     std::wstring faction, role, name;
     int attitude = -2; // the player's standing with the faction: -1 hostile, 0 neutral, 1 friendly, -2 unknown
+    std::string group; // that faction's nickname, lower case (initialworld.ini's first group of that name), "" unknown
 };
 bool CharacterCard(void* obj, Card& out);
 bool CharacterHovered(void* obj);
+// The player's own character: its record's kind (+0x154 the server's record, +0x1C in it) is 1, which the server gives his alone and the game's own
+// loader tests (0x444290: 1 = the shared player body). Never told by a card with no faction: a story person's has none either (Jun'ko Zane in
+// Manhattan's bar, 21 Dec 2026: named YOU, no TALK).
+bool CharacterIsPlayer(void* obj);
 // The player's conversation partner (+0x36C).
 bool CharacterTalking(void* obj);
 // The character's box on screen as the game keeps it for picking and its name card (pixels, top-left origin; +0x2F4 ->
@@ -138,6 +174,11 @@ bool CharacterScreenRect(void* obj, float& x, float& y, float& w, float& h);
 // ---- the job board / text helpers
 // A control's hint text (its +0xCC IDS: the job board's type icon "Assassinate"), "" none.
 std::wstring HintText(u32 ctl);
+// An icon button's or a static image's picture: the model it wears now (its +0xD0), as a path under the install's folder ("DATA\..."), "" none or not read.
+std::string ButtonPicture(u32 ctl);
+// Whether the game turns this button about its upright axis under the pointer: its own flag (+0x332, set by property 0x36 = 1:
+// docs\game\hud.md "The icon button"; NavBar::AddButton 0x43F8E0 sets it for a hotspot that leads to no room). False: no icon button, or not read.
+bool ButtonTurns(u32 ctl);
 
 // Debug: one line per reader (`uistrip data`), research dumps (`uistrip research <what>`).
 std::string Status();

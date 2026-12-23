@@ -3,7 +3,9 @@
 #include "flexe.h"
 #include "../hudhost.h"
 
+#include "clock.h"
 #include "game/ai.h"
+#include "game/attitude.h"
 #include "game/gameclock.h"
 #include "game/hitlook.h"
 #include "game/render.h"
@@ -46,15 +48,23 @@ struct Flash // a whole-edge glow (shield failure, burst glow), brighter toward 
     float dx = 0, dy = 1; // hit direction on the screen (unit)
     float rest = 1;       // brightness away from the hit side, relative (1 = even all around)
     bool hull = false;    // a hull hit: drawn with the hull pattern
+    bool hit = false;     // a hit's: the next one of its kind takes its place
 };
 static std::vector<Flash> g_flashes;
+// A hit's glow in place of the one before it: each hit flashes as it comes, and sustained fire never adds up to a white wall
+static void FlashHit(Flash f)
+{
+    f.hit = true;
+    g_flashes.erase(std::remove_if(g_flashes.begin(), g_flashes.end(), [&](const Flash& o) { return o.hit && o.hull == f.hull; }), g_flashes.end());
+    g_flashes.push_back(f);
+}
 
 static struct
 {
     bool known = false, up = true;
     float shield = 0, hull = 0; // points
     float burst = 0;            // damage over the last ~0.5 s, fraction of the shield's capacity
-    float pending = 0, pendingHull = 0, since = 0;
+    float pending = 0, pendingHull = 0; // what this frame took
     u32 attacker = 0;
     float dir[2] = {0, 1};
     u32 hitSeq = 0;            // the game's hit reports consumed (HostPlayerHit)
@@ -84,7 +94,7 @@ static void FindAttacker()
     float best = 1e30f;
     space::Contact found;
     for (const auto& c : space::Contacts())
-        if (c.ship && c.id != me && (c.targetsPlayer || c.attitude < -0.5f) && c.distance < best)
+        if (c.ship && c.id != me && (c.targetsPlayer || attitude::Hostile(c.attitude)) && c.distance < best)
             best = c.distance, found = c;
     g.attacker = found.id;
     float pos[3], rot[9];
@@ -135,7 +145,7 @@ static bool GameHitDir()
     if (!seq || seq == g.hitSeq)
         return false;
     g.hitSeq = seq;
-    if (GetTickCount() - tick > 500) // cue groups gather hits for up to ~0.33 s
+    if (flclock::WallMs() - tick > 500) // (an older hit than the loss now read)
         return false;
     float pos[3], rot[9];
     if (!space::ObjectPose(space::PlayerShipId(), pos, rot))
@@ -171,22 +181,25 @@ static u32 Source(u32 munition)
 }
 
 // The incoming weapon's impact look: the munition given, else the attacker's first gun's munition (cached per attacker).
+// A resolve before the looks were ready answered "none": it is made again once they are (audit 318_).
+static u32 g_impactFor = 0;
+static const hitlook::Look* g_impact = nullptr;
+static bool g_impactReady = false; // (the looks were ready when g_impact was resolved)
 static const hitlook::Look* AttackerImpact(u32 munition)
 {
     if (munition)
         return hitlook::Impact(munition);
-    static u32 cachedFor = 0;
-    static const hitlook::Look* cached = nullptr;
-    if (g.attacker && g.attacker != cachedFor)
+    const bool ready = hitlook::Ready();
+    if (g.attacker && (g.attacker != g_impactFor || (ready && !g_impactReady)))
     {
-        cachedFor = g.attacker;
-        cached = nullptr;
+        g_impactFor = g.attacker, g_impactReady = ready;
+        g_impact = nullptr;
         for (const auto& w : space::ShipWeapons(g.attacker))
             if (!w.homing && w.ammoArch)
-                if ((cached = hitlook::Impact(w.ammoArch)) != nullptr)
+                if ((g_impact = hitlook::Impact(w.ammoArch)) != nullptr)
                     break;
     }
-    return g.attacker ? cached : nullptr;
+    return g.attacker ? g_impact : nullptr;
 }
 
 static void ColorOf(const hitlook::Look* l, float t, float out[3])
@@ -261,7 +274,7 @@ static void Hit(float damage, float shieldMax, const hitlook::Look* shieldLook, 
     f.r += (tint[0] - f.r) * 0.35f, f.g += (tint[1] - f.g) * 0.35f, f.b += (tint[2] - f.b) * 0.35f;
     f.life = 0.4f, f.strength = 0.25f * std::min(strength, 1.2f);
     f.dx = g.dir[0], f.dy = g.dir[1], f.rest = kHitRest;
-    g_flashes.push_back(f);
+    FlashHit(f);
     ++g.hits;
 }
 
@@ -305,7 +318,7 @@ static void HullHit(float damage, float hullMax, float hullFrac, u32 munition, u
         f.life = 0.4f, f.strength = (0.3f + 0.4f * lost) * std::min(strength, 1.2f);
         f.dx = g.dir[0], f.dy = g.dir[1], f.rest = kHitRest;
         f.hull = true;
-        g_flashes.push_back(f);
+        FlashHit(f);
     }
     else
         Spawn(impact, strength, tint, 0, false);
@@ -396,8 +409,15 @@ static void DamageEdge(float dt, float hullPts, float hullMax, u32 shipArch)
         g_ambient.erase(g_ambient.begin(), g_ambient.begin() + (g_ambient.size() - 48));
 }
 
+void Prepare()
+{
+    if (g_set.on)
+        hitlook::Prepare();
+}
+
 void Update(float dt, bool flying)
 {
+    hitlook::CostProbe probe(hitlook::kCueUpdate, false);
     for (auto* list : {&g_parts, &g_ambient})
     {
         for (auto& p : *list)
@@ -434,18 +454,12 @@ void Update(float dt, bool flying)
             g.pending += g.shield - cur;
         if (hull < g.hull - 0.5f) // shield down, or damage that reaches the hull anyway (collisions)
             g.pendingHull += g.hull - hull;
-        // at most ~3 cue groups per second (HUD principle: flashes < 3 Hz): hits in between add to the next group's
-        // damage (sustained fire = a steady, stronger edge instead of a white wall of overlapping sprites)
-        g.since += dt;
-        if ((g.pending > 0 || g.pendingHull > 0) && g.since >= 0.33f)
-        {
-            if (g.pending > 0)
-                Hit(g.pending, max, hitlook::Shield(s.shieldArch, g.pending), 0);
-            if (g.pendingHull > 0)
-                HullHit(g.pendingHull, s.hullMax, s.hull, 0, s.shipArch);
-            g.pending = g.pendingHull = 0;
-            g.since = 0;
-        }
+        // every hit its own group, at the game's rate (no flash limit: OW 602, 2357)
+        if (g.pending > 0)
+            Hit(g.pending, max, hitlook::Shield(s.shieldArch, g.pending), 0);
+        if (g.pendingHull > 0)
+            HullHit(g.pendingHull, s.hullMax, s.hull, 0, s.shipArch);
+        g.pending = g.pendingHull = 0;
     }
     g.known = true;
     g.up = up;
@@ -461,12 +475,14 @@ static const render::Image* ImageOf(const hitlook::Layer& l, void* device)
     auto it = g_images.find(l.tex);
     if (it != g_images.end() && it->second.device == device)
         return it->second.texture ? &it->second : nullptr;
+    if (!hitlook::Ready()) // (not marked as tried: the looks come)
+        return nullptr;
+    hitlook::CostProbe probe(hitlook::kCueImage);
     render::Image& img = g_images[l.tex];
     img = render::Image();
-    int w = 0, h = 0;
-    std::vector<u32> px;
-    if (hitlook::Texture(l, w, h, px))
-        render::BuildImage(img, px, w, h);
+    // (decoded off the game's thread with the looks: hitlook.h Decoded; none = not drawn, as an unreadable texture)
+    if (const hitlook::Pixels* px = hitlook::Decoded(l))
+        render::BuildImage(img, px->argb, px->w, px->h);
     img.device = device; // also marks a failed load as tried on this device
     return img.texture ? &img : nullptr;
 }
@@ -556,6 +572,7 @@ static const render::Image* PatternImage(void* device)
 // builds them again on demand.
 void Shutdown()
 {
+    g_parts.clear(), g_ambient.clear(); // (their layers are hitlook's, freed with the logic: core's frame, hitlook::Stop)
     for (auto& kv : g_images)
         render::FreeImage(kv.second);
     g_images.clear();
@@ -633,6 +650,7 @@ void Render(void* device)
 {
     if (!g_set.on || (g_parts.empty() && g_flashes.empty() && g_ambient.empty() && g.glow < 0.005f) || !device)
         return;
+    hitlook::CostProbe probe(hitlook::kCueRender, false);
     render::SetDevice(device);
     int sw = 0, sh = 0;
     if (!render::ScreenSize(sw, sh) || !render::BeginPlain())
@@ -732,7 +750,8 @@ std::string Status()
     std::ostringstream o;
     o << "shieldcue on=" << g_set.on << " intensity=" << g_set.intensity << " particles=" << g_parts.size()
       << " flashes=" << g_flashes.size() << " burst=" << g.burst << " hits=" << g.hits << " breaks=" << g.breaks
-      << " hull_hits=" << g.hullHits << " attacker=" << g.attacker << " dir=(" << g.dir[0] << "," << g.dir[1] << ")"
+      << " hull_hits=" << g.hullHits << " attacker=" << g.attacker << " attacker_impact=" << (g_impact ? 1 : 0)
+      << (g_impactFor && !g_impactReady ? " (resolved not ready)" : "") << " dir=(" << g.dir[0] << "," << g.dir[1] << ")"
       << " shield=" << g.shield << " up=" << g.up << " game_dirs=" << g.gameDirs
       << " game_hits=" << HostPlayerHit(nullptr, nullptr, nullptr) << " hull=" << g.hull << " damage_stage=" << g.stage
       << "/" << g.stages << " edge=" << g_ambient.size() << " glow=" << g.glow << " sev=" << g.sev
@@ -742,7 +761,7 @@ std::string Status()
     u32 sub = 0, tick = 0;
     if (HostPlayerHit(hp, &sub, &tick))
         o << " last_hit=(" << hp[0] << "," << hp[1] << "," << hp[2] << ") kind=" << sub
-          << " age_ms=" << (GetTickCount() - tick);
+          << " age_ms=" << (flclock::WallMs() - tick);
     return o.str();
 }
 } // namespace shieldcue

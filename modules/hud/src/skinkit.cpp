@@ -2,8 +2,10 @@
 #include "skinkit.h"
 
 #include "game/deckmode.h"
+#include "game/hudsize.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace skinkit
 {
@@ -17,12 +19,11 @@ float g_W = 0, g_H = 0;
 
 void SetScreen(float W, float H) { g_W = W, g_H = H; }
 float Px(float f) { return f * g_H; }
+float SignH() { return hudsize::SignH(g_H); }
 
 void Rim(float x0, float y0, float x1, float y1, float c, int corners, float a)
 {
-    const float tl = (corners & kTL) ? c : 0, tr = (corners & kTR) ? c : 0, br = (corners & kBR) ? c : 0, bl = (corners & kBL) ? c : 0;
-    const float pts[16] = {x0 + tl, y0, x1 - tr, y0, x1, y0 + tr, x1, y1 - br, x1 - br, y1, x0 + bl, y1, x0, y1 - bl, x0, y0 + tl};
-    Outline(pts, 8, std::max(2.0f, Px(0.0013f)), Argb(kChrome, a));
+    PlateRim(x0, y0, x1, y1, c, corners, std::max(2.0f, Px(0.0013f)), Argb(kChrome, a));
 }
 
 void Plate(float x0, float y0, float x1, float y1, int corners, float fill, float rimAlpha)
@@ -100,13 +101,26 @@ void Tab(float x0, float y0, float x1, float y1, const std::wstring& word, bool 
     TextFit((x0 + x1) / 2, (y0 + y1) / 2, word, Px(kChipWord), x1 - x0 - Px(0.016f), Argb(current ? kActive : kChrome, 1), Center);
 }
 
-// The fill alone measured olive (86, 85, 49) over the navy glass and half-read "disabled": the ACTIVE edges carry it.
-void Focus(float x0, float y0, float x1, float y1, float fill)
+void Coats(const h2::PlateOut& o)
 {
-    const float g = Px(kFocusGap), bw = Px(kFocusBar), e = std::max(1.0f, Px(kFocusEdge));
-    Rect(x0, y0, x1 - x0, y1 - y0, Argb(kActive, fill));
-    Rect(x0, y0, x1 - x0, e, Argb(kActive, 0.85f));
-    Rect(x0, y1 - e, x1 - x0, e, Argb(kActive, 0.85f));
+    for (const auto& coat : o.v)
+        for (size_t i = 0; i + 2 < coat.size(); i += 3)
+        {
+            const float tri[6] = {coat[i].x, coat[i].y, coat[i + 1].x, coat[i + 1].y, coat[i + 2].x, coat[i + 2].y};
+            const u32 col[3] = {coat[i].argb, coat[i + 1].argb, coat[i + 2].argb};
+            TriV(tri, col);
+        }
+}
+// HUD 2's one in hand (h2\h2_winkit.h InHand; OW 2823): the ground its neighbours' (a yellow fill over the navy glass was olive), the edge, its light
+// and the bar in the hand's yellow
+void Focus(float x0, float y0, float x1, float y1)
+{
+    h2::HandAsk a;
+    a.x0 = x0, a.y0 = y0, a.x1 = x1, a.y1 = y1, a.edge = std::max(1.0f, roundf(Px(kFocusEdge))), a.reach = Px(kFocusGap), a.rgb = kActive;
+    h2::PlateOut o;
+    h2::HandDraw(a, o);
+    Coats(o);
+    const float g = Px(kFocusGap), bw = Px(kFocusBar);
     Rect(x0 - g - bw, y0, bw, y1 - y0, Argb(kActive, 1));
 }
 
@@ -122,17 +136,6 @@ void Scrim(float peak, float level)
 {
     if (level > 0)
         Rect(0, 0, g_W, g_H, Argb(0x060716, peak * level));
-}
-
-void Dialog(const DialogBox& b, const std::wstring& title, const std::wstring& cost, bool amber)
-{
-    Plate(b.x0, b.y0, b.x1, b.y1, kTL | kBR, kDialogFill);
-    if (amber)
-        AccentEdge(b.x0, b.y0, b.x1, b.y1, Edge::Top, kAmber);
-    const float cx = (b.x0 + b.x1) / 2, wide = b.x1 - b.x0 - Px(0.040f);
-    TextFit(cx, b.titleY, title, Px(kHeaderTitle), wide, Argb(kInk, 1), Center);
-    if (!cost.empty())
-        Body(b.x0 + Px(0.020f), b.costY - Px(kBodyHigh) / 2, wide, cost, 3, kChrome, Center);
 }
 
 bool TooltipFit(const std::wstring& text, TooltipLines& out)
@@ -163,7 +166,7 @@ bool TooltipFit(const std::wstring& text, TooltipLines& out)
 void TooltipAt(float x0, float y0, const TooltipLines& t)
 {
     const float pad = Px(0.010f), pitch = t.size * 1.15f;
-    Plate(x0, y0, x0 + t.w, y0 + t.h, kTL | kBR);
+    Plate(x0, y0, x0 + t.w, y0 + t.h, kTL | kBR, kTooltipFill);
     for (int i = 0; i < t.n; ++i)
         Text(x0 + pad, y0 + pad + pitch * (static_cast<float>(i) + 0.5f), t.lines[i], t.size, Argb(kInk, 1));
 }
@@ -191,5 +194,67 @@ void HoldRing(float cx, float cy, float r, float share, u32 rgb)
     const float width = std::max(2.0f, Px(0.003f));
     if (share > 0)
         Arc(cx, cy, r, -90, -90 + 360 * std::min(1.0f, share), width, Argb(rgb, 1));
+}
+
+u32 CursorRgb(CursorTint t)
+{
+    switch (t)
+    {
+    case CursorTint::Neutral: return kNeutral;
+    case CursorTint::Hostile: return kHostile;
+    case CursorTint::Friend: return kFriend;
+    case CursorTint::Amber: return kAmber;
+    default: return kChrome;
+    }
+}
+
+namespace
+{
+// One of the reticle's inward triangles at angle `deg`: its point at rTip from the centre, its base at rBase, `half` across. Its shape says the attitude as the
+// target's carets do (hud2_target.cpp CaretQuad): 0 hostile solid, 1 neutral hollow, 2 friendly open (the base left out); the navy keyline keeps it read on a bright sky
+void InTri(float x, float y, float deg, float rTip, float rBase, float half, int attitude, float w, u32 rgb)
+{
+    const float rad = deg * 3.14159265f / 180.0f, c = cosf(rad), n = sinf(rad);
+    const float t[2] = {x + c * rTip, y + n * rTip}, b[2] = {x + c * rBase, y + n * rBase};
+    const float l[2] = {b[0] - n * half, b[1] + c * half}, r[2] = {b[0] + n * half, b[1] - c * half};
+    const u32 col = Argb(rgb, 1), navy = Argb(kNavy, 0.7f);
+    Line(l[0], l[1], t[0], t[1], w + 2, navy);
+    Line(r[0], r[1], t[0], t[1], w + 2, navy);
+    if (attitude != 2)
+        Line(l[0], l[1], r[0], r[1], w + 2, navy);
+    if (attitude == 0)
+        Tri(l[0], l[1], r[0], r[1], t[0], t[1], col);
+    Line(l[0], l[1], t[0], t[1], w, col);
+    Line(r[0], r[1], t[0], t[1], w, col);
+    if (attitude != 2)
+        Line(l[0], l[1], r[0], r[1], w, col);
+}
+} // namespace
+
+// The flight reticle, a bit closer to the game's own (DATA\screens\cursor.TXM: one thin ring, a dot, four darts on the diagonals pointing in; the maintainer, 7 Nov
+// 2026: "don't just make it spin, change it to include inwards-pointing triangles. Also, make the cursor look just a bit closer to vanilla FL"): four long arcs
+// on the axes that read as the ring, the dot, and over a ship four triangles in the diagonal gaps pointing at the middle, their shape the attitude (hostile
+// solid, neutral hollow, friendly open, as the target's carets); firing pushes them in and draws the ring bolder (the game's hostile_fire); cannot fire = the
+// bar across, no triangles. Free aim (`cross`) is the ring and the dot alone, as the game's. Everything turns with the game's spin.
+void Reticle(float x, float y, float s, u32 rgb, CursorTint tint, unsigned form, float turn)
+{
+    const bool firing = (form & FormSpokes) != 0, noFire = (form & FormBar) != 0;
+    const KeepColours own; // (as the pointer: the same in every house)
+    const float r = s * 0.38f, w = std::max(2.0f, s * (firing ? 0.075f : 0.06f));
+    for (int q = 0; q < 4; ++q) // four arcs on the axes, the gaps on the diagonals
+        Arc(x, y, r, turn - 30.0f + 90.0f * static_cast<float>(q), turn + 30.0f + 90.0f * static_cast<float>(q), w, Argb(rgb, 1));
+    if (noFire) // cannot fire: one bar across
+    {
+        Line(x - r * 0.72f, y + r * 0.72f, x + r * 0.72f, y - r * 0.72f, w, Argb(rgb, 1));
+        return;
+    }
+    Disc(x, y, std::max(1.5f, s * 0.05f), Argb(rgb, 1));
+    const int attitude = tint == CursorTint::Hostile ? 0 : tint == CursorTint::Neutral ? 1 : tint == CursorTint::Friend ? 2 : -1;
+    if (attitude < 0)
+        return;
+    const float tip = firing ? r * 0.42f : r * 0.68f, base = firing ? r * 1.42f : r * 1.40f, half = s * (firing ? 0.072f : 0.058f); // (darts, as the game's: longer than wide)
+    const float tw = std::max(1.5f, s * 0.04f);
+    for (int q = 0; q < 4; ++q)
+        InTri(x, y, turn + 45.0f + 90.0f * static_cast<float>(q), tip, base, half, attitude, tw, rgb);
 }
 } // namespace skinkit

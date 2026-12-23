@@ -12,6 +12,11 @@ namespace pricesscreen
 uint64_t Stamp();
 bool Read(Model& m, u32 root);
 
+// Bench row P1's look (`hud2 core dock window prices`, test words): the open window's own rows, as it shows them, against the rule
+// HUD 2's trader page asks with no window (baseinfo::KnownMarkets in SortQuotes' order), EQUAL or each row that differs.
+constexpr int kWindowRows = 13;
+std::string RowsCheck();
+
 // The window has no class symbol in core\flexe.h yet: the shell finds it by its name, as before.
 constexpr const char* kWindowName = "NN_CommodityByBase";
 constexpr const char* kCloseButton = "CommodityByBaseCloseButton";

@@ -11,4 +11,6 @@ namespace shipname
 {
 // The ship archetype's display name (ai::Self::shipArch), "" unknown.
 std::wstring Name(u32 shipArch);
+// The game has this ship. Asked once its ships are loaded (the main menu has them); true too where it cannot be asked.
+bool Installed(u32 shipArch);
 } // namespace shipname

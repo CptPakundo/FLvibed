@@ -1,11 +1,54 @@
 // The pad on the skin's nav map, pure: its two zones (modules\hud\docs\UI_HUD2_SKIN.md 6.1 "The pad's inputs close by two zones"). Canvas: the left stick, the triggers, A / X / Y,
-// no chip focused. Panel: the D-pad enters and walks every chip, A presses, the left stick returns: the owner's Destiny rule. So one press never means two things. With
-// no chips (the HUD off, the old map) there is one zone, as there always was. tests\padmap_zones_test.cpp holds it.
+// no chip focused. Panel: the D-pad enters and walks every chip, A presses, the left stick returns: the maintainer's Destiny rule. So one press never means two things. With
+// no chips (the HUD off, the old map) there is one zone, as there always was. tests\unit\padmap_zones_test.cpp holds it.
+// X's tap and hold on the waypoint under the cursor (HoldPress) stand here too.
 #pragma once
 #include <cmath>
 
 namespace padzones
 {
+// X over the map: a tap, or a hold of kHold. Both are about the mark the press began on, wherever the cursor drifts meanwhile: a hold begun on a
+// waypoint that slipped off it cleared every waypoint (22 Dec 2026). It begins with a press on the map alone, never with a button held onto it.
+struct HoldPress
+{
+    static constexpr float kHold = 0.6f;
+    static constexpr int kGone = -2; // the list changed under the hold: its numbers name others now
+    enum class Act
+    {
+        None,
+        Tap,
+        Hold
+    };
+    int mark = -1; // the waypoint it began on, -1 none
+    // How full the hold is, 0..1; 0 with none under way
+    float Fill() const { return on && !fired ? std::fmin(held / kHold, 1.0f) : 0; }
+    // The waypoint that is spoken of now: the press's while one is under way, else the one pointed at
+    int Mark(int pointed) const { return on ? mark : pointed; }
+
+    // `may`: the map has the button; `pointed`: the waypoint under the cursor, -1 none; `count`: how many the list has
+    Act Step(bool may, bool pressed, bool down, int pointed, int count, float dt)
+    {
+        if (may && pressed)
+            on = true, fired = false, held = 0, mark = pointed, of = count;
+        if (!on)
+            return Act::None;
+        if (mark >= 0 && count != of)
+            mark = kGone;
+        if (!may || !down)
+            return on = false, may && !fired ? Act::Tap : Act::None;
+        held += dt;
+        if (fired || held < kHold)
+            return Act::None;
+        return fired = true, Act::Hold;
+    }
+    void Reset() { *this = HoldPress(); }
+
+private:
+    bool on = false, fired = false;
+    float held = 0;
+    int of = 0;
+};
+
 enum class Zone
 {
     Canvas,

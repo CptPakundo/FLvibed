@@ -2,32 +2,38 @@
 #include "hud2.h"
 
 #include "dimouse.h"
+#include "game/gamekeys.h"
 #include "game/fl.h"
 #include "game/aim.h"
 #include "game/apmode.h"
+#include "game/countdown.h"
 #include "ui/views.h"
 #include "flexe.h"
 #include "ui/flufaware.h" // FLUF's windows: the parts under them step back
 #include "game/ai.h"
+#include "game/contextact.h"
+#include "game/maneuverbar.h"
 #include "game/flicons.h"
 #include "game/flight.h"
 #include "game/hudinfo.h"
-#include "hud2_cue.h"
 #include "ui/hud_rows.h"
 #include "game/indicators.h"
 #include "game/render.h"
 #include "game/shipname.h"
 #include "game/space.h"
+#include "game/systemname.h"
 #include "game/tractorfail.h"
 #include "game/promptshow.h"
 #include "game/hudwake.h"
 #include "hudhost.h"
 #include "hud2_click.h"
+#include "hud2_frame.h" // (JumpTold)
 #include "hud2_impl.h"
 #include "hud2_layout.h"
 #include "hud2_sim.h"
+#include "hud2_simfill.h"
 #include "hud2_data.h"
-#include "keycap_name.h"
+#include "h2/h2_model.h" // (h2::EdgeAlert: the kind an alert is about, for the new renderer's fill)
 #include "hud_bus.h"
 #include "hudvis.h"
 #include "npcicons.h"
@@ -55,194 +61,72 @@ static std::wstring Dist(float m)
         swprintf_s(b, L"%.0f m", m);
     return b;
 }
-// The distance the game's own label reads, so card, bracket and cue agree on one number: to the surface, clamped at 0 (docs\FREELANCER_RE.md).
-static std::wstring SurfaceDist(const space::Contact& c) { return Dist(std::max(0.0f, c.distance - hudinfo::ObjectRadius(c.id))); }
+// The range the game's own label reads (core\game\surfacerange.h: to the object's physical sphere, never under 0) from the one
+// reader every range of the flight HUD reads (hudinfo::SurfaceRange); "" when it does not read (no number rather than another).
+std::wstring RangeText(const surfacerange::Range& r) { return r.ok ? Dist(r.surface) : std::wstring(); }
+static std::wstring SurfaceDist(u32 id)
+{
+    surfacerange::Range r;
+    hudinfo::SurfaceRange(id, r);
+    return RangeText(r);
+}
+
+void Ranges(Model& m, const threatmodel::Model& thr, std::vector<surfacerange::Range>& out)
+{
+    out.clear();
+    auto read = [&](u32 id) {
+        if (!id)
+            return;
+        for (const surfacerange::Range& r : out)
+            if (r.id == id)
+                return;
+        surfacerange::Range r;
+        hudinfo::SurfaceRange(id, r);
+        out.push_back(r);
+    };
+    // the table: every object a range is printed or drawn for, each read once
+    if (m.target)
+        read(m.targetId);
+    for (int i = 0; i < m.nThreats; ++i)
+        read(m.threats[i].id);
+    for (const threatmodel::Threat& t : thr.threats)
+        if (t.ship && !t.missile)
+            read(t.id);
+    // the texts from it: the card and the row of one object print one number
+    auto text = [](const surfacerange::Range* r) { return r ? RangeText(*r) : std::wstring(); };
+    if (m.target && m.targetId)
+        m.tDist = text(surfacerange::Find(out, m.targetId));
+    surfacerange::Retext(out, m.threats, m.nThreats, [&](int i) { return m.threats[i].id; }, text);
+}
 static std::wstring Clock(float s)
 {
-    if (s < 0)
+    if (!(s >= 0 && s < 360000)) // (nor a time that is no number, or 100 hours: nothing to show)
         return L"";
     wchar_t b[32];
-    const int t = static_cast<int>(s + 0.5f);
+    const int t = static_cast<int>(std::ceil(s - 0.001f)); // up: 0:00 at the arrival, not half a second before it
     swprintf_s(b, L"%d:%02d", t / 60, t % 60);
     return b;
 }
+// The maneuver chip's time left (the ship's models: hudinfo::ArrivalEta, LaneRun::eta) as a countdown: one per HUD,
+// keyed by the maneuver and its object (a new one starts afresh)
+static eta::Countdown g_eta;
+float g_etaSec = -1;
+float g_etaRaw = -1;
+static uint64_t EtaKey(int kind, u32 obj) { return (static_cast<uint64_t>(kind) << 32) | obj; }
 
-// ---------------------------------------------------------------- the keyboard's keys (the K&M form's keycaps)
-// The game's live keymap (exe::KeyCommands, as barbutton.cpp reads it): command -> its first key's name. Rebuilt every
-// 5 s (the player may rebind in the Options screen).
-static std::map<int, std::wstring> g_keys;
-static DWORD g_keysAt = 0;
-static int g_fireVk[32] = {}, g_fireVkN = 0; // the keymap's fire commands' keys (FireKeyPressed)
-static std::wstring VkName(int vk, u32 mods)
-{
-    std::wstring s;
-    if (mods & 4)
-        s += L"CTRL+";
-    if (mods & 0x10)
-        s += L"ALT+";
-    if (mods & 1)
-        s += L"SHIFT+";
-    if (vk == -1)
-        return s + L"LMB";
-    if (vk == -2)
-        return s + L"RMB";
-    if (vk == -3)
-        return s + L"MMB";
-    if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9'))
-        return s + static_cast<wchar_t>(vk);
-    if (vk >= VK_F1 && vk <= VK_F24)
-        return s + L"F" + std::to_wstring(vk - VK_F1 + 1);
-    switch (vk)
-    {
-    case VK_SPACE: return s + L"SPACE";
-    case VK_TAB: return s + L"TAB";
-    case VK_RETURN: return s + L"ENTER";
-    case VK_BACK: return s + L"BKSP";
-    case VK_ESCAPE: return s + L"ESC";
-    case VK_SHIFT: return s + L"SHIFT";
-    case VK_CONTROL: return s + L"CTRL";
-    case VK_MENU: return s + L"ALT";
-    case VK_UP: return s + L"UP";
-    case VK_DOWN: return s + L"DOWN";
-    case VK_LEFT: return s + L"LEFT";
-    case VK_RIGHT: return s + L"RIGHT";
-    default: break;
-    }
-    // a punctuation key by the player's default layout, the same in every start (keycap_name.h: by the thread's layout
-    // the game's free flight read "~" in one start and ";" in another)
-    const std::wstring oem = keycapname::OemName(vk, keycapname::DefaultLayout());
-    if (!oem.empty())
-        return s + oem;
-    wchar_t name[32] = {};
-    const UINT sc = MapVirtualKeyW(static_cast<UINT>(vk), 0 /*MAPVK_VK_TO_VSC*/);
-    if (sc && GetKeyNameTextW(static_cast<LONG>(sc << 16), name, 32) > 0)
-    {
-        // (a lone small mark reads as an empty keycap: its word, keycap_name.h MarkWord)
-        if (!name[1])
-            if (const wchar_t* w = keycapname::MarkWord(name[0]))
-                return s + w;
-        return s + Upper(name);
-    }
-    return L"";
-}
-struct RawKey
-{
-    int cmd, vk;
-    u32 mods;
-};
-// The keymap's (command, first key) pairs (guarded: no C++ objects in this frame); returns the count.
-static int ReadKeymap(RawKey* out, int max)
-{
-    int n = 0;
-    __try
-    {
-        const u32 sentinel = Mem<u32>(exe::KeyCommands);
-        u32 node = sentinel ? Mem<u32>(sentinel) : 0;
-        for (int guard = 0; node && node != sentinel && guard < 1000 && n < max; ++guard, node = Mem<u32>(node))
-        {
-            const u32 entry = node + 8;
-            const u32 begin = Mem<u32>(entry + 0x14), end = Mem<u32>(entry + 0x18);
-            if (!begin || end <= begin || end - begin > 64 * 8)
-                continue;
-            out[n++] = {Mem<int>(entry), Mem<int>(begin), Mem<u32>(begin + 4)};
-        }
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER)
-    {
-    }
-    return n;
-}
-static void RefreshKeys()
-{
-    const DWORD now = GetTickCount();
-    if (now - g_keysAt < 5000 && !g_keys.empty())
-        return;
-    g_keysAt = now;
-    g_keys.clear();
-    if (!exe::KeyCommands.ok())
-        return;
-    static RawKey raw[512];
-    const int n = ReadKeymap(raw, 512);
-    g_fireVkN = 0;
-    for (int i = 0; i < n; ++i)
-    {
-        if (g_keys.find(raw[i].cmd) == g_keys.end())
-            g_keys[raw[i].cmd] = VkName(raw[i].vk, raw[i].mods);
-        const int c = raw[i].cmd;
-        const bool fire = (c >= fl::USER_FIRE_WEAPON1 && c <= fl::USER_FIRE_WEAPON_GROUP6) || c == fl::USER_FIRE_FORWARD ||
-                          c == fl::USER_LAUNCH_MISSILES || c == fl::USER_LAUNCH_MINES ||
-                          c == fl::USER_LAUNCH_COUNTERMEASURES || c == fl::USER_LAUNCH_TORPEDOS ||
-                          c == fl::USER_LAUNCH_CRUISE_DISRUPTORS || c == fl::USER_FIRE_WEAPONS;
-        const int vk = raw[i].vk == -1 ? VK_LBUTTON : raw[i].vk == -2 ? VK_RBUTTON : raw[i].vk == -3 ? VK_MBUTTON : raw[i].vk;
-        if (fire && vk > 0 && vk < 256 && g_fireVkN < 32)
-            g_fireVk[g_fireVkN++] = vk;
-    }
-}
-// Any of the keymap's fire keys / buttons went down this frame (the keyboard and mouse's fire input, 0.2.1 round 6:
-// core\game\hudwake.h FireInput) - only while the game's window is in front (a background game hears nothing).
-bool FireKeyPressed()
-{
-    static bool was[32] = {};
-    RefreshKeys();
-    DWORD pid = 0;
-    const HWND fg = GetForegroundWindow();
-    if (fg)
-        GetWindowThreadProcessId(fg, &pid);
-    const bool front = pid == GetCurrentProcessId();
-    bool pressed = false;
-    for (int i = 0; i < 32; ++i)
-    {
-        const bool down = front && i < g_fireVkN && (GetAsyncKeyState(g_fireVk[i]) & 0x8000) != 0;
-        pressed |= down && !was[i];
-        was[i] = down;
-    }
-    return pressed;
-}
-static std::wstring KeyOf(int cmd)
-{
-    const auto it = g_keys.find(cmd);
-    return it == g_keys.end() ? L"" : it->second;
-}
-static std::wstring AutopilotKey()
-{
-    const SettingsBus* bus = g_host->GetSettingsBus ? g_host->GetSettingsBus() : nullptr;
-    char v[32] = {};
-    if (!bus || !bus->Get || !bus->Get("Controller", "autopilot_key", v, sizeof(v)) || !v[0])
-        strcpy_s(v, *views::ApKeyName() ? views::ApKeyName() : "K"); // (the controller off: the row is in its file, read by the bar button)
-    std::wstring s;
-    for (const char* p = v; *p; ++p)
-        s += static_cast<wchar_t>(toupper(static_cast<unsigned char>(*p)));
-    return s;
-}
+// ---------------------------------------------------------------- the keyboard's keys (the K&M form's keycaps): core\game\gamekeys.h
+static std::wstring KeyOf(int cmd) { return gamekeys::Of(cmd); }
+static std::wstring AutopilotKey() { return gamekeys::Autopilot(); }
 
-// The command an action sends from the keyboard (the K&M form's keycap); `loot`: the context's tractor form (one item).
-static int CmdOf(presets::Action a, bool dock, bool loot = false)
+// The game's command of one of HUD 2's keyboard commands (hud2_simfill.h FLV_HUD2_KEY_CMDS: the list's names are fl::Cmd's); -1 None
+static int GameCmd(KeyCmd c)
 {
-    using A = presets::Action;
-    switch (a)
+    switch (c)
     {
-    case A::Context: return loot ? fl::USER_TRACTOR_BEAM : dock ? fl::USER_MANEUVER_DOCK : fl::USER_MANEUVER_GOTO;
-    case A::Goto: return fl::USER_MANEUVER_GOTO;
-    case A::FreeFlight: return fl::USER_MANEUVER_FREE_FLIGHT;
-    case A::Formation: return fl::USER_MANEUVER_FORMATION;
-    case A::Cruise: return fl::USER_CRUISE;
-    case A::Hub: return fl::USER_NAV_MAP;
-    case A::Nanobot: return fl::USER_REPAIR_HEALTH;
-    case A::Battery: return fl::USER_REPAIR_SHIELD;
-    case A::Cm: return fl::USER_LAUNCH_COUNTERMEASURES;
-    case A::Mine: return fl::USER_LAUNCH_MINES;
-    case A::Missile: return fl::USER_LAUNCH_MISSILES;
-    case A::Torpedo: return fl::USER_LAUNCH_TORPEDOS;
-    case A::CruiseDisruptor: return fl::USER_LAUNCH_CRUISE_DISRUPTORS;
-    case A::Fire: return fl::USER_FIRE_WEAPONS;
-    case A::Reverse: return fl::USER_MANEUVER_BRAKE_REVERSE;
-    case A::Turret: return fl::USER_AUTO_TURRET;
-    case A::Tractor: return fl::USER_COLLECT_LOOT; // X: everything in reach (the targeted item: Context's loot form)
-    case A::TargetSmart:
-    case A::NextEnemy: return fl::USER_NEXT_ENEMY;
-    case A::TargetNearest: return fl::USER_CLOSEST_ENEMY;
-    case A::TargetPicker: return fl::USER_CONTACT_LIST;
-    case A::Afterburner: return fl::USER_AFTERBURN;
+#define FLV_HUD2_KEY_CMD(c)                                                                                                    \
+    case KeyCmd::c: return fl::c;
+        FLV_HUD2_KEY_CMDS(FLV_HUD2_KEY_CMD)
+#undef FLV_HUD2_KEY_CMD
     default: return -1;
     }
 }
@@ -263,78 +147,59 @@ static bool MakePrompt(Prompt& p, presets::Action a, const wchar_t* label, bool 
             p.key = L"SHIFT+" + AutopilotKey();
         else
         {
-            const int cmd = CmdOf(a, dock, loot);
+            const int cmd = GameCmd(KeyCmdOf(a, dock, loot)); // (hud2_simfill.h: the command an action sends)
             if (cmd >= 0)
                 p.key = KeyOf(cmd);
         }
         return !p.key.empty();
     }
-    const presets::Table& t = g_ctx.table;
-    if (a == presets::Action::Handback)
-        for (glyphs::Id s : {glyphs::LS, glyphs::RS})
-            if (t.b[s].tap == a)
-                return p.btn = s, true;
-    int slot = 0;
-    if (!presets::Find(t, a, p.btn, slot))
-        return p.btn = glyphs::COUNT, false;
-    p.hold = slot == 1;
-    return true;
+    return PadPrompt(p, a, g_ctx.table); // (hud2_simfill.h: the pad's form, shared with the design bench)
 }
 
-// The lane a context prompt takes (decision 4: the prompts hug the bottom-left and the bottom-
-// right, the centre bottom clear): by the corners' jobs (UI_HUD2_PRESETS.md 1.1: bottom-left your ship, bottom-right
-// what you fire and use) - the ship's movement and control (dock, go to, cruise, free flight and the aborts, reverse, the
-// autopilot and its goals, the map) left beside the ship panel; what you fire, use or target (the turret, the tractor,
-// the targeting prompts) right beside the loadout.
-static int CtxSide(presets::Action a, const wchar_t* label)
+// The host of the prompts' one list (hud2_simfill.h SlowPrompts, AlertPromptAdd; the bench's made set runs the same with its
+// own): the form's prompt, the keymap's key of a command by its id, the autopilot's key
+struct PromptHooks
 {
-    using A = presets::Action;
-    switch (a)
-    {
-    case A::Turret:
-    case A::Tractor: // ([X] TRACTOR n: TractorCtx, 5.23)
-    case A::TargetSmart:
-    case A::TargetNearest:
-    case A::TargetPicker: return 1;
-    case A::Context: return label && wcsncmp(label, L"TRACTOR", 7) == 0 ? 1 : 0;
-    default: return 0;
-    }
-}
+    bool Make(Prompt& p, presets::Action a, const wchar_t* label) { return MakePrompt(p, a, label); }
+    std::wstring Key(KeyCmd c) { return KeyOf(GameCmd(c)); }
+    std::wstring AutopilotKey() { return hud2::AutopilotKey(); }
+};
 
 static void AddCtx(presets::Action a, const wchar_t* label, bool dock = false, bool loot = false)
 {
-    if (g_m.nCtx >= 3)
+    if (g_m.nCtx >= 3 && LaneFull(g_m, CtxSide(a, label))) // (the line's three and HUD 2's lane's three: hud2_simfill.h)
         return;
     Prompt p;
     if (!MakePrompt(p, a, label, dock, loot))
         return;
-    p.side = CtxSide(a, label);
-    for (int i = 0; i < g_m.nCtx; ++i)
-        if (p.key.empty() ? g_m.ctx[i].btn == p.btn : g_m.ctx[i].key == p.key)
-            return; // one prompt per button (the round 3 critique: X TURRET (hold) beside X LOOT (tap) - one glyph, two meanings)
-    g_m.ctx[g_m.nCtx++] = p;
+    PushCtx(g_m, p, a, label); // (hud2_simfill.h)
 }
 
-// The torpedo row's prompt: the pad's glyph and "HOLD" in the row's text when it is a hold (RB: not a tap, GitHub issue
-// 5), the keyboard form's key in the text (a keycap does not fit the 0.030 pitch beside the launcher's).
+bool PromptNames(int action, int cmd)
+{
+    Prompt did; // (what a prompt for it would show)
+    if (cmd >= 0)
+        did.key = KeyOf(cmd);
+    else if (action < 0 || !PadPrompt(did, static_cast<presets::Action>(action), g_ctx.table))
+        return false;
+    return LaneNames(g_m, did); // (hud2_simfill.h)
+}
+
+// The torpedo row's prompt (hud2_simfill.h TorpedoRowPrompt: the made set's too)
 static void TorpedoPrompt(Model& m, presets::Action a)
 {
-    MakePrompt(m.torpedoBtn, a, nullptr);
-    const std::wstring sep = std::wstring(L"  ") + static_cast<wchar_t>(0x00B7) + L"  ";
-    if (!m.torpedoBtn.key.empty())
-        m.torpedo = m.torpedoBtn.key + sep + m.torpedo, m.torpedoBtn = Prompt();
-    else if (m.torpedoBtn.hold)
-        m.torpedo = L"HOLD" + sep + m.torpedo;
+    PromptHooks h;
+    TorpedoRowPrompt(m, h, a);
 }
 
 // The tractor's prompts in the right lane (CtxSide: what you use; they left the spot under the reticle ring on 31 Oct
-// 2026, UI_HUD2.md 5.23). The "the tractor prompts at the bottom of the screen [should] note the
+// 2026, hud2_flight.md 6.7). The "the tractor prompts at the bottom of the screen [should] note the
 // object's name and range. Also, it's not prompted anywhere that the A button also tractors something. Prompting should
 // clarify which prompt does what (tractor specific, tractor all, etc)". So: [A] TRACTOR <item> . <range> - one item, the
 // targeted loot in reach or, with no target, the nearest loot in reach (ContextAction; `aFree`: the state leaves A to
-// the context, and not in ASSISTED, whose A starts the autopilot; the keyboard's key tractors only a target). [X] TRACTOR
+// the context; the keyboard's key tractors only a target). [X] TRACTOR
 // ALL n - everything in reach; with one item in reach that A does not name, [X] names it. Focus: A's prompt only (its
-// band shows LOOT n with X's glyph, PRESETS 2.2). Within the line's three prompts and its one-prompt-per-button rule
+// band shows LOOT n with X's glyph, hud2_presets.md 2.2). Within the line's three prompts and its one-prompt-per-button rule
 // (combat's X-hold TURRET keeps the X: the round 3 critique). Once a frame: a second call with `aFree` false would add
 // [X] naming the item [A] already names.
 static std::wstring TractorItem(const std::wstring& name, const std::wstring& dist)
@@ -345,7 +210,7 @@ static std::wstring TractorItem(const std::wstring& name, const std::wstring& di
 static void TractorCtx(bool aFree)
 {
     std::wstring one;
-    if (aFree && uiopt::Get().padPreset != presets::ASSISTED)
+    if (aFree)
     {
         if (g_m.target && g_m.tLootReach)
             one = TractorItem(g_m.tName, g_m.tDist);
@@ -354,7 +219,7 @@ static void TractorCtx(bool aFree)
     }
     if (!one.empty())
         AddCtx(presets::Action::Context, one.c_str(), false, true);
-    if (g_m.loot <= 0 || g_m.presetDrawn == hud2preset::Focus)
+    if (g_m.loot <= 0)
         return;
     std::wstring all;
     if (g_m.loot > 1)
@@ -367,23 +232,6 @@ static void TractorCtx(bool aFree)
         AddCtx(presets::Action::Tractor, all.c_str());
 }
 
-static const wchar_t* ModeVerb(apmode::Mode m)
-{
-    switch (m)
-    {
-    case apmode::Mode::Goto: return L"FLY TO";
-    case apmode::Mode::Dock: return L"DOCK AT";
-    case apmode::Mode::Follow: return L"FOLLOW";
-    case apmode::Mode::Formation: return L"FORMATION WITH";
-    case apmode::Mode::Face: return L"FACE";
-    case apmode::Mode::Escort: return L"ESCORT";
-    case apmode::Mode::Combat: return L"FIGHT";
-    case apmode::Mode::Travel: return L"TRAVEL TO";
-    case apmode::Mode::Hold: return L"HOLD";
-    case apmode::Mode::Shoot: return L"SHOOT";
-    default: return L"";
-    }
-}
 static const wchar_t* WaitReason() { return views::ApWaitReason(); }
 
 // ---------------------------------------------------------------- the data
@@ -396,97 +244,20 @@ static float Bearing(const float pos[3], const fl::Kinematics& k)
     return atan2f(-y, x) * 180.0f / 3.14159265f;
 }
 
-// The weapon group cue's marks (UI_HUD2_GROUP_CUE.md): the groups that have guns, then M and T while the ship carries them. A cruise disruptor on the torpedo
-// hardpoint gets no letter: T says torpedo, and it does no damage to aim for. Any read failing leaves a mark unlit, an empty row hides.
-static void FillCue(Model& m, bool flying)
-{
-    namespace hc = hud2cue;
-    m.nCue = 0, m.cueDigits = 0, m.cueShow = false;
-    if (!hudrows::g.groupCue || !flying)
-        return;
-    const aim::Target t = aim::Current();
-    const float W = static_cast<float>(fl::ScreenWidth()), Hs = static_cast<float>(fl::ScreenHeight());
-    // the aim point: the screen's centre on the pad's gimbal, the cursor on keyboard and mouse
-    const float ax = m.kbm ? static_cast<float>(fl::MouseX()) : W / 2, ay = m.kbm ? static_cast<float>(fl::MouseY()) : Hs / 2;
-    const float ring = g_L.R > 0 ? g_L.R : 0.10f * Hs;
-    const bool onTarget = m.target && hud2cue::InCentre(t.screenX, t.screenY, t.onScreen, m.tMark.x, m.tMark.y, m.tMark.r, m.tMark.onScreen, ax, ay, ring);
-    const float dist = std::max(0.0f, t.dist - t.radius);
-    space::GunFire fire[16];
-    const int nFire = space::GunFireAt(t.world, fire, 16);
-    const std::vector<space::Weapon> pw = space::PlayerWeapons();
-    const std::vector<hudinfo::WeaponInfo> wi = hudinfo::Weapons();
-    auto fireOf = [&](const space::Weapon& w, hc::Gun& g)
-    {
-        g.ammo = w.ammo;
-        for (int i = 0; i < nFire; ++i)
-            if (_stricmp(fire[i].hardpoint, w.hardpoint) == 0)
-                g.reach = fire[i].reach, g.fire = fire[i].fire;
-    };
-    const int ag = hudinfo::ActiveWeaponGroup();
-    const int activeNum = ag > 0 ? ag : g_ctx.weaponGroup;
-    const bool two = uiopt::Get().weaponGroups == 2;
-    bool hide = false;
-    int nCue = 0;
-    auto add = [&](wchar_t ch, const hc::Gun* guns, int n, bool selected, bool locked, float reload)
-    {
-        const hc::Verdict v = hc::Judge(guns, n, onTarget, dist);
-        hide = hide || v == hc::Hide;
-        Model::CueMark& c = m.cue[nCue];
-        c.ch = ch, c.selected = selected, c.amber = v == hc::Amber, c.locked = locked, c.reload = reload, c.want = v == hc::Lit;
-        ++nCue;
-    };
-    // the groups: the rows the loadout shows, each by the game's own number
-    for (int r = 0; r < m.nGroups && r < 3; ++r)
-    {
-        const int num = m.realGroups ? m.groupNum[r] : 0;
-        hc::Gun guns[16];
-        int n = 0;
-        for (const space::Weapon& w : pw)
-        {
-            if (w.homing || n >= 16)
-                continue;
-            bool member = !m.realGroups;
-            for (const hudinfo::WeaponInfo& info : wi)
-                if (m.realGroups && !info.launcher && info.arch == w.archId && (info.groups & (1u << (num - 1))))
-                    member = true;
-            if (member)
-                fireOf(w, guns[n++]);
-        }
-        const bool selected = two ? num == 1 || num == 2 : r == m.activeGroup || num == activeNum;
-        add(static_cast<wchar_t>(L'0' + (num ? num : r + 1)), guns, n, selected, false, 0);
-    }
-    m.cueDigits = nCue;
-    // M and T: rounds by ammo (the active flag reads 0 for launchers), the reach a LOCK seeker's
-    for (const bool torpedo : {false, true})
-    {
-        hc::Gun guns[8];
-        int n = 0;
-        float reload = 0;
-        for (const space::Weapon& w : pw)
-        {
-            const bool onTorpedo = _strnicmp(w.hardpoint, "HpTorpedo", 9) == 0;
-            if (!w.homing || w.cruiseDisruptor || onTorpedo != torpedo || n >= 8)
-                continue;
-            fireOf(w, guns[n++]);
-            if (w.refire > 0 && w.elapsed < w.refire)
-                reload = std::max(reload, w.elapsed / w.refire);
-        }
-        if (n && nCue < hc::kMaxMarks)
-            add(torpedo ? L'T' : L'M', guns, n, false, m.locked, reload);
-    }
-    m.nCue = nCue;
-    // shown with a target or in a fight; never in calm travel, a cruise or a lane
-    const bool want = m.target || g_combat;
-    m.cueShow = want && !hide && m.cruise == 0 && !m.cine && !(m.man && (m.manName == L"TRADE LANE" || m.manName == L"LANE" || m.manName == L"DOCK"));
-    if (m.presetDrawn == hud2preset::Focus)
-        m.cueShow = m.cueShow && (m.tCol == kHostile || g_combat);
-}
-
 static ai::Self g_self;
 static bool g_haveSelf = false;
 static fl::Kinematics g_kin;
 static bool g_haveKin = false;
+static Flying g_flying;
+const Flying& FlyingNow() { return g_flying; }
 static u32 g_hitSeq = 0;
+static struct
+{
+    u32 seq = 0;
+    double at = -1;
+    bool side = false;
+    float bearing = 0;
+} g_report; // the game's last hit report as Fast saw it (for the reticle's facts)
 u32 g_laneKey[2] = {}, g_laneFinal = 0; // the lane ride fallback (Slow)
 std::vector<u32> g_laneRings, g_laneEnds[2];
 static float g_move[3] = {}; // the ship's last 10 Hz step (server position)
@@ -495,6 +266,7 @@ u32 g_objSeq = 0xFFFFFFFF;
 std::vector<u32> g_objRefs;
 static u32 g_system = 0;
 bool g_combat = false;
+Prompt g_torpedoBind;
 // the running maneuver's start distance (progress)
 static int g_manKind = 0;
 static u32 g_manObj = 0;
@@ -502,7 +274,12 @@ static float g_manD0 = 0;
 // alerts' edges
 static float g_prevShield = 1, g_prevHull = 1, g_prevFree = 1;
 static int g_prevMissiles = 0;
-double g_spaceSince = 0; // when the ship last entered space (a load, a launch): the alerts arm after it
+double g_spaceSince = 0; // when the ship last entered space (a load, from space too, a launch): the alerts arm after it
+double g_flightSince = 0; // when this flight began: a launch, a load (hud2_frame.h FlightWatch); a scene in it is no other one
+static constexpr double kArmS = 1.5;
+bool Letterboxed(); // (hud2.cpp)
+// whether the flight is another than the one `of` was kept in (told once): what is kept over frames asks it, so none of it is taken for this flight's
+static bool OtherFlight(double& of) { return std::exchange(of, g_flightSince) != g_flightSince; }
 
 // A running card beside the ring stays when a new alert comes: the dangers are independent, and an alert fires once at its
 // edge, so a replaced card never came back. The newest takes the top of its side's stack, the
@@ -526,11 +303,39 @@ static bool KeepCard(const wchar_t* title)
     return true;
 }
 
-void Alert(const wchar_t* title, u32 col, int side)
+// What each card is about, as its caller said (h2::EdgeAlert, for the new renderer's fill: h2_edgesfill.h): one row per
+// card title an Alert call named with a kind, kept beside the model (whose layout the state file pins) - a card whose title
+// no call named with a kind is -1, never guessed from its words
+static std::vector<std::pair<std::wstring, int>> g_alertKinds;
+static void KindSaid(const wchar_t* title, int kind)
+{
+    if (kind < 0)
+        return;
+    for (auto& k : g_alertKinds)
+        if (k.first == title)
+            return void(k.second = kind);
+    g_alertKinds.push_back({title, kind});
+}
+static int KindOf(const std::wstring& title)
+{
+    for (const auto& k : g_alertKinds)
+        if (k.first == title)
+            return k.second;
+    return -1;
+}
+void AlertKinds(int out[3])
+{
+    out[0] = g_m.alert.empty() ? -1 : KindOf(g_m.alert);
+    for (int i = 0; i < 2; ++i)
+        out[1 + i] = g_m.held[i].text.empty() ? -1 : KindOf(g_m.held[i].text);
+}
+
+void Alert(const wchar_t* title, u32 col, int side, int kind)
 {
     if (!uiopt::Get().hudAlerts)
         return;
     const bool kept = KeepCard(title);
+    KindSaid(title, kind);
     g_m.alert = title, g_m.alertCol = col, g_m.alertLeft = 3.0f, g_m.nAlertPrompts = 0, g_m.alertNone.clear();
     if (!kept)
         g_m.alertSlots = 0; // (a kept card still names its slots)
@@ -545,6 +350,7 @@ bool LockNotice()
     if (!Active())
         return false;
     KeepCard(L"LOCKED BY THE MISSION");
+    KindSaid(L"LOCKED BY THE MISSION", h2::kAlertLocked);
     g_m.alert = L"LOCKED BY THE MISSION", g_m.alertCol = kWarn, g_m.alertLeft = 2.5f, g_m.nAlertPrompts = 0;
     g_m.alertNone.clear(), g_m.alertSlots = 0, g_m.alertSide = 0;
     return true;
@@ -557,10 +363,36 @@ void AlertNone(const wchar_t* s)
     if (g_m.nAlertPrompts == 0 && g_m.alertNone.empty())
         g_m.alertNone = s;
 }
+// What each card's answer does, by its word (kept beside the model like the cards' kinds above)
+static std::vector<std::pair<std::wstring, presets::Action>> g_alertActs;
 void AlertPrompt(presets::Action a, const wchar_t* label)
 {
-    if (g_m.nAlertPrompts < 2 && MakePrompt(g_m.alertPrompts[g_m.nAlertPrompts], a, label))
-        ++g_m.nAlertPrompts;
+    PromptHooks h;
+    if (!AlertPromptAdd(g_m, h, a, label)) // (hud2_simfill.h: at most two, the bench's made set's too)
+        return;
+    for (auto& k : g_alertActs)
+        if (k.first == label)
+            return void(k.second = a);
+    g_alertActs.push_back({label, a});
+}
+// The standing cards' answers for the device and the bindings of this frame: a card comes once, at its edge, and stands for
+// seconds - its button as made then was still the keyboard's after the player took the controller (10 Dec). One with no
+// button on this device keeps its word and shows none
+static void AlertPromptsNow(Model& m)
+{
+    auto now = [](Prompt* p, int n) {
+        for (int i = 0; i < n && i < 2; ++i)
+            for (const auto& k : g_alertActs)
+                if (k.first == p[i].label)
+                {
+                    const std::wstring label = p[i].label; // (MakePrompt starts the prompt afresh)
+                    MakePrompt(p[i], k.second, label.c_str());
+                    break;
+                }
+    };
+    now(m.alertPrompts, m.nAlertPrompts);
+    for (AlertCard& h : m.held)
+        now(h.prompts, h.n);
 }
 
 // The game's "Tractor Failure" with its reason in the game's own words (GitHub issue 33): no text, no card, and the subtitles' line stays as it was.
@@ -569,7 +401,7 @@ bool AlertTractor(int reason)
     const std::wstring why = tractorfail::Shout(text::Ids(tractorfail::TextIds(reason)));
     if (why.empty())
         return false;
-    Alert(L"TRACTOR FAILURE", kChrome);
+    Alert(L"TRACTOR FAILURE", kChrome, 0, h2::kAlertTractor);
     AlertNone(why.c_str());
     return true;
 }
@@ -591,11 +423,54 @@ static void TractorCard()
 }
 
 // The target on the screen. Again at the draw (RenderUnderHud): from the frame's start the caret trailed the ship by about a frame (motion p2l).
+// Off the screen (or behind the camera): the point's screen bearing by the camera WorldToScreen projects with.
+static bool OffBearing(const float world[3], float& deg)
+{
+    fl::CameraView cam;
+    return fl::ReadCamera(cam) && indicators::Bearing(cam.rot, cam.pos, cam.sx, cam.sy, world, deg);
+}
+
+// The game's waypoint marks (Model::wMarks), by the same projection as the target's, once a frame: at the draw, the marks'
+// one reader (h2_gamefill.h, h2_reads.cpp SenseReads). A record on a bare point has no object (id 0), but the game makes and
+// targets one for it: the HUD's waypoint object (space::ReadWaypointObject); the record it stands for carries its id. THE
+// place that says which objects are waypoints (wMarks ids) and that the target is one (tWaypoint: h2::Target::waypoint).
+void ProjectWaypoints(Model& m)
+{
+    const float W = static_cast<float>(fl::ScreenWidth()), Hs = static_cast<float>(fl::ScreenHeight());
+    indicators::Mark recs[2];
+    bool on[2] = {};
+    for (int i = 0; i < 2; ++i)
+        on[i] = indicators::ReadWay(i, recs[i]);
+    space::WaypointObject wo; // (read only with a record standing: nothing to name otherwise)
+    const bool haveWo = (on[0] || on[1]) && space::ReadWaypointObject(wo);
+    m.tWaypoint = false;
+    for (int i = 0; i < 2; ++i)
+    {
+        Model::WayMark& w = m.wMarks[i];
+        w = Model::WayMark();
+        if (!on[i])
+            continue;
+        const indicators::Mark& rec = recs[i];
+        // (the object's id for a record on a bare point only: a record on an object keeps that object's)
+        w.on = true, w.id = rec.id ? rec.id : haveWo && wo.record == i ? wo.id : 0;
+        m.tWaypoint = m.tWaypoint || (m.target && w.id && w.id == m.targetId); // (the target is also a waypoint: once, here)
+        float s[3] = {};
+        if (fl::WorldToScreen(rec.world, s))
+            w.x = s[0], w.y = s[1], w.onScreen = s[0] >= 0 && s[0] <= W && s[1] >= 0 && s[1] <= Hs;
+        if (!w.onScreen)
+            w.angOk = OffBearing(rec.world, w.ang);
+    }
+}
+
 void ProjectTarget(Model& m)
 {
     float c[3] = {}, radius = 0, s[3] = {}, e[3] = {}, rot[9] = {};
     m.tMark.onScreen = false;
-    if (m.target && space::TargetBody(c, radius) && fl::WorldToScreen(c, s))
+    m.tMark.ang = 0, m.tMark.angOk = false;
+    const bool body = m.target && space::TargetBody(c, radius);
+    if (body && !fl::WorldToScreen(c, s))
+        m.tMark.angOk = OffBearing(c, m.tMark.ang); // (behind the camera: the place stays the last one, as before)
+    else if (body)
     {
         const float W = static_cast<float>(fl::ScreenWidth()), Hs = static_cast<float>(fl::ScreenHeight());
         m.tMark.x = s[0], m.tMark.y = s[1], m.tMark.onScreen = s[0] >= 0 && s[0] <= W && s[1] >= 0 && s[1] <= Hs;
@@ -606,6 +481,8 @@ void ProjectTarget(Model& m)
             if (fl::WorldToScreen(edge, e))
                 m.tMark.r = sqrtf((e[0] - s[0]) * (e[0] - s[0]) + (e[1] - s[1]) * (e[1] - s[1]));
         }
+        if (!m.tMark.onScreen)
+            m.tMark.angOk = OffBearing(c, m.tMark.ang);
     }
 }
 
@@ -617,41 +494,29 @@ void Fast(float dt)
     m.shield = g_haveSelf ? g_self.shield : -1;
     m.power = g_haveSelf ? g_self.power : -1;
     g_haveKin = fl::PlayerKinematics(g_kin);
-    // the cue's fill: the verdict comes at 10 Hz, its hold and ease run per frame
-    {
-        static hud2cue::Hold holds[hud2cue::kMaxMarks];
-        m.cueAnyLit = false;
-        for (int i = 0; i < m.nCue && i < hud2cue::kMaxMarks; ++i)
-        {
-            m.cue[i].litA = holds[i].Step(m.cue[i].want, dt);
-            m.cueAnyLit = m.cueAnyLit || m.cue[i].litA > 0.5f;
-        }
-    }
-    // the targeting display's anchors, per frame: 10 Hz is too slow for a mark on a moving ship (docs\research\target-info-display.md 3.3)
-    {
-        ProjectTarget(m);
-        indicators::Mark rec[64];
-        const int n = m.target || m.nThreats ? indicators::Read(rec, 64) : 0;
-        m.tWaypoint = false;
-        int marks = 0;
-        for (int i = 0; i < n; ++i)
-        {
-            if (rec[i].id == m.targetId && (rec[i].flags & 0x200))
-                m.tWaypoint = true;
-            for (int t = 0; t < m.nThreats && t < 4 && marks < kMaxMarks; ++t)
-                if (rec[i].id && rec[i].id == m.threats[t].id && rec[i].id != m.targetId && rec[i].onScreen)
-                {
-                    Model::Mark& k = m.marks[marks++];
-                    k.x = rec[i].x, k.y = rec[i].y, k.name = m.threats[t].name, k.dist = m.threats[t].dist, k.col = m.threats[t].col, k.hull = -1;
-                }
-        }
-        m.nMarks = marks;
-    }
+    // the target's place on the screen, per frame: 10 Hz is too slow for a mark on a moving ship (docs\research\target-info-display.md 3.3)
+    ProjectTarget(m);
     m.speed = g_m.man && g_m.manName == L"TRADE LANE" ? g_posSpeed : 0;
     m.speed = g_haveKin ? std::max(m.speed, sqrtf(g_kin.vel[0] * g_kin.vel[0] + g_kin.vel[1] * g_kin.vel[1] + g_kin.vel[2] * g_kin.vel[2])) : m.speed;
     flight::Model fm;
     m.cruise = 0;
-    if (flight::ReadModel(fm) && fm.cruiseEngaged)
+    const bool flies = flight::ReadModel(fm);
+    g_flying = Flying();
+    if (flies && fm.engine.ok() && fm.engine.top() > 1)
+        g_flying.pace = m.speed / fm.engine.top();
+    if (g_haveKin && flies)
+    {
+        // (the parts of its turning and of its speed that are not along the nose, the orientation's third column)
+        auto across = [&](const float (&v)[3]) {
+            const float n[3] = {g_kin.rot[2], g_kin.rot[5], g_kin.rot[8]}, along = v[0] * n[0] + v[1] * n[1] + v[2] * n[2];
+            return sqrtf(std::max(0.0f, v[0] * v[0] + v[1] * v[1] + v[2] * v[2] - along * along));
+        };
+        if (fm.turnRate > 0)
+            g_flying.turn = across(g_kin.angVel) / fm.turnRate;
+        if (g_flying.pace >= 0)
+            g_flying.slide = across(g_kin.vel) / fm.engine.top();
+    }
+    if (flies && fm.cruiseEngaged)
     {
         const bool charging = fm.cruiseChargeTime > 0 && fm.cruiseChargeElapsed < fm.cruiseChargeTime;
         m.cruise = charging ? 1 : 2;
@@ -673,7 +538,7 @@ void Fast(float dt)
         static double damageAt = -10, pendingAt = -10;
         static float pendingAng = 0;
         static u32 rejected = 0;
-        const double now = perf::Now();
+        const double now = flclock::WallSec();
         if ((lastHull >= 0 && m.hull >= 0 && m.hull < lastHull - 1e-5f) ||
             (lastShield >= 0 && m.shield >= 0 && m.shield < lastShield - 1e-5f))
             damageAt = now;
@@ -684,6 +549,9 @@ void Fast(float dt)
         const u32 seq = HostPlayerHit(hp, &kind, &tick);
         if (seq && seq != g_hitSeq)
         {
+            // (the reticle's facts take every report raw, with its side: reticle_rules.h pairs them with the falls)
+            g_report.seq = seq, g_report.at = now, g_report.side = g_haveKin;
+            g_report.bearing = g_haveKin ? Bearing(hp, g_kin) : 0;
             if (g_hitSeq && g_haveKin && !cine)
                 pendingAng = Bearing(hp, g_kin), pendingAt = now;
             else if (g_hitSeq && cine && rejected++ < 5)
@@ -723,14 +591,17 @@ static void Place(Model& m, bool jumping)
     static std::wstring zoneWas;
     static double sysAt = -1; // the system changed then: its line is due
     static double sysChangedAt = -10;
+    static double flight = -1;
     static HMODULE zoneDll = nullptr;
     static DWORD zoneDllAt = 0;
-    const double now = perf::Now();
+    const double now = flclock::WallSec();
     if (!zoneDll && GetTickCount() - zoneDllAt > 5000)
         zoneDllAt = GetTickCount(), zoneDll = GetModuleHandleA("Zone.dll");
     const u32 sys = fl::PlayerSystem();
     const std::wstring zone = Upper(hudinfo::ZoneName());
     auto the = [](const std::wstring& z) { return z.compare(0, 4, L"THE ") == 0 ? z : L"THE " + z; };
+    if (OtherFlight(flight)) // (the zone it was in, a line still up: the last flight's)
+        zoneWas = zone, sysChangedAt = now, m.placeLeft = 0;
     if (sys != g_system)
     {
         g_system = sys, zoneWas = zone, sysChangedAt = now;
@@ -766,9 +637,7 @@ static void Place(Model& m, bool jumping)
         house = comma == std::wstring::npos ? L"" : line.substr(comma + 2);
         while (!house.empty() && (house.back() == L'.' || house.back() == L' '))
             house.pop_back();
-        const std::wstring word = L" System";
-        if (sysShort.size() > word.size() && sysShort.compare(sysShort.size() - word.size(), word.size(), word) == 0)
-            sysShort.resize(sysShort.size() - word.size());
+        sysShort = systemname::Short(sysShort);
         while (!sysShort.empty() && sysShort.back() == L'.')
             sysShort.pop_back();
     }
@@ -798,17 +667,15 @@ static void LightSlots(Model& m, bool shieldLow)
 // The flight notice's credits watch (hud2_notice.h CashWatch): read in Slow, forgotten out of the flight.
 static hud2notice::CashWatch g_cashWatch;
 void NoticeForget() { g_cashWatch.Forget(); }
-static double g_noticeLoadAt = 0; // the last game load: the credits watch arms 1.5 s after it, as after entering space
 static bool g_lootPrimed = false; // (the loot's: below)
 void NoticeGameLoad()
 {
     g_cashWatch.Forget();
     g_lootPrimed = false; // (a record the last game left unread is not this one's)
-    g_noticeLoadAt = perf::Now();
 }
 
 // The flight notice's loot (GitHub issue 69): the game tells its client each item a ship's tractor took into the hold
-// (the HUD bus's loot records, core\host\events.cpp; docs\FREELANCER_RE.md "Loot into the hold") - nothing else sends it,
+// (the HUD bus's loot records, core\host\events.cpp; docs\game\hud.md "Loot into the hold") - nothing else sends it,
 // so a purchase, a mount, a mission's cargo or a load never shows. The record names the loot object, which has left the
 // contacts by then: its kind and name come from the loot this pass saw last (g_lootSeen, refilled from the contacts
 // every pass, names kept by id so each is asked once).
@@ -840,7 +707,7 @@ static void NoteLootIn(Model& m, const std::vector<space::Contact>& all)
                 if (l.id == r.loot)
                     seen = &l;
             // did this take bring the good to its limit (GitHub issue 87)? The server sends the hold's change before this
-            // record and the client applies it as it comes (docs\FREELANCER_RE.md "Loot into the hold"), so the room read
+            // record and the client applies it as it comes (docs\game\hud.md "Loot into the hold"), so the room read
             // now is the room after the take: none left for one more unit = FULL (ai::CargoRoom, the game's own answer)
             int room = -1;
             const bool known = seen && ai::CargoRoom(seen->good, room);
@@ -872,11 +739,15 @@ static void NoteLootIn(Model& m, const std::vector<space::Contact>& all)
     g_lootSeen.swap(now);
 }
 
+static u32 g_tailShip = 0; // (Slow's, with Model::tailAng: one answer to which ship)
+u32 TailShip() { return g_tailShip; }
+static u32 g_protectShip = 0; // (Slow's, with Model::protect)
+u32 ProtectShip() { return g_protectShip; }
+
 void Slow()
 {
     Model& m = g_m;
     const uiopt::UiOptions& o = uiopt::Get();
-    RefreshKeys();
     const std::vector<space::Contact> all = space::Contacts();
     NoteLootIn(m, all);
     const u32 tid = fl::TargetId();
@@ -896,7 +767,7 @@ void Slow()
     float nearestLoot = 0;
     for (const space::Contact& c : all)
     {
-        const bool hostile = c.ship && c.attitudeAsked && c.attitude <= aim::kHostileAttitude;
+        const bool hostile = c.ship && c.attitudeAsked && attitude::Hostile(c.attitude);
         if (hostile && c.distance < 4000 && (c.targetsPlayer || c.distance < 2000))
             hostileNear = true;
         if (aim::NearbyEnemy(c))
@@ -916,24 +787,6 @@ void Slow()
                 m.lootDist = Dist(c.distance);
             }
         }
-        if (hostile && c.id != tid && m.nThreats < (m.kbm && !tid ? 4 : 2) && c.distance < 10000)
-        {
-            Model::Threat& t = m.threats[m.nThreats++];
-            t.name = hudinfo::DisplayName(c.id); // as the game names it ("Unknown ..." for an unvisited solar)
-            t.dist = SurfaceDist(c);
-            t.col = kHostile;
-            t.id = c.id;
-            t.icon = flicons::Enemy;
-            t.arch = 0, t.rank = 0, t.rankLen = 0;
-            if (c.ship) // its own outline, its class icon meanwhile, the rank (GitHub 84 + 85; hostility is the colour)
-            {
-                t.icon = npcicons::ClassIcon(hudinfo::ClassName(c.id));
-                t.arch = c.player ? 0 : c.arch;
-                npcicons::ShownName(t.arch, t.name); // (the test verb's name fixture; nothing without one)
-                npcicons::Want(t.arch);
-                t.rank = c.player ? 0 : npcicons::Rank(t.name, &t.rankLen);
-            }
-        }
         if (!tid || c.id != tid)
             continue;
         m.target = true;
@@ -944,14 +797,14 @@ void Slow()
         bool known = c.attitudeAsked;
         if (!c.ship)
             known = space::AttitudeToPlayer(c.id, att);
-        tHostile = known && att <= aim::kHostileAttitude;
-        m.tCol = !known ? kNeutral : tHostile ? kHostile : att >= -aim::kHostileAttitude ? kFriend : kNeutral;
-        m.tAtt = !known ? L"NEUTRAL" : tHostile ? L"HOSTILE" : att >= -aim::kHostileAttitude ? L"FRIENDLY" : L"NEUTRAL";
+        tHostile = known && attitude::Hostile(att);
+        m.tCol = !known ? kNeutral : tHostile ? kHostile : attitude::Friendly(att) ? kFriend : kNeutral;
+        m.tAtt = !known ? L"NEUTRAL" : tHostile ? L"HOSTILE" : attitude::Friendly(att) ? L"FRIENDLY" : L"NEUTRAL";
         // the name exactly as the game's target panel shows it: an unvisited gate is "Unknown Jump Gate" (no knowledge leak)
         m.tName = hudinfo::DisplayName(c.id);
         if (m.tName.empty() && !c.ship)
             m.tName = text::Ids(c.nameIds);
-        m.tDist = SurfaceDist(c);
+        m.tDist = SurfaceDist(c.id);
         // (another player's ship too: the game's own 3D target label reads "Navy - FLvibedTester", its affiliation)
         m.tFaction = hudinfo::FactionName(c.id);
         m.tClass = hudinfo::ClassName(c.id);
@@ -967,69 +820,39 @@ void Slow()
         m.tLevel = c.ship ? hudinfo::Level(c.id) : -1;
         m.tViewOk = c.ship || (c.type & (space::kStation | space::kDockingRing | space::kPlanet | space::kJumpGate |
                                          space::kJumpHole)) != 0;
-        m.tHull = c.health;
-        float cur = 0, mx = 0;
-        bool up = false;
-        m.tShield = space::ShieldOf(c.id, cur, mx, up) && mx > 0 ? (up ? cur / mx : 0) : -1;
-        m.tBars = c.ship || (c.health >= 0 && c.health < 0.999f && !(c.type & space::kPlanet));
+        // (its bars by the one rule, which the target list's rows read too)
+        const Bars bars = BarsOf(c);
+        m.tHull = bars.hull;
+        m.tShield = bars.shield;
+        m.tBars = bars.shown;
         // a ship: its class icon, never the Enemy chevron (GitHub 85: hostility is the colour); its own outline and the
         // pilot's rank (an NPC's: another player's ship has neither)
         m.tArch = c.ship && !c.player ? c.arch : 0;
         npcicons::ShownName(m.tArch, m.tName); // (the test verb's name fixture; nothing without one)
-        npcicons::Want(m.tArch);
         m.tRank = c.ship && !c.player ? npcicons::Rank(m.tName, &m.tRankLen) : 0;
         if (!m.tRank)
             m.tRankLen = 0;
-        m.tIcon = c.ship ? npcicons::ClassIcon(m.tClass)
-                  : (c.type & space::kPlanet)                         ? flicons::Planet
-                  : (c.type & space::kTradelaneRing)                   ? flicons::Lane
-                  : (c.type & (space::kJumpGate | space::kJumpHole))   ? flicons::JumpGate
-                  : (c.type & space::kLoot)                            ? flicons::Loot
-                  : (c.type & (space::kStation | space::kDockingRing)) ? flicons::Station
-                                                                       : flicons::Waypoint;
+        // ONE rule says what an object is, by its type bits: ThingOf (hud2_data.h). The game's icon here and in the contact list
+        // (hud2_click.cpp FillList) goes by it, IconOfThing, and so does a row of the new target list (h2_reads.cpp RowOf: its own
+        // outline, or the mark of its kind). What only the game's icons tell apart stands in IconOfThing alone: a station has
+        // the station's, any other solar that is none of the rest (a wreck, a satellite, a weapons platform) the waypoint's.
+        m.tIcon = c.ship ? npcicons::ClassIcon(m.tClass) : IconOfThing(c);
     }
     if (!m.target)
         m.targetId = 0;
     g_combat = tHostile || hostileNear;
     m.fight = g_combat;
     m.loot = loot; // (was the game's own count, hudinfo::LootInReach: it counts what the hold cannot take)
-    m.filter = L"HOSTILES";
-    MakePrompt(m.threatsBtn, presets::Action::TargetPicker, nullptr);
-    if (!MakePrompt(m.nextBtn, presets::Action::TargetSmart, nullptr))
-        MakePrompt(m.nextBtn, presets::Action::NextEnemy, nullptr);
-    if (!MakePrompt(m.nearestBtn, presets::Action::TargetSmart, nullptr))
-        MakePrompt(m.nearestBtn, presets::Action::TargetNearest, nullptr);
+    m.filter = ListHeadWord(m); // (hud2_impl.h; the contact list mode's fill below sets the same)
+    {
+        PromptHooks h; // (every prompt of the bindings this pass writes, one list with the bench's made set: hud2_simfill.h)
+        SlowPrompts(m, h);
+    }
     // the contact list mode replaces the threats (hud2_click.cpp): the keyboard form's header click, or the pad's action
     // wheel (CONTACT FILTER, CycleListFilter below); out of combat no threat rows
-    if (g_L.H > 0) // the rows that fit between the list's header and the loadout (the last frame's layout) - its cross
-    {              // stacked on its right end, under the card's column, since the owner's decision 3
-        const float H = g_L.H, k = g_L.k;
-        const float lo = g_L.consY1 > g_L.consY0 && g_L.consX0 < g_L.tgtX1 && g_L.consX1 > g_L.tgtX0
-                             ? std::min(g_L.loY0, g_L.consY0)
-                             : g_L.loY0;
-        const float room = lo - 0.02f * H - (g_L.thrY0 + (0.034f + 0.022f + 0.022f + 0.03f) * H * k);
-        m.listMax = std::clamp(static_cast<int>(room / (0.042f * H * k)), 3, 10);
-    }
+    m.listMax = static_cast<int>(std::size(m.threats)); // (the drawn list cuts its own: ListPage)
     if (!FillList(m, all, tid) && m.kbm && !g_combat)
         m.nThreats = 0;
-    if (m.kbm)
-    {
-        auto key = [](Prompt& p, int cmd)
-        {
-            p = Prompt();
-            p.key = KeyOf(cmd);
-        };
-        key(m.manBtn[0], fl::USER_MANEUVER_FREE_FLIGHT);
-        key(m.manBtn[1], fl::USER_MANEUVER_GOTO);
-        key(m.manBtn[2], fl::USER_MANEUVER_DOCK);
-        key(m.manBtn[3], fl::USER_MANEUVER_FORMATION);
-        m.manBtn[4] = Prompt();
-        m.manBtn[4].key = AutopilotKey();
-        key(m.clearBtn, fl::USER_CLEAR_TARGET);
-        key(m.nextEnemyBtn, fl::USER_NEXT_ENEMY);
-        for (int g = 0; g < 3; ++g) // (the rows' group numbers: the last 10 Hz pass's)
-            key(m.groupBtn[g], fl::USER_WEAPON_GROUP1 + std::clamp(m.groupNum[g], 1, 6) - 1);
-    }
 
     // ---- the ship panel
     m.nEscorts = 0;
@@ -1041,7 +864,7 @@ void Slow()
     u32 mission[32];
     const int nMission = std::max(0, views::ApMissionObjects(mission, 32, all));
     auto friendly = [](const space::Contact& c)
-    { return c.ship && c.attitudeAsked && c.attitude >= -aim::kHostileAttitude; };
+    { return c.ship && c.attitudeAsked && attitude::Friendly(c.attitude); };
     auto addEscort = [&](const space::Contact& c)
     {
         for (int i = 0; i < m.nEscorts; ++i)
@@ -1083,11 +906,11 @@ void Slow()
     m.credits = g_creditsTest >= 0 ? g_creditsTest : hudinfo::Credits();
     // the flight notice's payout (GitHub issue 70): a rise of the balance in flight - a mission's reward, the only money
     // that comes in space (purchases, repairs and sales are docked, where the watch forgets: NoticeForget). Armed with the
-    // alerts, 1.5 s after entering space or a game load (NoticeGameLoad: a load from space stays in space): a load's
+    // alerts, 1.5 s after entering space, by a launch or a load (one from space into space too): a load's
     // first reads are not a payout.
     {
         const long long rise = g_cashWatch.Step(g_creditsTest >= 0 ? -1 : m.credits,
-                                                perf::Now() - std::max(g_spaceSince, g_noticeLoadAt) >= 1.5);
+                                                flclock::WallSec() - g_spaceSince >= kArmS);
         if (rise > 0)
         {
             m.notice.Credit(m.credits, rise);
@@ -1102,19 +925,6 @@ void Slow()
     m.batt = g_haveSelf ? g_self.batteries : -1;
     m.cm = space::PlayerCountermeasures();
     m.mines = space::PlayerMines();
-    MakePrompt(m.slotBtn[0], presets::Action::Nanobot, nullptr);
-    MakePrompt(m.slotBtn[1], presets::Action::Battery, nullptr);
-    MakePrompt(m.slotBtn[2], presets::Action::Cm, nullptr);
-    MakePrompt(m.slotBtn[3], presets::Action::Mine, nullptr);
-    m.fireBtn2 = Prompt();
-    m.fireBtn2.btn = glyphs::COUNT;
-    if (!MakePrompt(m.fireBtn, presets::Action::Fire, nullptr) && !m.kbm) // weapon_groups 2: a button per group
-    {
-        MakePrompt(m.fireBtn, presets::Action::FireGroup1, nullptr);
-        MakePrompt(m.fireBtn2, presets::Action::FireGroup2, nullptr);
-    }
-    if (!MakePrompt(m.launchBtn, presets::Action::Missile, nullptr))
-        MakePrompt(m.launchBtn, presets::Action::Torpedo, nullptr);
     m.nGroups = 0;
     // the torpedo hardpoints' launcher has a row of its own and is not one of the missiles: its rounds were added to the
     // launcher's count under the missile's name (GitHub issue 5). Those hardpoints also take cruise
@@ -1123,6 +933,8 @@ void Slow()
     m.torpedo.clear();
     m.torpedoAmmo = -1;
     bool torpedoIsRound = false;
+    // (its key is told with its launcher shot off too - the weapons box keeps that row, h2::Weapons::gone - as the last one's)
+    static bool disruptorAlone = false;
     for (const space::Weapon& w : space::PlayerWeapons())
     {
         if (!w.homing || _strnicmp(w.hardpoint, "HpTorpedo", 9) != 0 || (torpedoIsRound && w.cruiseDisruptor))
@@ -1138,7 +950,11 @@ void Slow()
         m.torpedoAmmo = std::max(0, m.torpedoAmmo) + std::max(0, w.ammo);
     }
     if (!m.torpedo.empty())
-        TorpedoPrompt(m, torpedoIsRound || !m.kbm ? presets::Action::Torpedo : presets::Action::CruiseDisruptor);
+        disruptorAlone = !torpedoIsRound;
+    const presets::Action torpedoKey = disruptorAlone && m.kbm ? presets::Action::CruiseDisruptor : presets::Action::Torpedo;
+    MakePrompt(g_torpedoBind, torpedoKey, nullptr);
+    if (!m.torpedo.empty())
+        TorpedoPrompt(m, torpedoKey);
     // the lines above the launcher row (three): the torpedo row takes one
     const int groupRows = m.torpedo.empty() ? 3 : 2;
     const std::vector<hudinfo::WeaponInfo> wi = hudinfo::Weapons();
@@ -1258,15 +1074,40 @@ void Slow()
     {
         float cur = 0, mx = 0;
         bool up = true;
-        m.shieldUp = !space::ShieldOf(me, cur, mx, up) || up;
+        // (the game also switches a whole shield off for some seconds while something is inside it - cargo thrown out, a mine laid:
+        // Common.dll CEShield's IntruderChecker. Only one that went off at or under its offline threshold has failed)
+        static bool stood = false, failed = true;
+        static u32 ship = 0, generator = 0; // (whose they are: another ship or another shield starts anew)
+        if (const u32 g = g_haveSelf ? g_self.shieldArch : generator; std::exchange(ship, me) != me || std::exchange(generator, g) != g)
+            stood = false, failed = true, generator = g;
+        if (!space::ShieldOf(me, cur, mx, up) || up)
+            failed = !(stood = true);
+        else if (std::exchange(stood, false))
+        {
+            const float at = g_haveSelf ? space::ShieldOfflineThreshold(g_self.shieldArch) : -1.0f;
+            failed = !(mx > 0 && cur / mx > (at >= 0 ? at + 0.05f : 0.5f)); // (a little over: it climbs from the moment it fails)
+        }
+        m.shieldUp = up || !failed;
     }
-    FillCue(m, g_ctx.space && !g_ctx.modal);
 
     // ---- the game's own warnings, read from the alerts themselves (hudvis): the value the game uses, at the moment it uses it
-    m.radiation = hudvis::AlertSeen(hudvis::kRadiation);
+    {
+        // (the zone's is a byte of the game's, which a load leaves as the last flight had it until the game next looks at the ship's zone: standing from
+        // the flight's first frame on, it is believed once the alerts are armed; another system's likewise)
+        static double flight = -1, since = 0;
+        static u32 system = 0;
+        static bool seenOff = false;
+        const bool on = hudvis::AlertSeen(hudvis::kRadiation);
+        const u32 sys = fl::PlayerSystem();
+        if (const bool other = OtherFlight(flight); std::exchange(system, sys) != sys || other)
+            seenOff = false, since = flclock::WallSec();
+        seenOff = seenOff || !on;
+        m.radiation = on && (seenOff || flclock::WallSec() - since >= kArmS);
+    }
     m.lag = hudvis::AlertSeen(hudvis::kLag);
     m.tail = hudvis::AlertSeen(hudvis::kTail);
     // the game names no ship for the tail: the nearest ship astern within its 500 m, else straight behind, the bottom of the ring
+    g_tailShip = 0;
     if (m.tail)
     {
         m.tailAng = 90;
@@ -1276,7 +1117,7 @@ void Slow()
             {
                 const float back = (c.pos[0] - g_kin.pos[0]) * g_kin.rot[2] + (c.pos[1] - g_kin.pos[1]) * g_kin.rot[5] + (c.pos[2] - g_kin.pos[2]) * g_kin.rot[8];
                 if (c.ship && c.id != me && c.distance < best && back > 0)
-                    best = c.distance, m.tailAng = Bearing(c.pos, g_kin);
+                    best = c.distance, m.tailAng = Bearing(c.pos, g_kin), g_tailShip = c.id;
             }
     }
 
@@ -1295,8 +1136,10 @@ void Slow()
         }
     }
     // the protected ship's hull beside the headline: the friendly ship the objective names (its refs), else the friendly
-    // ships the mission marks (a convoy: the weakest one's hull)
-    m.protect = -1;
+    // ships the mission marks (a convoy: the weakest one's hull; of ones as weak the last one kept, so its name does not change by
+    // turns)
+    const u32 protectWas = g_protectShip;
+    m.protect = -1, g_protectShip = 0;
     m.tMission = false;
     for (u32 ref : g_objRefs)
     {
@@ -1305,15 +1148,16 @@ void Slow()
             m.tMission = true;
         for (const space::Contact& c : all)
             if (obj && c.id == obj && friendly(c))
-                m.protect = std::max(0.0f, c.health);
+                m.protect = std::max(0.0f, c.health), g_protectShip = c.id;
     }
     if (m.protect < 0 && !m.objective.empty())
     {
         u32 marks[32]; // the mission's objects as the autopilot's objective run reads them (marks + objective refs)
         const int nMarks = views::ApMissionObjects(marks, 32, all);
         for (const space::Contact& c : all)
-            if (friendly(c) && c.id != me && std::find(marks, marks + std::max(0, nMarks), c.id) != marks + std::max(0, nMarks))
-                m.protect = m.protect < 0 ? std::max(0.0f, c.health) : std::min(m.protect, std::max(0.0f, c.health));
+            if (friendly(c) && c.id != me && std::find(marks, marks + std::max(0, nMarks), c.id) != marks + std::max(0, nMarks) &&
+                (m.protect < 0 || std::max(0.0f, c.health) < m.protect || (c.id == protectWas && std::max(0.0f, c.health) == m.protect)))
+                m.protect = std::max(0.0f, c.health), g_protectShip = c.id;
     }
 
     // ---- the maneuver
@@ -1322,7 +1166,7 @@ void Slow()
     int kind = 0; // 1 goto 2 dock 3 formation 4 lane 5 jump 6 cruise charge
     hudinfo::LaneRun lane;
     hudinfo::Jump jump;
-    // A jump is a dock with the gate (docs\FREELANCER_RE.md "HUD 2 readers"): its sequence, tunnel and jump-in are
+    // A jump is a dock with the gate (docs\game\hud.md "HUD 2 readers"): its sequence, tunnel and jump-in are
     // hudinfo::Jumping; the approach to the gate (requested / queued / granted) shows as JUMP toward the gate's system
     // too, and the far gate's dock tail after the jump-in (Docking() false) shows nothing - never "DOCK" at an arrival.
     hudinfo::Dock dock;
@@ -1345,20 +1189,29 @@ void Slow()
         kind = 3;
     else if (m.cruise == 1)
         kind = 6;
-    // the jump's parts follow each other with a gap of a few frames (the effect times run out a moment before the
-    // jump-in reads is_jumping: the chip blinked off for ~1 s at 0:00): held 2 s over such a gap
     {
-        static double jumpAt = -10;
-        static std::wstring jumpToward;
-        const double now = perf::Now();
-        if (kind == 5)
-            jumpAt = now, jumpToward = jump.toward;
-        else if (kind == 0 && now - jumpAt < 2.0)
-            kind = 5, jump.toward = jumpToward, jump.secondsLeft = 0;
+        static JumpTold told;
+        static double flight = -1;
+        if (OtherFlight(flight))
+            told = JumpTold();
+        const bool reads = kind == 5;
+        if (reads || kind == 0) // (another maneuver: that one is told)
+        {
+            const bool on = told.Step(reads, jump.toward, fl::PlayerSystem(), Letterboxed(), flclock::WallSec());
+            if (on && !reads)
+                jump.toward = told.toward, jump.secondsLeft = 0;
+            kind = on ? 5 : 0;
+        }
+        else
+            told = JumpTold();
     }
     m.man = kind != 0;
-    // the keyboard form's maneuver row: free flight when none runs (cruise charging included), none on a lane / jump
-    m.manRun = kind == 0 || kind == 6 ? 0 : kind <= 3 ? kind : -1;
+    // the keyboard form's maneuver row: free flight when none runs (cruise charging included); on a lane / jump what the
+    // game's own bar lights, the pilot op's button (the dock maneuver's through a ride and a jump: ManeuverSlot,
+    // docs\game\flight.md "Jumps"), never free flight there: a phase whose op is free flight or unread lights DOCK, the
+    // maneuver a ride and a jump are (-1 draws FREE FLIGHT lit, the Model's default before any read)
+    const int opSlot = havePilot ? ManeuverSlot(p.op) : -1;
+    m.manRun = kind == 0 || kind == 6 ? 0 : kind <= 3 ? kind : opSlot > 0 ? opSlot : 2;
     m.progress = -1;
     m.eta.clear();
     m.manDest.clear();
@@ -1394,7 +1247,7 @@ void Slow()
     {
         static float last[3] = {};
         static double lastT = 0;
-        const double now = perf::Now();
+        const double now = flclock::WorldSec(); // (world time: below 10 fps the world steps less than the frame, gameclock.h)
         if (haveMe && lastT > 0 && now - lastT > 0.02)
         {
             const float dx = me3[0] - last[0], dy = me3[1] - last[1], dz = me3[2] - last[2];
@@ -1456,6 +1309,8 @@ void Slow()
     }
     u32 laneFinal = g_laneFinal;
     std::vector<u32>& laneRings = g_laneRings;
+    float etaRaw = -1;   // the model's time left this refresh (goto / dock / gate approach / lane ride), g_eta's input
+    uint64_t etaKey = 0; // what it counts to
     if (obj && haveMe)
     {
         float pos[3];
@@ -1466,26 +1321,66 @@ void Slow()
             if (kind != g_manKind || obj != g_manObj || d > g_manD0)
                 g_manKind = kind, g_manObj = obj, g_manD0 = std::max(d, 1.0f);
             m.progress = Clampf(1 - d / g_manD0, 0, 1);
-            const float v = kind == 4 ? std::max(m.speed, g_posSpeed) : m.speed;
-            const float eta = v > 5 ? d / v : -1;
-            m.eta = Clock(eta);
-            if (kind == 4 && !laneRead && obj == laneFinal) // the rings still ahead: nearer the end than the ship
+            // the time left: a goto, a dock (a base, a lane ring, the approach to a gate) from the ship's flight model
+            // (GitHub 96: distance / momentary speed was off by -11..+12 s on a dock, +100..800 s at a lane's entry); a
+            // formation's leader moves: distance / speed as before; a lane ride by the lane law below (none on its
+            // first frames, before its direction is known)
+            if (kind == 1 || kind == 2 || kind == 5)
+                etaRaw = hudinfo::ArrivalEta(obj, kind != 1), etaKey = EtaKey(kind, obj);
+            else if (kind == 3)
+                m.eta = Clock(m.speed > 5 ? d / m.speed : -1);
+            // the rings still ahead: nearer the end than the ship, the last ring among them (its distance 0), the entry
+            // ring not (the ride leaves it; at the start the ship rests beside it and read as behind it). GitHub 96: the
+            // last ring was counted twice and the entry ring in the first frames, then hudinfo's read after the second
+            // ring stepped 10 -> 8 on a lane of ten rings.
+            if (kind == 4 && !laneRead && obj == laneFinal)
             {
                 int n = 0;
                 for (u32 r : laneRings)
                 {
                     float rp[3];
-                    if (space::ObjectPos(r, rp) &&
+                    if (r != p.laneEntry && space::ObjectPos(r, rp) &&
                         sqrtf((pos[0] - rp[0]) * (pos[0] - rp[0]) + (pos[1] - rp[1]) * (pos[1] - rp[1]) +
                               (pos[2] - rp[2]) * (pos[2] - rp[2])) < d)
                         ++n;
                 }
-                lane.ringsLeft = n + 1; // the last ring itself
+                lane.ringsLeft = n;
             }
         }
     }
     else
         g_manKind = kind, g_manObj = 0;
+    if (laneRead)
+        etaRaw = lane.eta, etaKey = EtaKey(4, p.laneEntry);
+    // queued at the dock: the wait (its holder's release: hudinfo::QueueWait) and our own leg as one countdown when the
+    // wait is known, else the owner's words in place of it (the countdown starts afresh after the wait)
+    const bool dockQueued = docking && (kind != 5 || gateDock) && eta::QueuedWords(kind, dock.state) != nullptr;
+    const float wait = dockQueued && etaKey && obj ? hudinfo::QueueWait(obj) : -1.0f;
+    // before the answer: the queue foretold from the lists (our request imminent, every terminal we fit held) - the
+    // words, not our own leg's countdown, which the queue would hold back (hudinfo::QueuePredicted)
+    const bool foretold = docking && (kind == 2 || (kind == 5 && gateDock)) && dock.state == 1 && etaKey && obj &&
+                          hudinfo::QueuePredicted(obj);
+    const wchar_t* queued = dockQueued ? eta::QueuedWords(kind, dock.state, eta::QueuedLeft(etaRaw, wait) >= 0)
+                            : foretold ? eta::QueuedWords(kind, 2)
+                                       : nullptr;
+    if (queued)
+        etaRaw = -1;
+    else if (dockQueued)
+        etaRaw = eta::QueuedLeft(etaRaw, wait);
+    // the wait known from now: a new plan, counted afresh at once (the countdown otherwise follows a model above it only
+    // after a second: dock_queue run q2, 29 Nov 2026, 5.5 s short through that second); through the grant the same plan
+    static bool queueKnown = false;
+    const bool known = dockQueued && !queued;
+    if (known && !queueKnown)
+        g_eta.plan = 0;
+    queueKnown = known;
+    // every refresh: none resets it; on the world clock, the models' (a distance over a world speed, the lane law)
+    const float etaShown = g_eta.Update(etaKey, etaRaw, flclock::WorldSec());
+    if (etaKey) // the countdown's recorder (hudinfo etarec; off: nothing)
+        hudinfo::ArrivalShown(static_cast<int>(etaKey >> 32), etaRaw, etaShown,
+                              exe::LetterboxAmount.ok() && Mem<float>(exe::LetterboxAmount) > 0.0f);
+    if (etaKey && kind != 4)
+        m.eta = queued ? std::wstring(queued) : Clock(etaShown);
     if (kind == 5 && gateDock) // the approach to the gate: the distance's progress (an ordinary dock's), no countdown yet
         jump.secondsLeft = -1;
     if (kind == 4 && lane.ringsLeft >= 0 && !laneRead)
@@ -1503,7 +1398,9 @@ void Slow()
         if (lane.ringsLeft >= 0)
         {
             swprintf_s(b, lane.ringsLeft == 1 ? L"%d RING" : L"%d RINGS", lane.ringsLeft);
-            m.eta = b + (lane.eta >= 0 ? kDot + Clock(lane.eta) : (m.eta.empty() ? L"" : kDot + m.eta));
+            m.eta = b;
+            if (const std::wstring left = Clock(etaShown); !left.empty())
+                m.eta += kDot + left;
         }
         if (!lane.toward.empty())
             m.manDest = Upper(lane.toward);
@@ -1514,6 +1411,8 @@ void Slow()
         if (jump.secondsLeft >= 0)
             m.eta = Clock(jump.secondsLeft);
     }
+    g_etaSec = kind == 5 && jump.secondsLeft >= 0 ? jump.secondsLeft : etaKey ? etaShown : -1;
+    g_etaRaw = etaKey ? etaRaw : -1;
     if (kind == 6)
         m.manDest.clear();
     // the autopilot
@@ -1525,7 +1424,7 @@ void Slow()
         const apmode::Mode am = views::ApMode();
         if (am != apmode::Mode::Off)
         {
-            m.apMode = ModeVerb(am);
+            m.apMode = apmode::Verb(am);
             if (views::ApTarget())
             {
                 const std::wstring n = Upper(hudinfo::DisplayName(views::ApTarget()));
@@ -1541,7 +1440,7 @@ void Slow()
     m.turret = g_ctx.turret;
 
     // ---- contextual information (hud_info)
-    m.info.clear();
+    m.info.clear(), m.infoTractor = 0;
     m.event.clear();
     m.timer.clear();
     if (o.hudInfo)
@@ -1553,35 +1452,29 @@ void Slow()
             static const wchar_t* kGate[] = {L"", L"JUMP REQUESTED", L"JUMP QUEUE", L"JUMP GRANTED", L"JUMPING"};
             static const wchar_t* kLane[] = {L"", L"LANE REQUESTED", L"LANE QUEUE", L"LANE GRANTED", L"ENTERING LANE"};
             const bool laneDock = !gateDock && (tType & space::kTradelaneRing);
-            m.event = (gateDock ? kGate : laneDock ? kLane : kDock)[std::clamp(dk.state, 0, 4)];
+            // (queued: the chip's time reads QUEUED, eta::QueuedWords; here only the place in the queue)
+            m.event = dk.state == 2 ? std::wstring() : (gateDock ? kGate : laneDock ? kLane : kDock)[std::clamp(dk.state, 0, 4)];
             if (dk.state == 2 && dk.queue >= 0)
-                m.event += L" " + std::to_wstring(dk.queue);
+                m.event = L"QUEUE " + std::to_wstring(dk.queue);
             if (dk.bay >= 0)
-                m.event += kDot + std::wstring(L"BAY ") + std::to_wstring(dk.bay);
+                m.event += (m.event.empty() ? std::wstring() : std::wstring(kDot)) + L"BAY " + std::to_wstring(dk.bay);
         }
         const float timer = hudinfo::MissionTimer();
-        if (timer >= 0)
+        if (!Clock(timer).empty())
         {
             m.timer = std::wstring(L"TIME ") + Clock(timer); // (first in info: the lean nav takes it out there)
             m.info += (m.info.empty() ? L"" : kDot) + m.timer;
         }
         if (hudinfo::TractorActive())
-            m.info += (m.info.empty() ? L"" : kDot) + std::wstring(L"TRACTOR ACTIVE");
+            m.info += (m.info.empty() ? L"" : kDot) + std::wstring(kTractorActive), m.infoTractor = static_cast<int>(m.info.size());
         if (kind != 3 && form.leader && form.leader != me)
             m.info += (m.info.empty() ? L"" : kDot) + std::wstring(L"FORMATION ") + Upper(space::SpeakerName(form.leader));
     }
     Place(m, kind == 5);
-    MakePrompt(m.neuro, presets::Action::Hub, nullptr);
-    // the tractor's glyph for Focus's band (LOOT n); Standard's tractor is the right lane's TRACTOR n (TractorCtx, 5.23)
-    MakePrompt(m.tractorBtn, presets::Action::Tractor, nullptr);
-    MakePrompt(m.pickerBtn, presets::Action::TargetPicker, nullptr);
-    MakePrompt(m.wheelBtn, presets::Action::ActionWheel, nullptr);
-    if (!m.kbm) // the pad's clear-target button for the card's top row (the keyboard form's key is set with the card)
-        MakePrompt(m.clearBtn, presets::Action::ClearTarget, nullptr);
 
     // ---- the state
     m.state = g_ctx.turret        ? State::Turret
-              : g_ctx.autopilot   ? State::Autopilot
+              : views::ApSteers() ? State::Autopilot
               : g_combat          ? State::Combat
               : m.cruise == 1     ? State::CruiseCharge
               : (kind && kind != 6) ? State::Maneuver
@@ -1590,15 +1483,16 @@ void Slow()
     // ---- the context line (at most three; never one a panel shows; contextual). Not while the pad drives one of
     // FLUF's windows (flufaware::OwnsPad): its buttons mean CLICK / CLOSE there, the prompt bar says so (A3:
     // "B REVERSE" showed under FLUF's nav map while B closed it)
-    m.nCtx = 0;
+    m.nCtx = 0, m.nLanes = 0;
+    contextact::Does does = contextact::Does::Nothing;
     using A = presets::Action;
     // The cruise prompt lives in this line, in the left lane (CtxSide: the ship's movement) - the teaching lane at the
-    // screen's bottom edge (UI_HUD2_PRESETS.md 1.6: the context line holds the teaching glyphs, "CRUISE in calm" among
+    // screen's bottom edge (hud2_presets.md 1.5: the context line holds the teaching glyphs, "CRUISE in calm" among
     // them) - in every preset: Focus's left its band (B13: "the cruise prompt itself can live at
     // the edge of the screen rather than at the center. It's crowded."), Standard's left its reticle lane above the
-    // ship's nose the same day ("Yes, move it"; UI_HUD2.md 5.21): [Y] CRUISE in calm after an actionable target's DOCK /
+    // ship's nose the same day ("Yes, move it"; hud2_flight.md 6.2): [Y] CRUISE in calm after an actionable target's DOCK /
     // TRACTOR, [Y] CANCEL CRUISE first while it charges; Focus's band / Standard's ring interior keep the state without a
-    // glyph (Standard: the charge seconds, then CRUISE ON in the same slot under the speed - nothing under the ring, 5.23).
+    // glyph (Standard: the charge seconds, then CRUISE ON in the same slot under the speed - nothing under the ring, hud2_flight.md 1.5).
     if (o.hudContext == 0 && !flufaware::OwnsPad())
     {
         switch (m.state)
@@ -1610,7 +1504,7 @@ void Slow()
             break;
         case State::Combat:
             AddCtx(A::Reverse, L"REVERSE");
-            AddCtx(A::Turret, L"TURRET");
+            AddCtx(A::Turret, L"TURRET VIEW"); // (the legend's title for it, padhud.cpp; leaving it says EXIT TURRET)
             break;
         case State::CruiseCharge: // (the cancel first: one prompt, one place - the ring / band show only the state word)
             AddCtx(A::Cruise, L"CANCEL CRUISE");
@@ -1619,40 +1513,43 @@ void Slow()
             break;
         case State::Maneuver:
             if (kind == 4 || kind == 5)
-                AddCtx(A::Hub, L"MAP");
+                AddCtx(A::Hub, h2::ButtonWord(h2::kBnMap));
             else
                 AddCtx(A::FreeFlight, kind == 2 ? (m.manName == L"LANE" ? L"ABORT LANE" : L"ABORT DOCK") : kind == 3 ? L"LEAVE FORMATION" : L"STOP");
             break;
         case State::Calm:
             if (m.cruise == 2)
-                AddCtx(A::FreeFlight, L"DROP CRUISE");
-            if (m.target && tDock)
+                AddCtx(A::FreeFlight, L"CANCEL CRUISE"); // (one word for leaving cruise, charging or on: OW 2440)
+            does = contextact::Of({m.target, tDock, m.tLootReach}, [] { return maneuverbar::Takes(ai::OpGoto); });
+            if (does == contextact::Does::Dock)
                 AddCtx(A::Context, L"DOCK", true);
             TractorCtx(true); // (loot in reach: before the teaching prompts, as its ring spot had precedence)
             if (m.cruise == 0) // (the cruise prompt, above)
                 AddCtx(A::Cruise, L"CRUISE");
-            if (m.target && !tDock && !m.tLootReach) // (loot out of reach: A flies to it)
-                AddCtx(A::Context, L"GO TO");
-            else if (!m.target) // (RS: enemies first, else what is ahead - controller.cpp SmartTarget; the keyboard has
-                                // no SmartTarget: its nearest-enemy key is the game's own)
-                AddCtx(m.kbm && m.enemies > 0 ? A::TargetNearest : A::TargetSmart,
-                       m.enemies > 0 ? L"NEAREST ENEMY" : L"TARGET AHEAD");
+            if (does == contextact::Does::Goto)
+                AddCtx(A::Context, h2::ButtonWord(h2::kBnGoto)); // (GOTO: the game's own word, ids 3051)
+            else if (!m.target) // (the keyboard has no SmartTarget: its nearest-enemy key is the game's own)
+            {
+                const A a = m.kbm && m.enemies > 0 ? A::TargetNearest : A::TargetSmart;
+                AddCtx(a, presets::TargetPressWord(a, false, m.enemies > 0));
+            }
             if (m.kbm) // (the pad's LB TARGETS / WHEEL sit under the reticle ring in calm flight)
                 AddCtx(A::TargetPicker, L"TARGETS");
             break;
         }
         // the tractor's prompts in every other state (calm placed them above), after the state's own prompts - they left
-        // their spot under the reticle ring on 31 Oct 2026 (5.23); A's one-item form only where A is the context's (a
+        // their spot under the reticle ring on 31 Oct 2026; A's one-item form only where A is the context's (a
         // fight: B / X are REVERSE / TURRET)
         if (m.state != State::Calm)
             TractorCtx(m.state == State::Combat);
     }
 
     // ---- alerts (edges) and the slots they light
+    AlertPromptsNow(m);
     const float shield = m.shield < 0 ? 0 : m.shield;
     // armed 1.5 s after entering space, and only on a live hull: a load read the hull / shield as 0 for a moment and
     // fired HULL CRITICAL - NO NANOBOTS on a whole ship (FIX2 release captures); unarmed, the edges just follow the values
-    if (perf::Now() - g_spaceSince < 1.5 || m.hull <= 0)
+    if (flclock::WallSec() - g_spaceSince < kArmS || m.hull <= 0)
     {
         if (g_haveSelf && g_self.shieldMax > 0)
             g_prevShield = shield;
@@ -1662,7 +1559,7 @@ void Slow()
     }
     if (g_haveSelf && g_self.shieldMax > 0 && shield <= 0.25f && g_prevShield > 0.25f)
     {
-        Alert(L"SHIELD FAILING", kHostile, -1);
+        Alert(L"SHIELD FAILING", kHostile, -1, h2::kAlertShield);
         m.alertSlots |= 2;
         if (m.batt > 0)
             AlertPrompt(A::Battery, L"BATTERY");
@@ -1670,7 +1567,7 @@ void Slow()
     }
     if (m.hull >= 0 && m.hull <= 0.25f && g_prevHull > 0.25f)
     {
-        Alert(L"HULL CRITICAL", kHostile, 1);
+        Alert(L"HULL CRITICAL", kHostile, 1, h2::kAlertHull);
         m.alertSlots |= 1;
         if (m.nano > 0)
             AlertPrompt(A::Nanobot, L"NANOBOTS");
@@ -1678,23 +1575,23 @@ void Slow()
     }
     if (m.missiles > g_prevMissiles)
     {
-        Alert(L"MISSILE INCOMING", kHostile, 1);
+        Alert(L"MISSILE INCOMING", kHostile, 1, h2::kAlertMissile);
         m.alertSlots |= 4;
         if (m.cm > 0)
-            AlertPrompt(A::Cm, L"FLARE");
-        AlertNone(m.cm < 0 ? L"NO COUNTERMEASURES \x00B7 EVADE" : L"NO FLARES \x00B7 EVADE");
+            AlertPrompt(A::Cm, L"COUNTERMEASURE");
+        AlertNone(L"NO COUNTERMEASURES \x00B7 EVADE");
     }
     if (hudinfo::CruiseDisrupted(0.2f))
     {
-        Alert(L"CRUISE DISRUPTED", kAmber);
+        Alert(L"CRUISE DISRUPTED", kAmber, 0, h2::kAlertDisrupted);
         AlertPrompt(A::Cruise, L"RECHARGE");
     }
     // entering a damaging zone: a card once, the nav's line after it
     {
         static bool radiationWas = false;
-        if (m.radiation && !radiationWas && perf::Now() - g_spaceSince >= 1.5)
+        if (m.radiation && !radiationWas && flclock::WallSec() - g_spaceSince >= kArmS)
         {
-            Alert(L"RADIATION", kAmber, 1);
+            Alert(L"RADIATION", kAmber, 1, h2::kAlertRadiation);
             AlertNone(L"LEAVE THE ZONE");
         }
         radiationWas = m.radiation;
@@ -1702,7 +1599,7 @@ void Slow()
     const float free = g_haveSelf ? g_self.holdFree : 1;
     if (g_haveSelf && free >= 0 && free < 1 && g_prevFree >= 1)
     {
-        Alert(L"CARGO HOLD FULL", kChrome);
+        Alert(L"CARGO HOLD FULL", kChrome, 0, h2::kAlertHoldFull);
         AlertNone(L"NO ROOM FOR LOOT");
     }
     TractorCard();
@@ -1718,271 +1615,87 @@ void Slow()
 }
 
 // ---------------------------------------------------------------- the debug states (the mock-up's, over the live HUD)
+// The fill itself is hud2_simfill.h's (game-free: the design bench runs it too); these are the game's hooks for it.
+struct GameSimHooks
+{
+    void AddCtx(presets::Action a, const wchar_t* label, bool dock = false) { hud2::AddCtx(a, label, dock); }
+    void AlertPrompt(presets::Action a, const wchar_t* label) { hud2::AlertPrompt(a, label); }
+    void TorpedoPrompt(Model& m, presets::Action a) { hud2::TorpedoPrompt(m, a); }
+    void TractorCtx(bool aFree) { hud2::TractorCtx(aFree); }
+    bool& combat = g_combat;
+    float W = static_cast<float>(fl::ScreenWidth()), H = static_cast<float>(fl::ScreenHeight());
+    int lootN = g_simLootN;
+    std::wstring lootName = g_simLootName, lootDist = g_simLootDist;
+};
 void Simulate(Model& m)
 {
     if (g_sim.empty())
         return;
-    const bool longList = g_sim == "alertlist" || g_sim == "alertlistpad"; // (GitHub issue 35's scene, both forms)
-    const bool combat = g_sim == "combat" || g_sim == "torpedo" || g_sim == "critical" || longList;
-    m.hull = combat ? 0.88f : 1, m.shield = combat ? 0.22f : 1, m.power = combat ? 0.64f : 1, m.boost = combat ? 0.45f : 1;
-    if (g_sim == "critical") // (the ring's low states: the flashes, the hull's bloom)
-        m.hull = 0.18f, m.shield = 0.10f;
-    m.shieldUp = g_sim != "shielddown";
-    if (!m.shieldUp) // (the shield failed and rebuilds: its arc's pulse and DOWN)
-        m.hull = 0.55f, m.shield = 0.08f;
-    if (g_sim == "lowenergy") // (the energy meter near empty: both ends drained towards the middle, GitHub issue 28)
-        m.power = 0.12f;
-    m.speed = combat ? 84.0f : g_sim == "dock" ? 300.0f : g_sim == "lane" ? 2600.0f : 80.0f;
-    m.cruise = g_sim == "cruise" ? 1 : g_sim == "dock" ? 2 : 0;
-    m.cruiseWait = g_sim == "disrupt" ? 0.6f : 0; // (from "dock" to "disrupt": cruise broken, its bloom out and the red run-down)
-    m.charge = 0.58f, m.chargeLeft = 2.1f;
-    m.nano = 3, m.batt = 3, m.cm = 12, m.mines = 8, m.ammo = 36, m.launcher = L"JAVELIN";
-    m.groups[0] = L"Azrael  \u00B7  Lavablade Mk II", m.groups[1] = L"Azrael", m.groups[2] = L"Lavablade Mk II";
-    m.nGroups = 3, m.activeGroup = 0, m.realGroups = true, m.ungrouped.clear();
-    m.torpedo.clear(), m.torpedoAmmo = -1;
-    if (g_sim == "torpedo") // (the torpedo row takes the third group's line)
-        m.nGroups = 2, m.torpedo = L"TORPEDO MK I", m.torpedoAmmo = 6, TorpedoPrompt(m, presets::Action::Torpedo);
-    m.holdUsed = 12, m.holdCap = 40, m.credits = 4250;
-    m.nEscorts = 0;
-    m.man = false, m.ap = false, m.progress = -1, m.eta.clear(), m.wait.clear(), m.info.clear(), m.event.clear();
-    m.timer.clear(), m.tMission = false;
-    m.target = true;
-    m.tBars = false, m.tLevel = -1;
-    m.missiles = 0;
-    m.tail = g_sim == "hazard", m.tailAng = 130, m.radiation = g_sim == "hazard", m.lag = g_sim == "hazard";
-    // the cue's states (UI_HUD2_GROUP_CUE.md 8), every one on the row at once
-    m.nCue = 0, m.cueShow = false;
-    if (g_sim == "groups")
-    {
-        const wchar_t chars[5] = {L'1', L'2', L'3', L'M', L'T'};
-        for (int i = 0; i < 5; ++i)
-            m.cue[i] = Model::CueMark(), m.cue[i].ch = chars[i];
-        m.cue[0].selected = true, m.cue[0].litA = 1, m.cue[1].litA = 1, m.cue[3].litA = 1, m.cue[3].locked = true, m.cue[4].reload = 0.33f;
-        m.nCue = 5, m.cueDigits = 3, m.cueShow = true, m.cueAnyLit = true;
-    }
-    m.nThreats = 0;
-    m.alertLeft = 0, m.held[0].left = m.held[1].left = 0;
-    m.hot[0] = m.hot[1] = m.hot[2] = m.hot[3] = false;
-    m.locked = false;
-    m.tName = L"Fort Bush", m.tFaction = L"Liberty Police", m.tClass = L"POLICE BASE", m.tDist = L"3.4 km";
-    m.tAtt = L"FRIENDLY", m.tCol = kFriend, m.tIcon = flicons::Station;
-    m.objective = L"Dock at Fort Bush", m.protect = -1;
-    m.state = State::Calm;
-    m.nCtx = 0;
-    using A = presets::Action;
-    if (combat)
-    {
-        m.state = State::Combat;
-        m.objective = L"Protect the armored transport", m.protect = 0.62f;
-        m.tName = L"Dustin Leinenbach", m.tFaction = L"Rogues", m.tClass = L"FIGHTER", m.tLevel = 3, m.tDist = L"427 m";
-        m.tAtt = L"HOSTILE", m.tCol = kHostile, m.tIcon = flicons::Enemy, m.tBars = true, m.tShield = 0.30f, m.tHull = 0.74f;
-        m.threats[0] = {L"Charles Emerson", L"460 m", kHostile}, m.threats[1] = {L"Bart Kessler", L"1.2 km", kHostile};
-        m.nThreats = 2;
-        m.escorts[0] = {L"Escort 1 \u00B7 Charackli", 1.0f}, m.escorts[1] = {L"Escort 2 \u00B7 Cazamias", 0.7f};
-        m.escorts[2] = {L"Escort 3 \u00B7 Carlson", 0.35f};
-        m.nEscorts = 3;
-        m.missiles = 1, m.missileAng[0] = 28, m.hitAng = 200, m.hitAge = 0.2f;
-        m.alert = L"SHIELD FAILING", m.alertCol = kHostile, m.alertLeft = 3, m.nAlertPrompts = 0, m.alertSide = -1;
-        m.alertNone.clear();
-        AlertPrompt(A::Battery, L"BATTERY");
-        m.hot[1] = true, m.hotCol[1] = kShield, m.hot[2] = true, m.hotCol[2] = kHostile;
-        m.locked = true;
-        // the targeting display on a target that stands still: the lint reads the form, its numbers as a live one's
-        m.targetId = 424242, m.tMark.onScreen = true, m.tMark.x = 0.62f * g_L.W, m.tMark.y = 0.38f * g_L.H, m.tMark.r = 0.02f * g_L.H;
-        AddCtx(A::Reverse, L"REVERSE");
-        AddCtx(A::Turret, L"TURRET");
-        if (longList)
-        {
-            static const wchar_t* const kNames[7] = {L"Von Claussen", L"Bernhard Trautermann", L"Wolf Vorkeuffer", L"Norman Dethmar",
-                                                     L"Ulrich Roeser", L"Markus Semmerling", L"Arno Schroder"};
-            for (int i = 0; i < 7; ++i)
-                m.threats[i] = {kNames[i], L"458 m", kHostile};
-            m.nThreats = 7, m.list = true, m.listTotal = 7, m.listFirst = 0, m.kbm = g_sim == "alertlist";
-            m.alert = L"MISSILE INCOMING", m.alertSide = 1, m.nAlertPrompts = 0;
-            AlertPrompt(A::Cm, L"FLARE");
-        }
-    }
-    else if (g_sim == "travel")
-    {
-        AddCtx(A::Context, L"DOCK", true); // (the LB hints have their own spots)
-        AddCtx(A::Cruise, L"CRUISE"); // (the cruise prompt in this line, every preset - Slow's rule, B13 / 5.21)
-        m.place = L"NEW YORK  \u00B7  LIBERTY SPACE", m.placeLeft = 5;
-    }
-    else if (g_sim == "cruise")
-    {
-        m.state = State::CruiseCharge;
-        m.man = true, m.manName = L"CRUISE CHARGING", m.manCol = kCyan, m.manIcon = flicons::Cruise, m.manDest.clear();
-        AddCtx(A::Cruise, L"CANCEL CRUISE"); // (the cancel in this line, every preset - Slow's rule, B13 / 5.21)
-        AddCtx(A::Context, L"DOCK", true);
-    }
-    else if (g_sim == "dock")
-    {
-        m.state = State::Autopilot;
-        m.man = true, m.manName = L"DOCK", m.manCol = kActive, m.manIcon = flicons::Dock, m.manDest = L"FORT BUSH";
-        m.ap = true, m.progress = 0.62f, m.eta = L"0:12";
-        AddCtx(A::FreeFlight, L"ABORT DOCK");
-        AddCtx(A::Autopilot, L"TAKE CONTROL");
-    }
-    else if (g_sim == "lane")
-    {
-        m.state = State::Maneuver;
-        m.objective = L"Dock at Manhattan";
-        m.man = true, m.manName = L"TRADE LANE", m.manCol = kActive, m.manIcon = flicons::Lane, m.manDest = L"MANHATTAN";
-        m.progress = 0.35f, m.eta = L"9 rings  \u00B7  0:48";
-        m.tName = L"Manhattan", m.tFaction = L"Liberty", m.tClass = L"PLANET", m.tDist = L"38 km", m.tIcon = flicons::Planet;
-        AddCtx(A::Hub, L"MAP");
-    }
-    // ---- the presets' other contexts (UI_HUD2_PRESETS.md 6 step 2; UI_SPEC.json hud2_presets contexts). Each fills only
-    // what Slow fills in that real situation (the code path named per branch); the fight rule (g_combat: the threat
-    // list, the calm fades) and m.fight are the sim's own here - Slow recomputes them live every 10 Hz pass.
-    else
-    {
-        auto calm = [&]() { g_combat = false, m.fight = false, m.loot = 0, m.turret = false, m.enemies = 0; };
-        // a fight as Slow reads it: hostiles near (g_combat), the threat rows (hostiles other than the target, 2 rows),
-        // the Combat state's context line (REVERSE, TURRET)
-        auto fight = [&]()
-        {
-            g_combat = true, m.fight = true, m.loot = 0, m.turret = false, m.enemies = 0;
-            m.state = State::Combat;
-            m.hull = 0.88f, m.shield = 0.55f, m.power = 0.64f, m.speed = 84.0f, m.cruise = 0;
-            m.objective = L"Destroy the Hostile Ships";
-            m.threats[0] = {L"Charles Emerson", L"460 m", kHostile}, m.threats[1] = {L"Bart Kessler", L"1.2 km", kHostile};
-            m.nThreats = 2;
-        };
-        auto hostileFighter = [&]()
-        {
-            m.target = true;
-            m.tName = L"Dustin Leinenbach", m.tFaction = L"Rogues", m.tClass = L"FIGHTER", m.tLevel = 3, m.tDist = L"427 m";
-            m.tAtt = L"HOSTILE", m.tCol = kHostile, m.tIcon = flicons::Enemy, m.tBars = true, m.tShield = 0.30f, m.tHull = 0.74f;
-        };
-        if (g_sim == "ap") // the autopilot travelling (m.ap = g_ctx.autopilot, ModeVerb(Travel) + its target's name; no
-        {                  // maneuver chip: it steers itself), cruising - calm flight (the calm fades)
-            calm();
-            m.state = State::Autopilot;
-            m.ap = true, m.apMode = L"TRAVEL TO MANHATTAN";
-            m.cruise = 2, m.speed = 300.0f;
-            m.objective = L"Dock at Manhattan";
-            m.tName = L"Manhattan", m.tFaction = L"Liberty", m.tClass = L"PLANET", m.tDist = L"38 km", m.tIcon = flicons::Planet;
-            AddCtx(A::Autopilot, L"TAKE CONTROL");
-            AddCtx(A::GoalPanel, L"GOALS");
-        }
-        else if (g_sim == "apwait") // the objective run waiting (Mode Off with g_obj.on: "MISSION"; WaitReason LeadStall)
-        {
-            calm();
-            m.state = State::Autopilot;
-            m.ap = true, m.apMode = L"MISSION", m.wait = L"WAITING FOR THE LEADER";
-            m.speed = 0;
-            m.objective = L"Follow Walker to the New York Jump Gate";
-            m.target = false;
-            AddCtx(A::Autopilot, L"TAKE CONTROL");
-            AddCtx(A::GoalPanel, L"GOALS");
-        }
-        else if (g_sim == "turret") // turret view in a fight (g_ctx.turret: the TURRET VIEW chip, EXIT TURRET)
-        {
-            fight();
-            hostileFighter();
-            m.state = State::Turret;
-            m.turret = true;
-            AddCtx(A::Turret, L"EXIT TURRET");
-        }
-        else if (g_sim == "formation") // the game's formation directive (pilot op 10: FORMATION + the leader's call sign,
-        {                               // the bar toward the leader), the members as escorts (form.leader), cruising
-            calm();
-            m.state = State::Maneuver;
-            m.man = true, m.manName = L"FORMATION", m.manIcon = flicons::Formation, m.manCol = kActive, m.manDest = L"WALKER";
-            m.progress = 0.94f, m.eta = L"0:00"; // (the leader a few tens of metres ahead at cruise speed)
-            m.cruise = 2, m.speed = 300.0f;
-            m.objective = L"Follow Walker to the New York Jump Gate";
-            m.target = false;
-            m.escorts[0] = {L"Walker", 1.0f}, m.nEscorts = 1;
-            AddCtx(A::FreeFlight, L"LEAVE FORMATION");
-        }
-        else if (g_sim == "jump" || g_sim == "letterbox") // the gate's sequence (hudinfo::Jumping: JUMP toward the far
-        {                                                  // system, the countdown, no bar); letterbox = its tunnel (Update)
-            calm();
-            m.state = State::Maneuver;
-            m.man = true, m.manName = L"JUMP", m.manIcon = flicons::JumpGate, m.manCol = kCyan, m.manDest = L"NEW YORK";
-            m.eta = g_sim == "jump" ? L"0:04" : L"0:01";
-            m.speed = g_sim == "jump" ? 40.0f : 0.0f;
-            m.objective = L"Follow Walker to the New York Jump Gate";
-            m.tName = L"New York Jump Gate", m.tFaction = L"Liberty", m.tClass = L"JUMP GATE", m.tDist = L"320 m";
-            m.tIcon = flicons::JumpGate;
-            AddCtx(A::Hub, L"MAP");
-        }
-        else if (g_sim == "loot" && g_simLootN > 0) // debug `hud2 simloot` (issue 78's scene): calm after a fight, nothing
-        {                                            // targeted, the nearest loot named - [A] TRACTOR <name> . <dist>,
-            calm();                                  // [X] TRACTOR ALL n, [Y] CRUISE as Slow's calm state builds them
-            m.target = false;
-            m.loot = g_simLootN, m.lootName = g_simLootName, m.lootDist = g_simLootDist;
-            TractorCtx(true);
-            AddCtx(A::Cruise, L"CRUISE");
-        }
-        else if (g_sim == "loot") // loot in the tractor's reach (m.loot: TRACTOR 3 in the right lane, 5.23), the loot
-        {                         // targeted (class LOOT, no attitude: neutral, no bars), the beam pulling (TRACTOR ACTIVE)
-            calm();
-            m.speed = 20.0f;
-            m.loot = 3;
-            m.tName = L"Scrap Metal", m.tFaction.clear(), m.tClass = L"LOOT", m.tDist = L"180 m";
-            m.tAtt = L"NEUTRAL", m.tCol = kNeutral, m.tIcon = flicons::Loot;
-            m.info = L"TRACTOR ACTIVE";
-            m.tLootReach = true;
-            m.lootName = L"Scrap Metal", m.lootDist = L"180 m";
-            TractorCtx(true); // ([A] TRACTOR SCRAP METAL . 180 m, [X] TRACTOR ALL 3)
-        }
-        else if (g_sim == "capital") // a fight with a capital ship targeted (ClassName: BATTLESHIP); no sub-target row:
-        {                            // HUD 2 draws none yet (UI_HUD2_PRESETS.md 1.4, step 6)
-            fight();
-            m.objective = L"Take out the Nomad Ships";
-            m.target = true;
-            m.tName = L"Nomad Battleship", m.tFaction = L"Nomads", m.tClass = L"BATTLESHIP", m.tLevel = -1, m.tDist = L"2.4 km";
-            m.tAtt = L"HOSTILE", m.tCol = kHostile, m.tIcon = flicons::Enemy, m.tBars = true, m.tShield = 0.80f, m.tHull = 0.95f;
-            m.threats[0] = {L"Nomad Fighter", L"640 m", kHostile}, m.threats[1] = {L"Nomad Fighter", L"1.1 km", kHostile};
-            AddCtx(A::Reverse, L"REVERSE");
-            AddCtx(A::Turret, L"TURRET");
-        }
-        else if (g_sim == "notarget") // a fight with nothing targeted (hostiles near, no target: the pad's LB hints at full
-        {                             // alpha in the card's corner, no threat list - ListShown wants a target on the pad;
-            fight();                  // under them the enemies cue, DrawEnemyCue: the owner)
-            m.target = false;
-            m.enemies = 3;
-            AddCtx(A::Reverse, L"REVERSE");
-            AddCtx(A::Turret, L"TURRET");
-        }
-        else if (g_sim == "offscreen") // the destination targeted behind the ship: HUD 2 draws the card as on screen (it
-        {                              // keeps no on / off-screen state yet); the direction is the game's native arrow
-            calm();
-            m.cruise = 2, m.speed = 300.0f;
-            m.objective = L"Dock at Manhattan";
-            m.tName = L"Manhattan", m.tFaction = L"Liberty", m.tClass = L"PLANET", m.tDist = L"38 km", m.tIcon = flicons::Planet;
-            AddCtx(A::FreeFlight, L"DROP CRUISE");
-            AddCtx(A::Context, L"DOCK", true);
-        }
-        else if (g_sim == "comm") // a dock approach under a mission timer while a comm line shows (the presets' comms:
-        {                         // the event yields to the comm surface, TIME stays): g_simComm forces the surface
-            calm();
-            m.speed = 120.0f;
-            m.state = State::Maneuver;
-            m.man = true, m.manName = L"DOCK", m.manCol = kActive, m.manIcon = flicons::Dock, m.manDest = L"FORT BUSH";
-            m.progress = 0.62f, m.eta = L"0:12";
-            m.event = std::wstring(L"DOCKING GRANTED") + kDot + L"BAY 3";
-            m.info = m.timer = L"TIME 1:42";
-            AddCtx(A::FreeFlight, L"ABORT DOCK");
-        }
-    }
+    GameSimHooks h;
+    SimFill(m, g_sim, h);
     // debug `hud2 simmark` (issue 77's crossing): the sim target's place, still or to and fro
     if (g_simMark.on && m.target)
     {
         float t = 0;
         if (g_simMark.sec > 0)
         {
-            const float ph = fmodf(static_cast<float>(perf::Now() - g_simMark.t0) / g_simMark.sec, 2.0f);
+            const float ph = fmodf(static_cast<float>(flclock::WallSec() - g_simMark.t0) / g_simMark.sec, 2.0f);
             t = ph <= 1 ? ph : 2 - ph;
         }
         if (!m.targetId)
             m.targetId = 424242;
-        m.tMark.onScreen = true, m.tMark.r = 0.02f * g_L.H;
-        m.tMark.x = (g_simMark.x0 + (g_simMark.x1 - g_simMark.x0) * t) * g_L.W;
-        m.tMark.y = (g_simMark.y0 + (g_simMark.y1 - g_simMark.y0) * t) * g_L.H;
+        m.tMark.onScreen = true, m.tMark.r = 0.02f * h.H;
+        m.tMark.x = (g_simMark.x0 + (g_simMark.x1 - g_simMark.x0) * t) * h.W;
+        m.tMark.y = (g_simMark.y0 + (g_simMark.y1 - g_simMark.y0) * t) * h.H;
+    }
+}
+void ReticleIn(reticlerules::HudIn& in)
+{
+    ReticleOf(g_m, in); // (the model's half: hud2_simfill.h, shared with the design bench's situations)
+    in.ship =g_haveSelf ? g_self.shipArch : 0, in.shieldArch = g_haveSelf ? g_self.shieldArch : 0;
+    in.hullMax = g_haveSelf ? g_self.hullMax : 0, in.shieldMax = g_haveSelf ? g_self.shieldMax : 0;
+    in.batteries = g_haveSelf ? g_self.batteries : -1, in.nanobots = g_haveSelf ? g_self.nanobots : -1; // (Self's 0 is a count)
+    in.reportSeq = g_report.seq, in.reportAt = g_report.at, in.reportSide = g_report.side, in.reportBearing = g_report.bearing;
+}
+void ThreatIn(threatrules::In& in)
+{
+    in.poseOk = g_haveKin;
+    if (g_haveKin)
+    {
+        std::copy(g_kin.pos, g_kin.pos + 3, in.shipPos), std::copy(g_kin.rot, g_kin.rot + 9, in.shipRot);
+        std::copy(g_kin.vel, g_kin.vel + 3, in.shipVel);
+    }
+    in.shipArch = g_haveSelf ? g_self.shipArch : 0;
+}
+Bars BarsOf(const space::Contact& c)
+{
+    Bars b;
+    b.shown = c.ship || (c.health >= 0 && c.health < 0.999f && !(c.type & space::kPlanet));
+    b.hull = c.health;
+    float cur = 0, mx = 0;
+    bool up = false;
+    if (space::ShieldOf(c.id, cur, mx, up))
+        b.fitted = mx > 0, b.shield = mx > 0 ? (up ? cur / mx : 0) : -1;
+    return b;
+}
+int ThingOf(const space::Contact& c)
+{
+    return c.ship                                                                   ? h2::kThingShip
+           : (c.type & space::kLoot)                                                ? h2::kThingLoot
+           : (c.type & space::kCelestial)                                           ? h2::kThingPlanet
+           : (c.type & (space::kJumpGate | space::kJumpHole | space::kAirlockGate)) ? h2::kThingGate
+           : (c.type & space::kTradelaneRing)                                       ? h2::kThingLane
+                                                                                    : h2::kThingStation;
+}
+flicons::Icon IconOfThing(const space::Contact& c)
+{
+    switch (ThingOf(c))
+    {
+    case h2::kThingLoot: return flicons::Loot;
+    case h2::kThingPlanet: return flicons::Planet;
+    case h2::kThingGate: return flicons::JumpGate;
+    case h2::kThingLane: return flicons::Lane;
+    default: return (c.type & (space::kStation | space::kDockingRing)) ? flicons::Station : flicons::Waypoint;
     }
 }
 int g_simLootN = 0;

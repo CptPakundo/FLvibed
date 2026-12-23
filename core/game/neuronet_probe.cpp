@@ -1,4 +1,4 @@
-// FLvibed - the NeuroNet text screens' proving experiment (audit 70b work order W5, results audit_2026-11-12\81_neuronet_probe.md):
+// FLvibed - the NeuroNet text screens' proving experiment (audit 70b work order W5):
 // the debug verb `nnprobe`, test tooling only, reached through the debug channel (which exists only with the test switch,
 // core\common.h TestSwitch) and refusing anyway without it.
 //
@@ -24,7 +24,14 @@
 //   nnprobe accept <row>                   the direct acceptance (MissionResponse with the row's two ids), refused first
 //                                          where the board would not send it
 //   nnprobe answers [clear]                the acceptance answers recorded: frame, inside the request or not, the verdict
-//   nnprobe open log                       the game's own command for the mission log (as its NeuroNet button)
+//   nnprobe open log|status                the game's own command for the mission log / STATUS (as its NeuroNet button)
+//   nnprobe offer [clear]                  (phase 2 U0, audit 180_) installs the watch on the bar's offer dialog's setter
+//                                          (exe::OfferDialogSet) and on the server's MissionResponse / PopUpDialog; lists each
+//                                          set (mode, FmtStr text against OfferDialogOfferText's, reveal against the
+//                                          prediction) and each request (arguments, caller, against the sequence's own ids)
+//   nnprobe offer park | click accept|decline|close|x   the dialog parked as HUD 2's pages park a window; its own button
+//   nnprobe popup [clear] | open <buttons> [caption ids] [text ids] | click ok|yes|no|later   the mission message box:
+//                                          its caption / text / buttons stores, a box opened as a script opens one, its button
 // Single player only (multiplayer stays on the game's own buttons until a test-server run proves the route).
 #include "common.h"
 #include "flexe.h"
@@ -33,13 +40,18 @@
 #include "safemem.h"
 #include "game/baseinfo.h"
 #include "game/coreframe.h"
+#include "game/debugverbs.h"
 #include "game/iserver.h"
 #include "game/nnwin.h"
 #include "game/room.h"
+#include "game/screens/board_screen.h"
+#include "game/screens/mlog_screen.h"
+#include "game/screens/parked.h"
 #include "game/space.h"
 #include "text.h"
 #include "ui/winplates.h"
 
+#include <intrin.h>
 #include <map>
 #include <sstream>
 #include <string>
@@ -118,63 +130,15 @@ u32 VirtualId(const void* obj, u32 slot)
     return fn ? reinterpret_cast<u32(__thiscall*)(const void*)>(fn)(obj) : 0;
 }
 
-// ---- text: the game's two formatters (SEH-guarded: a bad FmtStr must not take the game down)
-int FormatHashes(const void* fs, wchar_t* out, int max) // exe::FmtStrFormat: values are hashes (offers, news, objectives)
-{
-    __try
-    {
-        return hk::Call<int(__fastcall*)(const void*, void*, wchar_t*, int)>(exe::FmtStrFormat, fs, nullptr, out, max);
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER)
-    {
-        out[0] = 0;
-        return -1;
-    }
-}
-int FormatLog(const void* fs, wchar_t* out, int max, bool allowM) // exe::LogFormat: values are string ids (log entries)
-{
-    __try
-    {
-        return hk::Call<int(__cdecl*)(const void*, wchar_t*, int, bool)>(exe::LogFormat, fs, out, max, allowM);
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER)
-    {
-        out[0] = 0;
-        return -1;
-    }
-}
+// ---- text: the game's formatter, through the board's one guarded call (boardscreen::Formatted)
+// (the board's rules, one copy: boardscreen's - the page reads with the same)
 std::wstring Fmt(const void* fs)
 {
-    static wchar_t buf[0x1000];
-    buf[0] = 0;
-    if (!fs || !exe::FmtStrFormat.ok() || FormatHashes(fs, buf, 0x1000) < 0)
-        return L"<format failed>";
-    buf[0xFFF] = 0;
-    return buf;
-}
-std::wstring FmtLog(const void* fs, bool allowM)
-{
-    static wchar_t buf[0x1000];
-    buf[0] = 0;
-    if (!fs || !exe::LogFormat.ok() || FormatLog(fs, buf, 0x1000, allowM) < 0)
-        return L"<format failed>";
-    buf[0xFFF] = 0;
-    return buf;
+    std::wstring s;
+    return boardscreen::Formatted(reinterpret_cast<uintptr_t>(fs), s) ? s : L"<format failed>";
 }
 // The reward cell as the board composes it (0x48C8A0): 1857 "TBD" for 0, else 1842 "$ %d0" with the number.
-std::wstring Reward(int reward)
-{
-    if (reward == 0)
-        return text::Ids(1857);
-    std::wstring t = text::Ids(1842), n = std::to_wstring(reward);
-    // %d0 formats with thousands commas (0x4779A0, audit 81c 1)
-    for (int at = static_cast<int>(n.size()) - 3; at > 0; at -= 3)
-        n.insert(static_cast<size_t>(at), L",");
-    const size_t p = t.find(L"%d0");
-    if (p != std::wstring::npos)
-        t.replace(p, 3, n);
-    return t;
-}
+std::wstring Reward(int reward) { return boardscreen::Reward(reward); }
 std::string N(const std::wstring& w) { return text::Utf8(w); }
 std::wstring Collapse(const std::wstring& s) // whitespace runs (spaces, line ends, a paragraph) as one space; for comparing
 {
@@ -196,7 +160,7 @@ std::wstring Collapse(const std::wstring& s) // whitespace runs (spaces, line en
     return o;
 }
 
-// ---- a rich text control's display list, written out by Common.dll's BinaryRDLWriter (the INFO page's route, FREELANCER_RE
+// ---- a rich text control's display list, written out by Common.dll's BinaryRDLWriter (the INFO page's route, docs\game
 // "The INFO page's composers"): records {u32 type, u32 length, payload}: 2 TEXT (UTF-16), 5 PARA, 6 STYLE (u16)
 struct Rich
 {
@@ -263,50 +227,11 @@ std::wstring Plain(const char* name)
 }
 
 // ---- the base record (RoomInfoOwner's map, walked here: BaseRecord on an id missing from it reads address 4)
+// (one reader: HUD 2's pages' own, core\game\screens\board_screen.h; the news in the window's four-pass order 0x4A4FD0)
 u32 DockedBase() { return exe::RoomInfoOwner.ok() ? R32(exe::RoomInfoOwner.get() + 0x34) : 0; }
-uintptr_t Record()
-{
-    const u32 base = DockedBase();
-    if (!base || base != Mem<u32>(exe::PlayerBase) || !exe::RoomInfoOwner.ok())
-        return 0;
-    const uintptr_t head = R32(exe::RoomInfoOwner.get() + 0x24);
-    uintptr_t n = R32(head + 4);
-    for (int i = 0; n && n != head && i < 64; ++i)
-    {
-        const u32 key = R32(n + 0xC);
-        if (key == base)
-            return R32(R32(n + 0x10) + 4);
-        n = base < key ? R32(n) : R32(n + 8);
-    }
-    return 0;
-}
-// A mirror (the offers at record +0, the news at +0x18): {+4 head}, nodes {+0 next, +4 prev, +8 the properties}, ends at 0.
-std::vector<uintptr_t> Mirror(uintptr_t list)
-{
-    std::vector<uintptr_t> out;
-    for (uintptr_t n = list ? R32(list + 4) : 0; n && out.size() < 256; n = R32(n))
-        out.push_back(R32(n + 8));
-    return out;
-}
-std::vector<uintptr_t> Offers() { return Mirror(Record()); }
-// The news in the window's order (0x4A4FD0): four passes over the mirror, each taking what the ones before left: byte +9 set,
-// dword +0xC == 1, byte +8 set, the rest.
-std::vector<uintptr_t> News()
-{
-    const uintptr_t rec = Record();
-    const std::vector<uintptr_t> m = Mirror(rec ? rec + 0x18 : 0);
-    std::vector<uintptr_t> out;
-    std::vector<bool> taken(m.size());
-    for (int pass = 0; pass < 4; ++pass)
-        for (size_t i = 0; i < m.size(); ++i)
-        {
-            const uintptr_t p = m[i];
-            const bool take = pass == 0 ? R8(p + 9) != 0 : pass == 1 ? R32(p + 0xC) == 1 : pass == 2 ? R8(p + 8) != 0 : true;
-            if (!taken[i] && take)
-                taken[i] = true, out.push_back(p);
-        }
-    return out;
-}
+uintptr_t Record() { return boardscreen::Record(); }
+std::vector<uintptr_t> Offers() { return boardscreen::Offers(); }
+std::vector<uintptr_t> News() { return boardscreen::News(); }
 // The FmtStrs a row shows and the window reveals, in the window's order: an offer's destination, title, full text; a story's
 // headline, body.
 std::vector<uintptr_t> Shown(bool jobs, uintptr_t props)
@@ -355,17 +280,8 @@ std::vector<Val> Chain(uintptr_t fs)
 // with no test; a `!` value is a nested FmtStr read at once (audit 81b 1).
 bool RevealSafe(uintptr_t fs, int depth, std::string& why)
 {
-    if (!fs || depth > 8)
-        return why = "a null or too deep FmtStr", false;
-    for (const Val& v : Chain(fs))
-    {
-        if (v.kind == L'B' && !C().getBase(v.value))
-            return why = "unknown base " + std::to_string(v.value), false;
-        if (v.kind == L'S' && !C().getSystem(v.value))
-            return why = "unknown system " + std::to_string(v.value), false;
-        if (v.kind == L'!' && !RevealSafe(v.value, depth + 1, why))
-            return false;
-    }
+    if (!boardscreen::RevealSafe(fs, depth, &why)) // (the page's guard, one copy)
+        return false;
     return true;
 }
 // The ids RevealText hands the knowledge map for this FmtStr (0x459950): its own ids, then per value: `s` the value, `B` / `S`
@@ -498,84 +414,42 @@ std::string PutPredict(const Visits& now, const Visits& changed)
     return n ? o.str().substr(1) : "none";
 }
 
-// ---- the log (NeuroNetStoryStar's view 0x4BC2A0, audit 81c 1)
-struct LogEntry
-{
-    std::wstring text;  // formatted with allowM (the view's entry text)
-    std::wstring plain; // formatted without (the view's highlight test)
-    u32 ids = 0;
-};
-std::vector<LogEntry> LogEntries()
-{
-    std::vector<LogEntry> out;
-    if (!exe::MissionLog.ok())
-        return out;
-    const uintptr_t sentinel = R32(exe::MissionLog.get());
-    for (uintptr_t n = R32(sentinel); n && n != sentinel && out.size() < 512; n = R32(n))
-    {
-        const void* fs = reinterpret_cast<const void*>(n + 8);
-        out.push_back({FmtLog(fs, true), FmtLog(fs, false), R32(n + 0xC)});
-    }
-    return out;
-}
+// ---- the log (NeuroNetStoryStar's view 0x4BC2A0, audit 81c 1; the rule itself: mlog_screen.cpp JournalNow)
 u32 LogCount() { return exe::MissionLog.ok() ? R32(exe::MissionLog.get() + 4) : 0; }
 u32 LogHead() { return exe::MissionLog.ok() ? R32(R32(exe::MissionLog.get())) : 0; }
-bool DeathMode() { return exe::NNManager.ok() && R32(exe::NNManager.get()) && R8(R32(exe::NNManager.get()) + 0x52F) != 0; }
+bool DeathMode() { return mlogscreen::ForcedLog(); }
 bool RouteListEmpty()
 {
     const uintptr_t head = exe::RouteList.ok() ? R32(exe::RouteList.get()) : 0;
     return !head || R32(head) == head;
 }
-int OpeningTab() { return RouteListEmpty() && !DeathMode() && C().singlePlayer() ? 0 : 1; } // 0 LOG, 1 MISSION (0x4BBF15)
+int OpeningTab() { return mlogscreen::OpeningTab(); } // 0 LOG, 1 MISSION (0x4BBF15)
 struct Composed
 {
     std::wstring text;
     std::vector<u16> styles; // per shown entry: 0x3D0A (the current objective, a death) or 0x9CA4
+    std::vector<mlogscreen::Entry> entries;
 };
+// (the journal as HUD 2's LOG page reads it, mlogscreen::JournalNow: one implementation, the window's rule; written out as the
+// window's rich text is, its entries "\n\n" apart, each its head and text, its style)
 Composed ComposeLog(int tab)
 {
     Composed c;
-    const std::vector<LogEntry> all = LogEntries();
-    if (all.empty())
+    mlogscreen::Journal j;
+    if (!mlogscreen::JournalNow(tab, j))
     {
-        c.text = text::Ids(1039);
+        c.text = L"<the journal did not read>";
         return c;
     }
-    // the current objectives, for the MISSION tab's highlight: each as text without %M (the view resolves and formats with
-    // allowM 0; here the client's copy is formatted with its hashes: audit 81_ notes the difference if any shows)
-    std::vector<std::wstring> objectives;
-    if (exe::ClientObjective.ok())
-        for (int i = 0; i < 32; ++i)
-        {
-            const void* o = hk::Call<const void*(__cdecl*)(int)>(exe::ClientObjective, i);
-            if (!o)
-                break;
-            objectives.push_back(Fmt(o));
-        }
-    bool highlighted = false, first = true;
-    for (const LogEntry& e : all)
+    if (!j.empty.empty())
+        c.text = j.empty;
+    c.entries = j.entries;
+    for (size_t i = 0; i < j.entries.size(); ++i)
     {
-        const bool star = !e.text.empty() && e.text[0] == L'*';
-        if ((tab == 0) != star)
-            continue;
-        std::wstring t = star ? e.text.substr(1) : e.text;
-        u16 style = 0x9CA4;
-        if (tab == 1 && !highlighted)
-            for (const std::wstring& ob : objectives)
-                if (ob == e.plain)
-                {
-                    style = 0x3D0A, highlighted = true;
-                    break;
-                }
-        if (e.ids == 1827)
-            style = 0x3D0A;
-        else if (e.text.find(L':') == std::wstring::npos)
-            t = text::Ids(tab == 0 ? 1596 : DeathMode() && first ? 987 : 1574) + t;
-        if (!first)
+        if (i)
             c.text += L"\n\n";
-        c.text += t;
-        c.styles.push_back(style);
-        first = false;
+        c.text += j.entries[i].head + j.entries[i].text;
+        c.styles.push_back(j.entries[i].current ? 0x3D0A : 0x9CA4);
     }
     return c;
 }
@@ -592,71 +466,25 @@ struct Answer
 };
 std::vector<Answer> g_answers;
 bool g_inRequest = false, g_pending = false;
-using RecvFn = void(__stdcall*)(u32, const void*, int);
-RecvFn g_origRecv = nullptr;
-uintptr_t g_recvSlot = 0;
-wchar_t g_answerText[0x400];
-int DecodeAcceptance(const void* buf, int len) // the packet read as 0x4379B0 reads it, into a copy of the game's own type
-{
-    alignas(8) unsigned char mb[0x40] = {}, mva[0x60] = {};
-    g_answerText[0] = 0;
-    __try
-    {
-        C().mbMake(mb);
-        C().mbUse(mb, buf, len);
-        C().mvaMake(mva);
-        C().mvaRead(mva, mb);
-        const int accepted = mva[8];
-        FormatHashes(mva + 0xC, g_answerText, 0x400);
-        C().mvaFree(mva);
-        return accepted;
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER)
-    {
-        return -2;
-    }
-}
-void __stdcall AcceptRecv(u32 a, const void* buf, int len)
+bool g_listening = false;
+// (each acceptance answer, as boardscreen's one chain on MissionAcceptRecv's entry decodes it: no second chain, no second decoder)
+void OnAnswer(int accepted, const std::wstring& text)
 {
     Answer an;
     an.frame = coreframe::g_frame;
     an.inRequest = g_inRequest;
-    an.accepted = C().ok ? DecodeAcceptance(buf, len) : -3;
-    g_answerText[0x3FF] = 0;
-    an.text = g_answerText;
+    an.accepted = accepted;
+    an.text = text;
     if (g_answers.size() < 64)
         g_answers.push_back(an);
     g_pending = false;
     Log("nnprobe: acceptance answer frame %u accepted %d%s", an.frame, an.accepted, an.inRequest ? " (inside the request)" : "");
-    g_origRecv(a, buf, len);
 }
 bool InstallRecv(std::string& why)
 {
-    if (g_recvSlot)
-        return true;
-    if (!exe::MissionAcceptRecv.ok() || !C().ok)
-        return why = "MissionAcceptRecv or a Common.dll export unresolved", false;
-    const u32 fn = static_cast<u32>(exe::MissionAcceptRecv.get());
-    const uintptr_t base = reinterpret_cast<uintptr_t>(GetModuleHandleA(nullptr));
-    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
-    const IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
-    uintptr_t hit = 0;
-    int hits = 0;
-    for (int s = 0; s < nt->FileHeader.NumberOfSections; ++s)
-        if (!(sec[s].Characteristics & IMAGE_SCN_MEM_EXECUTE))
-            for (uintptr_t a = base + sec[s].VirtualAddress, end = a + sec[s].Misc.VirtualSize; a + 4 <= end; a += 4)
-                if (R32(a) == fn)
-                    hit = a, ++hits;
-    if (hits != 1)
-        return why = "MissionAcceptRecv is in " + std::to_string(hits) + " table entries, not one", false;
-    DWORD old = 0;
-    if (!VirtualProtect(reinterpret_cast<void*>(hit), 4, PAGE_READWRITE, &old))
-        return why = "the table is not writable", false;
-    g_origRecv = reinterpret_cast<RecvFn>(Mem<u32>(hit));
-    Mem<u32>(hit) = reinterpret_cast<u32>(&AcceptRecv);
-    VirtualProtect(reinterpret_cast<void*>(hit), 4, old, &old);
-    g_recvSlot = hit;
-    Log("nnprobe: the acceptance answer is recorded (receive table entry 0x%08X)", static_cast<u32>(hit));
+    if (!boardscreen::InstallRecv(why))
+        return false;
+    boardscreen::Listen(&OnAnswer), g_listening = true;
     return true;
 }
 std::string PutAnswers()
@@ -812,6 +640,25 @@ std::string CompareLog(u32 w)
     const Composed mine = ComposeLog(tab);
     c.Eq(tab == 0 ? "LOG text" : "MISSION text", win.text, mine.text);
     c.o << "  styles: window" << PutStyles(win.styles) << " | composed per entry" << PutStyles(mine.styles) << "\n";
+    // L1: the highlight, the copy held to its original. The window's display list: its base style 0x9CA4, then per MISSION entry the current
+    // objective's 0x3D0A or 0x9CA4, and after any entry a death's 0x3D0A (RebuildHistoryText 0x4BC2A0); the page's journal makes the
+    // same from its own flags. An entry with no highlight anywhere on both sides is no proof: said
+    std::wstring want = L"0x9ca4", got;
+    for (const u16 v : win.styles)
+        got += (got.empty() ? L"" : L" ") + std::wstring(v == 0x3D0A ? L"0x3d0a" : v == 0x9CA4 ? L"0x9ca4" : L"0x" + std::to_wstring(v));
+    for (const mlogscreen::Entry& e : mine.entries)
+    {
+        if (tab == mlogscreen::kTabMission)
+            want += e.objective ? L" 0x3d0a" : L" 0x9ca4";
+        if (e.death)
+            want += L" 0x3d0a";
+    }
+    c.Eq("L1 highlight styles", got, want);
+    int lit = -1;
+    for (size_t i = 0; i < mine.entries.size() && lit < 0; ++i)
+        if (mine.entries[i].current)
+            lit = static_cast<int>(i);
+    c.o << "  L1 the page's highlighted entry: " << (lit < 0 ? std::string("none (no proof of the highlight on this tab)") : std::to_string(lit) + " \"" + N(mine.entries[static_cast<size_t>(lit)].text).substr(0, 60) + "\"") << "\n";
     return c.Done("compare log: tab=" + std::string(tab == 0 ? "LOG" : "MISSION") + " opening rule says " + (OpeningTab() == 0 ? "LOG" : "MISSION"));
 }
 std::string PutState()
@@ -841,7 +688,8 @@ std::string PutState()
 std::string Usage()
 {
     return "nnprobe state | visit snap|diff <name> | visit get <id> | log [mission|log] | jobs | news | chain jobs|news <row> | window log|jobs|news | "
-           "compare log|jobs|news | predict jobs|news <row> | reveal jobs|news <row> | may accept <row> | accept <row> | answers [clear] | open log";
+           "compare log|jobs|news | predict jobs|news <row> | reveal jobs|news <row> | may accept <row> | accept <row> | answers [clear] | open log|status | "
+           "offer [clear|park|click accept|decline|close|x] | popup [clear|open <buttons> [caption] [text]|click ok|yes|no|later]";
 }
 std::string VisitVerb(std::istream& in)
 {
@@ -972,7 +820,327 @@ std::string AcceptVerb(int row)
       << " answers during the call: " << (g_answers.size() - had) << "\n" << PutAnswers();
     return o.str();
 }
+
+// ---- the bar's offer dialog and the mission message box (phase 2's NeuroNet family, unit U0: audit 180_). Watched, never
+// driven: the setter exe::OfferDialogSet is detoured (the game's text, reveal and answer route as they are, recorded around the
+// call), and the server interface's MissionResponse / PopUpDialog slots are chained (their arguments and caller recorded, then
+// the game's own function). Installed only by `nnprobe offer ...`; retired before the logic unloads (StopNnProbe, from the
+// controller logic's ImplShutdown: a hot reload frees the hooks while the game's JMP and slots would still lead to them).
+struct OfferSet
+{
+    u32 frame = 0, dialog = 0, mode = 0, fs = 0, layout = 0, callback = 0, cookie = 0;
+    u32 seqA = 0, seqB = 0;       // the sequence's (cookie's) +0xCC / +0xD0: what its callback 0x4559B0 hands MissionResponse
+    std::wstring text, shown;     // FmtStrFormat of the FmtStr before the call; OfferDialogOfferText's text after it
+    bool shownFound = false, textEq = false, revealEq = false, revealSafe = false;
+    bool xml = false, xmlEq = false; // the text is an infocard's XML (<RDL>...): its TEXT runs against the shown text
+    std::string predicted, actual;
+};
+// An infocard's XML (what FmtStrFormat gives for a text whose string is one, e.g. a rumour) reduced to what a reader sees: the
+// TEXT elements' content, a PARA as a line end, the five XML entities decoded. For the comparison only; the dialog itself
+// parses the XML into its display list (0x57E2C0, audit 81c 5).
+std::wstring RdlText(const std::wstring& x)
+{
+    std::wstring out;
+    bool inText = false;
+    for (size_t i = 0; i < x.size();)
+    {
+        if (x[i] == L'<')
+        {
+            const size_t e = x.find(L'>', i);
+            if (e == std::wstring::npos)
+                break;
+            const std::wstring tag = x.substr(i + 1, e - i - 1);
+            if (tag == L"TEXT")
+                inText = true;
+            else if (tag == L"/TEXT")
+                inText = false;
+            else if (tag == L"PARA/")
+                out.push_back(L'\n');
+            i = e + 1;
+            continue;
+        }
+        if (inText && x[i] == L'&')
+        {
+            static const struct { const wchar_t* name; wchar_t c; } kEnt[] = {{L"&amp;", L'&'}, {L"&lt;", L'<'}, {L"&gt;", L'>'}, {L"&quot;", L'"'}, {L"&apos;", L'\''}};
+            bool hit = false;
+            for (const auto& en : kEnt)
+                if (x.compare(i, wcslen(en.name), en.name) == 0)
+                {
+                    out.push_back(en.c), i += wcslen(en.name), hit = true;
+                    break;
+                }
+            if (hit)
+                continue;
+        }
+        if (inText)
+            out.push_back(x[i]);
+        ++i;
+    }
+    return out;
+}
+struct Response
+{
+    u32 frame = 0, caller = 0, a = 0, b = 0, accept = 0, client = 0;
+    std::string route;            // what the probe did last ("" none, "click", "parked click")
+};
+struct PopAnswer
+{
+    u32 frame = 0, caller = 0, client = 0, bit = 0;
+    std::string route;
+};
+std::vector<OfferSet> g_sets;
+std::vector<Response> g_responses;
+std::vector<PopAnswer> g_pops;
+std::string g_route;
+u32 g_parkedDialog = 0; // the dialog `offer park` moved (its click is the parked route)
+using OfferSetFn = u32(__fastcall*)(u32, void*, u32, u32, u32, u32, u32);
+OfferSetFn g_setOrig = nullptr;
+using ResponseFn = void(__fastcall*)(uintptr_t, void*, u32, u32, u32, u32);
+ResponseFn g_respOrig = nullptr;
+using PopFn = void(__fastcall*)(uintptr_t, void*, u32, u32);
+PopFn g_popOrig = nullptr;
+uintptr_t g_serverVt = 0;
+
+u32 __fastcall OfferSetHook(u32 self, void* edx, u32 mode, u32 fs, u32 layout, u32 callback, u32 cookie)
+{
+    OfferSet s;
+    s.frame = coreframe::g_frame, s.dialog = self, s.mode = mode, s.fs = fs, s.layout = layout & 0xFF, s.callback = callback, s.cookie = cookie;
+    s.seqA = R32(cookie + 0xCC), s.seqB = R32(cookie + 0xD0);
+    s.text = Fmt(reinterpret_cast<const void*>(fs));
+    std::string why;
+    s.revealSafe = RevealSafe(fs, 0, why);
+    Visits before;
+    const bool whole = ReadVisits(before);
+    const Visits predicted = mode != 1 && s.revealSafe ? Predict({fs}, before) : Visits(); // (0x4A6654: every mode but BRIBE reveals)
+    const u32 r = g_setOrig(self, edx, mode, fs, layout, callback, cookie);
+    Visits after;
+    const bool whole2 = ReadVisits(after);
+    Visits actual;
+    for (const auto& [id, f] : after)
+        if (const auto it = before.find(id); it == before.end() || it->second != f)
+            actual[id] = f;
+    s.revealEq = whole && whole2 && actual == predicted;
+    s.predicted = PutPredict(before, predicted), s.actual = Diff(before, after);
+    const u32 ctl = uiclick::Find("OfferDialogOfferText");
+    if (ctl && screens::InWindow(ctl, self))
+    {
+        const Rich rich = ReadRich(ctl);
+        s.shownFound = rich.ok, s.shown = rich.text;
+    }
+    s.textEq = s.shownFound && Collapse(s.text) == Collapse(s.shown);
+    s.xml = s.text.rfind(L"<RDL>", 0) == 0;
+    s.xmlEq = s.shownFound && s.xml && Collapse(RdlText(s.text)) == Collapse(s.shown);
+    if (g_sets.size() < 64)
+        g_sets.push_back(s);
+    Log("nnprobe: offer set frame %u mode %u text %s, reveal %s", s.frame, mode, s.textEq ? "EQUAL" : "DIFFER", s.revealEq ? "EQUAL" : "DIFFER");
+    return r;
+}
+void __fastcall ResponseHook(uintptr_t server, void* edx, u32 a, u32 b, u32 accept, u32 client)
+{
+    Response x;
+    x.frame = coreframe::g_frame, x.caller = reinterpret_cast<u32>(_ReturnAddress()), x.a = a, x.b = b, x.accept = accept & 0xFF, x.client = client, x.route = g_route;
+    if (g_responses.size() < 64)
+        g_responses.push_back(x);
+    Log("nnprobe: MissionResponse(%u, %u, %u, %u) from 0x%08X", a, b, x.accept, client, x.caller);
+    g_respOrig(server, edx, a, b, accept, client);
+}
+void __fastcall PopHook(uintptr_t server, void* edx, u32 client, u32 bit)
+{
+    PopAnswer x;
+    x.frame = coreframe::g_frame, x.caller = reinterpret_cast<u32>(_ReturnAddress()), x.client = client, x.bit = bit, x.route = g_route;
+    if (g_pops.size() < 64)
+        g_pops.push_back(x);
+    Log("nnprobe: PopUpDialog(%u, %u) from 0x%08X", client, bit, x.caller);
+    g_popOrig(server, edx, client, bit);
+}
+bool InstallOffer(std::string& why)
+{
+    if (!exe::OfferDialogSet.ok() || !exe::ServerIface.ok() || !exe::OwnClientId.ok())
+        return why = "OfferDialogSet, ServerIface or OwnClientId unresolved", false;
+    if (!g_setOrig)
+    {
+        void* t = hk::Detour(exe::OfferDialogSet, reinterpret_cast<void*>(&OfferSetHook), 6, "nnprobe");
+        if (!t)
+            return why = "the setter's detour was refused", false;
+        g_setOrig = reinterpret_cast<OfferSetFn>(t);
+    }
+    const uintptr_t server = R32(exe::ServerIface.get());
+    if (!server)
+        return why = "no server interface", false;
+    void** vt = reinterpret_cast<void**>(R32(server));
+    if (g_serverVt != reinterpret_cast<uintptr_t>(vt) || vt[iserver::kMissionResponse / 4] != reinterpret_cast<void*>(&ResponseHook))
+    {
+        void* r = hk::PatchVtable(vt, iserver::kMissionResponse / 4, reinterpret_cast<void*>(&ResponseHook));
+        void* p = hk::PatchVtable(vt, iserver::kPopUpDialog / 4, reinterpret_cast<void*>(&PopHook));
+        if (!r || !p)
+            return why = "the server interface's table was not written", false;
+        g_respOrig = reinterpret_cast<ResponseFn>(r), g_popOrig = reinterpret_cast<PopFn>(p), g_serverVt = reinterpret_cast<uintptr_t>(vt);
+        Log("nnprobe: MissionResponse / PopUpDialog chained (table 0x%08X)", static_cast<u32>(g_serverVt));
+    }
+    return true;
+}
+std::string PutOffers()
+{
+    std::ostringstream o;
+    const u32 client = Mem<u32>(exe::OwnClientId);
+    o << "offers " << g_sets.size() << " responses " << g_responses.size() << " popups " << g_pops.size() << " frame=" << coreframe::g_frame << "\n";
+    for (const OfferSet& s : g_sets)
+        o << "  set frame=" << s.frame << " dialog=0x" << std::hex << s.dialog << " mode=" << std::dec << s.mode << " layout=" << s.layout << " callback=0x" << std::hex
+          << s.callback << " cookie=0x" << s.cookie << std::dec << " seq=(" << s.seqA << ", " << s.seqB << ")\n    text=\"" << N(Collapse(s.text)) << "\"\n    shown"
+          << (s.shownFound ? "" : "(none)") << "=\"" << N(Collapse(s.shown)) << "\"\n    TEXT " << (s.textEq ? "EQUAL" : "DIFFER") << (s.xml ? s.xmlEq ? " (infocard XML: its TEXT EQUAL)" : " (infocard XML: its TEXT DIFFER)" : "") << "; REVEAL "
+          << (s.revealEq ? "EQUAL" : "DIFFER") << (s.revealSafe ? "" : " (unsafe: not predicted)") << " predicted: " << s.predicted << " | actual: " << s.actual << "\n";
+    for (const Response& r : g_responses)
+    {
+        int match = -1;
+        for (size_t i = 0; i < g_sets.size(); ++i)
+            if (g_sets[i].seqA == r.a && g_sets[i].seqB == r.b)
+                match = static_cast<int>(i);
+        o << "  response frame=" << r.frame << " route=" << (r.route.empty() ? "-" : r.route) << " caller=0x" << std::hex << r.caller << std::dec << " MissionResponse("
+          << r.a << ", " << r.b << ", " << r.accept << ", " << r.client << ") = set " << match << "'s sequence"
+          << (match >= 0 && r.client == client ? " ARGS EQUAL" : " ARGS DIFFER") << "\n";
+    }
+    for (const PopAnswer& p : g_pops)
+        o << "  popup frame=" << p.frame << " route=" << (p.route.empty() ? "-" : p.route) << " caller=0x" << std::hex << p.caller << std::dec << " PopUpDialog(" << p.client
+          << ", " << p.bit << ")" << (p.client == client ? "" : " CLIENT DIFFERS") << "\n";
+    return o.str();
+}
+// The last set's dialog while it still stands (its class by vtable)
+u32 OfferDialog()
+{
+    const u32 d = g_sets.empty() ? 0 : g_sets.back().dialog;
+    return d && exe::VtOfferDialog.is(R32(d)) && uiclick::Find("OfferDialogOfferText") ? d : 0;
+}
+// Off the screen as HUD 2's pages park a window (pagerun.cpp Park: the window's own position setter, x + 4)
+std::string ParkOffer()
+{
+    const u32 d = OfferDialog();
+    float pos[3] = {};
+    if (!d || !safemem::Read(d + 0x60, pos, sizeof(pos)))
+        return "nnprobe offer park: no offer dialog";
+    if (!exe::ControlSetPosition.is(R32(R32(d) + 0x14)))
+        return "nnprobe offer park: the dialog's position setter is not ControlSetPosition";
+    pos[0] += 4;
+    hk::Call<void(__thiscall*)(u32, const float*)>(exe::ControlSetPosition, d, pos);
+    g_parkedDialog = d;
+    return "nnprobe offer park: x " + std::to_string(pos[0] - 4) + " -> " + std::to_string(pos[0]);
+}
+// The dialog's own button (audit 31_ 6: +0x33C Accept, +0x354 Decline, +0x35C Close; +0x344 the X), by the game's button path
+std::string ClickOffer(const std::string& which)
+{
+    const u32 d = OfferDialog();
+    if (!d)
+        return "nnprobe offer click: no offer dialog";
+    const u32 off = which == "accept" ? 0x33C : which == "decline" ? 0x354 : which == "close" ? 0x35C : which == "x" ? 0x344 : 0;
+    const u32 ctl = off ? R32(d + off) : 0;
+    if (!ctl)
+        return "nnprobe offer click: no " + which + " button";
+    g_route = d == g_parkedDialog ? "parked click" : "click";
+    const bool ok = uiclick::Click(ctl);
+    return "nnprobe offer click " + which + ": " + (ok ? "clicked" : "not a supported button") + " (" + g_route + ")";
+}
+// The box opened as a mission script opens it (server.dll pub::Player::PopUpDialog): TEST ONLY, the box's frames and answers
+std::string OpenPopup(u32 buttons, u32 caption, u32 message)
+{
+    HMODULE server = GetModuleHandleA("server.dll"), common = GetModuleHandleA("common.dll");
+    if (!server || !common)
+        return "nnprobe popup open: server.dll / common.dll not loaded";
+    auto pop = reinterpret_cast<int(__cdecl*)(u32, const void*, const void*, u32)>(GetProcAddress(server, "?PopUpDialog@Player@pub@@YAHIABUFmtStr@@0I@Z"));
+    if (!pop)
+        pop = reinterpret_cast<int(__cdecl*)(u32, const void*, const void*, u32)>(GetProcAddress(server, "?PopUpDialog@Player@pub@@YAHIABVFmtStr@@0I@Z"));
+    auto ctor = reinterpret_cast<void(__thiscall*)(void*, u32, const void*)>(GetProcAddress(common, "??0FmtStr@@QAE@IPBUVal@0@@Z"));
+    auto dtor = reinterpret_cast<void(__thiscall*)(void*)>(GetProcAddress(common, "??1FmtStr@@QAE@XZ"));
+    if (!pop || !ctor || !dtor)
+        return "nnprobe popup open: an export is missing";
+    alignas(8) unsigned char c[0x40] = {}, m[0x40] = {};
+    ctor(c, caption, nullptr);
+    ctor(m, message, nullptr);
+    const int r = pop(Mem<u32>(exe::OwnClientId), c, m, buttons);
+    dtor(c), dtor(m);
+    return "nnprobe popup open: buttons " + std::to_string(buttons) + " returned " + std::to_string(r);
+}
+std::string PutPopup()
+{
+    const u32 box = uiclick::Find("MMOkButton") || uiclick::Find("MMYesButton") || uiclick::Find("MMLaterButton") || uiclick::Find("DropCargoButton");
+    std::ostringstream o;
+    o << "popup box=" << (box ? 1 : 0) << " buttons=" << (exe::MissionMessageButtons.ok() ? Mem<u32>(exe::MissionMessageButtons) : 0xFFFFFFFFu)
+      << " caption=\"" << N(Collapse(exe::MissionMessageCaption.ok() ? Fmt(reinterpret_cast<const void*>(exe::MissionMessageCaption.get())) : L"?"))
+      << "\" text=\"" << N(Collapse(exe::MissionMessageFmt.ok() ? Fmt(reinterpret_cast<const void*>(exe::MissionMessageFmt.get())) : L"?")) << "\" shown:";
+    for (const char* n : {"MMOkButton", "MMYesButton", "MMNoButton", "MMLaterButton", "DropCargoButton", "DCCancelButton"})
+        if (uiclick::FindVisible(n))
+            o << " " << n;
+    o << " title=\"" << N(Collapse(Plain("MissionMessageTitle"))) << "\" body=\"" << N(Collapse(ReadRich(uiclick::Find("MissionMessageText")).text)) << "\"\n";
+    return o.str();
+}
+std::string OfferVerb(std::istream& in, bool popup)
+{
+    std::string side, why;
+    in >> side;
+    if (!InstallOffer(why))
+        return "nnprobe: " + why;
+    if (side == "clear")
+        g_sets.clear(), g_responses.clear(), g_pops.clear(), g_route.clear();
+    if (!popup)
+    {
+        if (side == "park")
+            return ParkOffer();
+        if (side == "click")
+        {
+            std::string which;
+            in >> which;
+            return ClickOffer(which);
+        }
+        return PutOffers();
+    }
+    if (side == "open")
+    {
+        u32 buttons = 8, caption = 1350, message = 1840;
+        u32 v = 0;
+        if (in >> v)
+            buttons = v;
+        if (in >> v)
+            caption = v;
+        if (in >> v)
+            message = v;
+        return OpenPopup(buttons, caption, message);
+    }
+    if (side == "click")
+    {
+        std::string which;
+        in >> which;
+        const char* name = which == "ok" ? "MMOkButton" : which == "yes" ? "MMYesButton" : which == "no" ? "MMNoButton" : which == "later" ? "MMLaterButton" : nullptr;
+        const u32 ctl = name ? uiclick::FindVisible(name) : 0;
+        if (!ctl)
+            return "nnprobe popup click: no " + which + " button shown";
+        g_route = "click " + which;
+        return std::string("nnprobe popup click ") + which + ": " + (uiclick::Click(ctl) ? "clicked" : "not a supported button");
+    }
+    return PutPopup() + PutOffers();
+}
 } // namespace
+
+// The logic goes (a hot reload frees this code): the offer watch's detour passes through to the game's setter, the server
+// table's two slots and the receive table's entry get the game's pointers back (each only while it still holds ours: another
+// mod chained over it keeps its own, logged).
+void StopNnProbe()
+{
+    if (g_setOrig)
+    {
+        const bool ok = hk::PassThrough(reinterpret_cast<void*>(g_setOrig));
+        Log("nnprobe: the offer setter's detour %s", ok ? "retired (a pass-through to the game's code)" : "NOT found among this logic's hooks");
+        g_setOrig = nullptr;
+    }
+    if (g_serverVt)
+    {
+        void** vt = reinterpret_cast<void**>(g_serverVt);
+        const bool r = hk::UnpatchVtable(vt, iserver::kMissionResponse / 4, reinterpret_cast<void*>(&ResponseHook), reinterpret_cast<void*>(g_respOrig));
+        const bool p = hk::UnpatchVtable(vt, iserver::kPopUpDialog / 4, reinterpret_cast<void*>(&PopHook), reinterpret_cast<void*>(g_popOrig));
+        Log("nnprobe: MissionResponse %s, PopUpDialog %s (table 0x%08X)", r ? "restored" : "NOT restored (the slot no longer holds ours)",
+            p ? "restored" : "NOT restored (the slot no longer holds ours)", static_cast<u32>(g_serverVt));
+        g_serverVt = 0, g_respOrig = nullptr, g_popOrig = nullptr;
+    }
+    if (g_listening) // (the chain itself is boardscreen's: boardscreen::Stop gives the entry back)
+        boardscreen::Listen(nullptr), g_listening = false;
+}
 } // namespace debug
 
 // The verb (debugverbs.cpp's dispatch declares it at its call, so at global scope). Test tooling: refuses without the test
@@ -994,13 +1162,18 @@ std::string NNProbe(std::istream& in)
     if (what == "open")
     {
         in >> side;
-        if (side != "log")
+        if (side != "log" && side != "status")
             return Usage();
-        nnwin::Press(0x67); // the mission log's command (NNMissionLogButtonRoot: FREELANCER_RE "FLvibed's native buttons")
-        return "nnprobe open: command 0x67 sent";
+        // the mission log's command (NNMissionLogButtonRoot: docs\game\menus.md "FLvibed's native buttons"), or STATUS's (0x65: the game's
+        // window, or HUD 2's page at its door)
+        const int cmd = side == "log" ? 0x67 : 0x65;
+        nnwin::Press(cmd);
+        return "nnprobe open: command " + std::to_string(cmd) + " sent";
     }
     if (what == "visit")
         return VisitVerb(in);
+    if (what == "offer" || what == "popup")
+        return OfferVerb(in, what == "popup");
     if (what == "log")
     {
         in >> side;

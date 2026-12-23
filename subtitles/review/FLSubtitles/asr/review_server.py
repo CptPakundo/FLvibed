@@ -45,7 +45,7 @@ LOCK = threading.RLock()
 # who saves (the corrections file's `by` column): --reviewer, else $FLVIBED_REVIEWER, else "user"
 REVIEWER = os.environ.get("FLVIBED_REVIEWER") or "user"
 # the Bonus DVD shooting script (name_audit.py's reference), in FLvibed's git-ignored research folder
-SCRIPT = merge.REPO_ROOT / "research" / "BonusDVD" / "extra_bonus_assets" / "docs" / \
+SCRIPT = merge.REPO_ROOT / "research" / "game" / "BonusDVD" / "extra_bonus_assets" / "docs" / \
     "story_scripts(shooting)" / "shooting_script.txt"
 # a console program started by the tool (ffmpeg, the aligner) opens no window when the tool runs windowless (--app)
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -369,7 +369,7 @@ class Data:
         # the scene mixes' lines (data/mixes.tsv next to the corrections; mix_review.py): items MIX_BASE - k
         self.mixes = mix_review.MixLines(corrections.parent / "mixes.tsv", out,
                                          {ln["id"].lower(): ln for ln in self.lines if ln["voice"] == "mixes"}, LOCK,
-                                         self.overrides, self.load_word_times)
+                                         self.overrides, self.load_word_times, clip_peaks)
 
     # ---------------------------------------------------------------- corrections file
     def load_corrections(self):
@@ -1413,7 +1413,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def send_media(self, body: bytes, ctype: str):
         """A clip, with byte ranges: a browser seeks in audio only when the server answers a Range request (206);
-        served whole, every seek - the player's bar, the timeline, a word - falls back to the start (owner, 1 Nov 2026)."""
+        served whole, every seek - the player's bar, the timeline, a word - falls back to the start (maintainer, 1 Nov 2026)."""
         r = byte_range(self.headers.get("Range", ""), len(body))
         if r is None:
             return self.send(200, body, ctype, [("Accept-Ranges", "bytes")])
@@ -1469,9 +1469,7 @@ class Handler(BaseHTTPRequestHandler):
         elif u.path == "/api/align":  # the mix lines' background alignment (mix_review.Aligner)
             self.js(d.mixes.aligner.status())
         elif u.path == "/api/peaks":  # the timeline's waveform of line n's clip (an envelope, not sound)
-            f = Path(d.lines[int(q["n"])]["file"])
-            if not f.is_absolute():
-                f = (HERE / f).resolve()
+            f = clip_path(d.lines[int(q["n"])])
             if not f.exists():
                 return self.js({"error": f"clip not found: {f}"}, 404)
             self.js(peaks(f))
@@ -1610,6 +1608,16 @@ def _rebuild(a):
 
 
 PEAKS, PEAK_RATE = {}, 200  # the timeline's waveform: peaks per second, cached per clip (path + mtime)
+
+
+def clip_path(ln: dict) -> Path:
+    f = Path(ln["file"])
+    return f if f.is_absolute() else (HERE / f).resolve()
+
+
+def clip_peaks(ln: dict) -> dict:
+    """A line's clip envelope (mix_review's Split looks for the pause between two words in it)."""
+    return peaks(clip_path(ln))
 
 
 def peaks(path: Path) -> dict:

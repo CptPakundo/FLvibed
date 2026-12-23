@@ -1,0 +1,56 @@
+{
+  "_about": "Bounty Hunters (house.BH.*), the HoloHUD's house file (h2_house.h HouseRead). The whole look and its calm colour: approved on live frames (OW 1640, 1642). It is personas_r4's BH: r4.py fam('BH') draws the families' chain fam.py make('BH', state, 'medium'). Its values, paths under build\\package\\centre_rnd\\phase2\\holo_rnd\\personas_r4\\type\\fam\\: fam.py FAMS['BH'] (personas_r2, 'the sight': :687-693), shape sh_bh (:58-59), CHIPS 'tag' (:107), its extras ex_bh (:274-280), its frame lit at the corners (LookF.edgeweight :391-399); its arch cells arch2.py s_bh (:132-138). Decided: house.BH.picture, .calm, .face, .row, .hold, house.family.BH (decided.tsv).",
+  "id": "BH",
+  "name": "Bounty Hunters",
+  "game_name": "fc_bh_grp",
+  "_game_name": "the faction's own name (initialworld.ini [Group] ids_name)",
+  "dress": "bountyhunters_brackets_traced.json",
+  "_dress": "house.BH.row: a target bracket round a pip, the bracket 5 px taller than the row (arch2.py s_bh), drawn as a plate with four bracket corners round the equipment's picture",
+  "drawn": "house.BH.calm house.BH.face house.BH.row arch.house.rim; the frame's sides dimmed as a whole (frameK), the corners lit by the brackets over them (the drawing dims the sides only); the sight drawn as a plate with four bracket corners, the equipment's picture its pip (designer value, not asked); not drawn: the drawing's hollow bracket with a square pip standing free in it (a cell is one outline), the corner marks round the status word (tab 'corners'), the arch rim's four lit lengths, the card's upright pips (cells 'pip'), the hold (the HoloHUD arch takes no Hold yet)",
+  "type": "BH",
+  "_type": "house.BH.face: League Gothic (tools\\bench\\type_scheme.tsv BH)",
+  "fams": {"trim": [[206, 212, 224], [206, 212, 224]]},
+  "_fams": "fam.py FAMS['BH'] trim (206,212,224): bare steel (no ornament draws in it: the brackets take the frame's colour)",
+  "look": {"second": 0.0, "cornerHot": 0.9, "emitter": 0.5, "frameK": 0.5},
+  "_look": "fam.py FAMS['BH'] var: second 0, cornerhot 0.9, emitter 0.5; frameK 0.5 for edgeweight's 'the sides: a deliberate hairline' (0.18 there, with the corners at full: designer value, not asked)",
+  "reach": [8, 7, 6, 7],
+  "life": {"line": 0.8, "glass": 0.2, "wide": 45, "every": 6, "way": 62, "steps": 4, "rest": 0.35, "swell": 0.3, "band": 0.5},
+  "_life": "its calm motion (LifeHabit): the brackets light one after another; its numbers designer values, not asked",
+  "_reach": "the edge's bracket 4 u out (+1.7), its pip 8 u; the inner ticks 4 u (+1)",
+  "situations": {
+    "calm": [[128, 178, 236], [152, 188, 240]]
+  },
+  "_situations": "fam.py FAMS['BH'] medium: calm pale steel (128,178,236)-(152,188,240), hue 214 (house.BH.calm: designer's value, not asked); the other situations the base's (fam.py states_of)",
+  "panel": {
+    "_": "fam.py sh_bh (:58-59): square",
+    "corners": ["square", "square", "square", "square"]
+  },
+  "chip": {"_": "fam.py CHIPS 'tag' (:107): a bounty tag, a point 5 u out at each side's middle: two cuts 5 u along, 12 u down (the chip about 24.65 u tall at 17 u)", "corners": [["cut", 5, 12], ["cut", 5, 12], ["cut", 5, 12], ["cut", 5, 12]]},
+  "ornaments": [
+    {"_": "the sight closed on the edge's side: one heavy bracket over the whole height, 3.4 u, open at its middle; its upper half", "kind": "line", "w": 3.4, "v": 1.0, "fam": "frame", "minH": 60,
+     "pts": [{"x": [0, 0, 46], "y": [0, 0, -4]}, {"x": [0, 0, -4], "y": [0, 0, -4]}, {"x": [0, 0, -4], "y": [0, 0.36, 0]}]},
+    {"_": "... its lower half", "kind": "line", "w": 3.4, "v": 1.0, "fam": "frame", "minH": 60,
+     "pts": [{"x": [0, 0, 46], "y": [2, 0, 4]}, {"x": [0, 0, -4], "y": [2, 0, 4]}, {"x": [0, 0, -4], "y": [2, -0.36, 0]}]},
+    {"_": "... the square pip in its opening", "kind": "fill", "v": 1.0, "fam": "frame", "minH": 60,
+     "pts": [{"x": [0, 0, -8], "y": [1, 0, -4]}, {"x": [0, 0, 0], "y": [1, 0, -4]}, {"x": [0, 0, 0], "y": [1, 0, 4]}, {"x": [0, 0, -8], "y": [1, 0, 4]}]},
+    {"_": "the inner corners: two short ticks, 2 u", "kind": "line", "w": 2.0, "v": 0.8, "fam": "frame", "minH": 60,
+     "pts": [{"x": [2, 0, -12], "y": [0, 0, -4]}, {"x": [2, 0, 4], "y": [0, 0, -4]}, {"x": [2, 0, 4], "y": [0, 0, 10]}]},
+    {"_": "...", "kind": "line", "w": 2.0, "v": 0.8, "fam": "frame", "minH": 60,
+     "pts": [{"x": [2, 0, -12], "y": [2, 0, 4]}, {"x": [2, 0, 4], "y": [2, 0, 4]}, {"x": [2, 0, 4], "y": [2, 0, -10]}]}
+  ],
+  "generic": {
+    "_": "the sight: four brackets alike: the form of the approved drawings (the maintainer, 10 Dec 16:06: \"Yes, all of them.\"; the left one above is new: \"Give them edge versions\")",
+    "reach": [6, 6, 6, 6],
+    "panel": {"corners": ["square", "square", "square", "square"]},
+    "ornaments": [
+      {"kind": "line", "fam": "frame", "w": 2.6, "v": 1.0, "minH": 60,
+       "pts": [{"x": [0, 0, 22], "y": [0, 0, -4]}, {"x": [0, 0, -4], "y": [0, 0, -4]}, {"x": [0, 0, -4], "y": [0, 0, 16]}]},
+      {"kind": "line", "fam": "frame", "w": 2.6, "v": 1.0, "minH": 60,
+       "pts": [{"x": [2, 0, -22], "y": [0, 0, -4]}, {"x": [2, 0, 4], "y": [0, 0, -4]}, {"x": [2, 0, 4], "y": [0, 0, 16]}]},
+      {"kind": "line", "fam": "frame", "w": 2.6, "v": 1.0, "minH": 60,
+       "pts": [{"x": [2, 0, -22], "y": [2, 0, 4]}, {"x": [2, 0, 4], "y": [2, 0, 4]}, {"x": [2, 0, 4], "y": [2, 0, -16]}]},
+      {"kind": "line", "fam": "frame", "w": 2.6, "v": 1.0, "minH": 60,
+       "pts": [{"x": [0, 0, 22], "y": [2, 0, 4]}, {"x": [0, 0, -4], "y": [2, 0, 4]}, {"x": [0, 0, -4], "y": [2, 0, -16]}]}
+    ]
+  }
+}

@@ -1,0 +1,317 @@
+# HUD 2's state, every field with its range (audit 321_ section 3, unit B5; the format: state_ranges.h). One row per pattern,
+# the first that matches a field decides; `flbench fields --lint` fails a field with no row, a row with no field and a range
+# that does not read. Columns: pattern, valid (what the code takes without leaving its arrays or tables: outside, the bench
+# refuses), play (what a game reaches: outside, drawn and marked "not reachable in play"), unit, source.
+# `options`: the options page's row of the field's name (core\ui_meta.h, docs\UI_SPEC.json): play is what a player can choose.
+# `derived`: carried state Step, Draw and the host rewrite from the inputs every frame (an edit holds for the frame drawn).
+# Colours are 0xRRGGBB words as integers (0..16777215; an alpha byte above it where the kit takes ARGB).
+#
+# ---- the settings' copies (FrameIn::parts and DrawIn::parts: hud2_frame.h PartsIn)
+*.parts.opt.haptics_class.#	any	0..100	%	core\ui\uiopt.h hapticsClass; ui_meta haptics_ship..haptics_prompts sliders 0..100
+*.parts.opt.haptics_device	any	0..1	choice	core\ui\uiopt.h hapticsDevice (0 the recording alone, 1 a real pad)
+*.parts.opt.pad_triggers	0..1	0..1	bool	core\ui\uiopt.h padTriggers (the pad has triggers)
+*.parts.opt.hud_arch	0..1	0..1	choice	core\ui\uiopt.h hudArch (0 the ring, 1 the arch; no options row: the TEST ONLY verb `hud2 arch`)
+*.parts.opt.hud_panels	0..1	0..1	choice	core\ui\uiopt.h hudPanels (0 today's panels, 1 PX4's facts filled; no options row: the TEST ONLY verb `hud2 panels`)
+*.parts.opt.hud_scale	any	80..130	%	core\ui\uiopt.h hudScale (no options row: the old flight HUD's size in a record)
+*.parts.opt.hud_preset	0..3	0..1	choice	core\ui\uiopt.h hudPreset (no options row: the old flight HUD's layout in a record)
+*.parts.opt.hud_threats	0..1	0..1	bool	core\ui\uiopt.h hudThreats (no options row since hud_parts: the old flight HUD's list)
+*.parts.opt.hud_context	0..1	0..1	choice	core\ui\uiopt.h hudContext (no options row since hud_parts' `keys`, OW 2427: 1 only in the file)
+*.parts.opt.hud_alerts	0..1	0..1	bool	core\ui\uiopt.h hudAlerts (no options row since hud_parts' `alerts`, OW 2427)
+*.parts.opt.*	any	options	setting	core\ui_meta.h FindRow (the options page's row of that name)
+*.parts.rows.shield.on	0..1	0..1	bool	core\ui\hud_rows.h ShieldCue; ui_meta shield_cue
+*.parts.rows.shield.intensity	any	0..2	scale	core\ui\hud_rows.h ShieldCue; ui_meta shield_cue_intensity 0..2
+*.parts.rows.shield.hull	0..1	0..1	bool	core\ui\hud_rows.h ShieldCue (hull hits in the hull look)
+*.parts.rows.shield.pattern	any	0..2	choice	core\ui\hud_rows.h ShieldCue (0 none, 1 armour plates, 2 hull seams)
+*.parts.rows.reticle.on	0..1	0..1	bool	core\ui\hud_rows.h ReticleCue; ui_meta reticle_cue
+*.parts.rows.hud_scale	any	80..130	%	core\ui\hud_rows.h hudScale (likewise)
+*.parts.rows.hud_preset	0..3	0..1	choice	core\ui\hud_rows.h hudPreset (likewise)
+*.parts.rows.hud_threats	0..1	0..1	bool	core\ui\hud_rows.h hudThreats (likewise)
+*.parts.rows.hud_context	0..1	0..1	choice	core\ui\hud_rows.h hudContext (likewise)
+*.parts.rows.hud_alerts	0..1	0..1	bool	core\ui\hud_rows.h hudAlerts (likewise)
+*.parts.rows.*	any	options	setting	core\ui_meta.h FindRow (the options page's row of that name)
+*.parts.family	0..3	0..3	choice	core\ui\glyphs.h Family (xbox, playstation, nintendo, steam)
+*.parts.size.deck	0..1	0..1	bool	core\game\hudsize.h (Large: the handheld look)
+*.parts.size.base_k	0.1..10	0.5..2	scale	core\game\hudsize.h BaseK (the size choice at the height)
+*.parts.size.floor_h	0..1	0..0.1	share of H	core\game\hudsize.h FloorH (the text floor)
+# ---- the frame's input (hud2_frame.h FrameIn)
+in.dt	0..1	0..0.25	s	hud2_frame.h FrameIn dt (a frame's step; the game's frames)
+in.ctx.table.b.#.*	0..48	0..47	action	core\ui\presets.h Action (COUNT 48: none)
+in.ctx.table.b_extra.#.*	0..48	0..47	action	core\ui\presets.h Action, a pad's extra buttons
+in.ctx.table.first.#	0..7	0..7	bits	core\ui\presets.h Table first (a bit per slot: tap, hold, double)
+in.ctx.table.first_extra.#	0..7	0..7	bits	core\ui\presets.h Table first, a pad's extra buttons
+in.ctx.weapon_group	any	0..6	group	core\ui\views.h HudContext weaponGroup (hud2_data.cpp groups 1..6)
+in.ctx.steer	any	-1..1	axis	core\ui\views.h HudContext steer
+in.ctx.*	0..1	0..1	bool	core\ui\views.h HudContext
+in.want	0..1	0..1	bool	hud2_frame.h FrameIn (hud_style selects HUD 2)
+in.game_loads	any	0..2147483647	count	hud2_frame.h FrameIn gameLoads (the game's load counter)
+in.built	0..1	0..1	bool	hud2_frame.h FrameIn
+in.combat	0..1	0..1	bool	hud2_frame.h FrameIn (hostiles near)
+in.target_id	any	0..4294967295	id	hud2_frame.h FrameIn (the game's object id, 0 none)
+in.box_up	0..1	0..1	bool	hud2_frame.h FrameIn (a game dialog box stands)
+in.box.#	any	0..16384	px	hud2_frame.h FrameIn box (its rectangle)
+in.letterbox	0..1	0..1	bool	hud2_frame.h FrameIn (the game's letterbox)
+in.mouse_x	any	-16384..16384	px	hud2_frame.h FrameIn (the cursor)
+in.mouse_y	any	-16384..16384	px	hud2_frame.h FrameIn (the cursor)
+in.screen_w	100..16384	640..16384	px	replay.h ReplayVariant (100..16384 a side); the game's modes
+in.screen_h	100..16384	480..16384	px	replay.h ReplayVariant (100..16384 a side); the game's modes
+in.mouse_flight	0..1	0..1	bool	hud2_frame.h FrameIn
+in.fire_key	0..1	0..1	bool	hud2_frame.h FrameIn
+in.flight_hud	0..1	0..1	bool	hud2_frame.h FrameIn flightHud (hud2_state_io.h: written only when on; huddoor::FlightHud)
+in.subs.read	0..1	0..1	bool	hud2_frame.h SubsIn (the subtitles' published layout was read)
+in.subs.rec.frame	any	0..4294967295	frame	core\ui\hud_bus.h HudSubtitles frame
+in.subs.rec.*	any	-1..16384	px	core\ui\hud_bus.h HudSubtitles (the dialogue and chat panels; 0 none)
+in.subs.frame	any	0..4294967295	frame	hud2_frame.h SubsIn frame
+in.view_obj	any	0..4294967295	id	hud2_frame.h FrameIn (the object the target view shows)
+in.reticle.hull	any	-1|0..1	share	core\game\screens\reticle_model.h Model hull (under 0 unknown)
+in.reticle.shield	any	-1|0..1	share	reticle_model.h Model shield (under 0 none mounted or unknown)
+in.reticle.power	any	-1|0..1	share	reticle_model.h Model power (weapon energy; under 0 unknown)
+in.reticle.speed	any	-1|0..100000	m/s	reticle_model.h Model speed (under 0 unknown)
+in.reticle.throttle	any	-1..1	axis	reticle_model.h Model throttle
+in.reticle.boost	any	-1|0..1	share	reticle_model.h Model boost (the afterburner's fuel; under 0 unknown)
+in.reticle.cruise	any	0..2	state	reticle_model.h Model cruise (0 off, 1 charging, 2 cruising)
+in.reticle.charge	any	0..1	share	reticle_model.h Model charge (the cruise charge)
+in.reticle.charge_left	any	0..60	s	reticle_model.h Model chargeLeft
+in.reticle.cruise_wait	any	0..1	share	reticle_model.h Model cruiseWait (a disruption's wait left)
+in.reticle.missiles	any	0..64	count	reticle_model.h Model missiles (homing on the player)
+in.reticle.hull_max	any	0..1000000	points	reticle_model.h Model hullMax (0 unknown)
+in.reticle.shield_max	any	0..1000000	points	reticle_model.h Model shieldMax (0 unknown or none)
+in.reticle.key.n_weapons	0..24	0..24	count	reticle_model.h Key nWeapons (kMaxWeapons 24)
+in.reticle.key.*	any	0..4294967295	hash	reticle_model.h Key (archetype ids: the look's key)
+in.reticle.guns.#.arch	any	0..4294967295	hash	reticle_model.h Gun arch
+in.reticle.guns.#.sub	any	0..65535	id	reticle_model.h Gun sub (its sub-object id)
+in.reticle.guns.#.draw	any	0..100000	energy/s	reticle_model.h Gun draw (power_usage / refire_delay)
+in.reticle.n_guns	0..16	0..16	count	reticle_model.h kMaxGuns 16
+in.reticle.launchers.#.arch	any	0..4294967295	hash	reticle_model.h Launcher arch
+in.reticle.launchers.#.sub	any	0..65535	id	reticle_model.h Launcher sub
+in.reticle.launchers.#.kind	0..2	0..2	kind	reticle_model.h Kind (launcher, mine, countermeasure)
+in.reticle.launchers.#.ammo	any	-1..100000	rounds	reticle_model.h Launcher ammo (-1 unknown)
+in.reticle.n_launchers	0..16	0..16	count	reticle_model.h kMaxLaunchers 16
+in.reticle.hits.#.band	0..1	0..1	band	reticle_model.h Hit band (0 shield, 1 hull)
+in.reticle.hits.#.loss	any	0..1	share	reticle_model.h Hit loss
+in.reticle.hits.#.points	any	0..1000000	points	reticle_model.h Hit points
+in.reticle.hits.#.side	any	-1..1	side	reticle_model.h Hit side (-1 left .. 1 right, 0 none)
+in.reticle.n_hits	0..2	0..2	count	reticle_model.h hits[2]
+in.reticle.reports	any	0..1000	count	reticle_model.h Model reports (this frame's hit reports)
+in.reticle.batteries	any	-1..100000	count	reticle_model.h Model batteries (-1 unknown)
+in.reticle.nanobots	any	-1..100000	count	reticle_model.h Model nanobots (-1 unknown)
+in.reticle.uses.#.kind	0..1	0..1	kind	reticle_model.h Use kind (0 a battery, 1 a nanobot)
+in.reticle.uses.#.from	any	0..1	share	reticle_model.h Use from
+in.reticle.uses.#.to	any	0..1	share	reticle_model.h Use to
+in.reticle.n_uses	0..2	0..2	count	reticle_model.h uses[2]
+in.reticle.*	0..1	0..1	bool	reticle_model.h Model (the flags: flying, shield_up, kill ... a gun's active / firing / shot)
+in.threat.camera	any	0..4	camera	core\game\screens\threat_model.h CameraKind (Chase .. Other)
+in.threat.cam.rot.#	any	-1..1	axis	threat_model.h Camera rot (a rotation's columns)
+in.threat.cam.pos.#	any	any	m	threat_model.h Camera pos (the world)
+in.threat.cam.near	any	0..100000	m	threat_model.h Camera nearPlane
+in.threat.cam.*	any	-100000..100000	px	threat_model.h Camera (the projection's centre and scales)
+in.threat.ship_pos.#	any	any	m	threat_model.h Model shipPos (the world)
+in.threat.ship_rot.#	any	-1..1	axis	threat_model.h Model shipRot
+in.threat.ship_radius	any	0..100000	m	threat_model.h Model shipRadius (0 unknown)
+in.threat.scan_range	any	0..100000	m	threat_model.h Model scanRange (0 unread)
+in.threat.threats	any	0..1000	count	threat_model.h Model threats (a list: its rows are not set one by one)
+in.threat.reports	any	0..1000	count	threat_model.h Model reports
+in.threat.unpaired	any	0..1000	count	threat_model.h Model unpaired
+in.threat.ship_vel.#	any	any	m/s	threat_model.h Model shipVel (the world)
+in.threat.shots	any	0..1000	count	threat_model.h Model shots (a list: its rows are not set one by one)
+in.threat.gone	any	0..1000	count	threat_model.h Model gone (a list, as the shots)
+in.threat.*	0..1	0..1	bool	threat_model.h Model (flying, cam_ok)
+# ---- the pass's input (hud2_frame.h DrawIn)
+draw.combat	0..1	0..1	bool	hud2_frame.h DrawIn
+draw.dim.#	any	0..1	alpha	hud2_frame.h DrawIn dim
+draw.view_shown.#	0..1	0..1	bool	hud2_frame.h DrawIn (the game's 3D views drawn)
+draw.form_on	0..1	0..1	bool	hud2_frame.h DrawIn (the targeting display)
+draw.prompt_visible	0..1	0..1	bool	hud2_frame.h DrawIn (the prompt bar stands)
+draw.comm_caption	any	any	text	hud2_frame.h DrawIn commCaption (the game's caption control text; "" no comm window; read, not drawn)
+draw.comm_rect.#	any	-100000..100000	px	hud2_frame.h DrawIn commRect (commwin::ScreenRect; 0 none)
+draw.chat_text	any	any	text	hud2_frame.h DrawIn chatText (the chat input while typing; read, not drawn)
+draw.chat_caret	any	-1..100000	chars	hud2_frame.h DrawIn chatCaret (-1 closed)
+draw.leads_read	0..1	0..1	bool	hud2_frame.h DrawIn leadsRead (records made before 9 Dec 2026 only)
+draw.leads	any	0..48	count	hud2_frame.h DrawIn leads (older records only; a list: its rows are not set one by one)
+draw.leads_rule_w	any	0..16384	px	hud2_frame.h DrawIn leadsRuleW (older records only: the width of the game's cross)
+draw.aim_snapped	0..1	0..1	bool	hud2_frame.h DrawIn aimSnapped (older records only)
+draw.aim_band	any	-1..1	band	hud2_frame.h DrawIn aimBand (older records only: -1 hostile, 0 neutral, 1 friendly)
+draw.px4.now	any	any	s	modules\hud\src\px4_model.h Reads now (flclock::WallSec; older records only, else at rest)
+draw.px4.ranges	any	0..1000	count	px4_model.h Reads ranges (core\game\surfacerange.h, hudinfo::SurfaceRange: the target's and the listed ships'; a list: its rows are not set one by one)
+draw.px4.our_reach	any	0..100000	m	px4_model.h Reads ourReach (space::GunReach of the player; 0 unread)
+draw.px4.launcher_reload	any	0..1	share	px4_model.h Reads launcherReload
+draw.px4.names	any	0..1000	count	px4_model.h Reads names (a list: its rows are not set one by one)
+draw.px4.*	0..1	0..1	bool	px4_model.h Reads (launcher_read, launcher_ready, torpedo_ready)
+# ---- the model (hud2_impl.h Model: what the host reads for the frame, hud2_data.cpp)
+st.m.state	0..5	0..5	state	hud2_impl.h State (Calm, Combat, CruiseCharge, Maneuver, Autopilot, Turret)
+st.m.kbm	0..1	0..1	bool	hud2_impl.h Model (the keyboard-and-mouse form)
+st.m.preset	0..3	0..1	preset	ui_meta kPresetCount 4; hud_preset's options Standard, Focus
+st.m.preset_drawn	0..3	0..1	preset	hud2_preset.h Drawn (the others draw as Standard)
+st.m.preset_data	0..3	0..1	preset	hud2_state_io.h (an index of kPresets)
+st.m.adapt.setup.pad_preset	any	options	setting	hud2_preset.h Setup; the options page's pad_preset
+st.m.adapt.setup.weapon_groups	any	options	setting	hud2_preset.h Setup; the options page's weapon_groups
+st.m.adapt.setup.*	0..1	0..1	bool	hud2_preset.h Setup
+st.m.adapt.column	0..3	0..3	column	core\ui_meta.h Column (kCompat 4 x 4)
+st.m.adapt.compat_cell	0..15	0..15	cell	hud2_state_io.h (a cell of kCompat 4 x 4)
+st.m.adapt.needs.*	0..1	0..1	bool	hud2_preset.h Needs
+st.m.adapt.suggested	0..3	0..3	preset	hud2_preset.h Adapt suggested
+st.m.hull	any	-1|0..1	share	hud2_impl.h Model hull (-1 no ship read); hud2_data.cpp 623
+st.m.shield	any	-1|0..1	share	hud2_impl.h Model shield (-1 no shield mounted or unknown: 275_ #5); hud2_data.cpp 624
+st.m.power	any	-1|0..1	share	hud2_impl.h Model power (-1 unknown)
+st.m.speed	any	0..100000	m/s	hud2_impl.h Model speed (the game's speed, cruise and lanes included)
+st.m.cruise	0..2	0..2	state	hud2_impl.h Model cruise (0 off, 1 charging, 2 cruising)
+st.m.charge	any	0..1	share	hud2_impl.h Model charge
+st.m.charge_left	any	0..60	s	hud2_impl.h Model chargeLeft
+st.m.throttle	any	-1..1	lever	hud2_impl.h Model throttle (fl::GetThrottle)
+st.m.tail_ang	any	-360..360	degrees	hud2_impl.h Model tailAng (screen bearing)
+st.m.missiles	0..3	0..3	count	hud2_impl.h Model missiles (missileAng[3]; hud2_data.cpp counts at most 3)
+st.m.missile_ang.#	any	-360..360	degrees	hud2_impl.h Model missileAng
+st.m.hit_ang	any	-360..360	degrees	hud2_impl.h Model hitAng
+st.m.hit_age	any	-1|0..1000000	s	hud2_impl.h Model hitAge (-1 none)
+st.m.protect	any	-1|0..1	share	hud2_impl.h Model protect (-1 none)
+st.m.dest_on_card	any	0..1	alpha	hud2_impl.h Model destOnCard
+st.m.man_icon	0..27	0..27	icon	core\game\flicons.h Icon (Count 28)
+st.m.man_col	0..4294967295	0..16777215	colour	hud2_impl.h Model manCol
+st.m.progress	any	-1|0..1	share	hud2_impl.h Model progress (-1 none)
+st.m.place_left	any	0..5	s	hud2_data.cpp 762 (placeLeft = 5, counts down)
+st.m.held.#.col	0..4294967295	0..16777215	colour	hud2_impl.h AlertCard
+st.m.held.#.n	0..2	0..2	count	hud2_impl.h AlertCard prompts[2]
+st.m.held.#.left	any	0..3	s	hud2_impl.h AlertCard
+st.m.held.#.side	-1..1	-1..1	side	hud2_impl.h AlertCard
+st.m.held.#.y_now	any	-1|0..16384	px	hud2_impl.h AlertCard (-1 not placed)
+st.m.held.#.text	any	any	text	hud2_data.cpp Alert titles (SHIELD FAILING, HULL CRITICAL, MISSILE INCOMING, CRUISE DISRUPTED, RADIATION, CARGO HOLD FULL, TRACTOR FAILURE, LOCKED BY THE MISSION)
+st.m.held.#.none	any	any	text	hud2_data.cpp AlertNone (the used-up answer)
+# the model's texts: any text; the longest real ones per kind are `flbench texts`' (build\bench\texts.tsv; the sweep's `longest`)
+st.m.notice.items.#.key	any	0..4294967295	id	hud2_notice.h Item (the loot's archetype)
+st.m.*.key	any	any	text	hud2_impl.h Prompt key (a keycap's name; "" none bound)
+st.m.*.label	any	any	text	hud2_impl.h Prompt label
+st.m.objective	any	any	text	hud2_data.cpp 1303 ObjectiveLine (texts kind resources)
+st.m.man_name	any	any	text	hud2_data.cpp 1378-1383 (GOTO, DOCK, FORMATION, TRADE LANE, JUMP, CRUISE CHARGING)
+st.m.man_dest	any	any	text	hud2_data.cpp 1387 (the target's name upper-cased: texts kinds base, ship)
+st.m.eta	any	any	text	hud2_impl.h Model eta ("0:12", "9 RINGS · 0:48")
+st.m.ap_mode	any	any	text	hud2_impl.h Model apMode
+st.m.wait	any	any	text	hud2_impl.h Model wait (the autopilot's wait reason)
+st.m.info	any	any	text	hud2_impl.h Model info
+st.m.info_tractor	any	0..200	characters	hud2_impl.h Model infoTractor (0: the tractor works not)
+st.m.timer	any	any	text	hud2_impl.h Model timer ("TIME 1:42")
+st.m.event	any	any	text	hud2_impl.h Model event ("DOCKING GRANTED")
+st.m.place	any	any	text	hud2_data.cpp 753 ("ENTERED " the zone)
+st.m.where	any	any	text	hud2_data.cpp 785 (the system upper-cased: texts kind system)
+st.m.t_name	any	any	text	hud2_data.cpp 961 (DisplayName: texts kinds base, ship)
+st.m.t_faction	any	any	text	hud2_data.cpp 966 (FactionName: texts kind faction)
+st.m.t_class	any	any	text	hud2_data.cpp 967 (ClassName)
+st.m.t_att	any	any	text	hud2_data.cpp 959 (NEUTRAL, HOSTILE, FRIENDLY)
+st.m.t_dist	any	any	text	hud2_impl.h Model tDist ("427 m")
+st.m.marks.#.name	any	any	text	hud2_data.cpp 652 (a threat's name)
+st.m.marks.#.dist	any	any	text	hud2_impl.h Mark dist
+st.m.threats.#.name	any	any	text	hud2_data.cpp 875-878, 932 (DisplayName upper-cased: texts kinds base, ship)
+st.m.threats.#.dist	any	any	text	hud2_impl.h Threat dist
+st.m.filter	any	any	text	hud2_impl.h Model filter ("HOSTILES")
+st.m.escorts.#.name	any	any	text	hud2_impl.h Escort name
+st.m.notice.items.#.name	any	any	text	hud2_notice.h Item name (texts kind good)
+st.m.ship_name	any	any	text	hud2_data.cpp 1107 (the ship's ids_name: texts kind ship)
+st.m.ship_class	any	any	text	hud2_data.cpp 1108 (ClassName)
+st.m.groups.#	any	any	text	hud2_data.cpp 1216, 1251 (the groups' gun names)
+st.m.ungrouped	any	any	text	hud2_impl.h Model ungrouped
+st.m.launcher	any	any	text	hud2_data.cpp 1238 (EquipName upper-cased)
+st.m.torpedo	any	any	text	hud2_impl.h Model torpedo
+st.m.loot_name	any	any	text	hud2_data.cpp 923-925 (texts kind good)
+st.m.loot_dist	any	any	text	hud2_impl.h Model lootDist
+st.m.alert	any	any	text	hud2_data.cpp Alert titles (as held.#.text)
+st.m.alert_none	any	any	text	hud2_data.cpp AlertNone
+st.m.*.btn	0..28	0..28	glyph	core\ui\glyphs.h Id (COUNT 18: none; RP1 19 .. M6 28, the extra buttons)
+st.m.*.side	any	0..1	lane	hud2_impl.h Prompt side (0 bottom-left, 1 bottom-right)
+st.m.target_id	any	0..4294967295	id	hud2_impl.h Model targetId
+st.m.t_level	any	-1..100	level	hud2_impl.h Model tLevel (-1 none)
+st.m.t_col	0..4294967295	0..16777215	colour	hud2_impl.h Model tCol
+st.m.t_shield	any	-1|0..1	share	hud2_impl.h Model tShield (-1 none)
+st.m.t_hull	any	-1|0..1	share	hud2_impl.h Model tHull (-1 none)
+st.m.t_icon	0..27	0..27	icon	core\game\flicons.h Icon (Count 28)
+st.m.t_arch	any	0..4294967295	hash	hud2_impl.h Model tArch (an archetype, 0 none)
+st.m.t_rank	any	0..3	tier	hud2_impl.h Model tRank (faction_prop rank tiers 1..3, 0 none)
+st.m.t_rank_len	0..1000	0..64	chars	hud2_impl.h Model tRankLen (at most t_name's length)
+st.m.t_mark.x	any	-100000..100000	px	hud2_impl.h Model tMark (projected: off the screen too)
+st.m.t_mark.y	any	-100000..100000	px	hud2_impl.h Model tMark
+st.m.t_mark.r	any	0..100000	px	hud2_impl.h Model tMark
+st.m.t_mark.ang	any	-180..180	degrees	hud2_impl.h Model tMark ang (off-screen bearing, 0 right, clockwise; indicators::Bearing)
+st.m.t_mark.ang_ok	0..1	0..1	bool	hud2_impl.h Model tMark angOk (the bearing was read)
+st.m.w_marks.#.on	0..1	0..1	bool	hud2_impl.h Model WayMark on (the game's waypoint record stands; 0 the player's first, 1 the objective's)
+st.m.w_marks.#.on_screen	0..1	0..1	bool	hud2_impl.h Model WayMark
+st.m.w_marks.#.ang_ok	0..1	0..1	bool	hud2_impl.h Model WayMark (the bearing was read)
+st.m.w_marks.#.x	any	-100000..100000	px	hud2_impl.h Model WayMark
+st.m.w_marks.#.y	any	-100000..100000	px	hud2_impl.h Model WayMark
+st.m.w_marks.#.ang	any	-180..180	degrees	hud2_impl.h Model WayMark ang (as t_mark.ang)
+st.m.w_marks.#.id	any	0..4294967295	id	hud2_impl.h Model WayMark id (the object it stands on, 0 a point)
+st.m.marks.#.x	any	-100000..100000	px	hud2_impl.h Model Mark
+st.m.marks.#.y	any	-100000..100000	px	hud2_impl.h Model Mark
+st.m.marks.#.hull	any	-1|0..1	share	hud2_impl.h Model Mark hull (-1 none)
+st.m.marks.#.col	0..4294967295	0..16777215	colour	hud2_impl.h Model Mark
+st.m.n_marks	0..4	0..4	count	hud2_impl.h kMaxMarks 4
+st.m.fx.*	any	derived	effect	hud2_parts.cpp Step (BarFx: the failing bars' glow, bloom, beat)
+st.m.cue.#.ch	0..65535	0..65535	char	hud2_impl.h CueMark ch (a group digit or M / T)
+st.m.cue.#.lit_a	any	0..1	alpha	hud2_impl.h CueMark litA
+st.m.cue.#.reload	any	0..1	share	hud2_impl.h CueMark reload
+st.m.n_cue	0..5	0..5	count	hud2_impl.h Model cue[5]
+st.m.cue_digits	0..5	0..5	count	hud2_data.cpp 458 (the cue's digit marks, at most n_cue)
+st.m.boost	any	-1|0..1	share	hud2_impl.h Model boost (under 0 unknown)
+st.m.cruise_wait	any	0..1	share	hud2_impl.h Model cruiseWait
+st.m.threats.#.col	0..4294967295	0..16777215	colour	hud2_impl.h Threat
+st.m.threats.#.id	any	0..4294967295	id	hud2_impl.h Threat
+st.m.threats.#.icon	0..27	0..27	icon	core\game\flicons.h Icon (Count 28)
+st.m.threats.#.arch	any	0..4294967295	hash	hud2_impl.h Threat arch
+st.m.threats.#.rank	any	0..3	tier	hud2_impl.h Threat rank (GitHub 84)
+st.m.threats.#.rank_len	0..1000	0..64	chars	hud2_impl.h Threat rankLen (at most the name's length)
+st.m.n_threats	0..10	0..10	count	hud2_impl.h Model threats[10]
+st.m.list_filter	0..4	0..4	filter	hud2_impl.h Model listFilter (important, ships, stations, loot, all)
+st.m.list_first	any	0..100000	row	hud2_impl.h Model listFirst
+st.m.list_total	any	0..100000	rows	hud2_impl.h Model listTotal
+st.m.list_max	any	3..10	rows	hud2_impl.h Model listMax (3..10)
+st.m.man_run	-1..3	-1..3	slot	hud2_impl.h Model manRun (-1 none)
+st.m.escorts.#.hull	any	-1|0..1	share	hud2_impl.h Escort hull
+st.m.escort_ids.#	any	0..4294967295	id	hud2_impl.h Model escortIds
+st.m.n_escorts	0..3	0..3	count	hud2_impl.h Model escorts[3]
+st.m.hold_used	any	-1..1000000	units	hud2_impl.h Model holdUsed (-1 unknown)
+st.m.hold_cap	any	0..1000000	units	hud2_impl.h Model holdCap
+st.m.credits	any	-1..999999999	credits	hud2_impl.h Model credits (-1 unknown; the game's cap 999,999,999)
+st.m.notice.credits	0..1	0..1	bool	hud2_notice.h Notice
+st.m.notice.cash	any	-999999999..999999999	credits	hud2_notice.h Notice
+st.m.notice.gain	any	-999999999..999999999	credits	hud2_notice.h Notice
+st.m.notice.items.#.count	any	0..1000000	units	hud2_notice.h Item
+st.m.notice.n_items	0..4	0..4	count	hud2_notice.h kMaxItems 4
+st.m.notice.extra.#	any	0..4294967295	id	hud2_notice.h extra (kinds past kMaxItems)
+st.m.notice.n_extra	0..32	0..32	count	hud2_notice.h kMaxExtraKinds 32
+st.m.notice.left	any	0..10	s	hud2_notice.h Notice left
+st.m.notice.alpha	any	0..1	alpha	hud2_notice.h Notice alpha
+st.m.nano	any	-1..1000	count	hud2_impl.h Model nano (-1 none mounted)
+st.m.batt	any	-1..1000	count	hud2_impl.h Model batt (-1 none mounted)
+st.m.cm	any	-1..1000	count	hud2_impl.h Model cm (-1 none mounted)
+st.m.mines	any	-1..1000	count	hud2_impl.h Model mines (-1 none mounted)
+st.m.hot_col.#	0..4294967295	0..16777215	colour	hud2_impl.h Model hotCol
+st.m.group_num.#	any	1..6	group	hud2_data.cpp 1205-1216 (the game's groups 1..6 with guns)
+st.m.n_groups	0..3	0..3	count	hud2_impl.h Model groups[3]
+st.m.active_group	any	-1..2	row	hud2_impl.h Model activeGroup (-1 none of the rows)
+st.m.ammo	any	-1..100000	count	hud2_impl.h Model ammo (-1 none)
+st.m.torpedo_ammo	any	-1..100000	count	hud2_impl.h Model torpedoAmmo (-1 none)
+st.m.n_ctx	0..3	0..3	count	hud2_impl.h Model ctx[3]
+st.m.loot	any	0..1000	count	hud2_impl.h Model loot (in the tractor's reach)
+st.m.enemies	any	0..1000	count	hud2_impl.h Model enemies (ctl::NearbyEnemy)
+st.m.alert_col	0..4294967295	0..16777215	colour	hud2_data.cpp Alert (kHostile, kAmber, kChrome, kWarn)
+st.m.n_alert_prompts	0..2	0..2	count	hud2_impl.h Model alertPrompts[2]
+st.m.alert_left	any	0..3	s	hud2_data.cpp Alert (3 s, LOCKED 2.5 s, counting down)
+st.m.alert_side	-1..1	-1..1	side	hud2_impl.h Model alertSide
+st.m.alert_y_now	any	-1|0..16384	px	hud2_impl.h Model alertYNow (-1 not placed)
+st.m.alert_slots	0..15	0..15	bits	hud2_impl.h Model alertSlots (nanobots, batteries, countermeasures, mines)
+st.m.n_lanes	0..6	0..6	count	hud2_impl.h Model nLanes (of lanes[6])
+st.m.*	0..1	0..1	bool	hud2_impl.h Model (the rest: its bools)
+# ---- the carried state (hud2_frame.h FrameState): what Step and Draw carry from frame to frame
+st.ctx.*	any	derived	context	hud2_frame.cpp StepStart (a copy of in.ctx)
+st.l.*	any	derived	layout	hud2_layout.h (the layout of the last Step)
+st.core.*	any	derived	layout	hud2_layout.h Out (the layout core's answer)
+st.reveal.*	any	derived	reveal	hud2_layout.h Reveal (Focus)
+st.rv.*	any	derived	reveal	hud2_layout.h RevealOut (Focus)
+st.reveal_rules_of	-1..3	derived	preset	hud2_frame.h (the preset the rules were read for, -1 none)
+st.reveal_rules.*	any	derived	rules	hud2_layout.h RevealRules (from the preset's numbers)
+st.f.*	any	derived	alpha	hud2_impl.h Fades (0..1 each, slide 0..1)
+st.view_back.*	any	derived	backing	hud2_frame.h ViewBack
+st.view_zoom	any	derived	scale	hud2_frame.h FrameState
+st.sim	any	bench	name	hud2_sim.h (a debug state's name: empty in play)
+st.sim_comm	0..1	bench	bool	hud2_sim.h (a debug state's comm)
+st.parts.*	any	derived	parts	hud2_frame.h PartsState (the bars' breath and bloom, the targeting display)
+st.arch.*	any	derived	arch	reticle_view.h State (Build's; the geometry by its key, solved again: hud2_state_io.h; at rest in play until U-F)
+st.banner.*	any	derived	banner	hud2_banner.h State (Step's; at rest in play: nothing steps it yet)
+st.px4.*	any	derived	carry	px4_model.h Carry (older records only; else at rest)
+st.*	any	derived	carried	hud2_frame.h FrameState (the rest: flags, signatures, eases, timers)

@@ -1,0 +1,5 @@
+# A pirate's demand with a long name and the longest words (over demand.txt): the game's format (docs\game\menus.md), the longest of the
+# game's goods and a made-up name as long as a mod's: every word whole, on as many lines as it takes.
+# over: its facts in place of the others'
+windows[0].title.s = "Sergeant Major Konstantinos Papadopoulos-Whittingham of the Liberty Rogues Interception Wing"
+windows[0].paras[0].text.s = "Hand over your Superconducting Nuclear Magnetic Resonance Imaging Coils(1250) or I'll open fire! Drop all of it here, where I can see it, and you may fly on with the rest."

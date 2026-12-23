@@ -1,0 +1,2 @@
+# Content.dll's dock queues: the layout parse, the list walk and the holders (tests\unit\dockqueue_test.cpp)
+core\game\dockqueue.cpp

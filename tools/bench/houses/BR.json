@@ -1,0 +1,58 @@
+{
+  "_about": "Bretonia (house.BR.*), the HoloHUD's house file (h2_house.h HouseRead). The approved round's look is personas_r4's BR (r4.py HV: the r3 Houses' variant BRx = BRb's panels and calm, the broken row). Its values, paths under build\\package\\centre_rnd\\phase2\\holo_rnd\\personas_r4\\type\\hou\\ (copies of personas_r3\\houses\\scripts, byte-identical): houses.py HOUSES['BR'] (:50-54), shape 'BR' (:194-197), CHIPS 'arch' (:67), ornaments 'BR' (:224-233); arch2.py BRb (:29-31). Decided: house.BR.calm, .face, .row (decided.tsv 488, 458, 501).",
+  "id": "BR",
+  "name": "Bretonia",
+  "game_name": "1250",
+  "_game_name": "the game's own word for the house (its string, as the arrival line has it: core\\game\\hudinfo.cpp kHouse)",
+  "dress": "bretonia_lancets_traced.json",
+  "_dress": "house.BR.row: the broken row, free-standing lancets (arch2.py geom 'BRx' :204-228)",
+  "drawn": "house.BR.calm house.BR.face house.BR.row arch.house.rim; designer values never asked: the sample counts (the arch 5 points, the chip's corners 2 segments, the studs 8; the mock-up's 23, 5, 12: cut for the kept bar), the arch cells' colours and motifs (the Order's, order_keystones_traced.json: no Bretonia source); not drawn: the riveted plate body, the status word's rule with end ticks (tab 'rule'), the hold (the HoloHUD arch takes no Hold yet), the tall lights crossing the rim and the studs over the side lights (the arch dress grows by the cell's index, not by the angle)",
+  "type": "BR",
+  "_type": "house.BR.face: Cabin (tools\\bench\\type_scheme.tsv BR)",
+  "fams": {"trim": [[96, 100, 255], [110, 96, 250]]},
+  "_fams": "arch2.py BRb trim (96,100,255)-(110,96,250): the rail and studs in blue against the brass calm",
+  "colours": {"white": [255, 246, 232]},
+  "_colours": "houses.py HOUSES['BR'] white (255,246,232)",
+  "look": {"gap": 0.85, "gapCells": 0.85, "second": 0.0, "cornerHot": 0.0, "emitter": 0.45, "topLit": 0.6, "falloff": 0.25, "cellSlant": 0},
+  "_look": "houses.py HOUSES['BR'] var: gap 0.85, gk 0.85, second 0, cornerhot 0, emitter 0.45, toplit 0.6, falloff 0.25; cells 'up': upright bars",
+  "reach": [7, 22, 7, 7],
+  "life": {"deep": 0.35, "deepS": 6.5, "breath": 1.3, "swell": 0.6, "glint": 0.5},
+  "_life": "its calm motion (LifeHabit): a lantern's slow warmth; its numbers designer values, not asked",
+  "_reach": "the rail 5.5 u out (+0.75) over the crown's 13 u; the studs 3 u round the arch and the foot, the keystone 6.5 u",
+  "situations": {
+    "calm": [[238, 200, 122], [244, 214, 152]],
+    "danger": [[255, 140, 30], [255, 112, 34]],
+    "combat": [[224, 72, 84], [222, 76, 66]]
+  },
+  "_situations": "house.BR.calm candle brass (238,200,122)-(244,214,152) (decided.tsv 488; arch2.py BRb); danger and combat: houses.py HOUSES['BR'] states",
+  "panel": {
+    "_": "a rampant arch: 13 u high, its crown at a third of the width from the edge, falling away to the inner side; a square foot; under 40 u of height PX4's box",
+    "corners": ["square", "square", "square", "square"],
+    "top": {"curve": "crown", "amp": 13, "pow": 0.63093, "n": 5},
+    "_n": "the crown at 0.5^(1 / pow) = 1/3: on the second of the 5 points, so no piece of the arch lies flat (a flat one wears the emitter's white band)",
+    "smallH": 40,
+    "small": [["cut", 14, 14], "square", ["cut", 14, 14], "square"]
+  },
+  "chip": {"_": "houses.py CHIPS 'arch': the two top corners rounded 6 u", "corners": [["round", 6], ["round", 6], "square", "square"], "roundN": 2},
+  "ornaments": [
+    {"_": "a second, brass rail outside the frame: the outline grown 5.5 u, 1.5 u, 0.95", "kind": "rail", "fam": "trim", "r": 5.5, "w": 1.5, "v": 0.95},
+    {"_": "studs on the frame: four over the arch, at its thirds (one on the crown), discs 3 u", "kind": "disc", "fam": "trim", "r": 3, "seg": 8, "v": 1.0, "rep": 4, "spread": true,
+     "pts": [{"x": [0, 0, 0], "y": [0, 0, 0], "curve": "top"}]},
+    {"_": "... and four along the foot under them", "kind": "disc", "fam": "trim", "r": 3, "seg": 8, "v": 1.0, "rep": 4, "spread": true,
+     "pts": [{"x": [0, 0, 0], "y": [2, 0, 0]}]},
+    {"_": "the keystone on the crown: a ring 6.5 u round its stud", "kind": "circle", "fam": "trim", "r": 6.5, "w": 1.5, "seg": 10, "v": 0.95, "minH": 40,
+     "pts": [{"x": [0, 0.33333334, 0], "y": [0, 0, 0], "curve": "top"}]}
+  ],
+  "generic": {
+    "_": "the segmental arch, its brass rail and its studs: the form of the approved drawings (the maintainer, 10 Dec 16:06: \"Yes, all of them.\"; the left one above is new: \"Give them edge versions\")",
+    "reach": [7, 16, 7, 7],
+    "panel": {"corners": ["square", "square", "square", "square"], "top": {"curve": "arch", "amp": 9, "n": 5}, "smallH": 40, "small": [["cut", 8, 8], ["cut", 8, 8], ["cut", 8, 8], ["cut", 8, 8]]},
+    "ornaments": [
+      {"kind": "rail", "fam": "trim", "r": 5.5, "w": 1.5, "v": 0.95},
+      {"kind": "disc", "fam": "trim", "r": 3, "seg": 8, "v": 1.0, "repEvery": 84, "repMin": 2, "repPlus": 1, "spread": true,
+       "pts": [{"x": [0, 0, 0], "y": [0, 0, 0], "curve": "top"}]},
+      {"kind": "disc", "fam": "trim", "r": 3, "seg": 8, "v": 1.0, "repEvery": 84, "repMin": 2, "repPlus": 1, "spread": true,
+       "pts": [{"x": [0, 0, 0], "y": [2, 0, 0]}]}
+    ]
+  }
+}

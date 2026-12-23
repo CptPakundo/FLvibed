@@ -1,0 +1,17 @@
+# The "entered sensor range" cue's facts over calm.txt (h2_model.h Sense, h2_sense.h; --model calm.txt+sense.txt): a group of
+# three ships on the screen, half a second old. Made-up values.
+sense.id = 401
+sense.kind = 0
+sense.cls = 2
+sense.attitude = 0
+sense.name = "Liberty Navy"
+sense.count = 3
+sense.more = 0
+sense.range = 2400
+sense.x = 0.64
+sense.y = 0.34
+sense.ang = none
+sense.yaw = 14
+sense.pitch = 9
+sense.age = 0.5
+sense.left = 3

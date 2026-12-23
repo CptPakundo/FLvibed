@@ -1,0 +1,23 @@
+# The autopilot goal panel open over lb_fight.txt (LB + D-pad up; goals.cpp Snapshot -> h2_model.h Pad.goals): the
+# ACTIONS tab for the hostile target as goals.cpp builds its rows (ATTACK, FLY TO, MISSION OBJECTIVE, HOLD HERE; the
+# details its words, its middle-dot separator written " - " here), the autopilot off, the first row focused.
+pad.torpedo_chord = true
+pad.on = true
+pad.held = false
+pad.shown = false
+pad.goals.open = true
+pad.goals.tab = 0
+pad.goals.focus = 0
+pad.goals.title = "AUTOPILOT OFF"
+pad.goals.rows[0].word = "ATTACK LEINENBACH"
+pad.goals.rows[0].line = "FIGHT IT, THEN THE NEAREST ENEMY - 427 M"
+pad.goals.rows[0].ready = true
+pad.goals.rows[1].word = "GOTO LEINENBACH"
+pad.goals.rows[1].line = "THE GAME'S GOTO, ROUTE ROUND HAZARDS - 427 M"
+pad.goals.rows[1].ready = true
+pad.goals.rows[2].word = "MISSION OBJECTIVE"
+pad.goals.rows[2].line = "NO OBJECTIVE NOW - IT FLIES WHAT THE NEXT ONE ASKS"
+pad.goals.rows[2].ready = true
+pad.goals.rows[3].word = "HOLD HERE"
+pad.goals.rows[3].line = "STOP AND KEEP STATION, THE NOSE ON THE SCENE"
+pad.goals.rows[3].ready = true

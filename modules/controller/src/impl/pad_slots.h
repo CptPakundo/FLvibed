@@ -1,8 +1,8 @@
-// FLvibed - which XInput slot the pad is read from (gamepad.cpp; header only, unit test tests\pad_slots_test.cpp).
+// FLvibed - which XInput slot the pad is read from (gamepad.cpp; header only, unit test tests\unit\pad_slots_test.cpp).
 // The pad in use stays on its slot while it answers; when it stops answering (unplugged) the slots are scanned again at
 // once and then every kRescan seconds, the first that answers wins - polling slots that have nothing connected can
 // stall on some systems, so they are not polled every frame. The same rule for a real pad and the device-layer test
-// pads (shm.h v2: IDEAS T36), so a test exercises the slot scan and hot-plug a player meets.
+// pads (shm.h v2: tools\test\research.md T36), so a test exercises the slot scan and hot-plug a player meets.
 #pragma once
 
 namespace padslots

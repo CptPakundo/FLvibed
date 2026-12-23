@@ -1,7 +1,7 @@
 // FLvibed - the crash recorder: core\host\crashlog.cpp. An unhandled exception (one no handler of the game's or the mod's
 // took) writes one block to EXE\FLvibed_crash.log before the game's own crash filter ends the process: the code, the
 // faulting address and the stack's return addresses as module + offset, the thread, the build. Freelancer's filter leaves
-// no Windows event and no dump (docs\FREELANCER_RE.md "The crash filter"), so without it a crash is only an exit code.
+// no Windows event and no dump (docs\game\engine.md "The crash filter"), so without it a crash is only an exit code.
 #pragma once
 
 namespace crashlog

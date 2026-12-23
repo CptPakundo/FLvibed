@@ -32,7 +32,8 @@ bool Talk(void* obj);
 
 // The room's hotspots and the UI buttons the game made for them. RoomControlN / ButtonControlN are numbered
 // per room, not by function, so tools and the pad go through these records (the room UI builder 0x43F2E0
-// keeps them in a list on the NavBar control: docs/FREELANCER_RE.md "Room hotspots -> controls").
+// keeps them in a list on the NavBar control: docs/game/bases.md "Room hotspots -> controls").
+constexpr u32 kLaunch = 4, kRepair = 12; // (Hotspot::type: NavBar::Rebuild 0x43F2E0 adds the launch with 4, RefreshRepairTab 0x43E570 looks for 12)
 struct Hotspot
 {
     std::string label;   // room switch ("Bar", "Trader", "Equipment", "ShipDealer", "Cityscape", "Deck", ...)
@@ -41,6 +42,8 @@ struct Hotspot
     std::string control; // RoomControlN / ButtonControlN
     u32 behaviour;       // 1 room switch (11 in the rooms sharing its set), 2 news, 3 mission vendor, 6 dealer front desk,
                          // 7 ship dealer, 12 repair
+    u32 type;            // what its press does (the record's Type, +0x38; the bar's handler 0x440AC0 goes by it): kLaunch, kRepair, 2 the news, 3 the
+                         // job board, 7 the ship dealer; a room switch: its location's id
     u32 ctl;             // the FlControl (uiclick::Click)
     std::string virt;    // its virtual room (hotspot +8): a station's trader and equipment dealer are virtual rooms of its Deck
 };
@@ -60,10 +63,18 @@ bool InScene();
 // queued (verified 26 Oct 2026, HDE 0.7.1 and vanilla 1.1, ui_style 0 and 1). False when it cannot tell (the symbols
 // unresolved: then callers act at once, as before).
 bool NNWindowBusy();
+// The NavBar control `nav` (vt checked) runs one of its two transitions (+0x32C, +0x34C: byte +0x18, exe::TransitionRunning): a room
+// button's action from the click's own frame - a room switch's camera move, or a job board's / news's opening, ~0.6 s before the board's
+// window exists and until its page stands, and again through its close (measured 22 Nov 2026, audit 310_ FIX 4, lane msgwin
+// `scratch\fix4\trace`). False when it cannot tell.
+bool NavBarMoving(u32 nav);
 // NNWindowBusy() with no window open any more (+0x3A8 cleared): a close's slide, the frames in which the game hides the
 // room bar and the NeuroNet box for the room's camera move while their controls still read shown (an open's slide
 // runs with the window set). False when it cannot tell.
 bool NNWindowClosing();
+// A move of the room's camera that runs gets its clock put at its end, so its next step lands on its own goal and runs its own end. In any
+// room; where the player's ship stands in it, roomship.h EndMove says how it lands too. False: none runs, or it cannot tell.
+bool LandCameraMove();
 // Clicks the hotspot whose label equals `want` (case-insensitive), else whose hotspot name contains it
 // ("bar", "cityscape", "news", "repair"). Fills `what` with the control clicked or the reason it failed.
 bool Goto(const std::string& want, std::string* what);
@@ -90,6 +101,7 @@ u32 Find(const char* name);
 using DeferFn = void (*)(void (*fn)(void* ctx), void* ctx);
 void SetDeferral(DeferFn defer);
 void SendScreenMsg(u32 parent, u32 id);
+void PostScreenMsg(u32 parent, u32 msg, u32 a, u32 b); // any of a control's messages to its screen, the same way
 // Table controls (exe::TableClick: the multiplayer server list ServerTable): rows (-1 = not a table), the selected row
 // (-1 none), and a selection the way the table's own press does (activate = its double click: the screen's action,
 // e.g. connect). False for a row out of range or not selectable.
@@ -99,9 +111,13 @@ bool SelectTableRow(u32 ctl, int row, bool activate);
 // Research: every visible control whose name contains `part` (debug `uinames [part]`), one per line.
 std::string VisibleNames(const char* part);
 bool Click(u32 ctl);
+// The click sound alone, as Click plays it for a text or icon button (+0x380 / +0x374), for an action that runs the button's
+// handler's own calls instead of the button (a page's Direct route). False: another class (nothing played).
+bool ClickSound(u32 ctl);
 // The nav map's own left click at the game's cursor (vt[0x4C] = exe::NavMapMouse; `map` = NeuroNetNavMap): selects what
-// lies there and shows the selection's popup (its zoom button among it). False for any other control.
-bool MapClick(u32 map);
+// lies there and shows the selection's popup (its zoom button among it). `press`: the button going down instead, from which
+// the map follows a drag while it is held (0x497DF4). False for any other control.
+bool MapClick(u32 map, bool press = false);
 // Native scroll of a scroll bar (vt[0x4C] = exe::ScrollBarClick, e.g. the dealer's Inventory_Scroll): moves the
 // position by `delta` (in its units: list rows; `pages` = whole pages instead), as the bar's own page click does
 // (clamp, layout, then its list + window messages). Returns the new position, -1 when not a scroll bar. pos/min/max

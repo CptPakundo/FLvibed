@@ -1,0 +1,5 @@
+# The race clock (clock.speedrun: the Neural Net panel's bottom row), behind the best, over calm.txt+edges.txt.
+# over: its facts in place of the others'
+fin.run_time = 754.2
+fin.run_split = "Manhattan"
+fin.run_delta = 3.4

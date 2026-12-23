@@ -1,0 +1,47 @@
+# The arch finish's looks (plan_050 unit 12: the row's state slot, the cruise seconds and DISRUPTED, the meter by the engine's
+# state, the end flash, the energy band option) as data for the arch (modules\hud\src\h2\h2_arch12.h; every look
+# file's reader: h2_lookfile.h).
+# THE LOOK IS base (the file's first): the maintainer's words and places of the 4 Dec cards (OW 1232 12c, 1234, 1244, 1245),
+# the look his colour review's live frames of 9 Dec wore. The energy band is the player's option (OW 1229): off here, no setting yet.
+# SHIPPED: the game reads EXE\FLvibed\looks\arch.tsv once, when HUD 2 goes on (modules\hud\src\h2_game.cpp
+# Looks; deploy.ps1, package.ps1 and the Setup copy modules\hud\data\looks\). Missing or refused: that part is off, its
+# game piece stays, and `hud2 core status` says why.
+# `flbench core --arch12 <this file> [--arch12-look <key>]` draws one (no key: base). UTF-8, cells by TAB, '#' a comment.
+# Lengths: px at 1920 x 1080 (times H / 1080), never under their floors.
+#
+# look   key  from  note        a new look; `from` a look above it to start as a copy of (-: the built one, h2::ArchFinLook)
+# state  key  state  word  fam  value  meter_source  meter_fam
+#   state   normal | kill | reverse | burner | charge | cruise | disrupted (h2_model.h Engine)
+#   word    its words (- none; a space is where it wraps into two small rows when the slot's room is short)
+#   fam     frame shield hull hostile group ice keygrey own1 red own3 own4 throttle calm trim power paint (h2_paint.h)
+#   value   none | throttle (n%) | fuel (the afterburner's n%) | tenths (2.1s) | whole (5, rounded up)
+#   meter_source  throttle | fuel | charge | full | run_down (the disruption's wait left) | empty
+# set    key  name  value  [floor]   (h2_arch12.h ArchFinLook: place row_left|row_right|rim, rim_deg, word_px (0: the
+#          row's throttle number's size) [floor], value_k, gap_px, room_px [floor], wrap_k, row_gap_k, side_gap_px, tier,
+#          meter on|off, flash_cruise on|off, flash_block on|off, flash_s, flash_len, flash_alpha, flash_fam, energy on|off,
+#          settle_s, settle_k, band_rim 1|2, band_k, band_gap_k, ladder on|off, fig_gap, floor_px, floor_deck_px, floor_lines, floor_deck_lines, fig_k,
+#          word_at_floor on|off, blink_s, lost_s, lost_fam,
+#          circle_glow (the ship circle's rim's light, of the arch's rim's), glass (how dark the glass under the arch), glass_light (its own light, of the panels'),
+#          rim_px (the rim line's width; every look gives it; the ship circle's line and the recharge's stroke take it too))
+
+# ---- base: the decided rules as worded (OW 1232 12c, 1244 THROTTLE n% and ENGINE KILL, 1234 CRUISE 2.1s / DISRUPTED 5 in
+# the hostile colour, the meter running down in it, 1245 the end flash a meter sweep); the slot where the throttle number
+# stood; the families of the 19p arch's words (the afterburner yellow, cruise blue)
+look	base	-	the decided words at the throttle number's place
+state	base	normal	THROTTLE	ice	throttle	throttle	throttle
+state	base	kill	ENGINE KILL	ice	none	empty	throttle
+state	base	reverse	REVERSE THRUST	ice	throttle	throttle	throttle
+state	base	burner	AFTERBURNER	group	fuel	fuel	group
+state	base	charge	CRUISE	shield	tenths	charge	shield
+state	base	cruise	CRUISE	shield	none	full	shield
+state	base	disrupted	DISRUPTED	hostile	whole	run_down	hostile
+# (the ship circle's glow: his word of 10 Dec 15:5x "Stronger", OW 1693)
+set	base	circle_glow	2
+# (the glass behind the cells: his picks of 10 Dec 20:39 and 23:26 "C: scan lines")
+set	base	glass	0.16
+set	base	glass_light	0.6
+# (the rim line: his "Wider rim line" of 12 Dec 18:44, OW 1878: 3.7 px, the panels' frame band at 1080; a hit's stroke
+# stays on the old line, the solve's kRimW; the recharge's swells from the rim line, thicker, as he chose (OW 1896). His
+# "B: both" of 12 Dec 21:25, OW 1903: the rim moved outward so its gap to the cells is the old one, and the ship circle's
+# line as thick as the rim's, the rim its tangent of equal weight)
+set	base	rim_px	3.7

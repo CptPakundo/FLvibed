@@ -1,0 +1,37 @@
+# The threat sphere's look (modules\hud\src\h2\h2_sphere.h SphereLook: what each number is; docs\design\hud2_reticle.md row 115),
+# read by h2_lookfile.h (cells by TAB; fails closed with the line; the fields and their ends: h2_sphere.cpp kSets).
+# Lines: look key [from-key] [note]; set key name value.
+# base: every number at its default (SphereLook) but its rows below = his pick of 10 Dec 20:39, "A: real shots". THE LOOK IS base
+# (the file's first).
+# Its colours are no numbers of its own: the threats' orange (h2_house.cpp's danger), the alarm red, the house's ice and white.
+# The ring's warnings beat as the edges' do (edges.tsv beat_hz ..); a missile's flash by its own (ping_k ..).
+# SHIPPED: the game reads EXE\FLvibed\looks\sphere.tsv once, when HUD 2 goes on (modules\hud\src\h2_game.cpp
+# Looks; deploy.ps1, package.ps1 and the Setup copy modules\hud\data\looks\). Missing or refused: the sphere is off, its
+# game pieces stay, and `hud2 core status` says why.
+look	base	-	real shots, 10 Dec
+# the stage he approved 11 Dec 01:41 (OW 1756 "Yes, all of it"; the tronmodels lane's place3.py): the eye nearer (two shell
+# radii off the middle) and lower over the ship, the shell rounder, each threat seen along its own line of sight, the near side
+# larger by true perspective (at most 1.7 x)
+set	base	depth	0.5
+set	base	lift	20
+set	base	flat	0.8
+set	base	eye_each	on
+set	base	near_pow	1
+set	base	near_most	1.7
+# a threat's size by its distance off its surface (OW 1849; 12 Dec 20:49 "shrink to almost nothing when they're at the very edge
+# of contact range"): whole within 100 m, 3 px long at the game's contact range (a ship's: the scanner's, 2500 m stock): a dot of
+# 1-2 px (at 1.5 px long a fighter drew nothing at 800x600 or 1920x1080), between them along the doublings' share to the power
+# 1.25 (near ones as the 20:49 card's, the fall steepest at the edge)
+set	base	size_near	100
+set	base	size_edge	3
+set	base	size_bend	1.25
+# the hoops in third person (OW 1756, 1850): the level's rings at the shell and at half of it, ice; each threat's ring on the
+# level round its stalk's foot, 0.30 of its length across its half, four dashes for a hostile
+set	base	level_a	0.13
+set	base	level_in	0.5
+set	base	level_in_a	0.07
+set	base	level_w	1
+set	base	foot_ring	0.30
+set	base	foot_w	1.8
+set	base	foot_dash	4
+set	base	level_step	4

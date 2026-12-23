@@ -12,6 +12,7 @@
 // contact is fine there - user). Steering looks ahead along the path. Shared by every module (core\game).
 #pragma once
 #include "common.h"
+#include "game/framerate.h"
 #include "game/space.h"
 
 #include <vector>
@@ -62,6 +63,8 @@ struct Input
     float turnRate = 1.6f;   // rad/s (flight::Model::turnRate)
     std::vector<u32> ignore; // objects not to avoid (the one being docked with / entered)
     bool strict = false;     // in (or about to enter) a field where contact is costly (space::StrictAt)
+    float dt = 1.0f / framerate::kAnchorFps; // the frame's dt (s): the warm band's rounds are per second (iterations
+                                             // per anchor frame; the default: `iterations` a call, as before)
 };
 
 struct Result
@@ -84,6 +87,7 @@ struct Memory
 {
     bool active = false;
     std::vector<float> path; // x y z per point
+    float carry = 0;         // the warm band's fraction of a round not yet run (framerate::Rounds)
 };
 
 Result Steer(const Input& in, const std::vector<space::Obstacle>& obstacles, Memory& mem, const Params& prm = {});
@@ -158,4 +162,17 @@ bool WheelAim(const WheelScan& w, const float from[3], float now, float tArrive,
 // behind the planet seen from the Iw03 hole, the straight-line plan said 23.5 s and the run round the zone took 28.3).
 float PathLength(const float from[3], const float to[3], const std::vector<space::Obstacle>& bodies, float shipRadius,
                  float speed, float turnRate, u32 ignore = 0);
+
+// The steering's own rules, for whoever plans or draws a way as it flies one (core\game\navway.h: the navigation line).
+// Is it a body a run goes round as a whole (a lethal zone, a planet, a big station)? Field rocks and ships are the steering's
+// business on the way and cost little
+bool GoneRound(const space::Obstacle& o);
+// The room for steering error (m)
+float Margin(float speed);
+// The clearance kept past a body's and the ship's radii: `margin`, more round a lethal zone (m; an aim inside it shrinks it)
+float Berth(const space::Obstacle& o, float shipRadius, float speed, float turnRate, float margin);
+// How far ahead the steering looks (m)
+float Window(float speed, float turnRate, float shipRadius);
+// A trade lane's ride is aimed at so far before its start (m)
+constexpr float kLaneAim = 10;
 } // namespace avoid

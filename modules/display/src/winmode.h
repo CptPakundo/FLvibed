@@ -1,6 +1,6 @@
-// Borderless windowed when nothing else provides it (winmode_rules.h has the decisions,
-// docs\kb\display.md "Window mode path" the game's code). Setting `borderless` ([Controller], read at the start): 0 off,
-// 1 auto (default: only when neither the game's own window style nor a Direct3D wrapper provides it), 2 always.
+// The borderless window the install has not itself (winmode_rules.h has the decisions, docs\game\engine.md "Window mode path" the game's
+// code). Asked for by the choice display_mode (core\game\choices\rows.h: the player's pick, or the original game's default); every other
+// display mode is the game's own code.
 // While FLvibed provides it (the DPI awareness stays the exe's: the game window exists before FLvibed loads; winmode.cpp
 // LogDpi): every display setup the game asks for (exe::SetupScreen: its start, the Options screen, FLUF's
 // Alt+Enter) is windowed at the monitor's size - never exclusive fullscreen - and after the game's own window style
@@ -11,13 +11,12 @@
 
 namespace winmode
 {
-// At the host's start (exe::ResolveAll done; before the game creates its window). `testStart`: a background test start
-// (the test-only `winmode altenter` command is allowed).
-void Install(const char* iniPath, bool testStart);
-// Who provides borderless now - "flvibed", "game" (the game's own window style), "wrapper" (a Direct3D
-// wrapper: `detail` names its d3d8.dll), "off", "unverified" (FLvibed's part refused), "undecided" (before the first
-// display setup).
-const char* ProviderNow(char* detail, int detailLen);
+// At the host's start (exe::ResolveAll done, the choices' bytes set; before the first display setup). `asked`: the display mode in force is
+// FLvibed's borderless. `first`: the player has just picked this display mode. `testStart`: a background test start (the test-only `winmode altenter` command is allowed).
+void Install(bool asked, bool first, bool testStart);
+// Another display mode came into force in the running game (the last one came back): the game's own setup run again for it, between two
+// frames.
+void Again(bool asked);
 // Debug `winmode` (status) / `winmode altenter` (background test starts only: a display setup as FLUF's Alt+Enter makes
 // it - a copy of the applied settings with the fullscreen byte flipped - refused unless FLvibed's rewrite applies, so
 // it can never reach exclusive fullscreen).

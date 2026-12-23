@@ -4,6 +4,7 @@
 #include "flexe.h"
 #include "game/baseinfo.h"
 #include "game/fl.h"
+#include "game/gamemode.h"
 #include "game/hostcalls.h"
 #include "game/render.h"
 #include "safemem.h"
@@ -44,7 +45,8 @@ void ReadBar()
 // it with no visible-bit check (0x5790BE..0x5790EA -> 0x58A7F0) and the game's text is flushed after this screen's fill, so it stood over HUD 2's LOADING
 // (Shockwave's frame, 7 Nov 2026: two words, one over the other). Writing its characters did not show (the control draws what it laid out when its text was
 // set): its text is set to a space through its own setter (TextCtlSetProperty, message 0x1D raw text) while this screen draws, and set back when the load
-// ends or the skin stops (Restore).
+// ends or the skin stops (Restore). At the frame's start (Before), not in Draw: there the game has drawn that frame's word already, and a load's first frame,
+// which may stand a second, showed both words (the maintainer's test, 21 Dec 2026; filmed on instance 81, frame 16 of the load).
 struct
 {
     u32 ctl = 0;
@@ -92,43 +94,50 @@ void BlankWord()
         g_word.ctl = text, ++g_blanks;
 }
 
-void Start(ULONGLONG now)
+void FindBar()
 {
-    g_start = now, g_share = 0, g_frames = 0;
-    g_place.clear(), g_system.clear();
     g_bar = static_cast<u32>(ui::FindControl("LoadingProgressBar"));
     // (two controls carry the name: the bar (VtLoadBar) and its image child (vt 0x5E4D7C), which the search may meet first: then its parent, +4)
     u32 vt = 0, parent = 0;
     if (g_bar && winplates::R32(g_bar, vt) && !exe::VtLoadBar.is(vt) && winplates::R32(g_bar + 4, parent) && parent && winplates::R32(parent, vt) && exe::VtLoadBar.is(vt))
         g_bar = parent;
+}
+
+bool g_over = false;    // the screen stands over the menu's frame (Between), whose fade is still to come
+bool g_refused = false; // the last Draw drew nothing: the game's word stays until one does
+
+void Start(ULONGLONG now)
+{
+    g_start = now, g_share = 0, g_frames = 0, g_refused = false;
+    g_place.clear(), g_system.clear();
+    FindBar();
     if (g_placeProbe && fl::PlayerBase())
         g_place = baseinfo::BaseName(), g_system = baseinfo::SystemName();
 }
-} // namespace
-
-void Draw()
+// a load's frame now: another load's first starts it
+void Tick(ULONGLONG now)
 {
-    if (!views::SkinOn() || !hostcalls::g.GetD3DDevice)
-    {
-        Restore();
-        return;
-    }
-    void* device = hostcalls::g.GetD3DDevice();
-    int sw = 0, sh = 0;
-    if (!device)
-        return;
-    render::SetDevice(device);
-    if (!render::ScreenSize(sw, sh) || sh < 100)
-        return;
-    const ULONGLONG now = GetTickCount64();
     if (!g_start || static_cast<float>(now - g_last) / 1000.0f > kLoadGapS)
         Start(now);
     g_last = now;
+}
+
+// this frame's screen over the game's; false: nothing drawn
+bool DrawScreen(void* device)
+{
+    int sw = 0, sh = 0;
+    if (!device)
+        return false;
+    render::SetDevice(device);
+    if (!render::ScreenSize(sw, sh) || sh < 100)
+        return false;
+    const ULONGLONG now = flclock::WallMs64();
+    Tick(now);
     ++g_frames;
     ReadBar();
     if (!Begin(device, sw, sh, std::max(8, static_cast<int>(0.026f * sh + 0.5f))))
-        return;
-    BlankWord(); // (only once this screen draws: a failure above leaves the game's word)
+        return false;
+    BlankWord(); // (where Before could not: it is off from the next frame on)
     SetAlpha(1), SetOffset(0, 0);
     const float W = static_cast<float>(sw), H = static_cast<float>(sh);
     skinkit::SetScreen(W, H);
@@ -143,10 +152,50 @@ void Draw()
         skinkit::Pips(W / 2 - w / 2, y + skinkit::Px(0.070f), w, skinkit::Px(0.008f), g_share, kLoadPips, kChrome);
     }
     End();
+    return true;
 }
+} // namespace
+
+void Before()
+{
+    g_over = false;
+    if (!views::SkinOn())
+        return;
+    Tick(flclock::WallMs64());
+    if (g_refused)
+        return;
+    if (!g_bar) // (not made yet at the load's first frame)
+        FindBar();
+    BlankWord();
+}
+
+void Draw()
+{
+    const bool between = Between();
+    g_refused = !views::SkinOn() || !hostcalls::g.GetD3DDevice || !DrawScreen(hostcalls::g.GetD3DDevice());
+    if (g_refused)
+        Restore(); // (this screen does not draw: the game's word is the game's again)
+    g_over = between && !g_refused;
+}
+
+// The game lays its fade whole over the menu each frame from the load's asking (0x573EB0) to the state's change, and draws the load's first frame before
+// that only when the leaving took over 2 s (0x578E90): so either has begun it. A fade that is not whole ends it, whatever the rest says
+bool Between()
+{
+    constexpr float kWhole = 0.9f; // (its first step may have run)
+    const auto asked = [](hk::Sym& page) { return page.ok() && Mem<u8>(page) != 0; };
+    return exe::FadeLevel.ok() && Mem<float>(exe::FadeLevel) >= kWhole &&
+           ((g_start && static_cast<float>(flclock::WallMs64() - g_last) / 1000.0f <= kLoadGapS) || asked(exe::LoadPageAsked) || asked(exe::CharacterPageAsked)) &&
+           gamemode::Detect(nullptr, nullptr) == gamemode::Mode::Menu;
+}
+
+bool Over() { return g_over; }
 
 void Ended()
 {
+    g_over = false;
+    if (Between())
+        return;
     g_start = 0;
     Restore();
 }

@@ -1,0 +1,4 @@
+# The player's two choices beside the HUD's own look, both on (the settings energy_band and comm_hologram; h2_frame.cpp Build): the
+# weapon energy as the arch's third band, the speaker a free bust of light. Over a flight with a speaker (fight.txt+comm.txt).
+given.energy_band = true
+given.comm_hologram = true

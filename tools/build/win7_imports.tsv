@@ -1,0 +1,28 @@
+# The exceptions of tools\build\win7_check.ps1: everything else is looked up in tools\build\win7_exports.tsv, the real Windows 7 export tables.
+# Imports the update those tables came from does not carry: ws2_32 by ordinal (the Winsock 1/2 core, stable since Windows 95;
+# the update has no ws2_32.dll) and FLHook.dll, the server's own host. Then names the DLL holds as text that Windows 7 has, from DLLs
+# outside the tables (dwmapi: Vista+; xinput9_1_0: every Windows since Vista, GetBatteryInformation only in SDL's guarded path) and
+# words that merely match a current export (the C runtime's in msvcrt). '*' = a non-Windows DLL.
+# dll	function
+flhook.dll	*
+ws2_32.dll	#3
+ws2_32.dll	#4
+ws2_32.dll	#8
+ws2_32.dll	#9
+ws2_32.dll	#10
+ws2_32.dll	#16
+ws2_32.dll	#18
+ws2_32.dll	#19
+ws2_32.dll	#23
+ws2_32.dll	#111
+ws2_32.dll	#115
+ws2_32.dll	#116
+dwmapi.dll	DwmFlush
+xinput9_1_0.dll	XInputGetBatteryInformation
+xinput9_1_0.dll	XInputGetCapabilities
+xinput9_1_0.dll	XInputGetState
+xinput9_1_0.dll	XInputSetState
+msvcrt.dll	atan2
+msvcrt.dll	atexit
+msvcrt.dll	exit
+msvcrt.dll	time

@@ -1,36 +1,102 @@
-// The Autopilot module's host part: the hooks only it needs. Core headers and `Log` come from build.cmd's :wrappart. The guns' aim point, the
+// The Autopilot module's host part: the hooks only it needs. Core headers and `Log` come from build.cmd's :wrappart. The guns' aim points, the
 // jump-in count and the Evade guard reach the logic through hostcalls (router::Ap*): off, none of them is installed and the calls fail closed.
 #include "flexe.h"
 #include "hook.h"
 
-// The guns' aim point. Every player gun aims at the world point exe::GunAimPoint returns ([this+0x91C], from the cursor ray through the
-// current camera); while the logic sets one (the autopilot flying in turret view) the getter returns that instead, so the guns follow the
-// autopilot whatever the player's camera or cursor do.
+// The guns' aim (core\game\gunpoints.h, set by the logic each frame). The game reads one world point a frame (exe::GunAimPoint: [this+0x91C],
+// the cursor's ray through the current camera) and hands it to every gun of the player's ship through its import of CEGun::SetTargetPoint;
+// a gun keeps the point it was handed and turns to it. One table: the import gives each listed gun its own point, the getter answers for
+// what the game's own fire commands aim at (both stand or neither does), and the gun's Fire keeps the player's trigger off a helper's gun.
 typedef void*(__fastcall* GunAimFn)(void* self, void* edx, float* out);
+typedef void(__fastcall* SetTargetPointFn)(void* gun, void* edx, const float* at);
+typedef u16(__fastcall* EquipIdFn)(const void* equip);
+typedef const void*(__fastcall* EquipOwnerFn)(const void* equip);
 static GunAimFn g_origGunAim = nullptr;
-static bool g_gunAimOn = false;
-static float g_gunAim[3] = {};
+static SetTargetPointFn g_origSetPoint = nullptr;
+static EquipIdFn g_equipId = nullptr;
+static EquipOwnerFn g_equipOwner = nullptr;
+static bool g_gunsOn = false;
+static GunPoints g_guns;
 
 static void* __fastcall GunAimHook(void* self, void* edx, float* out)
 {
-    if (!g_gunAimOn || !out)
+    if (!g_gunsOn || !g_guns.commands || !out)
         return g_origGunAim(self, edx, out);
-    out[0] = g_gunAim[0], out[1] = g_gunAim[1], out[2] = g_gunAim[2];
+    out[0] = g_guns.command[0], out[1] = g_guns.command[1], out[2] = g_guns.command[2];
     return out;
 }
 
-static bool SetGunAim(bool on, const float* world)
+// The point the table gives this gun, or null: not the player's ship's, or not listed
+static const float* PointOf(const void* gun)
 {
-    if (!g_origGunAim)
-        return false;
-    if (on && world && std::isfinite(world[0]) && std::isfinite(world[1]) && std::isfinite(world[2]))
+    if (g_gunsOn && g_guns.n && gun && g_equipOwner(gun) == g_guns.ship)
     {
-        g_gunAim[0] = world[0], g_gunAim[1] = world[1], g_gunAim[2] = world[2];
-        g_gunAimOn = true;
+        const u16 id = g_equipId(gun);
+        for (int i = 0; i < g_guns.n; ++i)
+            if (g_guns.gun[i] == id)
+                return g_guns.at[i];
     }
-    else
-        g_gunAimOn = false;
-    return true;
+    return nullptr;
+}
+
+static void __fastcall SetTargetPointHook(void* gun, void* edx, const float* at)
+{
+    // (the import's other caller hands another client's gun its shot's point: not the player's ship, passed on)
+    const float* own = PointOf(gun);
+    g_origSetPoint(gun, edx, own ? own : at);
+}
+
+// CEGun::Fire (its class's slot 36; the client's launcher calls it there for every fire command, 0x52D410), for GunPoints::ownOnly
+typedef int(__fastcall* GunFireFn)(void* gun, void* edx, const float* at);
+constexpr int kGunFireSlot = 36;
+constexpr int kFireAngle = 5; // FireResult: the point is off the barrel
+static GunFireFn g_origGunFire = nullptr;
+
+static int __fastcall GunFireHook(void* gun, void* edx, const float* at)
+{
+    const float* own = g_guns.ownOnly && at ? PointOf(gun) : nullptr;
+    if (own && memcmp(own, at, 3 * sizeof(float)) != 0)
+        return kFireAngle;
+    return g_origGunFire(gun, edx, at);
+}
+
+static bool SetGunPoints(const GunPoints* points)
+{
+    if (!g_origGunAim || !g_origSetPoint || (points && points->ownOnly && !g_origGunFire))
+    {
+        g_gunsOn = false;
+        return false;
+    }
+    const auto finite = [](const float* p) { return std::isfinite(p[0]) && std::isfinite(p[1]) && std::isfinite(p[2]); };
+    bool on = points && points->n >= 0 && points->n <= GunPoints::kMost && (points->n == 0 || points->ship) &&
+              (!points->commands || finite(points->command));
+    for (int i = 0; on && i < points->n; ++i)
+        on = finite(points->at[i]);
+    if (on)
+        g_guns = *points;
+    g_gunsOn = on;
+    return on || !points;
+}
+
+static void InstallGuns()
+{
+    HMODULE common = GetModuleHandleA("common.dll");
+    g_equipId = reinterpret_cast<EquipIdFn>(GetProcAddress(common, "?GetID@CEquip@@QBEGXZ"));
+    g_equipOwner = reinterpret_cast<EquipOwnerFn>(GetProcAddress(common, "?GetOwner@CEquip@@QBEPAUCEqObj@@XZ"));
+    if (!g_equipId || !g_equipOwner || !exe::GunAimPoint.ok())
+        return Log("guns: an export or the aim point's symbol is missing: the autopilot cannot aim them");
+    g_origSetPoint = reinterpret_cast<SetTargetPointFn>(hk::PatchImport(
+        GetModuleHandleA(nullptr), "common.dll", "?SetTargetPoint@CEGun@@QAEXABVVector@@@Z", reinterpret_cast<void*>(SetTargetPointHook)));
+    if (!g_origSetPoint)
+        return Log("guns: the import of CEGun::SetTargetPoint was not found: the autopilot cannot aim them");
+    // GunAimPoint: mov eax,[esp+4]; add ecx,91Ch (10 bytes, no relative addressing). Refused, the import's hook passes everything on
+    g_origGunAim = static_cast<GunAimFn>(hk::Detour(exe::GunAimPoint, GunAimHook, 10, "the autopilot's guns"));
+    void** gunClass = reinterpret_cast<void**>(GetProcAddress(common, "??_7CEGun@@6B@"));
+    const void* fire = reinterpret_cast<const void*>(GetProcAddress(common, "?Fire@CEGun@@UAE?AW4FireResult@@ABVVector@@@Z"));
+    if (gunClass && fire && gunClass[kGunFireSlot] == fire)
+        g_origGunFire = reinterpret_cast<GunFireFn>(hk::PatchVtable(gunClass, kGunFireSlot, reinterpret_cast<void*>(GunFireHook)));
+    if (!g_origGunFire)
+        Log("guns: CEGun::Fire is not in its slot: no turret helper");
 }
 
 // exe::JumpInComplete: u32 thiscall(this, u32 system) ret 4: the client tells the server the player's jump-in is done.
@@ -49,7 +115,7 @@ static int JumpInCount() { return g_origJumpIn ? static_cast<int>(g_jumpIns) : -
 // The Evade behaviour's update (vtable slot 7) checks that its threat ([this+0x2A0], resolved from the directive's
 // object id) still exists only for NPC ships; for the player ship it skips the check and dereferences the null
 // threat (0x62E4500, Common.dll+0x84509) once the threat is gone or was never found. The guard finishes the
-// behaviour the way the game does for NPC ships ([this+0x10] = 2, return 2). docs\FREELANCER_RE.md "AI on the
+// behaviour the way the game does for NPC ships ([this+0x10] = 2, return 2). docs\game\ai.md "AI on the
 // player ship". The signature is the update's start up to the threat test (HD Edition 0.7.1 = 1.1 Common.dll).
 static const char kEvadeUpdateSig[] = "83 EC 1C 55 56 8B F1 8B 46 24 05 FC 14 00 00 8B 80 84 00 00 00 8B 10 57 "
                                       "8B C8 FF 92 BC 00 00 00 84 C0 75 ?? 8B 86 A0 02 00 00 85 C0 0F 84";
@@ -158,9 +224,8 @@ void Start()
     // JumpInComplete: mov eax, ds:[0067ECD0] (5 bytes)
     g_origJumpIn = static_cast<JumpInCompleteFn>(
         hk::Detour(exe::JumpInComplete, JumpInCompleteHook, 5, "jump-in complete (autopilot travel)"));
-    uibtn::InstallBar(); // the bar's button; the Options screen's and the pause menu's are the host core's
-    // GunAimPoint: mov eax,[esp+4]; add ecx,91Ch (10 bytes, no relative addressing)
-    g_origGunAim = static_cast<GunAimFn>(hk::Detour(exe::GunAimPoint, GunAimHook, 10, "the autopilot's guns in turret view"));
-    static const router::ApHost host = {JumpInCount, GuardEvade, SetGunAim};
+    uibtn::InstallBar(); // the bar's button; the Options screen's is the host core's
+    InstallGuns();
+    static const router::ApHost host = {JumpInCount, GuardEvade, SetGunPoints};
     router::SetApHost(&host);
 }

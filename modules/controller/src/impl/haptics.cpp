@@ -172,7 +172,7 @@ static float PanFrom(const float point[3], const fl::Kinematics& k)
 // The game's hit report: the HUD's damage indicator's source. A kind 1 point is a round's far back along its flight or a blast's centre; the side reads the same from both.
 static void ReadHit(Signals& s)
 {
-    float point[3];
+    float point[3] = {}; // (no PlayerHit hostcall: seq 0 still differs from a non-zero s.hit.seq, and the point is read)
     u32 kind = 0;
     const u32 seq = hostcalls::g.PlayerHit ? hostcalls::g.PlayerHit(point, &kind, nullptr) : 0;
     if (seq == s.hit.seq)
@@ -200,7 +200,7 @@ static void ReadGuns(Signals& s, StanceInput& in, int& guns)
             break;
         Gun& g = list[n++];
         g.id = w.subObj, g.refire = w.refire, g.elapsed = w.elapsed, g.damage = w.hullDamage, g.ammo = w.ammo, g.homing = w.homing;
-        // HDE's torpedoes sit on their own hardpoints; a disruptor there is no torpedo (docs\FREELANCER_RE.md "Weapons")
+        // HDE's torpedoes sit on their own hardpoints; a disruptor there is no torpedo (docs\game\combat.md "Weapons")
         g.torpedo = w.homing && !w.cruiseDisruptor && (strstr(w.hardpoint, "orpedo") != nullptr || w.blastRadius >= 20);
         if (!w.homing)
         {
@@ -324,7 +324,7 @@ static void ReadSignals(const Frame& f, double now)
     s.engineKilled = hudinfo::EngineKilled();
     s.fireHeld = f.fireHeld, s.firePressed = f.firePressed, s.launcherPressed = f.launcherPressed;
     int mask = (f.role[0] == Role::Fire ? 1 : 0) | (f.role[1] == Role::Fire ? 2 : 0);
-    s.fireMask = f.autopilot || !mask ? 4 : mask;
+    s.fireMask = f.itsGuns || !mask ? 4 : mask;
     int guns = 0;
     ReadGuns(s, g_in, guns);
     s.mine = s.countermeasure = false;
@@ -338,7 +338,7 @@ static void ReadSignals(const Frame& f, double now)
 }
 
 // A box of the game's waits for the player's answer: pub::Player::PopUpDialog's box (the story's tutorial boxes, OK;
-// YES / NO / LATER from scripts and servers), found by its buttons (docs\FREELANCER_RE.md "MMOkButton"). Looked up 4
+// YES / NO / LATER from scripts and servers), found by its buttons (docs\game "MMOkButton"). Looked up 4
 // times a second, only while a prompt may play (the lookup walks the control list).
 static bool PopupOpen()
 {

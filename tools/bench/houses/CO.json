@@ -1,0 +1,56 @@
+{
+  "_about": "Corsairs (house.CO.*), the HoloHUD's house file (h2_house.h HouseRead). The approved round's look is personas_r4's COm: r4.py fam('COm') (personas_r4\\type\\scripts\\r4.py :824-858) draws the families' chain fam.py make('CO', state, 'medium') with its calm set to the murex candidate (r4.py CHAIN :102, CALM :103). Its values, paths under build\\package\\centre_rnd\\phase2\\holo_rnd\\personas_r4\\type\\fam\\: fam.py FAMS['CO'] (the cutlass, personas_r2: :694-701, CO_SALMON :685), shape sh_co (:90-94), CHIPS 'point' (:108), its extras ex_co2 (:288-295) and ku_second (:283-285), CvF.panel (:189-194: the extras on the box's own top); its arch cells arch2.py s_co (:141-149). Decided: house.CO.calm, .face, .row, .hold (decided.tsv 492, 466, 511, 517).",
+  "id": "CO",
+  "name": "Corsairs",
+  "game_name": "fc_c_grp",
+  "_game_name": "the faction's own name (initialworld.ini [Group] ids_name)",
+  "dress": "corsairs_claws_traced.json",
+  "_dress": "house.CO.row: claws wide at the ship's side swept to a point at the rim (arch2.py s_co)",
+  "drawn": "house.CO.calm house.CO.face house.CO.row arch.house.rim; designer values never asked: the sample counts (the belly 3 points, the mock-up's 22), the chip's point 12 u from its top and foot (the mock-up's at the middle of a 24.65 u chip), the claws' sweep drawn straight and 4 points a side, the arch cells' colours and motifs (the Order's, order_keystones_traced.json; the motifs the Order's plain cell's rings warped into the claw, as personas_r4 arch2.py redraw draws them: strokes curving along the claw's edges to its point, three rings a shield claw (the hull's one nested once), their strokes 1 px at 1080 - thinner and more of them, OW 6 Dec 03:15; their size fitted by eye to COm_calm_1920); not drawn: the two cuts under the status word (tab 'slash'), the card's fang cells (cells 'fang'), the claws' copper edge (not traced as the row's mark, drawn by the HoloHUD arch and, since 12 Dec, HUD 2's), the hold (the HoloHUD arch takes no Hold yet); the small panels (under 40 u) keep the belly (r4's small cutlass has none)",
+  "type": "CO",
+  "_type": "house.CO.face: Economica (tools\\bench\\type_scheme.tsv CO)",
+  "fams": {"trim": [[216, 140, 92], [196, 122, 80]]},
+  "_fams": "fam.py FAMS['CO'] trim (216,140,92)-(196,122,80) (:695): the hilt's copper",
+  "colours": {"tint": [255, 128, 128]},
+  "_colours": "fam.py FAMS['CO'] var tint CO_SALMON (255,128,128) (:685, :699)",
+  "look": {"second": 0.0, "cornerHot": 0.8, "emitter": 0.25, "topLit": 0.4, "gap": 0.5, "frameK": 1.15},
+  "_look": "fam.py FAMS['CO'] var (:699): second 0, cornerhot 0.8, emitter 0.25, toplit 0.4, gap 0.5, framek 1.15 (its raster 'none' not drawn: the HoloHUD body keeps its rows)",
+  "reach": [15, 14, 16, 15],
+  "life": {"deep": 0.85, "deepS": 7, "breath": 1.6, "swell": 0.5},
+  "_life": "its calm motion (LifeHabit): the bodies breathe deep; its numbers designer values, not asked",
+  "_reach": "the crossguard 13 u left (+1.1); the hook 9 u right and 7 u up, the belly 8 u down; in danger and damage the second line 6 u round them (+0.7)",
+  "situations": {
+    "calm": [[255, 16, 248], [252, 56, 232]],
+    "danger": [[255, 118, 18], [255, 84, 24]]
+  },
+  "_situations": "house.CO.calm murex magenta (255,16,248)-(252,56,232) (decided.tsv 492; r4.py CALM :103); danger fam.py FAMS['CO'] medium (:697); the other situations the base's (fam.py states_of :730-736); the arch's rim keeps the calm in every situation (decided.tsv 492: h2_arch.cpp:584, arch.house.rim)",
+  "panel": {
+    "_": "fam.py sh_co (:90-94): a cutlass - the top-left cut 12 u, the hooked point top right (4 u back along the back, thrown 9 u out and 7 u up, 16 u down the side), a belly under the foot 8 u deep (sin(pi (1 - s)^1.7), deepest left of the middle); under 40 u of height (CvF.box) the top-left cut 5 u and the bottom-right rounded 5 u",
+    "corners": [["cut", 12, 12], ["spur", 4, 16, 9, 7], "square", "square"],
+    "bottom": {"curve": "belly", "amp": 8, "pow": 1.7, "n": 3},
+    "_n": "3 points along the belly, not the mock-up's 22: every outline point costs vertices in each panel's frame (designer value, not asked)",
+    "roundN": 2,
+    "smallH": 40, "small": [["cut", 5, 5], "square", ["round", 5], "square"]
+  },
+  "chip": {"_": "fam.py CHIPS 'point' (:108): a blade's point, the right side 6 u in at the top and foot to a point at the middle; drawn as two cuts 6 u along, 12 u down (the chip about 24.65 u tall at 17 u: fam.py chip, px x 1.45 :197)", "corners": ["square", ["cut", 6, 12], ["cut", 6, 12], "square"]},
+  "ornaments": [
+    {"_": "the hilt: a heavy copper spine down the left side, 6 u out, from 16 u under the top to 3 u under the foot, 3.0 u, 0.95 (ex_co2 :291)", "kind": "line", "fam": "trim", "w": 3.0, "v": 0.95, "minH": 60,
+     "pts": [{"x": [0, 0, -6], "y": [0, 0, 16]}, {"x": [0, 0, -6], "y": [2, 0, 3]}]},
+    {"_": "... its crossguard at the foot, 13 u out to 16 u in, 2.2 u, 0.95 (ex_co2 :292)", "kind": "line", "fam": "trim", "w": 2.2, "v": 0.95, "minH": 60,
+     "pts": [{"x": [0, 0, -13], "y": [2, 0, 3]}, {"x": [0, 0, 16], "y": [2, 0, 3]}]},
+    {"_": "danger and damage: a second line round the panel 6 u out, 1.4 u, 0.9 (ku_second :283-285, ex_co2 :293-294: the medium row)", "kind": "rail", "fam": "frame", "r": 6, "w": 1.4, "v": 0.9, "seg": 1, "minH": 60,
+     "_seg": "its corners and the belly in one segment each (designer value, not asked: the kept bar)", "sits": ["danger", "damage"]}
+  ],
+  "generic": {
+    "_": "two cutlasses back to back: a hooked point over each shoulder, the belly deepest in the middle, a hilt down each side (the maintainer, 10 Dec 16:06: \"Yes, all of them.\")",
+    "reach": [16, 14, 16, 15],
+    "panel": {"corners": [["spur", 4, 16, 9, 7], ["spur", 4, 16, 9, 7], "square", "square"], "bottom": {"curve": "belly", "amp": 8, "pow": 1, "n": 3}, "roundN": 2, "smallH": 40, "small": [["cut", 5, 5], ["cut", 5, 5], ["round", 5], ["round", 5]]},
+    "ornaments": [
+      {"_": "the hilts' spines", "kind": "line", "fam": "trim", "w": 3.0, "v": 0.95, "minH": 60, "both": true,
+       "pts": [{"x": [0, 0, -6], "y": [0, 0, 16]}, {"x": [0, 0, -6], "y": [2, 0, 3]}]},
+      {"_": "... their crossguards", "kind": "line", "fam": "trim", "w": 2.2, "v": 0.95, "minH": 60, "both": true,
+       "pts": [{"x": [0, 0, -13], "y": [2, 0, 3]}, {"x": [0, 0, 16], "y": [2, 0, 3]}]},
+      {"_": "danger and damage: the second line", "kind": "rail", "fam": "frame", "r": 6, "w": 1.4, "v": 0.9, "seg": 1, "minH": 60, "sits": ["danger", "damage"]}
+    ]
+  }
+}

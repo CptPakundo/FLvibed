@@ -3,6 +3,7 @@
 
 #include "flexe.h"
 #include "game/ai.h"
+#include "game/fl.h"
 #include "game/ini.h"
 #include "game/space.h"
 #include "log.h"
@@ -121,7 +122,7 @@ void CheckClearAt(float hull)
         {
             flying.push_back(mi);
             if (mi.targetsPlayer)
-                incoming += mi.hullDamage;
+                incoming += mi.what.hull;
         }
     ai::Self self;
     const float predicted =
@@ -155,19 +156,19 @@ static bool IsOurs(const Api& a, const Spawned& s)
     }
 }
 
-// The NPC hostile to the player only (private reputation), guarded.
-static void MakeHostile(const Api& a, u32 npc, u32 player)
+// The NPC's own attitude to the player only (private reputation), guarded: the server's calls on an NPC that may just have died.
+static bool SetAttitude(const Api& a, u32 npc, u32 player, float attitude)
 {
     if (!a.getRep || !a.repAttitude)
-        return;
+        return false;
     __try
     {
         int npcRep = 0, playerRep = 0;
-        if (a.getRep(npc, npcRep) == 0 && a.getRep(player, playerRep) == 0)
-            a.repAttitude(npcRep, playerRep, -0.9f);
+        return a.getRep(npc, npcRep) == 0 && a.getRep(player, playerRep) == 0 && a.repAttitude(npcRep, playerRep, attitude) == 0;
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
     {
+        return false;
     }
 }
 
@@ -396,7 +397,8 @@ u32 Spawn(const Request& r, std::string* err)
         return fail("job " + r.job + ": " + perr);
     // Job allow_player_targeting: no job block sets it and its default (and a lawful patrol's) is off - such an NPC
     // never picks the player as a target. A benchmark enemy must.
-    ai::SetField(pers, "allow_player_targeting", "true", &perr);
+    if (r.aggro) // (aggro=0, TEST ONLY: the default kept - a hostile that never picks the player, a patrol passing)
+        ai::SetField(pers, "allow_player_targeting", "true", &perr);
     float me[3];
     if (!PlayerLocation(a, player, me))
         return fail("player location unknown");
@@ -407,9 +409,17 @@ u32 Spawn(const Request& r, std::string* err)
     si.loadout = a.createId(t.loadout.c_str());
     const float ang = static_cast<float>(rand() % 3600) * 3.14159265f / 1800.0f;
     auto jitter = [&]() { return (static_cast<float>(rand() % 2001) / 1000.0f - 1.0f) * r.spread; };
-    si.pos[0] = me[0] + cosf(ang) * r.distance + jitter();
-    si.pos[1] = me[1] + jitter() * 0.3f;
-    si.pos[2] = me[2] + sinf(ang) * r.distance + jitter();
+    float dir[3] = {cosf(ang), 0, sinf(ang)};
+    fl::Kinematics kin;
+    if (std::isfinite(r.at) && fl::PlayerKinematics(kin)) // (at=: on that bearing from the nose, in the ship's own plane)
+    {
+        const float rad = r.at * 3.14159265f / 180.0f, ca = cosf(rad), sa = sinf(rad);
+        for (int i = 0; i < 3; ++i)
+            dir[i] = -kin.rot[3 * i + 2] * ca + kin.rot[3 * i] * sa; // (rot's columns: right, up, back)
+    }
+    si.pos[0] = me[0] + dir[0] * r.distance + jitter();
+    si.pos[1] = me[1] + dir[1] * r.distance + jitter() * 0.3f;
+    si.pos[2] = me[2] + dir[2] * r.distance + jitter();
     si.orientation[0] = si.orientation[4] = si.orientation[8] = 1.0f;
     si.look1 = a.createId("li_newscaster_head_gen_hat");
     si.look2 = a.createId("pl_female1_journeyman_body");
@@ -432,7 +442,7 @@ u32 Spawn(const Request& r, std::string* err)
     // player: give it the player as its forced target, the game's own directive (pub::AI::submit_forced_target).
     if (r.faction == "player")
     {
-        MakeHostile(a, id, player);
+        SetAttitude(a, id, player, -0.9f); // hostile to the player only
         if (r.force)
             g_last += " forced=" + std::to_string(ForceTarget(a, id, player));
     }
@@ -548,6 +558,20 @@ bool Command(const std::string& cmd, const std::string& rest, std::string* reply
         *reply = o.str();
         return true;
     }
+    if (what == "attitude") // spawn attitude <-1..1>: TEST ONLY - every live spawn's attitude to the player (a hostile one calmed, or the reverse)
+    {
+        float v = 0;
+        int n = 0;
+        if (!(in >> v) || !(v >= -1 && v <= 1))
+        {
+            *reply = "usage: spawn attitude <-1..1>";
+            return true;
+        }
+        for (u32 id : Alive())
+            n += SetAttitude(GetApi(), id, Mem<u32>(exe::PlayerShipId), v) ? 1 : 0;
+        *reply = "attitude set " + std::to_string(n);
+        return true;
+    }
     if (what == "clear")
     {
         int n = 0;
@@ -597,6 +621,12 @@ bool Command(const std::string& cmd, const std::string& rest, std::string* reply
             r.force = v != "0";
         else if (k == "level")
             r.level = static_cast<u32>(atoi(v.c_str()));
+        else if (k == "at") // (TEST ONLY: the bearing from the nose, degrees clockwise; a group arrives together)
+            r.at = static_cast<float>(atof(v.c_str()));
+        else if (k == "spread")
+            r.spread = static_cast<float>(atof(v.c_str()));
+        else if (k == "aggro") // (TEST ONLY: aggro=0 never picks the player as a target)
+            r.aggro = v != "0";
         else
         {
             *reply = "unknown option " + k;
@@ -607,7 +637,7 @@ bool Command(const std::string& cmd, const std::string& rest, std::string* reply
     {
         *reply =
             "usage: spawn <npcshiparch> <faction group|player> [count] [distance] [job=<block>|keep] [pilot=<nick>] "
-            "[order=trail|none] [base=live|default] [force=0|1] [level=n] | list | hunt | clear";
+            "[order=trail|none] [base=live|default] [force=0|1] [level=n] [at=<deg from the nose>] [spread=<m>] [aggro=0] | list | hunt | attitude <v> | clear";
         return true;
     }
     std::ostringstream o;

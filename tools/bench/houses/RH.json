@@ -1,0 +1,56 @@
+{
+  "_about": "Rheinland (house.RH.*), the HoloHUD's house file (h2_house.h HouseRead). The approved round's look is personas_r4's RH (r4.py HV: the r3 Houses' variant RHd = RHb's panels and sea-green calm, the CLOSED row: arch2.py geom's last branch). Its values, paths under build\\package\\centre_rnd\\phase2\\holo_rnd\\personas_r4\\type\\hou\\ (copies of personas_r3\\houses\\scripts): houses.py RH (:39-42), HOUSES['RHb'] (:62-66), shape 'RH' (:205-206), CHIPS 'oct' (:67-68), ornaments 'RH' (:243-248). Decided: house.RH.calm, .face, .row (decided.tsv 491, 460, 503).",
+  "id": "RH",
+  "name": "Rheinland",
+  "game_name": "1252",
+  "_game_name": "the game's own word for the house (its string, as the arrival line has it: core\\game\\hudinfo.cpp kHouse)",
+  "dress": "rheinland_battlement_traced.json",
+  "_dress": "house.RH.row: the closed row, a battlement of cast blocks (arch2.py geom, the last branch :326-345)",
+  "drawn": "house.RH.calm house.RH.face house.RH.row arch.house.rim; designer values never asked: the group chip's amber (RHb's fix 'y' mapped to the group family by its key, inferred), the arch cells' colours (the Order's, order_keystones_traced.json: no Rheinland source; the motifs: arch2.py pattern 'ring', rheinland_battlement_traced.json); not drawn: the cast slab body, the box round the status word (tab 'box'), the wider card blocks (cells 'block'), the hold (the HoloHUD arch takes no Hold yet), the rim stepping over the merlons, the hull blocks' half-pitch offset",
+  "type": "RH",
+  "_type": "house.RH.face: DINish (tools\\bench\\type_scheme.tsv RH)",
+  "fams": {"trim": [[156, 178, 150], [140, 164, 140]], "group": [[255, 186, 40], [255, 170, 30]]},
+  "_fams": "houses.py RH trim (156,178,150)-(140,164,140); HOUSES['RHb'] fix 'y' the amber weapon tag (255,186,40)-(255,170,30): taken to be the group chip's yellow (inferred from the palette key)",
+  "colours": {"white": [234, 248, 236]},
+  "_colours": "houses.py RH white (234,248,236)",
+  "look": {"gap": 0.20, "gapCells": 0.5, "second": 1.5, "cornerHot": 0.3, "emitter": 0.35, "topLit": 0.60, "falloff": 0.75, "wordGlow": 0.07, "cellSlant": 0},
+  "_look": "houses.py RH var (gap 0.20, gk 0.5, second 1.5, cornerhot 0.3, falloff 0.75) with HOUSES['RHb']'s emitter 0.35, toplit 0.60, wglow 0.07 (sea-green is three times as luminous); cells 'block': upright",
+  "reach": [13, 0, 0, 12],
+  "life": {"line": 0.6, "glass": 0.5, "wide": 40, "every": 4.5, "steps": 5, "rest": 0.4, "swell": 0.3, "band": 0.5},
+  "_life": "its calm motion (LifeHabit): machine steps, five across, then a rest; its numbers designer values, not asked",
+  "_reach": "the lugs 4 .. 12 u out on the edge's side; the footing 10 u under the foot",
+  "situations": {
+    "calm": [[40, 228, 168], [44, 224, 200]],
+    "good": [[176, 255, 110], [214, 255, 170]],
+    "travel": [[64, 220, 255], [130, 230, 255]]
+  },
+  "_situations": "house.RH.calm sea-green (40,228,168)-(44,224,200); good moves to lime-white, travel to ice (decided.tsv 491; houses.py HOUSES['RHb'])",
+  "panel": {
+    "_": "the cast plate against the wall: two small cuts on the edge's side, two large ones on the inner; under 40 u of height PX4's box",
+    "corners": [["cut", 7, 7], ["cut", 14, 14], ["cut", 14, 14], ["cut", 7, 7]],
+    "smallH": 40,
+    "small": [["cut", 14, 14], "square", ["cut", 14, 14], "square"]
+  },
+  "chip": {"_": "houses.py CHIPS 'oct': four 3.5 u cuts", "corners": [["cut", 3.5, 3.5], ["cut", 3.5, 3.5], ["cut", 3.5, 3.5], ["cut", 3.5, 3.5]]},
+  "ornaments": [
+    {"_": "the battlement on the edge's side alone: three cast lugs (none on a strip they would run together on), 30 u tall at the thirds' middles, 4 .. 12 u out, 0.85", "kind": "fill", "fam": "frame", "v": 0.85, "minH": 96, "rep": 3, "repDfy": 0.33333334,
+     "pts": [{"x": [0, 0, -12], "y": [0, 0.16666667, -15]}, {"x": [0, 0, -4], "y": [0, 0.16666667, -15]}, {"x": [0, 0, -4], "y": [0, 0.16666667, 15]}, {"x": [0, 0, -12], "y": [0, 0.16666667, 15]}]},
+    {"_": "the footing: a cast block under the edge's end of the foot, 5 u deep, 0.85", "kind": "fill", "fam": "frame", "v": 0.85,
+     "pts": [{"x": [0, 0, 9], "y": [2, 0, 5]}, {"x": [0, 0.3, 0], "y": [2, 0, 5]}, {"x": [0, 0.3, 0], "y": [2, 0, 10]}, {"x": [0, 0, 9], "y": [2, 0, 10]}]},
+    {"_": "... its base line running on to the inner side, 2.4 u, 0.6", "kind": "line", "fam": "frame", "w": 2.4, "v": 0.6,
+     "pts": [{"x": [0, 0.3, 5], "y": [2, 0, 6.2]}, {"x": [2, 0, -26], "y": [2, 0, 6.2]}]}
+  ],
+  "generic": {
+    "_": "the octagon, its lugs alike on both sides: the form of the approved drawings (the maintainer, 10 Dec 16:06: \"Yes, all of them.\"; the left one above is new: \"Give them edge versions\")",
+    "reach": [12, 0, 12, 8],
+    "panel": {"corners": [["cut", 7, 7], ["cut", 7, 7], ["cut", 7, 7], ["cut", 7, 7]], "smallH": 40, "small": [["cut", 8, 8], ["cut", 8, 8], ["cut", 8, 8], ["cut", 8, 8]]},
+    "ornaments": [
+      {"kind": "fill", "fam": "frame", "v": 0.85, "minH": 72, "rep": 3, "repDfy": 0.33333334,
+       "pts": [{"x": [0, 0, -11], "y": [0, 0.16666667, -12]}, {"x": [0, 0, -4], "y": [0, 0.16666667, -12]}, {"x": [0, 0, -4], "y": [0, 0.16666667, 12]}, {"x": [0, 0, -11], "y": [0, 0.16666667, 12]}]},
+      {"kind": "fill", "fam": "frame", "v": 0.85, "minH": 72, "rep": 3, "repDfy": 0.33333334,
+       "pts": [{"x": [2, 0, 4], "y": [0, 0.16666667, -12]}, {"x": [2, 0, 11], "y": [0, 0.16666667, -12]}, {"x": [2, 0, 11], "y": [0, 0.16666667, 12]}, {"x": [2, 0, 4], "y": [0, 0.16666667, 12]}]},
+      {"kind": "line", "fam": "frame", "w": 2.4, "v": 0.6,
+       "pts": [{"x": [0, 0, 22], "y": [2, 0, 6]}, {"x": [2, 0, -22], "y": [2, 0, 6]}]}
+    ]
+  }
+}

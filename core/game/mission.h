@@ -2,7 +2,7 @@
 // the game's own conditions read from the install, never a copy (the top-3 speedruns: "an
 // objective is a trigger, not an order" - M12's "Destroy all of the Nomad Ships" advances the moment the player is within
 // 8 km of Toledo, M08's "Fly to the Waypoint" when Ozu, who follows the player, is within 9 km of the jump hole;
-// docs\research\speedrun.md V3, IDEAS A21). These are script-derived facts; which caller uses them under which setting
+// docs\research\speedrun.md V3, docs\design\autopilot.md A21). These are script-derived facts; which caller uses them under which setting
 // is the caller's business.
 //
 // The script's runtime state (which triggers are armed) is not read from the game; it is derived from the data: the
@@ -151,7 +151,7 @@ struct Tether
 // system: its arming trigger's), in the script's order - armed or not.
 std::vector<Tether> Tethers(const std::string& file, u32 system);
 
-// ---- the live trigger table as the story source (IDEAS A39, A37 S2, 30 Oct 2026; mission_live.h LiveTriggers) ----
+// ---- the live trigger table as the story source (A37 S2, 30 Oct 2026; mission_live.h LiveTriggers) ----
 // These read the game's own armed set instead of deriving it from the script data, and keep no memory: no last script,
 // no objectives shown (a load leaves nothing stale). The table's script is its `script` (the one NameTriggers found for
 // its ids); a row whose id that script lacks is skipped. Not ok / no script: empty (the caller falls back to the ini
@@ -278,7 +278,7 @@ struct Spawn
 // Act_SetVibe ..., Player, REP_HOSTILE_* in the triggers the step's chain arms, up to 4 hops forward whatever their
 // conditions, in `system`, not past a trigger that sets a new objective; the ships found among `spawns` by their spawn
 // position ([MsnShip] / [MsnFormation] / the spawn action's). M04: the bounty hunters follow the player neutral for ~20 s
-// of comms before `send_in_hacker` turns them; the top-3 runners open fire while they are neutral (IDEAS A6). `textId` =
+// of comms before `send_in_hacker` turns them; the top-3 runners open fire while they are neutral. `textId` =
 // the step's objective text (a placeholder names no step: none); `names` (optional): their nicknames.
 std::vector<u32> PendingHostileShips(u32 textId, u32 system, const std::vector<Spawn>& spawns,
                                      std::vector<std::string>* names = nullptr);
@@ -362,7 +362,7 @@ std::vector<Goal> NextStepGoals(u32 textId, u32 system, std::string* next = null
 // `skip`: past up to that many declared objectives without a point (0 = the very next one only).
 bool NextObjectivePlace(u32 textId, u32 system, float pos[3], u32* nextText = nullptr, int skip = 0);
 
-// TIMER-DESTROY (docs\WORK_QUEUE.md): how a step with a destruction in it advances, from the
+// TIMER-DESTROY: how a step with a destruction in it advances, from the
 // script alone. Forward from the setters of the objective with text `textId` (the triggers whose Act_SetNNObj names it)
 // and from the triggers armed beside them (AdvanceGoals' view of the step), up to 6 hops of Act_ActTrig whatever the
 // conditions, never past a trigger that sets a new objective or fails the mission: every path that sets the next
@@ -408,7 +408,7 @@ struct StepAdvance
 };
 // `system`: the step's system (a text two scripts share: the setter in it wins; 0 any).
 StepAdvance StepAdvanceOf(u32 textId, u32 system);
-// The offline sweep of StepAdvanceOf (tests\look_test.cpp writes it for review): every objective of every script under
+// The offline sweep of StepAdvanceOf (tests\unit\look_test.cpp writes it for review): every objective of every script under
 // `missionsDir` with a kind, one line "<file> <objective> [<text id>] <kind> next=<..> via=<..> watcher=<..>
 // solars=<n> any-killer=<0|1> unlocks=<id> ally-kill=<0|1>", in file and [NNObjective] order.
 std::vector<std::string> StepAdvanceSweep(const std::string& missionsDir);
@@ -423,7 +423,7 @@ int AnyKiller(const std::string& trigger, const std::string& file);
 bool NameTriggers(const std::vector<u32>& ids, std::string& script, std::vector<std::string>& nick,
                   std::vector<std::string>& cond, const std::string& missionsDir = std::string());
 
-// The offline decision sweep (tools\decision_check.ps1 / tools\decision_baseline.txt): every objective of every script
+// The offline decision sweep (tools\test\decision_check.ps1 / tools\test\decision_baseline.txt): every objective of every script
 // under `missionsDir` (a DATA\MISSIONS folder), the system of the first trigger that sets it, and the goals of that step
 // read with nothing shown but the objective itself - one line per objective that has goals, in the baseline's format
 // ("<file> <objective> [<first text id>] <system> -> [('trigger', 'subject', 'what', 'leads'), ...]"; the order of the

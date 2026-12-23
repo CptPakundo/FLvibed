@@ -1,0 +1,10 @@
+# One gun of a merged row (the maintainer, OW 1095, 1507: the row does not lie about the others): at 800x600 a box this wide has no room for
+# a row a gun, so it contracts at 2 s and three like guns share a row, "x3"; one of them is hit at 4 and 8 s and destroyed at 11 s: "x2" and
+# its own row, red and crossed out. --model fight.txt+many_guns.txt --size 800x600
+clip	17	60
+0	weapons.guns[0].health = 1
+0	weapons.guns[2].name = "Scrambler I"
+0	weapons.guns[8].name = "Advanced Debilitator Turret"
+4	weapons.guns[1].health = 0.44
+8	weapons.guns[1].health = 0.17
+11	weapons.guns[1].health = 0

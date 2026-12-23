@@ -1,0 +1,68 @@
+# The window kit's strip of pages in named groups (h2_window.h WinTab::over): Options' eleven pages, a made-up mod's among them - each
+# group's name over its tabs with a line to its last; where the screen does not hold them all, the names that stand whole round the one that
+# is on, and at each end how many more there are. Under it a page of rows
+given.scene = 2
+given.w = 1920
+given.h = 1080
+given.t = 1
+
+input.device = 0
+input.family = 0
+
+windows[0].id = "page"
+windows[0].frame = 1
+windows[0].dim = true
+windows[0].ax = 0.5
+windows[0].ay = 0
+windows[0].under = "strip"
+windows[0].panes[0].kind = 0
+windows[0].panes[0].at = 0
+windows[0].panes[0].chars = 60
+windows[0].panes[0].lines = 5
+windows[0].panes[0].fewest = 3
+windows[0].lists[0].title.s = "HUD"
+windows[0].lists[0].focus = 1
+windows[0].lists[0].scroll = -1
+windows[0].lists[0].rows[0].name.s = "HUD 2"
+windows[0].lists[0].rows[0].cells[0].text.s = "ENABLED"
+windows[0].lists[0].rows[1].name.s = "HUD size"
+windows[0].lists[0].rows[1].cells[0].text.s = "AUTOMATIC"
+windows[0].lists[0].rows[2].name.s = "HUD in calm flight"
+windows[0].lists[0].rows[2].cells[0].text.s = "FADES"
+windows[0].lists[0].rows[3].name.s = "Shield and hull numbers"
+windows[0].lists[0].rows[3].cells[0].text.s = "WHEN LOW"
+windows[0].lists[0].rows[4].name.s = "Button hints"
+windows[0].lists[0].rows[4].cells[0].text.s = "WHEN USEFUL"
+
+windows[1].id = "strip"
+windows[1].ax = 0.5
+windows[1].ay = 0
+windows[1].tabs[0].word = "GENERAL"
+windows[1].tabs[0].over = "FREELANCER"
+windows[1].tabs[1].word = "CONTROLS"
+windows[1].tabs[1].over = "FREELANCER"
+windows[1].tabs[2].word = "PERFORMANCE"
+windows[1].tabs[2].over = "FREELANCER"
+windows[1].tabs[3].word = "AUDIO"
+windows[1].tabs[3].over = "FREELANCER"
+windows[1].tabs[4].word = "CREDITS"
+windows[1].tabs[4].over = "FREELANCER"
+windows[1].tabs[5].word = "EXAMPLE PAGE"
+windows[1].tabs[5].over = "EXAMPLE MOD"
+windows[1].tabs[5].group = 1
+windows[1].tabs[6].word = "HUD"
+windows[1].tabs[6].over = "FLVIBED"
+windows[1].tabs[6].group = 2
+windows[1].tabs[6].on = true
+windows[1].tabs[7].word = "CONTROLLER"
+windows[1].tabs[7].over = "FLVIBED"
+windows[1].tabs[7].group = 2
+windows[1].tabs[8].word = "SUBTITLES"
+windows[1].tabs[8].over = "FLVIBED"
+windows[1].tabs[8].group = 2
+windows[1].tabs[9].word = "AUTOPILOT"
+windows[1].tabs[9].over = "FLVIBED"
+windows[1].tabs[9].group = 2
+windows[1].tabs[10].word = "MORE"
+windows[1].tabs[10].over = "FLVIBED"
+windows[1].tabs[10].group = 2

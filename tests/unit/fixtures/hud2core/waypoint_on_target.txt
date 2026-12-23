@@ -1,0 +1,13 @@
+# The player's waypoint set on a real object that is the target, on the screen, over fight.txt+middle.txt: the record stands
+# on the target (its id 4), so the target is also a waypoint (h2::Target::waypoint, the host's one derivation: hud2_data.cpp
+# ProjectWaypoints) - its bracket in the waypoint colour, the waypoint's diamond on it.
+# over: its facts in place of the others'
+target.waypoint = true
+travel.line_kind = 0
+travel.ways[0].kind = 0
+travel.ways[0].id = 4
+travel.ways[0].range = 427
+travel.ways[0].x = 0.62
+travel.ways[0].y = 0.36
+travel.ways[0].ang = none
+travel.ways[0].obj = 3

@@ -8,9 +8,16 @@
 
 namespace skinload
 {
+// A load frame's start, before the game draws its own word (router.h SetLoadDraw `before`): the word taken off, so no frame shows both.
+void Before();
 // The bracket's call, the scene open.
 void Draw();
-// The UI pass runs again: the load is over.
+// A load asked in the main menu: the game draws that menu once more, under its own whole fade, before the load's first frame or after it. The load's
+// screen stands over it (Draw, last of that frame's overlay).
+bool Between();
+// ... and has drawn over this frame: the game's fade, the frame's last, stays off it.
+bool Over();
+// The UI pass runs again: the load is over (not between those two).
 void Ended();
 void SetPlaceProbe(bool on);
 std::string Status();

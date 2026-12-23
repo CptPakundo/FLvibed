@@ -1,0 +1,5 @@
+# The engine killed, drifting (arch.engineword), over a whole model.
+# over: its facts in place of the others'
+own.engine = 1
+own.throttle = 0
+own.speed = 64

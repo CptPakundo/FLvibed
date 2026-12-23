@@ -1,0 +1,3 @@
+# A zone that damages the ship (nav.block: the radiation sign; alert.gauge), over calm.txt+edges.txt.
+# over: its facts in place of the others'
+edges.nn.radiation = true

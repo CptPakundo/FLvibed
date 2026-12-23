@@ -14,17 +14,6 @@ namespace marketpage
 using namespace pagekit;
 using namespace marketscreen; // (the actions' ids, the sides)
 
-static const wchar_t* DealWord(int d, bool selling)
-{
-    switch (d)
-    {
-    case kDealGood: return selling ? L"GOOD OFFER" : L"GOOD PRICE";
-    case kDealFair: return L"FAIR";
-    case kDealHigh: return L"HIGH PRICE";
-    case kDealLow: return L"LOW OFFER";
-    default: return L"";
-    }
-}
 static u32 DealRgb(int d) { return d == kDealGood ? kFriend : d == kDealFair ? kAmber : kHostile; }
 
 static void DrawList(const page::ViewIn& in, page::ViewOut& out, const Model& mm, int side, float x0, float x1, float y, float foot)
@@ -64,7 +53,7 @@ static void DrawList(const page::ViewIn& in, page::ViewOut& out, const Model& mm
         else
             under = r.slot;
         if (r.noSlot)
-            under = L"NO HARDPOINT TAKES IT", underRgb = kAmber;
+            under = L"NO HARDPOINT", underRgb = kAmber;
         if (r.deal != kDealUnknown)
             under = (side == kYours ? L"x" + std::to_wstring(r.count) + L"   " : L"") + DealWord(r.deal, side == kYours), underRgb = DealRgb(r.deal);
     };
@@ -85,7 +74,7 @@ static void DrawList(const page::ViewIn& in, page::ViewOut& out, const Model& mm
             if (const float room = MeterRoom(r); room > 0.03f * H)
                 meterW = std::min(meterW, room);
     if (rows.empty())
-        Text(x0, y + pitch / 2, mm.Final() ? (side == kYours ? L"NOTHING OF THIS KIND" : L"ALL OF IT GOES ON THE NEW SHIP") : side == kYours ? L"NOTHING TO SELL HERE" : L"NOTHING ON SALE HERE", 0.028f * H, Argb(kDim, 1));
+        Text(x0, y + pitch / 2, mm.Final() ? (side == kYours ? L"NO MATCHES" : L"ALL MOVED TO NEW SHIP") : side == kYours ? L"NOTHING TO SELL" : L"NOTHING FOR SALE", 0.028f * H, Argb(kDim, 1));
     for (int i = 0; i < l.rows && l.first + i < l.count; ++i)
     {
         const int at = l.first + i;
@@ -148,7 +137,7 @@ static float DrawDeal(const page::ViewIn& in, page::ViewOut& out, const Model& m
         skinkit::Row(x0, x1, y, rowH, L"New ship", Money(net + sold));
         y += rowH;
     }
-    skinkit::Row(x0, x1, y, rowH, L"Your ship traded in", Money(-tradeIn));
+    skinkit::Row(x0, x1, y, rowH, L"Trade-in", Money(-tradeIn));
     y += rowH;
     if (whole && sold > 0)
     {
@@ -192,7 +181,7 @@ static void DrawMiddle(const page::ViewIn& in, page::ViewOut& out, const Model& 
     if (!r)
     {
         placeMesh(false, 0, 0);
-        Text((x0 + x1) / 2, y + 0.06f * H, in.pad ? L"CHOOSE AN ITEM" : L"CLICK AN ITEM", 0.030f * H, Argb(kDim, 1), Center);
+        Text((x0 + x1) / 2, y + 0.06f * H, in.pad ? L"SELECT AN ITEM" : L"CLICK AN ITEM", 0.030f * H, Argb(kDim, 1), Center);
         return;
     }
     if (r->hp >= 0)
@@ -200,7 +189,7 @@ static void DrawMiddle(const page::ViewIn& in, page::ViewOut& out, const Model& 
         Text(x0, y + 0.02f * H, L"EMPTY HARDPOINT", 0.036f * H, Argb(kInk, 1));
         Text(x0, y + 0.066f * H, r->slot, 0.028f * H, Argb(kActive, 1));
         float cy = y + 0.12f * H;
-        Text(x0, cy, mm.fits.empty() ? L"NOTHING IN YOUR HOLD FITS IT" : L"IN YOUR HOLD, IT TAKES", 0.026f * H, Argb(kChrome, 1));
+        Text(x0, cy, mm.fits.empty() ? L"NOTHING IN HOLD FITS" : L"FITS FROM HOLD", 0.026f * H, Argb(kChrome, 1));
         cy += 0.036f * H;
         for (size_t i = 0; i < mm.fits.size() && cy < bottom; ++i, cy += 0.036f * H)
             TextMarquee(x0, cy, mm.fits[i], 0.028f * H, x1 - x0, Argb(kInk, 1));
@@ -216,8 +205,13 @@ static void DrawMiddle(const page::ViewIn& in, page::ViewOut& out, const Model& 
     }
     else if (mm.transferMesh)
         placeMesh(false, 0, 0);
-    TextFit(axis, y + 0.02f * H, r->name, 0.038f * H, x1 - x0, Argb(kInk, 1), Center);
-    y += 0.050f * H;
+    if (TextWidth(r->name, TextFloor()) <= x1 - x0)
+    {
+        TextFit(axis, y + 0.02f * H, r->name, 0.038f * H, x1 - x0, Argb(kInk, 1), Center);
+        y += 0.050f * H;
+    }
+    else // (a name is never cut: on two lines where one at the floor does not hold it)
+        y = skinkit::Body(x0, y, x1 - x0, r->name, 2) + 0.010f * H;
     // the trade: the game's own numbers, or its own refusal
     const bool selling = mm.side == kYours;
     if (mm.canTrade)
@@ -234,13 +228,29 @@ static void DrawMiddle(const page::ViewIn& in, page::ViewOut& out, const Model& 
         const float cx = x0, cw = x1 - x0;
         // one line on the column's axis: the deal, then what it comes to
         const std::wstring word = mm.Final() ? (selling ? L"SELL TO DEALER" : L"TAKE BACK") : selling ? L"SELL" : L"BUY", sum = total.empty() ? price : total;
-        const float gap = 0.024f * H, ww = TextWidth(word, 0.026f * H), qw = TextWidth(b, 0.030f * H), sw = TextWidth(sum, 0.034f * H);
-        float lx = axis - (ww + qw + sw + 2 * gap) / 2;
-        Text(lx, y + 0.016f * H, word, 0.026f * H, Argb(kChrome, 1));
+        // Wider than the column (4:3, 16:10 at 1280: the sizes are H's, the column W's), the kit's fit rule: the sizes step
+        // down together only as far as needed, to the floor; still wider, the sum wraps onto a line of its own.
+        const float gap = 0.024f * H;
+        float s1 = 0.026f * H, s2 = 0.030f * H, s3 = 0.034f * H;
+        float ww = TextWidth(word, s1), qw = TextWidth(b, s2), sw = TextWidth(sum, s3);
+        if (ww + qw + sw + 2 * gap > cw)
+        {
+            const float k = (cw - 2 * gap) / (ww + qw + sw), lo = TextFloor();
+            s1 = std::max(s1 * k, lo), s2 = std::max(s2 * k, lo), s3 = std::max(s3 * k, lo);
+            ww = TextWidth(word, s1), qw = TextWidth(b, s2), sw = TextWidth(sum, s3);
+        }
+        const bool two = ww + qw + sw + 2 * gap > cw;
+        float lx = axis - (ww + qw + (two ? gap : sw + 2 * gap)) / 2;
+        Text(lx, y + 0.016f * H, word, s1, Argb(kChrome, 1));
         lx += ww + gap;
-        Text(lx, y + 0.016f * H, b, 0.030f * H, Argb(kInk, 1));
-        lx += qw + gap;
-        Text(lx, y + 0.016f * H, sum, 0.034f * H, Argb(selling ? kFriend : kActive, 1));
+        Text(lx, y + 0.016f * H, b, s2, Argb(kInk, 1));
+        if (two)
+        {
+            y += 0.040f * H;
+            TextFit(axis, y + 0.016f * H, sum, s3, cw, Argb(selling ? kFriend : kActive, 1), Center);
+        }
+        else
+            Text(lx + qw + gap, y + 0.016f * H, sum, s3, Argb(selling ? kFriend : kActive, 1));
         y += 0.040f * H;
         if (s && most > 0)
         {
@@ -255,15 +265,23 @@ static void DrawMiddle(const page::ViewIn& in, page::ViewOut& out, const Model& 
                 rowW += TextWidth(L"-", cs) + TextWidth(L"+", cs) + TextWidth(L"MAX", cs) + 3 * pad;
             if (mm.Mountable())
                 rowW += TextWidth(r->mounted ? L"UNMOUNT" : L"MOUNT", cs) + pad;
-            float bx = ChipAt(in, out, axis - rowW / 2, y, ch, word, kHitTrade, 0);
+            // centred on the axis; a row wider than the column starts at its left and a chip that would cross its right edge wraps
+            const float start = rowW > cw ? x0 : axis - rowW / 2;
+            float bx = start;
+            auto chip = [&](const wchar_t* w, int act) {
+                if (bx > start && bx + TextWidth(w, cs) + 0.03f * H > x1) // (the chip's own box: page_kit.h ChipAt)
+                    bx = x0, y += ch + 0.012f * H;
+                bx = ChipAt(in, out, bx, y, ch, w, act, 0);
+            };
+            chip(word.c_str(), kHitTrade);
             if (s)
             {
-                bx = ChipAt(in, out, bx, y, ch, L"-", kActLess, 0);
-                bx = ChipAt(in, out, bx, y, ch, L"+", kActMore, 0);
-                bx = ChipAt(in, out, bx, y, ch, L"MAX", kActMax, 0);
+                chip(L"-", kActLess);
+                chip(L"+", kActMore);
+                chip(L"MAX", kActMax);
             }
             if (mm.Mountable())
-                ChipAt(in, out, bx, y, ch, r->mounted ? L"UNMOUNT" : L"MOUNT", kHitMount, 0);
+                chip(r->mounted ? L"UNMOUNT" : L"MOUNT", kHitMount);
             y += ch + 0.012f * H;
         }
     }
@@ -284,14 +302,14 @@ static void DrawMiddle(const page::ViewIn& in, page::ViewOut& out, const Model& 
     // FILTER, UNMOUNT)
     if (mm.canTag && !in.pad)
     {
-        ChipAt(in, out, x0, y, 0.044f * H, mm.tagOn ? L"UNTAG" : L"COMPARE THE STORE WITH THIS", kHitTag, 0);
+        ChipAt(in, out, x0, y, 0.044f * H, mm.tagOn ? L"UNTAG" : L"COMPARE", kHitTag, 0);
         y += 0.056f * H;
     }
     else if (mm.canTag)
     {
-        const float gh = 0.028f * H, gw = GlyphWidth(glyphs::R3, gh);
+        const float gh = skinkit::SignH(), gw = GlyphWidth(glyphs::R3, gh);
         Glyph(glyphs::R3, x0 + gw / 2, y + 0.018f * H, gh, Argb(kInk, 1));
-        Text(x0 + gw + 0.010f * H, y + 0.018f * H, mm.tagOn ? L"CLICK: UNTAG" : L"CLICK: COMPARE THE STORE WITH THIS", 0.024f * H, Argb(mm.tagOn ? kActive : kChrome, 1));
+        Text(x0 + gw + 0.010f * H, y + 0.018f * H, mm.tagOn ? L"CLICK: UNTAG" : L"CLICK: COMPARE", 0.024f * H, Argb(mm.tagOn ? kActive : kChrome, 1));
         y += 0.046f * H;
     }
     skinkit::Rule(x0, x1, y);
@@ -335,36 +353,78 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
     // the strip of the base and the room buttons stand: the player goes on from here as from the game's window
     const float top = in.pageTop;
     GroundBut(0, top, W, H, in.holes);
-    const float ly0 = f.left, ly1 = 0.335f * W, cx0 = 0.358f * W, cx1 = 0.642f * W, ry0 = 0.665f * W, ry1 = f.right;
+    const float ly0 = f.left, ly1 = 0.335f * W, cx1 = 0.642f * W, ry0 = 0.665f * W, ry1 = f.right;
+    float cx0 = 0.358f * W; // (the middle column's left edge; it gives way to a filter row that needs more than the ship's column)
     float y = top + 0.024f * H;
     std::wstring tag;
     if (mm.cargoRead && mm.cap > 0)
         tag = L"CARGO " + std::to_wstring(mm.used) + L" / " + std::to_wstring(mm.cap);
+    // (the layout sweep's owners, hud2_sweep.h: a tag's first word - the ship's column, the dealer's, the middle, the lane)
     if (mm.Final())
     {
+        RecordTag("yours.list");
         Heading(ly0, ly1, y, H, L"ON THE NEW SHIP", L"");
-        Heading(ry0, ry1, y, H, L"GOES TO THE DEALER", mm.list[kTheirs].count ? std::to_wstring(mm.list[kTheirs].count) + L" ITEMS" : L"");
+        RecordTag("dealer.list");
+        Heading(ry0, ry1, y, H, L"SOLD TO DEALER", mm.list[kTheirs].count ? std::to_wstring(mm.list[kTheirs].count) + L" ITEMS" : L"");
     }
     else
     {
+        RecordTag("yours.list");
         Heading(ly0, ly1, y, H, L"YOUR SHIP", tag);
-        Heading(ry0, ry1, y, H, L"DEALER", std::to_wstring(mm.list[kTheirs].count) + L" ON SALE");
+        RecordTag("dealer.list");
+        Heading(ry0, ry1, y, H, L"DEALER", std::to_wstring(mm.list[kTheirs].count) + L" FOR SALE");
     }
+    RecordTag("yours.list");
     y += 0.036f * H;
     float ty = y;
     if (mm.mode == kEquipment || mm.Final())
     {
-        // the game's filters, in its own words
-        float tx = ly0;
-        const float size = 0.026f * H, tabH = 0.040f * H;
-        for (int i = 0; i < mm.Filters(); ++i)
+        // the game's filters, in its own words, on one row in the ship's column (the maintainer, 17 Nov 2026: never a second row).
+        // The columns are W's and the text H's, so at 4:3 and 5:4 the words can be wider than the column: the space between
+        // them (a tab's padding and the gap) narrows first, only as far as needed and never under half the text floor; then
+        // the words step down toward the floor; at the floor the space narrows on, never under a quarter of the floor. Where
+        // the row fits, the sizes and places are the ones it always had.
+        const int n = mm.Filters();
+        float size = 0.026f * H, pad = 0.020f * H, gap = 0.004f * H;
+        const float tabH = 0.040f * H;
+        auto rowWidth = [&](float s, float p, float g) {
+            float w = n > 1 ? (n - 1) * g : 0;
+            for (int i = 0; i < n; ++i)
+                w += TextWidth(mm.filterWord[i], s) + p;
+            return w;
+        };
+        if (rowWidth(size, pad, gap) > ly1 - ly0)
         {
-            const float w = TextWidth(mm.filterWord[i], size) + 0.020f * H;
+            const float words = rowWidth(size, 0, 0), space = n * pad + (n > 1 ? (n - 1) * gap : 0);
+            const float least = (TextFloor() / 2) / (pad + gap); // (two words never closer than half the text floor)
+            const float k = std::min(1.0f, std::max(least, (ly1 - ly0 - words) / space));
+            pad *= k, gap *= k;
+            if (const float sp = n * pad + (n > 1 ? (n - 1) * gap : 0); words + sp > ly1 - ly0)
+            {
+                size = std::max(TextFloor(), size * (ly1 - ly0 - sp) / words);
+                // the words at the floor and the row still wider (the five words of the final stage at 2048x1536 and 5:4; the
+                // maintainer, 18 Nov 2026: "squeeze further"): the space goes under half the floor, again only as far as needed, and
+                // never under a quarter of it. A row past the edge by under a pixel (800x600's, 0.3 px) counts as fitting
+                // and keeps the spacing above, as it drew before.
+                if (const float atFloor = rowWidth(size, 0, 0); size <= TextFloor() && atFloor + sp > ly1 - ly0 + 1.0f)
+                {
+                    const float k2 = std::max((TextFloor() / 4) / (pad + gap), (ly1 - ly0 - atFloor) / sp);
+                    pad *= k2, gap *= k2;
+                }
+            }
+        }
+        float tx = ly0;
+        for (int i = 0; i < n; ++i)
+        {
+            const float w = TextWidth(mm.filterWord[i], size) + pad;
             const navlayout::Rect r{tx, y, tx + w, y + tabH};
             const int slot = HitAt(out, r.x0, r.y0, r.x1, r.y1, kHitTab, i);
             skinchip::Tab(r, mm.filterWord[i], size, i == mm.filterNow, slot >= 0 && slot == in.hover);
-            tx += w + 0.004f * H;
+            tx += w + gap;
         }
+        // (one row at any price, OW 477, its words at the floor and a quarter of it between them: where a house's wide face still needs more, the
+        // middle column starts later, half the columns' own gap behind the row)
+        cx0 = std::max(cx0, tx - gap + (0.358f - 0.335f) / 2 * W);
         ty = y + tabH + 0.006f * H;
     }
     mm.wheelSide = -2;
@@ -372,14 +432,25 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
     float foot = f.bottom;
     if (mm.mode == kEquipment)
     {
-        foot -= 0.076f * H;
+        // (closer together before a figure is cut; where even that is wider than the column, the last goes on a line of its own)
+        wchar_t b[96], last[32];
+        swprintf_s(last, L"ENERGY %.0f/S", mm.energy);
+        bool two = true;
+        for (const wchar_t* const apart : {L"   ", L"  ", L" "})
+        {
+            swprintf_s(b, L"HULL %.0f/S%sSHIELD %.0f/S%s%s", mm.hull, apart, mm.shield, apart, last);
+            if (two = TextWidth(b, TextFloor()) > ly1 - ly0; !two)
+                break;
+        }
+        const std::wstring figures = b;
+        foot -= (two ? 0.106f : 0.076f) * H;
         skinkit::Rule(ly0, ly1, foot + 0.006f * H);
-        wchar_t b[96];
         swprintf_s(b, L"%d GUNS", mm.guns);
         Text(ly0, foot + 0.026f * H, L"FIREPOWER", 0.024f * H, Argb(kChrome, 1));
         Text(ly1, foot + 0.026f * H, b, 0.024f * H, Argb(kInk, 1), Right);
-        swprintf_s(b, L"HULL %.0f/S   SHIELD %.0f/S   ENERGY %.0f/S", mm.hull, mm.shield, mm.energy);
-        TextFit((ly0 + ly1) / 2, foot + 0.056f * H, b, 0.024f * H, ly1 - ly0, Argb(kInk, 1), Center);
+        TextFit((ly0 + ly1) / 2, foot + 0.056f * H, two ? figures.substr(0, figures.size() - wcslen(last) - 1) : figures, 0.024f * H, ly1 - ly0, Argb(kInk, 1), Center);
+        if (two)
+            TextFit((ly0 + ly1) / 2, foot + 0.086f * H, last, 0.024f * H, ly1 - ly0, Argb(kInk, 1), Center);
     }
     else if (mm.cap > 0)
     {
@@ -389,16 +460,20 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
         skinkit::Pips(ly0 + 0.07f * H, foot + 0.024f * H, ly1 - ly0 - 0.07f * H, 0.012f * H, static_cast<float>(mm.used) / mm.cap, 20, mm.used >= mm.cap ? kWarn : kChrome);
     }
     DrawList(in, out, mm, kYours, ly0, ly1, ty, foot);
+    RecordTag("dealer.list");
     DrawList(in, out, mm, kTheirs, ry0, ry1, y, f.bottom);
+    RecordTag("middle.card");
     DrawMiddle(in, out, mm, cx0, cx1, top + 0.024f * H, f.bottom);
     if (!in.pad)
     {
-        float cx = ChipAt(in, out, ly0, in.laneY, in.laneH, L"CLOSE", kActClose, 0);
+        LaneRow row; // (page_kit.h: closed up or a row up while the chat line shares the lane)
+        row.Chip(LaneRow::At, ly0, L"CLOSE", kActClose);
         if (mm.Final() && mm.back)
-            cx = ChipAt(in, out, cx, in.laneY, in.laneH, L"BACK TO SHIPS", kActFinalBack, 0);
+            row.Chip(LaneRow::After, 0, L"BACK TO SHIPS", kActFinalBack);
         if (mm.mode == kCommodity && mm.routes)
-            cx = ChipAt(in, out, cx, in.laneY, in.laneH, L"BEST PRICES", kActRoutes, 0);
-        Text(std::max(0.358f * W, cx), in.laneMid, L"CLICK AN ITEM, WHEEL SCROLLS", 0.026f * H, Argb(kChrome, 1));
+            row.Chip(LaneRow::After, 0, L"BEST PRICES", kActRoutes);
+        row.Words(LaneRow::AtLeast, 0.358f * W, L"CLICK: SELECT, WHEEL: SCROLL", 0, "lane.chips");
+        DrawLane(in, out, row);
     }
 }
 } // namespace marketpage

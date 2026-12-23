@@ -5,6 +5,7 @@
 
 #include "flexe.h"
 #include "game/ini.h"
+#include "game/rangerate.h"
 
 #include <fstream>
 #include <unordered_map>
@@ -146,9 +147,11 @@ bool ShieldOf(u32 id, float& current, float& max, bool& up)
 }
 
 // The game's invincibility of a space object (missions' Act_Invulnerable): server.dll
-// pub::SpaceObj::GetInvincible(uint id, bool& invincible, bool& (a second flag), float& floor) - the hull fraction it
-// cannot be damaged below. True when the object is invincible and already at that floor: guns cannot take more off it
-// (M04 Benford: the cruisers' floor 0.4 - the autopilot held still firing at one).
+// pub::SpaceObj::GetInvincible(uint id, bool& invincible, bool& (a second flag), float& floor) - invincible: player damage
+// is blocked (byte +0x39), the second flag: other damage (+0x38); "floor" is the share of max hull that may still be lost,
+// the hull cannot fall below 1 - it (server.dll .text:06ceed45; docs\game\README.md). True when the object is
+// invincible and already at that floor: guns cannot take more off it (M04 Benford: the cruisers' 0.4, a floor of 0.6 -
+// the autopilot held still firing at one).
 bool Invincible(u32 id, bool& invincible, bool& second, float& floor)
 {
     typedef int(__cdecl * GetInvincibleFn)(u32, bool&, bool&, float&);
@@ -174,7 +177,7 @@ bool AtInvincibleFloor(u32 id, float health)
     float floor = 0;
     if (!id || health < 0 || !Invincible(id, inv, other, floor) || !inv)
         return false;
-    return health <= floor + 0.02f;
+    return AtHullFloor(health, floor);
 }
 
 // Test aid (research captures): the game's pub::SpaceObj::DrainShields(uint id) (server.dll; adoxa's Console
@@ -296,25 +299,17 @@ bool AddPlayerSpin(const float delta[3])
     }
 }
 
-// A ship's shield generator archetype (the first CEquip of EquipmentClass ShieldGenerator, 1 << 9), 0 none.
+// The shield generator archetype of a found ship or solar (its first CEquip of EquipmentClass ShieldGenerator, 1 << 9), 0 none.
 static u32 ReadShieldGenArch(void* ship)
 {
-    using Ctor = void*(__fastcall*)(void*, void*, int);
-    using Trav = void*(__fastcall*)(void*, void*, void*);
-    static const HMODULE common = GetModuleHandleA("common.dll");
-    static const Ctor ctor = reinterpret_cast<Ctor>(GetProcAddress(common, "??0CEquipTraverser@@QAE@H@Z"));
-    static const Trav trav =
-        reinterpret_cast<Trav>(GetProcAddress(common, "?Traverse@CEquipManager@@QAEPAVCEquip@@AAVCEquipTraverser@@@Z"));
     const Accessors& acc = Acc();
     const Api& a = GetApi();
-    if (!ctor || !trav || !ship || !acc.equipArch || !a.archId || !IsClass(ship, "??_7CShip@@6BCEqObj@@@"))
+    if (!acc.CanWalk() || !ship || !acc.equipArch || !a.archId)
         return 0;
     __try
     {
-        alignas(8) unsigned char traverser[32] = {};
-        ctor(traverser, nullptr, 1 << 9);
-        void* mgr = reinterpret_cast<unsigned char*>(ship) + kEqObjEquipManager;
-        if (void* e = trav(mgr, nullptr, traverser))
+        EquipWalk walk(ship, 1 << 9);
+        if (void* e = walk.Next())
             if (const void* arch = acc.equipArch(e))
                 return a.archId(arch, nullptr);
     }
@@ -324,35 +319,27 @@ static u32 ReadShieldGenArch(void* ship)
     return 0;
 }
 
-static u32 ShipShieldArch(u32 id)
+u32 ShieldGeneratorOf(u32 id)
 {
-    static std::unordered_map<u32, u32> cache; // ship id -> generator archetype (it does not change mid-fight)
-    if (const auto it = cache.find(id); it != cache.end())
-        return it->second;
     const Api& a = GetApi();
-    if (!a.ok || !id || !InSpace())
+    void* obj = a.ok && id && InSpace() ? ClientFind(a, id, true) : nullptr; // (ships and solars alone)
+    if (!obj)
         return 0;
-    std::vector<void*> objs;
-    Collect(a, kClassShip, Mem<u32>(exe::PlayerSystem), objs);
-    for (void* o : objs)
-        if (o && ObjectId(a, o) == id)
-        {
-            if (cache.size() > 4096)
-                cache.clear();
-            return cache[id] = ReadShieldGenArch(o);
-        }
-    return 0;
+    const u32 arch = ReadShieldGenArch(obj);
+    ClientRelease(a, obj);
+    return arch;
 }
 
+// (read each time, kept for no id: after a load another ship can have the same one, and a ship's generator can be shot off or changed)
 float ShipShieldRebuild(u32 id)
 {
-    const u32 arch = ShipShieldArch(id);
+    const u32 arch = ShieldGeneratorOf(id);
     return arch ? ShieldRebuildTime(arch) : -1.0f;
 }
 
 float ShipShieldThreshold(u32 id)
 {
-    if (const u32 arch = ShipShieldArch(id))
+    if (const u32 arch = ShieldGeneratorOf(id))
         return ShieldOfflineThreshold(arch);
     return -1.0f;
 }
@@ -373,7 +360,7 @@ bool ShipMotionOf(u32 id, ShipMotion& m)
     return false;
 }
 
-// ---- loot: the game's drop rule (Content.dll 0x6F5D0F0, docs\FREELANCER_RE.md "Loot drops") over lootprops.ini.
+// ---- loot: the game's drop rule (Content.dll 0x6F5D0F0, docs\game\combat.md "Loot drops") over lootprops.ini.
 const std::unordered_map<u32, LootProps>& LootTable()
 {
     static std::unordered_map<u32, LootProps> table;
@@ -451,5 +438,63 @@ float PlayerWorth()
     float a = 0;
     int c = 0;
     return assets(client, a) == 0 && cash(client, c) == 0 ? a + static_cast<float>(c) : -1.0f;
+}
+
+// An object's physics velocity (PhySys::GetVelocity; SEH: trivially destructible locals only)
+static bool ReadVelocity(const Api& a, void* o, float vel[3])
+{
+    __try
+    {
+        a.velocity(vel, o);
+        return true;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return false;
+    }
+}
+
+u32 ObjectArch(const void* o) // (SEH: trivially destructible locals only)
+{
+    const Accessors& acc = Acc();
+    __try // (the game's calls on an object that may go while it is read)
+    {
+        const void* r = acc.getArchetype && acc.rootId ? acc.getArchetype(o) : nullptr;
+        return r ? acc.rootId(r) : 0;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return 0;
+    }
+}
+
+bool ObjectMotionOf(u32 id, ObjectMotion& m)
+{
+    m = ObjectMotion();
+    const Api& a = GetApi();
+    if (!a.ok || !id || !InSpace())
+        return false;
+    m.poseOk = ObjectPose(id, m.pos, m.rot);
+    if (void* o = ClientFind(a, id, true))
+    {
+        m.velOk = a.velocity && ReadVelocity(a, o, m.vel) && std::isfinite(m.vel[0]) && std::isfinite(m.vel[1]) && std::isfinite(m.vel[2]);
+        m.arch = ObjectArch(o);
+        ClientRelease(a, o);
+    }
+    return m.poseOk;
+}
+
+bool ClosingSpeed(u32 id, float& closing)
+{
+    ObjectMotion me, it;
+    const u32 player = PlayerShipId();
+    closing = 0;
+    if (!id || id == player || !ObjectMotionOf(player, me) || !ObjectMotionOf(id, it) || !me.velOk || !it.velOk)
+        return false;
+    const float rel[3] = {it.pos[0] - me.pos[0], it.pos[1] - me.pos[1], it.pos[2] - me.pos[2]};
+    const float rv[3] = {it.vel[0] - me.vel[0], it.vel[1] - me.vel[1], it.vel[2] - me.vel[2]};
+    if (rangerate::FromVelocity(rel, rv, closing))
+        return true;
+    return closing = 0, false;
 }
 } // namespace space

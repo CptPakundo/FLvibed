@@ -1,0 +1,735 @@
+# The layout sweep's known findings (tests\unit\navmap_sweep_test.cpp "map", tests\unit\pages_sweep_test.cpp "page"): each line a finding's
+# key. It only shrinks: a fix removes its lines; a new finding fails the unit build until fixed. Rewritten by FLVIBED_SWEEP_WRITE=1 (read the diff).
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1024x768 L mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1024x768 L pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1024x768 N mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1024x768 N pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1024x768 S mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1024x768 S pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1280x1024 L mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1280x1024 L pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1280x1024 N mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1280x1024 N pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1280x1024 S mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1280x1024 S pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1280x720 L mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1280x720 L pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1280x720 N mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1280x720 N pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1280x720 S mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1280x720 S pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1280x800 L mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1280x800 L pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1280x800 N mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1280x800 N pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1280x800 S mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1280x800 S pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1366x768 L mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1366x768 L pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1366x768 N mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1366x768 N pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1366x768 S mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1366x768 S pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1600x900 L mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1600x900 L pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1600x900 N mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1600x900 N pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1600x900 S mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1600x900 S pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1920x1080 L mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1920x1080 L pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1920x1080 N mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1920x1080 N pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1920x1080 S mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1920x1080 S pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1920x1200 L mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1920x1200 L pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1920x1200 N mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1920x1200 N pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1920x1200 S mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @1920x1200 S pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 L mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 L pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 N mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 N pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 S mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 S pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @2560x1080 L mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @2560x1080 L pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @2560x1080 N mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @2560x1080 N pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @2560x1080 S mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @2560x1080 S pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @2560x1440 L mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @2560x1440 L pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @2560x1440 N mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @2560x1440 N pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @2560x1440 S mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @2560x1440 S pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @3440x1440 L mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @3440x1440 L pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @3440x1440 N mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @3440x1440 N pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @3440x1440 S mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @3440x1440 S pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @3840x1600 L mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @3840x1600 L pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @3840x1600 N mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @3840x1600 N pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @3840x1600 S mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @3840x1600 S pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @3840x2160 L mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @3840x2160 L pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @3840x2160 N mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @3840x2160 N pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @3840x2160 S mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @3840x2160 S pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @800x600 L mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @800x600 L pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @800x600 N mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @800x600 N pad
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @800x600 S mouse
+map FAIL cut left.card: cut with an ellipsis, no RecAllow(kMayCut) @800x600 S pad
+map FAIL cut sel.card: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 L mouse
+map FAIL cut sel.card: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 L pad
+map FAIL cut sel.card: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 N mouse
+map FAIL cut sel.card: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 N pad
+map FAIL overlap sel.card over layers.card @1024x768 L mouse
+map FAIL overlap sel.card over layers.card @1024x768 N mouse
+map FAIL overlap sel.card over layers.card @1024x768 S mouse
+map FAIL overlap sel.card over layers.card @1280x1024 L mouse
+map FAIL overlap sel.card over layers.card @1280x1024 N mouse
+map FAIL overlap sel.card over layers.card @1280x1024 S mouse
+map FAIL overlap sel.card over layers.card @1280x720 L mouse
+map FAIL overlap sel.card over layers.card @1280x720 N mouse
+map FAIL overlap sel.card over layers.card @1280x720 S mouse
+map FAIL overlap sel.card over layers.card @1280x800 L mouse
+map FAIL overlap sel.card over layers.card @1280x800 N mouse
+map FAIL overlap sel.card over layers.card @1280x800 S mouse
+map FAIL overlap sel.card over layers.card @1366x768 L mouse
+map FAIL overlap sel.card over layers.card @1366x768 N mouse
+map FAIL overlap sel.card over layers.card @1366x768 S mouse
+map FAIL overlap sel.card over layers.card @1600x900 L mouse
+map FAIL overlap sel.card over layers.card @1600x900 N mouse
+map FAIL overlap sel.card over layers.card @1600x900 S mouse
+map FAIL overlap sel.card over layers.card @1920x1080 L mouse
+map FAIL overlap sel.card over layers.card @1920x1080 N mouse
+map FAIL overlap sel.card over layers.card @1920x1080 S mouse
+map FAIL overlap sel.card over layers.card @1920x1200 L mouse
+map FAIL overlap sel.card over layers.card @1920x1200 N mouse
+map FAIL overlap sel.card over layers.card @1920x1200 S mouse
+map FAIL overlap sel.card over layers.card @2048x1536 L mouse
+map FAIL overlap sel.card over layers.card @2048x1536 N mouse
+map FAIL overlap sel.card over layers.card @2048x1536 S mouse
+map FAIL overlap sel.card over layers.card @2560x1080 L mouse
+map FAIL overlap sel.card over layers.card @2560x1080 N mouse
+map FAIL overlap sel.card over layers.card @2560x1080 S mouse
+map FAIL overlap sel.card over layers.card @2560x1440 L mouse
+map FAIL overlap sel.card over layers.card @2560x1440 N mouse
+map FAIL overlap sel.card over layers.card @2560x1440 S mouse
+map FAIL overlap sel.card over layers.card @3440x1440 L mouse
+map FAIL overlap sel.card over layers.card @3440x1440 N mouse
+map FAIL overlap sel.card over layers.card @3440x1440 S mouse
+map FAIL overlap sel.card over layers.card @3840x1600 L mouse
+map FAIL overlap sel.card over layers.card @3840x1600 N mouse
+map FAIL overlap sel.card over layers.card @3840x1600 S mouse
+map FAIL overlap sel.card over layers.card @3840x2160 L mouse
+map FAIL overlap sel.card over layers.card @3840x2160 N mouse
+map FAIL overlap sel.card over layers.card @3840x2160 S mouse
+map FAIL overlap sel.card over layers.card @800x600 L mouse
+map FAIL overlap sel.card over layers.card @800x600 N mouse
+map FAIL overlap sel.card over layers.card @800x600 S mouse
+page chat FAIL margin title.word: outside the margin @1024x768 N mouse
+page chat FAIL margin title.word: outside the margin @1024x768 N pad
+page chat FAIL margin title.word: outside the margin @1024x768 S mouse
+page chat FAIL margin title.word: outside the margin @1024x768 S pad
+page chat FAIL margin title.word: outside the margin @1280x1024 N mouse
+page chat FAIL margin title.word: outside the margin @1280x1024 N pad
+page chat FAIL margin title.word: outside the margin @1280x1024 S mouse
+page chat FAIL margin title.word: outside the margin @1280x1024 S pad
+page chat FAIL margin title.word: outside the margin @1280x720 N mouse
+page chat FAIL margin title.word: outside the margin @1280x720 N pad
+page chat FAIL margin title.word: outside the margin @1280x720 S mouse
+page chat FAIL margin title.word: outside the margin @1280x720 S pad
+page chat FAIL margin title.word: outside the margin @1280x800 N mouse
+page chat FAIL margin title.word: outside the margin @1280x800 N pad
+page chat FAIL margin title.word: outside the margin @1280x800 S mouse
+page chat FAIL margin title.word: outside the margin @1280x800 S pad
+page chat FAIL margin title.word: outside the margin @1366x768 N mouse
+page chat FAIL margin title.word: outside the margin @1366x768 N pad
+page chat FAIL margin title.word: outside the margin @1366x768 S mouse
+page chat FAIL margin title.word: outside the margin @1366x768 S pad
+page chat FAIL margin title.word: outside the margin @1600x900 N mouse
+page chat FAIL margin title.word: outside the margin @1600x900 N pad
+page chat FAIL margin title.word: outside the margin @1600x900 S mouse
+page chat FAIL margin title.word: outside the margin @1600x900 S pad
+page chat FAIL margin title.word: outside the margin @1920x1080 N mouse
+page chat FAIL margin title.word: outside the margin @1920x1080 N pad
+page chat FAIL margin title.word: outside the margin @1920x1080 S mouse
+page chat FAIL margin title.word: outside the margin @1920x1080 S pad
+page chat FAIL margin title.word: outside the margin @1920x1200 N mouse
+page chat FAIL margin title.word: outside the margin @1920x1200 N pad
+page chat FAIL margin title.word: outside the margin @1920x1200 S mouse
+page chat FAIL margin title.word: outside the margin @1920x1200 S pad
+page chat FAIL margin title.word: outside the margin @2048x1536 N mouse
+page chat FAIL margin title.word: outside the margin @2048x1536 N pad
+page chat FAIL margin title.word: outside the margin @2048x1536 S mouse
+page chat FAIL margin title.word: outside the margin @2048x1536 S pad
+page chat FAIL margin title.word: outside the margin @2560x1080 N mouse
+page chat FAIL margin title.word: outside the margin @2560x1080 N pad
+page chat FAIL margin title.word: outside the margin @2560x1080 S mouse
+page chat FAIL margin title.word: outside the margin @2560x1080 S pad
+page chat FAIL margin title.word: outside the margin @2560x1440 N mouse
+page chat FAIL margin title.word: outside the margin @2560x1440 N pad
+page chat FAIL margin title.word: outside the margin @2560x1440 S mouse
+page chat FAIL margin title.word: outside the margin @2560x1440 S pad
+page chat FAIL margin title.word: outside the margin @3440x1440 N mouse
+page chat FAIL margin title.word: outside the margin @3440x1440 N pad
+page chat FAIL margin title.word: outside the margin @3440x1440 S mouse
+page chat FAIL margin title.word: outside the margin @3440x1440 S pad
+page chat FAIL margin title.word: outside the margin @3840x1600 N mouse
+page chat FAIL margin title.word: outside the margin @3840x1600 N pad
+page chat FAIL margin title.word: outside the margin @3840x1600 S mouse
+page chat FAIL margin title.word: outside the margin @3840x1600 S pad
+page chat FAIL margin title.word: outside the margin @3840x2160 N mouse
+page chat FAIL margin title.word: outside the margin @3840x2160 N pad
+page chat FAIL margin title.word: outside the margin @3840x2160 S mouse
+page chat FAIL margin title.word: outside the margin @3840x2160 S pad
+page chat FAIL margin title.word: outside the margin @800x600 N mouse
+page chat FAIL margin title.word: outside the margin @800x600 N pad
+page chat FAIL margin title.word: outside the margin @800x600 S mouse
+page chat FAIL margin title.word: outside the margin @800x600 S pad
+page death FAIL margin title.word: outside the margin @1024x768 N mouse
+page death FAIL margin title.word: outside the margin @1024x768 N pad
+page death FAIL margin title.word: outside the margin @1024x768 S mouse
+page death FAIL margin title.word: outside the margin @1024x768 S pad
+page death FAIL margin title.word: outside the margin @1280x1024 N mouse
+page death FAIL margin title.word: outside the margin @1280x1024 N pad
+page death FAIL margin title.word: outside the margin @1280x1024 S mouse
+page death FAIL margin title.word: outside the margin @1280x1024 S pad
+page death FAIL margin title.word: outside the margin @1280x720 N mouse
+page death FAIL margin title.word: outside the margin @1280x720 N pad
+page death FAIL margin title.word: outside the margin @1280x720 S mouse
+page death FAIL margin title.word: outside the margin @1280x720 S pad
+page death FAIL margin title.word: outside the margin @1280x800 N mouse
+page death FAIL margin title.word: outside the margin @1280x800 N pad
+page death FAIL margin title.word: outside the margin @1280x800 S mouse
+page death FAIL margin title.word: outside the margin @1280x800 S pad
+page death FAIL margin title.word: outside the margin @1366x768 N mouse
+page death FAIL margin title.word: outside the margin @1366x768 N pad
+page death FAIL margin title.word: outside the margin @1366x768 S mouse
+page death FAIL margin title.word: outside the margin @1366x768 S pad
+page death FAIL margin title.word: outside the margin @1600x900 N mouse
+page death FAIL margin title.word: outside the margin @1600x900 N pad
+page death FAIL margin title.word: outside the margin @1600x900 S mouse
+page death FAIL margin title.word: outside the margin @1600x900 S pad
+page death FAIL margin title.word: outside the margin @1920x1080 N mouse
+page death FAIL margin title.word: outside the margin @1920x1080 N pad
+page death FAIL margin title.word: outside the margin @1920x1080 S mouse
+page death FAIL margin title.word: outside the margin @1920x1080 S pad
+page death FAIL margin title.word: outside the margin @1920x1200 N mouse
+page death FAIL margin title.word: outside the margin @1920x1200 N pad
+page death FAIL margin title.word: outside the margin @1920x1200 S mouse
+page death FAIL margin title.word: outside the margin @1920x1200 S pad
+page death FAIL margin title.word: outside the margin @2048x1536 N mouse
+page death FAIL margin title.word: outside the margin @2048x1536 N pad
+page death FAIL margin title.word: outside the margin @2048x1536 S mouse
+page death FAIL margin title.word: outside the margin @2048x1536 S pad
+page death FAIL margin title.word: outside the margin @2560x1080 N mouse
+page death FAIL margin title.word: outside the margin @2560x1080 N pad
+page death FAIL margin title.word: outside the margin @2560x1080 S mouse
+page death FAIL margin title.word: outside the margin @2560x1080 S pad
+page death FAIL margin title.word: outside the margin @2560x1440 N mouse
+page death FAIL margin title.word: outside the margin @2560x1440 N pad
+page death FAIL margin title.word: outside the margin @2560x1440 S mouse
+page death FAIL margin title.word: outside the margin @2560x1440 S pad
+page death FAIL margin title.word: outside the margin @3440x1440 N mouse
+page death FAIL margin title.word: outside the margin @3440x1440 N pad
+page death FAIL margin title.word: outside the margin @3440x1440 S mouse
+page death FAIL margin title.word: outside the margin @3440x1440 S pad
+page death FAIL margin title.word: outside the margin @3840x1600 N mouse
+page death FAIL margin title.word: outside the margin @3840x1600 N pad
+page death FAIL margin title.word: outside the margin @3840x1600 S mouse
+page death FAIL margin title.word: outside the margin @3840x1600 S pad
+page death FAIL margin title.word: outside the margin @3840x2160 N mouse
+page death FAIL margin title.word: outside the margin @3840x2160 N pad
+page death FAIL margin title.word: outside the margin @3840x2160 S mouse
+page death FAIL margin title.word: outside the margin @3840x2160 S pad
+page death FAIL margin title.word: outside the margin @800x600 N mouse
+page death FAIL margin title.word: outside the margin @800x600 N pad
+page death FAIL margin title.word: outside the margin @800x600 S mouse
+page death FAIL margin title.word: outside the margin @800x600 S pad
+page inventory FAIL margin title.word: outside the margin @1024x768 N mouse
+page inventory FAIL margin title.word: outside the margin @1024x768 N pad
+page inventory FAIL margin title.word: outside the margin @1024x768 S mouse
+page inventory FAIL margin title.word: outside the margin @1024x768 S pad
+page inventory FAIL margin title.word: outside the margin @1280x1024 N mouse
+page inventory FAIL margin title.word: outside the margin @1280x1024 N pad
+page inventory FAIL margin title.word: outside the margin @1280x1024 S mouse
+page inventory FAIL margin title.word: outside the margin @1280x1024 S pad
+page inventory FAIL margin title.word: outside the margin @1280x720 N mouse
+page inventory FAIL margin title.word: outside the margin @1280x720 N pad
+page inventory FAIL margin title.word: outside the margin @1280x720 S mouse
+page inventory FAIL margin title.word: outside the margin @1280x720 S pad
+page inventory FAIL margin title.word: outside the margin @1280x800 N mouse
+page inventory FAIL margin title.word: outside the margin @1280x800 N pad
+page inventory FAIL margin title.word: outside the margin @1280x800 S mouse
+page inventory FAIL margin title.word: outside the margin @1280x800 S pad
+page inventory FAIL margin title.word: outside the margin @1366x768 N mouse
+page inventory FAIL margin title.word: outside the margin @1366x768 N pad
+page inventory FAIL margin title.word: outside the margin @1366x768 S mouse
+page inventory FAIL margin title.word: outside the margin @1366x768 S pad
+page inventory FAIL margin title.word: outside the margin @1600x900 N mouse
+page inventory FAIL margin title.word: outside the margin @1600x900 N pad
+page inventory FAIL margin title.word: outside the margin @1600x900 S mouse
+page inventory FAIL margin title.word: outside the margin @1600x900 S pad
+page inventory FAIL margin title.word: outside the margin @1920x1080 N mouse
+page inventory FAIL margin title.word: outside the margin @1920x1080 N pad
+page inventory FAIL margin title.word: outside the margin @1920x1080 S mouse
+page inventory FAIL margin title.word: outside the margin @1920x1080 S pad
+page inventory FAIL margin title.word: outside the margin @1920x1200 N mouse
+page inventory FAIL margin title.word: outside the margin @1920x1200 N pad
+page inventory FAIL margin title.word: outside the margin @1920x1200 S mouse
+page inventory FAIL margin title.word: outside the margin @1920x1200 S pad
+page inventory FAIL margin title.word: outside the margin @2048x1536 N mouse
+page inventory FAIL margin title.word: outside the margin @2048x1536 N pad
+page inventory FAIL margin title.word: outside the margin @2048x1536 S mouse
+page inventory FAIL margin title.word: outside the margin @2048x1536 S pad
+page inventory FAIL margin title.word: outside the margin @2560x1080 N mouse
+page inventory FAIL margin title.word: outside the margin @2560x1080 N pad
+page inventory FAIL margin title.word: outside the margin @2560x1080 S mouse
+page inventory FAIL margin title.word: outside the margin @2560x1080 S pad
+page inventory FAIL margin title.word: outside the margin @2560x1440 N mouse
+page inventory FAIL margin title.word: outside the margin @2560x1440 N pad
+page inventory FAIL margin title.word: outside the margin @2560x1440 S mouse
+page inventory FAIL margin title.word: outside the margin @2560x1440 S pad
+page inventory FAIL margin title.word: outside the margin @3440x1440 N mouse
+page inventory FAIL margin title.word: outside the margin @3440x1440 N pad
+page inventory FAIL margin title.word: outside the margin @3440x1440 S mouse
+page inventory FAIL margin title.word: outside the margin @3440x1440 S pad
+page inventory FAIL margin title.word: outside the margin @3840x1600 N mouse
+page inventory FAIL margin title.word: outside the margin @3840x1600 N pad
+page inventory FAIL margin title.word: outside the margin @3840x1600 S mouse
+page inventory FAIL margin title.word: outside the margin @3840x1600 S pad
+page inventory FAIL margin title.word: outside the margin @3840x2160 N mouse
+page inventory FAIL margin title.word: outside the margin @3840x2160 N pad
+page inventory FAIL margin title.word: outside the margin @3840x2160 S mouse
+page inventory FAIL margin title.word: outside the margin @3840x2160 S pad
+page inventory FAIL margin title.word: outside the margin @800x600 N mouse
+page inventory FAIL margin title.word: outside the margin @800x600 N pad
+page inventory FAIL margin title.word: outside the margin @800x600 S mouse
+page inventory FAIL margin title.word: outside the margin @800x600 S pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1024x768 L mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1024x768 L pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1024x768 N mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1024x768 N pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1024x768 S mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1024x768 S pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1280x1024 L mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1280x1024 L pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1280x1024 N mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1280x1024 N pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1280x1024 S mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1280x1024 S pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1280x720 L mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1280x720 L pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1280x720 N mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1280x720 N pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1280x720 S mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1280x720 S pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1280x800 L mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1280x800 L pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1280x800 N mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1280x800 N pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1280x800 S mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1280x800 S pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1366x768 L mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1366x768 L pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1366x768 N mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1366x768 N pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1366x768 S mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1366x768 S pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1600x900 L mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1600x900 L pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1600x900 N mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1600x900 N pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1600x900 S mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1600x900 S pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1920x1080 L mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1920x1080 L pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1920x1080 N mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1920x1080 N pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1920x1080 S mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1920x1080 S pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1920x1200 L mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1920x1200 L pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1920x1200 N mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1920x1200 N pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1920x1200 S mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @1920x1200 S pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 L mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 L pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 N mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 N pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 S mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 S pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @2560x1080 L mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @2560x1080 L pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @2560x1080 N mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @2560x1080 N pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @2560x1080 S mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @2560x1080 S pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @2560x1440 L mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @2560x1440 L pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @2560x1440 N mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @2560x1440 N pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @2560x1440 S mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @2560x1440 S pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @3440x1440 L mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @3440x1440 L pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @3440x1440 N mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @3440x1440 N pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @3440x1440 S mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @3440x1440 S pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @3840x1600 L mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @3840x1600 L pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @3840x1600 N mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @3840x1600 N pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @3840x1600 S mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @3840x1600 S pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @3840x2160 L mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @3840x2160 L pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @3840x2160 N mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @3840x2160 N pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @3840x2160 S mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @3840x2160 S pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @800x600 L mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @800x600 L pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @800x600 N mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @800x600 N pad
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @800x600 S mouse
+page log FAIL cut left.column: cut with an ellipsis, no RecAllow(kMayCut) @800x600 S pad
+page log FAIL margin title.word: outside the margin @1024x768 N mouse
+page log FAIL margin title.word: outside the margin @1024x768 N pad
+page log FAIL margin title.word: outside the margin @1024x768 S mouse
+page log FAIL margin title.word: outside the margin @1024x768 S pad
+page log FAIL margin title.word: outside the margin @1280x1024 N mouse
+page log FAIL margin title.word: outside the margin @1280x1024 N pad
+page log FAIL margin title.word: outside the margin @1280x1024 S mouse
+page log FAIL margin title.word: outside the margin @1280x1024 S pad
+page log FAIL margin title.word: outside the margin @1280x720 N mouse
+page log FAIL margin title.word: outside the margin @1280x720 N pad
+page log FAIL margin title.word: outside the margin @1280x720 S mouse
+page log FAIL margin title.word: outside the margin @1280x720 S pad
+page log FAIL margin title.word: outside the margin @1280x800 N mouse
+page log FAIL margin title.word: outside the margin @1280x800 N pad
+page log FAIL margin title.word: outside the margin @1280x800 S mouse
+page log FAIL margin title.word: outside the margin @1280x800 S pad
+page log FAIL margin title.word: outside the margin @1366x768 N mouse
+page log FAIL margin title.word: outside the margin @1366x768 N pad
+page log FAIL margin title.word: outside the margin @1366x768 S mouse
+page log FAIL margin title.word: outside the margin @1366x768 S pad
+page log FAIL margin title.word: outside the margin @1600x900 N mouse
+page log FAIL margin title.word: outside the margin @1600x900 N pad
+page log FAIL margin title.word: outside the margin @1600x900 S mouse
+page log FAIL margin title.word: outside the margin @1600x900 S pad
+page log FAIL margin title.word: outside the margin @1920x1080 N mouse
+page log FAIL margin title.word: outside the margin @1920x1080 N pad
+page log FAIL margin title.word: outside the margin @1920x1080 S mouse
+page log FAIL margin title.word: outside the margin @1920x1080 S pad
+page log FAIL margin title.word: outside the margin @1920x1200 N mouse
+page log FAIL margin title.word: outside the margin @1920x1200 N pad
+page log FAIL margin title.word: outside the margin @1920x1200 S mouse
+page log FAIL margin title.word: outside the margin @1920x1200 S pad
+page log FAIL margin title.word: outside the margin @2048x1536 N mouse
+page log FAIL margin title.word: outside the margin @2048x1536 N pad
+page log FAIL margin title.word: outside the margin @2048x1536 S mouse
+page log FAIL margin title.word: outside the margin @2048x1536 S pad
+page log FAIL margin title.word: outside the margin @2560x1080 N mouse
+page log FAIL margin title.word: outside the margin @2560x1080 N pad
+page log FAIL margin title.word: outside the margin @2560x1080 S mouse
+page log FAIL margin title.word: outside the margin @2560x1080 S pad
+page log FAIL margin title.word: outside the margin @2560x1440 N mouse
+page log FAIL margin title.word: outside the margin @2560x1440 N pad
+page log FAIL margin title.word: outside the margin @2560x1440 S mouse
+page log FAIL margin title.word: outside the margin @2560x1440 S pad
+page log FAIL margin title.word: outside the margin @3440x1440 N mouse
+page log FAIL margin title.word: outside the margin @3440x1440 N pad
+page log FAIL margin title.word: outside the margin @3440x1440 S mouse
+page log FAIL margin title.word: outside the margin @3440x1440 S pad
+page log FAIL margin title.word: outside the margin @3840x1600 N mouse
+page log FAIL margin title.word: outside the margin @3840x1600 N pad
+page log FAIL margin title.word: outside the margin @3840x1600 S mouse
+page log FAIL margin title.word: outside the margin @3840x1600 S pad
+page log FAIL margin title.word: outside the margin @3840x2160 N mouse
+page log FAIL margin title.word: outside the margin @3840x2160 N pad
+page log FAIL margin title.word: outside the margin @3840x2160 S mouse
+page log FAIL margin title.word: outside the margin @3840x2160 S pad
+page log FAIL margin title.word: outside the margin @800x600 N mouse
+page log FAIL margin title.word: outside the margin @800x600 N pad
+page log FAIL margin title.word: outside the margin @800x600 S mouse
+page log FAIL margin title.word: outside the margin @800x600 S pad
+page market_commodity FAIL margin dealer.list: outside the margin @1024x768 L mouse
+page market_commodity FAIL margin dealer.list: outside the margin @1024x768 L pad
+page market_commodity FAIL margin dealer.list: outside the margin @1280x1024 L mouse
+page market_commodity FAIL margin dealer.list: outside the margin @1280x1024 L pad
+page market_commodity FAIL margin dealer.list: outside the margin @1280x720 L mouse
+page market_commodity FAIL margin dealer.list: outside the margin @1280x720 L pad
+page market_commodity FAIL margin dealer.list: outside the margin @1280x800 L mouse
+page market_commodity FAIL margin dealer.list: outside the margin @1280x800 L pad
+page market_commodity FAIL margin dealer.list: outside the margin @1366x768 L mouse
+page market_commodity FAIL margin dealer.list: outside the margin @1366x768 L pad
+page market_commodity FAIL margin dealer.list: outside the margin @1600x900 L mouse
+page market_commodity FAIL margin dealer.list: outside the margin @1600x900 L pad
+page market_commodity FAIL margin dealer.list: outside the margin @1920x1080 L mouse
+page market_commodity FAIL margin dealer.list: outside the margin @1920x1080 L pad
+page market_commodity FAIL margin dealer.list: outside the margin @1920x1200 L mouse
+page market_commodity FAIL margin dealer.list: outside the margin @1920x1200 L pad
+page market_commodity FAIL margin dealer.list: outside the margin @2048x1536 L mouse
+page market_commodity FAIL margin dealer.list: outside the margin @2048x1536 L pad
+page market_commodity FAIL margin dealer.list: outside the margin @2560x1440 L mouse
+page market_commodity FAIL margin dealer.list: outside the margin @2560x1440 L pad
+page market_commodity FAIL margin dealer.list: outside the margin @3840x2160 L mouse
+page market_commodity FAIL margin dealer.list: outside the margin @3840x2160 L pad
+page market_commodity FAIL margin dealer.list: outside the margin @800x600 L mouse
+page market_commodity FAIL margin dealer.list: outside the margin @800x600 L pad
+page market_equipment FAIL margin dealer.list: outside the margin @1024x768 L mouse
+page market_equipment FAIL margin dealer.list: outside the margin @1024x768 L pad
+page market_equipment FAIL margin dealer.list: outside the margin @1280x1024 L mouse
+page market_equipment FAIL margin dealer.list: outside the margin @1280x1024 L pad
+page market_equipment FAIL margin dealer.list: outside the margin @1280x720 L mouse
+page market_equipment FAIL margin dealer.list: outside the margin @1280x720 L pad
+page market_equipment FAIL margin dealer.list: outside the margin @1280x800 L mouse
+page market_equipment FAIL margin dealer.list: outside the margin @1280x800 L pad
+page market_equipment FAIL margin dealer.list: outside the margin @1366x768 L mouse
+page market_equipment FAIL margin dealer.list: outside the margin @1366x768 L pad
+page market_equipment FAIL margin dealer.list: outside the margin @1600x900 L mouse
+page market_equipment FAIL margin dealer.list: outside the margin @1600x900 L pad
+page market_equipment FAIL margin dealer.list: outside the margin @1920x1080 L mouse
+page market_equipment FAIL margin dealer.list: outside the margin @1920x1080 L pad
+page market_equipment FAIL margin dealer.list: outside the margin @1920x1200 L mouse
+page market_equipment FAIL margin dealer.list: outside the margin @1920x1200 L pad
+page market_equipment FAIL margin dealer.list: outside the margin @2048x1536 L mouse
+page market_equipment FAIL margin dealer.list: outside the margin @2048x1536 L pad
+page market_equipment FAIL margin dealer.list: outside the margin @2560x1440 L mouse
+page market_equipment FAIL margin dealer.list: outside the margin @2560x1440 L pad
+page market_equipment FAIL margin dealer.list: outside the margin @3840x2160 L mouse
+page market_equipment FAIL margin dealer.list: outside the margin @3840x2160 L pad
+page market_equipment FAIL margin dealer.list: outside the margin @800x600 L mouse
+page market_equipment FAIL margin dealer.list: outside the margin @800x600 L pad
+page market_final FAIL margin dealer.list: outside the margin @1024x768 L mouse
+page market_final FAIL margin dealer.list: outside the margin @1024x768 L pad
+page market_final FAIL margin dealer.list: outside the margin @1280x1024 L mouse
+page market_final FAIL margin dealer.list: outside the margin @1280x1024 L pad
+page market_final FAIL margin dealer.list: outside the margin @1280x720 L mouse
+page market_final FAIL margin dealer.list: outside the margin @1280x720 L pad
+page market_final FAIL margin dealer.list: outside the margin @1280x800 L mouse
+page market_final FAIL margin dealer.list: outside the margin @1280x800 L pad
+page market_final FAIL margin dealer.list: outside the margin @1366x768 L mouse
+page market_final FAIL margin dealer.list: outside the margin @1366x768 L pad
+page market_final FAIL margin dealer.list: outside the margin @1600x900 L mouse
+page market_final FAIL margin dealer.list: outside the margin @1600x900 L pad
+page market_final FAIL margin dealer.list: outside the margin @1920x1080 L mouse
+page market_final FAIL margin dealer.list: outside the margin @1920x1080 L pad
+page market_final FAIL margin dealer.list: outside the margin @1920x1200 L mouse
+page market_final FAIL margin dealer.list: outside the margin @1920x1200 L pad
+page market_final FAIL margin dealer.list: outside the margin @2048x1536 L mouse
+page market_final FAIL margin dealer.list: outside the margin @2048x1536 L pad
+page market_final FAIL margin dealer.list: outside the margin @2560x1440 L mouse
+page market_final FAIL margin dealer.list: outside the margin @2560x1440 L pad
+page market_final FAIL margin dealer.list: outside the margin @3840x2160 L mouse
+page market_final FAIL margin dealer.list: outside the margin @3840x2160 L pad
+page market_final FAIL margin dealer.list: outside the margin @800x600 L mouse
+page market_final FAIL margin dealer.list: outside the margin @800x600 L pad
+page prices FAIL margin list.rows: outside the margin @1024x768 L pad
+page prices FAIL margin list.rows: outside the margin @1280x1024 L pad
+page prices FAIL margin list.rows: outside the margin @1280x1024 N pad
+page prices FAIL margin list.rows: outside the margin @1280x1024 S pad
+page prices FAIL margin list.rows: outside the margin @1280x720 L pad
+page prices FAIL margin list.rows: outside the margin @1280x800 L pad
+page prices FAIL margin list.rows: outside the margin @1366x768 L pad
+page prices FAIL margin list.rows: outside the margin @1600x900 L pad
+page prices FAIL margin list.rows: outside the margin @1920x1080 L pad
+page prices FAIL margin list.rows: outside the margin @1920x1200 L pad
+page prices FAIL margin list.rows: outside the margin @2048x1536 L pad
+page prices FAIL margin list.rows: outside the margin @2560x1440 L pad
+page prices FAIL margin list.rows: outside the margin @3840x2160 L pad
+page prices FAIL margin list.rows: outside the margin @800x600 L pad
+page repair FAIL margin list.rows: outside the margin @1024x768 L mouse
+page repair FAIL margin list.rows: outside the margin @1024x768 L pad
+page repair FAIL margin list.rows: outside the margin @1280x1024 L mouse
+page repair FAIL margin list.rows: outside the margin @1280x1024 L pad
+page repair FAIL margin list.rows: outside the margin @1280x1024 N mouse
+page repair FAIL margin list.rows: outside the margin @1280x1024 N pad
+page repair FAIL margin list.rows: outside the margin @1280x1024 S mouse
+page repair FAIL margin list.rows: outside the margin @1280x1024 S pad
+page repair FAIL margin list.rows: outside the margin @1280x720 L mouse
+page repair FAIL margin list.rows: outside the margin @1280x720 L pad
+page repair FAIL margin list.rows: outside the margin @1280x800 L mouse
+page repair FAIL margin list.rows: outside the margin @1280x800 L pad
+page repair FAIL margin list.rows: outside the margin @1366x768 L mouse
+page repair FAIL margin list.rows: outside the margin @1366x768 L pad
+page repair FAIL margin list.rows: outside the margin @1600x900 L mouse
+page repair FAIL margin list.rows: outside the margin @1600x900 L pad
+page repair FAIL margin list.rows: outside the margin @1920x1080 L mouse
+page repair FAIL margin list.rows: outside the margin @1920x1080 L pad
+page repair FAIL margin list.rows: outside the margin @1920x1200 L mouse
+page repair FAIL margin list.rows: outside the margin @1920x1200 L pad
+page repair FAIL margin list.rows: outside the margin @2048x1536 L mouse
+page repair FAIL margin list.rows: outside the margin @2048x1536 L pad
+page repair FAIL margin list.rows: outside the margin @2560x1440 L mouse
+page repair FAIL margin list.rows: outside the margin @2560x1440 L pad
+page repair FAIL margin list.rows: outside the margin @3840x2160 L mouse
+page repair FAIL margin list.rows: outside the margin @3840x2160 L pad
+page repair FAIL margin list.rows: outside the margin @800x600 L mouse
+page repair FAIL margin list.rows: outside the margin @800x600 L pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1024x768 L mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1024x768 L pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1024x768 N mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1024x768 N pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1024x768 S mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1024x768 S pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1280x1024 L mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1280x1024 L pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1280x1024 N mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1280x1024 N pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1280x1024 S mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1280x1024 S pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1280x720 L mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1280x720 L pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1280x720 N mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1280x720 N pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1280x720 S mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1280x720 S pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1280x800 L mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1280x800 L pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1280x800 N mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1280x800 N pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1280x800 S mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1280x800 S pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1366x768 L mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1366x768 L pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1366x768 N mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1366x768 N pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1366x768 S mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1366x768 S pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1600x900 L mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1600x900 L pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1600x900 N mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1600x900 N pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1600x900 S mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1600x900 S pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1920x1080 L mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1920x1080 L pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1920x1080 N mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1920x1080 N pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1920x1080 S mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1920x1080 S pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1920x1200 L mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1920x1200 L pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1920x1200 N mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1920x1200 N pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1920x1200 S mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @1920x1200 S pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 L mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 L pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 N mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 N pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 S mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @2048x1536 S pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @2560x1080 L mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @2560x1080 L pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @2560x1080 N mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @2560x1080 N pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @2560x1080 S mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @2560x1080 S pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @2560x1440 L mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @2560x1440 L pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @2560x1440 N mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @2560x1440 N pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @2560x1440 S mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @2560x1440 S pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @3440x1440 L mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @3440x1440 L pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @3440x1440 N mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @3440x1440 N pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @3440x1440 S mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @3440x1440 S pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @3840x1600 L mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @3840x1600 L pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @3840x1600 N mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @3840x1600 N pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @3840x1600 S mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @3840x1600 S pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @3840x2160 L mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @3840x2160 L pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @3840x2160 N mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @3840x2160 N pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @3840x2160 S mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @3840x2160 S pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @800x600 L mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @800x600 L pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @800x600 N mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @800x600 N pad
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @800x600 S mouse
+page ships FAIL cut list.rows: cut with an ellipsis, no RecAllow(kMayCut) @800x600 S pad
+page status FAIL margin title.word: outside the margin @1024x768 N mouse
+page status FAIL margin title.word: outside the margin @1024x768 N pad
+page status FAIL margin title.word: outside the margin @1024x768 S mouse
+page status FAIL margin title.word: outside the margin @1024x768 S pad
+page status FAIL margin title.word: outside the margin @1280x1024 N mouse
+page status FAIL margin title.word: outside the margin @1280x1024 N pad
+page status FAIL margin title.word: outside the margin @1280x1024 S mouse
+page status FAIL margin title.word: outside the margin @1280x1024 S pad
+page status FAIL margin title.word: outside the margin @1280x720 N mouse
+page status FAIL margin title.word: outside the margin @1280x720 N pad
+page status FAIL margin title.word: outside the margin @1280x720 S mouse
+page status FAIL margin title.word: outside the margin @1280x720 S pad
+page status FAIL margin title.word: outside the margin @1280x800 N mouse
+page status FAIL margin title.word: outside the margin @1280x800 N pad
+page status FAIL margin title.word: outside the margin @1280x800 S mouse
+page status FAIL margin title.word: outside the margin @1280x800 S pad
+page status FAIL margin title.word: outside the margin @1366x768 N mouse
+page status FAIL margin title.word: outside the margin @1366x768 N pad
+page status FAIL margin title.word: outside the margin @1366x768 S mouse
+page status FAIL margin title.word: outside the margin @1366x768 S pad
+page status FAIL margin title.word: outside the margin @1600x900 N mouse
+page status FAIL margin title.word: outside the margin @1600x900 N pad
+page status FAIL margin title.word: outside the margin @1600x900 S mouse
+page status FAIL margin title.word: outside the margin @1600x900 S pad
+page status FAIL margin title.word: outside the margin @1920x1080 N mouse
+page status FAIL margin title.word: outside the margin @1920x1080 N pad
+page status FAIL margin title.word: outside the margin @1920x1080 S mouse
+page status FAIL margin title.word: outside the margin @1920x1080 S pad
+page status FAIL margin title.word: outside the margin @1920x1200 N mouse
+page status FAIL margin title.word: outside the margin @1920x1200 N pad
+page status FAIL margin title.word: outside the margin @1920x1200 S mouse
+page status FAIL margin title.word: outside the margin @1920x1200 S pad
+page status FAIL margin title.word: outside the margin @2048x1536 N mouse
+page status FAIL margin title.word: outside the margin @2048x1536 N pad
+page status FAIL margin title.word: outside the margin @2048x1536 S mouse
+page status FAIL margin title.word: outside the margin @2048x1536 S pad
+page status FAIL margin title.word: outside the margin @2560x1080 N mouse
+page status FAIL margin title.word: outside the margin @2560x1080 N pad
+page status FAIL margin title.word: outside the margin @2560x1080 S mouse
+page status FAIL margin title.word: outside the margin @2560x1080 S pad
+page status FAIL margin title.word: outside the margin @2560x1440 N mouse
+page status FAIL margin title.word: outside the margin @2560x1440 N pad
+page status FAIL margin title.word: outside the margin @2560x1440 S mouse
+page status FAIL margin title.word: outside the margin @2560x1440 S pad
+page status FAIL margin title.word: outside the margin @3440x1440 N mouse
+page status FAIL margin title.word: outside the margin @3440x1440 N pad
+page status FAIL margin title.word: outside the margin @3440x1440 S mouse
+page status FAIL margin title.word: outside the margin @3440x1440 S pad
+page status FAIL margin title.word: outside the margin @3840x1600 N mouse
+page status FAIL margin title.word: outside the margin @3840x1600 N pad
+page status FAIL margin title.word: outside the margin @3840x1600 S mouse
+page status FAIL margin title.word: outside the margin @3840x1600 S pad
+page status FAIL margin title.word: outside the margin @3840x2160 N mouse
+page status FAIL margin title.word: outside the margin @3840x2160 N pad
+page status FAIL margin title.word: outside the margin @3840x2160 S mouse
+page status FAIL margin title.word: outside the margin @3840x2160 S pad
+page status FAIL margin title.word: outside the margin @800x600 N mouse
+page status FAIL margin title.word: outside the margin @800x600 N pad
+page status FAIL margin title.word: outside the margin @800x600 S mouse
+page status FAIL margin title.word: outside the margin @800x600 S pad

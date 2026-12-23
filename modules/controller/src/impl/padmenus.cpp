@@ -1,5 +1,5 @@
 // The game's menu screens on the pad - see padmenus.h. Screen facts (verified in game 25 Oct 2026, instance 6, HDE
-// 0.7.1; docs\FREELANCER_RE.md "Main menu, load screens, pause menu"): the main menu's five unnamed front buttons (ids
+// 0.7.1; docs\game\menus.md "Main menu, load screens, pause menu"): the main menu's five unnamed front buttons (ids
 // 0x10 New Game ...); the front-end load screen `LoadCharacter` / `DeleteCharacter` / `MainMenu` with the list
 // `CharSelDesc` and its bar `CharScroll`; the in-game NN_LoadSave with `LoadSave_LoadGame` or `LoadSave_SaveGame`,
 // `LoadSave_Delete`, `LoadSave_MainMenu`, `LoadSave_ResumeGame`, `LoadSave_Close`, an unnamed game list (vt VtGameList)
@@ -19,20 +19,28 @@
 #include "osk.h"
 #include "padbases.h" // NoteFrame / Overlay: the game's arrow on the menu screens
 #include "promptbar.h"
-#include "text.h"
+#include "ui/typeblock.h"
 #include "ui/ui.h"
 #include "ui/uikit.h"
 #include "ui/uiopt.h"
 #include "ui/views.h"
-#include "game/flhash.h"
-#include "game/ini.h"
+#include "ui/winplates.h"
+#include "str.h"
 #include "game/menu.h"
+#include "game/screens/dialog_screen.h"
+#include "game/screens/front_screen.h"
+#include "game/screens/mpsession_screen.h"
+#include "game/screens/pause_screen.h"
+#include "game/screens/prefs_screen.h"
+#include "game/screens/question_rules.h"
+#include "game/screens/saves_screen.h"
+#include "game/screens/screen_rules.h"
 #include "game/session.h"
 #include "game/room.h"
+#include "game/screens/missionbox_screen.h"
 
-#include <map>
+#include <cmath>
 #include <sstream>
-#include <time.h>
 
 namespace newgame
 {
@@ -53,18 +61,27 @@ enum class Screen
     Pause,
     Death,
     Chat,
-    Confirm, // NN_Confirm (a child of NN_Pause: the quit question; the front-end delete uses it too)
-    ExitDialog, // NN_Exit under the skin (ExitButtonBox0 / 1): on the classic look it stays as it was
+    Question, // a box of the game's that asks or says something, in its own look: NN_Confirm, NN_Exit, NN_Error, NN_Prompt (dialogscreen::Standing)
     Options, // the game's Options screen (in game and front end; FLvibed's own page is options_page's)
     Popup,   // the story / tutorial popup (NeuroNetMissionMessage: pub::Player::PopUpDialog's box, in space and docked)
-    MpTable, // the multiplayer server list (ServerTable) or character list (CharacterTable): table controls
-    MpPrompt // the MULTIPLAYER button's "LAN / INTERNET" prompt (PromptYes LAN, PromptNo INTERNET, PromptExit; a modal loop)
+    MpTable   // the multiplayer server list (ServerTable) or character list (CharacterTable): table controls
 };
-static const char* kScreenName[] = {"none", "mainmenu", "load", "load", "save", "pause", "death", "chat", "confirm", "exit", "options", "popup", "mptable", "mpprompt"};
-static_assert(sizeof(kScreenName) / sizeof(kScreenName[0]) == static_cast<int>(Screen::MpPrompt) + 1, "a name per Screen");
+static bool HudMenu() { return views::HudMenuHeld(); } // a menu HUD 2 draws itself stands: the one place this layer asks
+static const char* kScreenName[] = {"none", "mainmenu", "load", "load", "save", "pause", "death", "chat", "question", "options", "popup", "mptable"};
+static_assert(sizeof(kScreenName) / sizeof(kScreenName[0]) == static_cast<int>(Screen::MpTable) + 1, "a name per Screen");
+// The question that stands (Screen::Question): its window, which it is, its answers, and which of them the focus starts on and B gives
+static dialogscreen::Box g_box;
+static u32 g_boxRoot = 0;
+static questionrules::Hands g_hands;
+static const char* ScreenName(Screen s) // (a question by its kind)
+{
+    if (s != Screen::Question || g_box.fam < 0)
+        return kScreenName[static_cast<int>(s)];
+    return g_box.fam == winplates::kFamPrompt ? "mpprompt" : winplates::kFamilies[g_box.fam].label;
+}
 
 // The multiplayer lists: the table, the screen's action (CONNECT on the server list, LOAD on the character list), its
-// back button. Rows from 1 (row 0 is never selectable: docs\FREELANCER_RE.md "Multiplayer").
+// back button. Rows from 1 (row 0 is never selectable: docs\game\multiplayer.md "Multiplayer").
 struct MpTable
 {
     u32 table = 0;
@@ -93,33 +110,32 @@ static bool StepMpRow(u32 table, int dir)
 }
 
 // The popup's buttons (Freelancer.exe's names; PopUpDialog's `buttons` bits 0x1 YES, 0x2 NO, 0x4 LATER, 0x8 OK - the
-// story's tutorial boxes are 0x8, OK alone): A = the accepting one, B = the declining one, else the only one. The same box's drop-cargo form (a pirate's
-// demand, a scan's: DropCargoButton / DCCancelButton, docs\FREELANCER_RE.md "The cargo demand") answers as the other dialogs: A gives in, B refuses.
-static const char* PopupAccept()
+// story's tutorial boxes are 0x8, OK alone), and the same box's drop-cargo form (a pirate's demand, a scan's: DropCargoButton / DCCancelButton,
+// docs\game\ui.md "The cargo demand"). It stands over the flight: a pad button an answer, by the one rule of every such box (question_rules.h)
+struct PopupAsk
 {
-    for (const char* n : {"MMOkButton", "MMYesButton", "DropCargoButton"})
-        if (uiclick::FindVisible(n))
-            return n;
-    return nullptr;
-}
-static const char* PopupDecline()
+    std::vector<int> answers; // missionbox::Button
+    questionrules::PadHands hands;
+};
+static PopupAsk Popup()
 {
-    for (const char* n : {"MMNoButton", "MMLaterButton", "DCCancelButton", "MMOkButton"})
-        if (uiclick::FindVisible(n))
-            return n;
-    return nullptr;
+    PopupAsk p;
+    const unsigned shown = missionboxscreen::Shown();
+    std::vector<const char*> names;
+    for (int i = 0; i < missionbox::kButtons; ++i)
+        if (shown & missionbox::Bit(static_cast<missionbox::Button>(i)))
+            p.answers.push_back(i), names.push_back(missionbox::kButtonName[i]);
+    p.hands = questionrules::PadHandsOf(shown & missionbox::Bit(missionbox::DropCargo) ? questionrules::kDemand : questionrules::kMission, names);
+    return p;
 }
 static uikit::Input g_input;
 static bool g_owns = false;
 static bool g_latch = false; // a consumed press holds the frames until every button is up (no leak into the dispatch)
 static Screen g_screen = Screen::None;
 static ULONGLONG g_since = 0;
-static bool g_focused = false, g_prefilled = false;
-static bool g_continue = false; // the pad's focus stands on the skin's CONTINUE
+static bool g_focused = false;
 // a native click sequence on the focused list row: the virtual mouse button down, up, then the action
 static std::string g_lastAction;
-static std::map<u32, u32> g_baseNames; // base id -> name string id (universe.ini [Base] strid_name)
-static bool g_baseNamesRead = false;
 
 static bool Rd(u32 addr, void* out, size_t n)
 {
@@ -152,6 +168,7 @@ static const ui::Item* ItemOf(u32 ctl)
             return &it;
     return nullptr;
 }
+static unsigned g_snaps = 0; // FocusSnaps
 static void SnapTo(u32 ctl)
 {
     const ui::Item* it = ItemOf(ctl);
@@ -161,6 +178,7 @@ static void SnapTo(u32 ctl)
     if (ui::ListRows(it->ctl, rowH, firstRow))
         y = firstRow;
     dimouse::MoveTo(x, y);
+    ++g_snaps;
     Log("menus: focus %s (%.0f,%.0f)", it->name[0] ? it->name : "(unnamed)", x, y);
 }
 // the list control under the cursor (0 none)
@@ -199,60 +217,90 @@ static int RowUnderCursor(u32 list, bool front)
     const int r = static_cast<int>((static_cast<float>(fl::MouseY()) - (it->y - it->hh)) / pitch);
     return r < 0 ? -1 : first + r;
 }
-typedef u32(__thiscall* RowGetFn)(u32);
-typedef u32(__thiscall* ScreenMsgFn)(u32, u32, u32, u32);
-static bool NotifyFrontSelection(u32 screen, u32 list, u32 row, int index)
+// The front end's load screen (character select): one of its page's actions (core\game\screens\front_screen.h: a row's select is
+// its list's own click, delete and back its own buttons), the outcome said as ClickNamed says a click's.
+static bool FrontPress(int action, int arg, const char* what)
 {
-    __try
-    {
-        Mem<u32>(list + 0x8AC) = static_cast<u32>(index);
-        const u32 item = reinterpret_cast<RowGetFn>((*reinterpret_cast<void***>(row))[0x10 / 4])(row);
-        reinterpret_cast<ScreenMsgFn>((*reinterpret_cast<void***>(screen))[0x5C / 4])(screen, 0xF001, item,
-                                                                                      static_cast<u32>(index));
-        return true;
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER)
-    {
-        return false;
-    }
+    const char* why = "";
+    const bool ok = frontscreen::PressLoad(action, arg, &why);
+    g_lastAction = std::string(what) + (ok ? " ok" : " failed");
+    events::Push("menus %s %s", what, ok ? "ok" : "failed");
+    Log("menus: %s -> front %s (%s)", what, frontrules::ActionName(action), ok ? "pressed" : why);
+    return ok;
 }
-// The in-game window's row click: vt[0x5C](0xF001, 0, row), what its list sends. The game's handler (0x486CA0) writes the
-// selection +0xE88 / +0x1744 and fills the info panel and DELETE's enabled byte +0x5D6 (0x487CB0); a write of +0xE88 alone
-// left DELETE grey, so its click did nothing (audit 139_ A).
-static bool NotifyGameSelection(u32 screen, int index)
+// The multiplayer server list: one of its page's actions (core\game\screens\mpsession_screen.h: CONNECT and MAIN MENU its own buttons'
+// clicks), the outcome said as ClickNamed says a click's.
+static bool ServerPress(int action, const char* what)
 {
-    __try
-    {
-        reinterpret_cast<ScreenMsgFn>((*reinterpret_cast<void***>(screen))[0x5C / 4])(screen, 0xF001, 0, static_cast<u32>(index));
-        return true;
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER)
-    {
-        return false;
-    }
+    const char* why = "";
+    const bool ok = mpsession::PressServer(action, 0, &why);
+    g_lastAction = std::string(what) + (ok ? " ok" : " failed");
+    events::Push("menus %s %s", what, ok ? "ok" : "failed");
+    Log("menus: %s -> servers %s (%s)", what, mpsessionrules::ActionName(action), ok ? "pressed" : why);
+    return ok;
 }
-// Selects a row the way the list's own click does (menu.cpp CharSelectLoad's first half): the front list's selected
-// index +0x8AC and the screen's 0xF001 notification with the row object's item id; the in-game window (load or save
-// mode) the same notification with the row (its rows held: +0xE80). False when the row is out of range.
+// The multiplayer character select: one of its page's actions (LOAD, NEW CHARACTER, BACK its own buttons' clicks; audit 185_ U2), said
+// the same way.
+static bool CharPress(int action, const char* what)
+{
+    const char* why = "";
+    const bool ok = mpsession::PressChar(action, 0, &why);
+    g_lastAction = std::string(what) + (ok ? " ok" : " failed");
+    events::Push("menus %s %s", what, ok ? "ok" : "failed");
+    Log("menus: %s -> characters %s (%s)", what, mpsessionrules::ActionName(action), ok ? "pressed" : why);
+    return ok;
+}
+// The in-game window (NN_LoadSave): one of its page's actions (core\game\screens\saves_screen.h: a row's select is its list's
+// own message vt[0x5C](0xF001, 0, row), the rest its own buttons), the outcome said as ClickNamed says a click's.
+static bool SavesPress(int action, int arg, const char* what)
+{
+    const char* why = "";
+    const bool ok = savesscreen::Press(action, arg, &why);
+    g_lastAction = std::string(what) + (ok ? " ok" : " failed");
+    events::Push("menus %s %s", what, ok ? "ok" : "failed");
+    Log("menus: %s -> saves %s (%s)", what, savesrules::ActionName(action), ok ? "pressed" : why);
+    return ok;
+}
+// Selects a row the way the list's own click does, through the window's page: the front list's (front_screen: the selected index
+// +0x8AC and the screen's 0xF001 notification with the row object's item id), the in-game window's in load or save mode (the same
+// notification with the row; the game's handler 0x486CA0 writes the selection +0xE88 / +0x1744 and the buttons' enabled bytes
+// through 0x487CB0: a write of +0xE88 alone left DELETE grey, audit 139_ A). False when the row is out of range.
 static bool SelectRow(bool front, int index)
 {
-    if (front)
-    {
-        const u32 button = uiclick::FindVisible("LoadCharacter");
-        const u32 screen = button ? RdOr<u32>(button + 4, 0u) : 0;
-        if (!screen || !exe::VtLoadScreen.is(RdOr<u32>(screen, 0u)))
-            return false;
-        const u32 list = RdOr<u32>(screen + 0xD8, 0u);
-        if (!list || !exe::VtFrontList.is(RdOr<u32>(list, 0u)) || index < 0 ||
-            index >= static_cast<int>(RdOr<u32>(list + 0x8A4, 0u)))
-            return false;
-        const u32 row = RdOr<u32>(list + 0x48C + 4 * index, 0u);
-        if (!row || !exe::VtListRow.is(RdOr<u32>(row, 0u)))
-            return false;
-        return NotifyFrontSelection(screen, list, row, index);
-    }
-    const u32 screen = menu::LoadSaveScreen();
-    return screen && index >= 0 && index < static_cast<int>(RdOr<u32>(screen + 0xE80, 0u)) && NotifyGameSelection(screen, index);
+    const char* why = "";
+    return front ? frontscreen::PressLoad(frontrules::kSelect, index, &why) : savesscreen::Press(savesrules::kSelect, index, &why);
+}
+
+// The list's selection goes with the pad's focus, as on HUD 2's pages: one row lit, and the window's panel and buttons are of that row; not while
+// saving (saves_rules.h FocusSelects). True: DELETE would act on the focused row now
+static bool FollowRow(bool front, int row, bool saving)
+{
+    if (!savesrules::FocusSelects(saving ? savesrules::kSaveMode : savesrules::kLoadMode))
+        return row >= 0; // (X selects it first)
+    int selected = -1;
+    bool deletes = false;
+    const auto read = [&] {
+        if (front)
+        {
+            frontscreen::LoadModel m;
+            if (!frontscreen::ReadLoad(m, frontscreen::OpenLoad()))
+                return false;
+            selected = m.state.selected, deletes = m.state.shown[frontrules::kDeleteCharacter] && m.state.enabled[frontrules::kDeleteCharacter];
+        }
+        else
+        {
+            savesscreen::Model m;
+            if (!savesscreen::Read(m, savesscreen::Open()))
+                return false;
+            selected = m.state.selected, deletes = m.state.shown[savesrules::kDeleteButton] && m.state.enabled[savesrules::kDeleteButton];
+        }
+        return true;
+    };
+    if (row < 0 || !read())
+        return false;
+    if (row != selected && SelectRow(front, row))
+        (void)read();
+    return row == selected && deletes;
 }
 
 static bool ClickNamed(const char* name, const char* what)
@@ -276,24 +324,20 @@ static bool ClickFocused(std::initializer_list<const char*> names, const char* w
     return false;
 }
 // The pause menu's box with the given action code (1 Resume, 2 Save, 3 Load, 4 Options, 5 Quit), 0 none.
-static u32 PauseBox(u32 code)
-{
-    const u32 p = menu::PauseMenu();
-    for (int i = 0; p && i < 6; ++i)
-        if (RdOr<u32>(p + 0x360 + 4 * i, 0u) == code)
-            return RdOr<u32>(p + 0x338 + 4 * i, 0u);
-    return 0;
-}
-
 static Screen Detect()
 {
     if (uiclick::FindVisible("CTID"))
         return Screen::Chat;
-    // the confirmation lies over the pause menu (its parent) or the load screen whose delete asked: before them
-    if (uiclick::FindVisible("Confirm_delBtnYes"))
-        return Screen::Confirm;
-    if (views::SkinOn() && uiclick::FindVisible("ExitButtonBox0"))
-        return Screen::ExitDialog;
+    // a question lies over the menu, the pause menu (its parent) or the load screen that asked it: before them
+    int row = 0;
+    if ((g_boxRoot = dialogscreen::Standing(g_box, row)) != 0)
+    {
+        std::vector<const char*> buttons;
+        for (const dialogscreen::Answer& a : g_box.answers)
+            buttons.push_back(a.button);
+        g_hands = questionrules::HandsOf(row, buttons);
+        return Screen::Question;
+    }
     if (uiclick::FindVisible("LoadSave_SaveGame"))
         return Screen::Save;
     if (uiclick::FindVisible("LoadSave_LoadGame"))
@@ -306,12 +350,10 @@ static Screen Detect()
     // (the multiplayer death dialog: RESPAWN / NEW CHARACTER / NEW SERVER / MAIN MENU, no autosave)
     if (uiclick::FindVisible("LoadAutosaveButton") || uiclick::FindVisible("RespawnButtonButton"))
         return Screen::Death;
-    if (uiclick::FindVisible("PromptYes"))
-        return Screen::MpPrompt;
-    // the story / tutorial popup (the owner's attended run 26 Oct 2026: "Basics of Combat" in M01 had no pad prompt and
+    // the story / tutorial popup (the maintainer's attended run 26 Oct 2026: "Basics of Combat" in M01 had no pad prompt and
     // no pad bind - with the pad in flight the cursor is the crosshair, so the mode stays `space` and the menu pad code
     // never saw the box)
-    if (PopupAccept() || PopupDecline())
+    if (missionboxscreen::Shown())
         return Screen::Popup;
     // the Options screen (FIX2: it was no screen here - no prompts, no focus, the arrow drawn, in game and in the front
     // end since D-MENUS; the in-game one hides the pause menu behind it): its page buttons by name, as padbases' modal
@@ -323,94 +365,6 @@ static Screen Detect()
     if (session::MainMenuVisible())
         return Screen::MainMenu;
     return Screen::None;
-}
-
-// ------------------------------------------------------------------ the save description's pre-fill
-static void ReadBaseNames()
-{
-    g_baseNamesRead = true;
-    for (const std::string& file : ini::DataFiles("universe"))
-        for (const ini::Section& s : ini::Read(file))
-        {
-            if (s.type != "base")
-                continue;
-            const std::string* nick = s.Get("nickname");
-            const std::string* ids = s.Get("strid_name");
-            if (nick && ids)
-                g_baseNames[flhash::CreateId(*nick)] = static_cast<u32>(strtoul(ids->c_str(), nullptr, 10));
-        }
-    Log("menus: %u base names from universe.ini", static_cast<unsigned>(g_baseNames.size()));
-}
-static std::wstring Location()
-{
-    const u32 base = fl::PlayerBase();
-    if (base)
-    {
-        if (!g_baseNamesRead)
-            ReadBaseNames();
-        const auto it = g_baseNames.find(base);
-        if (it != g_baseNames.end())
-        {
-            const std::wstring w = uikit::Widen(text::IdsUtf8(it->second).c_str());
-            if (!w.empty())
-                return w;
-        }
-    }
-    return L"Space";
-}
-static std::wstring Description(size_t maxLen)
-{
-    wchar_t date[32] = {};
-    time_t t = time(nullptr);
-    struct tm tmv;
-    localtime_s(&tmv, &t);
-    wcsftime(date, 32, L"%d %b %H:%M", &tmv);
-    // (the spec writes "<location> <middle dot> <date>"; the source files are compiled as ANSI, so the dot
-    // would reach the edit as two characters - a plain dash instead)
-    std::wstring loc = Location();
-    const std::wstring tail = std::wstring(L" - ") + date;
-    if (maxLen && loc.size() + tail.size() > maxLen)
-    {
-        // keep the date: first the "Planet " / "Station " prefix goes, then the name is cut
-        for (const wchar_t* prefix : {L"Planet ", L"Station ", L"Battleship "})
-            if (loc.size() + tail.size() > maxLen && loc.rfind(prefix, 0) == 0)
-                loc = loc.substr(wcslen(prefix));
-        const size_t room = maxLen > tail.size() ? maxLen - tail.size() : 0;
-        if (loc.size() > room)
-            loc.resize(room);
-    }
-    std::wstring d = loc + tail;
-    if (maxLen && d.size() > maxLen)
-        d.resize(maxLen);
-    return d;
-}
-static void Prefill()
-{
-    g_prefilled = true;
-    const u32 edit = uiclick::FindVisible("LoadSave_Edit2");
-    if (!edit)
-    {
-        Log("menus: save screen without LoadSave_Edit2: no pre-fill");
-        return;
-    }
-    const u32 begin = RdOr<u32>(edit + 0x4C8, 0u), end = RdOr<u32>(edit + 0x4CC, 0u);
-    if (begin != end)
-    {
-        Log("menus: the description already has %u characters: left alone", (end - begin) / 12);
-        return;
-    }
-    if (!exe::KeyFocus.ok() || RdOr<u32>(static_cast<u32>(exe::KeyFocus.get()), 0u) != edit + 0x498)
-    {
-        Log("menus: the description edit has no key focus: no pre-fill");
-        return;
-    }
-    const u32 maxLen = RdOr<u32>(edit + 0x510, 0u);
-    const std::wstring desc = Description(maxLen ? maxLen : 30);
-    const int typed = osk::Type(desc);
-    const u32 after = (RdOr<u32>(edit + 0x4CC, 0u) - RdOr<u32>(edit + 0x4C8, 0u)) / 12;
-    Log("menus: description pre-filled \"%s\" (%d sent, %u in the edit, max %u)", uikit::Narrow(desc).c_str(), typed,
-        after, maxLen);
-    events::Push("menus prefill chars=%u", after);
 }
 
 // ------------------------------------------------------------------ load / delete by the row under the cursor
@@ -427,7 +381,9 @@ static void LoadRow(bool front, u32 list)
     std::string what;
     const std::string& file = saves[idx].id;
     session::NoteLoading(file);
-    const bool ok = menu::Load(file, &what); // the game's own select + load (CharSelectLoad / LoadSaveIndex)
+    // the game's own select + load (CharSelectLoad / LoadSaveIndex); in game the load-by-index stays a direct call (silent, no panel
+    // fill), as before the page: the window's LOAD button (savesscreen kLoad) waits on the maintainer's word (audit 176_ U2)
+    const bool ok = menu::Load(file, &what);
     g_lastAction = "load " + file + (ok ? " ok" : " failed");
     events::Push("menus load row=%d %s %s", idx, file.c_str(), ok ? "ok" : "failed");
     Log("menus: %s", what.c_str());
@@ -442,7 +398,10 @@ static void DeleteRow(bool front, u32 list)
         return;
     }
     events::Push("menus delete row=%d", idx);
-    ClickNamed(front ? "DeleteCharacter" : "LoadSave_Delete", "delete");
+    if (front) // the screen's own DELETE (its first press asks)
+        FrontPress(frontrules::kDelete, 0, "delete");
+    else // the window's own DELETE (refused on the game's own saves, the autosave and the restart: their DELETE is off)
+        SavesPress(savesrules::kDelete, 0, "delete");
 }
 
 void Init() { g_input.Init(); }
@@ -468,21 +427,49 @@ void Update(float dt, const char* modeName)
         else
             g_owns = true;
     }
-    const ULONGLONG now = GetTickCount64();
+    const ULONGLONG now = flclock::WallMs64();
     // (this runs only while the pad is the device: a screen first seen after a pause - the box came up under the
     // keyboard and mouse, the pad's first press switched the device - has been up for a while: settled at once. The
     // 26 Oct 2026 test: B on a tutorial popup that came up under the mouse was held as the device switch's first press)
     static ULONGLONG lastRun = 0;
     const bool resumed = now - lastRun > 200;
     lastRun = now;
-    const Screen s = Detect();
-    if (s != g_screen)
+    if (HudMenu()) // (HUD 2's own menu reads the pad: no focus, no prompts and no press of ours, and none for what runs after us)
     {
-        Log("menus: screen %s -> %s (%s)", kScreenName[static_cast<int>(g_screen)], kScreenName[static_cast<int>(s)],
-            modeName ? modeName : "");
-        g_screen = s;
+        if (g_screen != Screen::None)
+            Log("menus: screen %s -> HUD 2's menu", ScreenName(g_screen));
+        g_screen = Screen::None, g_focused = false, g_owns = true;
+        padbases::NoteFrame(true), padbases::NoteHideArrow();
+        if (osk::IsOpen()) // (the save page's name: it has the presses until it closes)
+            osk::Input(in, x);
+        else if (newgame::PromptOpen()) // (... and the choice of a new game)
+            session::MainMenuVisible() ? newgame::PromptInput(in, x) : newgame::ClosePrompt();
+        return;
+    }
+    static std::string said = kScreenName[0]; // (its name as it came: a question's box is gone when it goes)
+    static u32 shownBox = 0;
+    const Screen s = Detect();
+    if (s != g_screen || (s == Screen::Question && g_boxRoot != shownBox))
+    {
+        Log("menus: screen %s -> %s (%s)", said.c_str(), ScreenName(s), modeName ? modeName : "");
+        const Screen was = g_screen;
+        g_screen = s, said = ScreenName(s), shownBox = g_boxRoot;
         g_since = resumed && s == Screen::Popup ? now - 1000 : now;
-        g_focused = g_prefilled = false;
+        g_focused = false;
+        // a question answered leaves the focus where it was asked: the screen under it is the same, its row or button in hand
+        static struct
+        {
+            Screen screen;
+            float x, y;
+        } under = {Screen::None, 0, 0};
+        if (s == Screen::Question && was != Screen::Question)
+            under = {was, static_cast<float>(fl::MouseX()), static_cast<float>(fl::MouseY())};
+        else if (was == Screen::Question && s == under.screen)
+        {
+            dimouse::MoveTo(under.x, under.y);
+            ++g_snaps, g_focused = true;
+            Log("menus: focus back (%.0f,%.0f)", under.x, under.y);
+        }
         if (osk::IsOpen() && !(s == Screen::Save && osk::Current() == osk::Purpose::Save))
             osk::Close();
         if (s == Screen::Chat)
@@ -512,36 +499,28 @@ void Update(float dt, const char* modeName)
             return;
         }
     }
-    const bool settled = now - g_since > 250; // after UpdateUiNav's own auto-focus of the new window
+    // a question HUD 2 stands for: its box answers, drawn and settled (h2_ask.h Pad), no button of the game's is pressed from here; the cases
+    // below are the game's own boxes
+    if (const int q = views::HudQuestion(in.accept, in.back, x.x); q != views::kQuestionNone)
+    {
+        if (q == views::kQuestionAll)
+            padbases::NoteHideArrow(); // (its focus is on its answers)
+        // (over a flight that runs on, the other buttons stay the ship's; X is the box's where it has a third answer)
+        g_owns = q == views::kQuestionAll || in.accept || in.back || (x.x && Popup().hands.x >= 0);
+        g_since = now, g_focused = false;                          // (left to the game after all: the player sees it only from then)
+        return;
+    }
+    const bool settled = now - g_since > screens::kDeafMs; // after UpdateUiNav's own auto-focus of the new window
     switch (s)
     {
     case Screen::MainMenu:
     {
         const u32 newGame = session::MainMenuButton(menu::kNewGame);
         const ui::Item* ng = newGame ? ItemOf(newGame) : nullptr;
-        const bool cont = views::SkinContinueOffered();
         if (!g_focused && settled && ng && ng->x > ng->hw) // once the game's menu animation has slid it on screen
-            SnapTo(newGame), g_focused = true, g_continue = cont;
+            SnapTo(newGame), g_focused = true;
         static const promptbar::Prompt p[] = {{glyphs::A, L"SELECT"}};
         promptbar::Set("mainmenu", p, 1, false, 10);
-        // the skin's CONTINUE stands over NEW GAME and is no control of the game's: the pad's focus steps onto it by hand, the cursor resting on NEW GAME
-        g_continue = g_continue && cont;
-        views::SkinContinueFocus(g_continue);
-        if (g_continue && (in.accept || in.down || in.up))
-        {
-            if (in.accept)
-                views::SkinContinueGo();
-            else if (in.down)
-                g_continue = false;
-            g_owns = true;
-            break;
-        }
-        if (cont && in.up && CtlUnderCursor() == newGame)
-        {
-            g_continue = true;
-            g_owns = true;
-            break;
-        }
         const u32 under = in.accept ? CtlUnderCursor() : 0;
         if (in.accept && newGame && under == newGame)
         {
@@ -550,12 +529,12 @@ void Update(float dt, const char* modeName)
         }
         else if (under)
         {
-            // the other front buttons by the menu's own click (menu::ClickMainButton: the parent's 0x3004 with the
-            // button's id), not the cursor's - out of focus the game's hover never moves onto them
+            // the other front buttons by the menu's own click through its page (core\game\screens\front_screen.h: menu::ClickMainButton,
+            // the parent's 0x3004 with the button's id), not the cursor's - out of focus the game's hover never moves onto them
             const u32 id = RdOr<u32>(under + 0xEC, 0u);
-            std::string what;
+            const char* why = "";
             if ((id == menu::kLoadGame || id == menu::kMultiplayer || id == menu::kOptions || id == menu::kExit) &&
-                session::MainMenuButton(id) == under && menu::ClickMainButton(id, &what))
+                session::MainMenuButton(id) == under && frontscreen::PressMain(frontrules::MainActionOf(id), &why))
             {
                 events::Push("menus main-menu button 0x%X", id);
                 g_owns = true;
@@ -588,17 +567,23 @@ void Update(float dt, const char* modeName)
         }
         else if (in.accept && canAct)
         {
-            ClickNamed(t.action, t.characters ? "load character" : "connect");
+            if (t.characters)
+                CharPress(mpsessionrules::kLoad, "load character"); // the character select's own LOAD, through its page
+            else
+                ServerPress(mpsessionrules::kConnect, "connect"); // the server list's own CONNECT, through its page
             g_owns = true;
         }
         else if (x.y && t.characters)
         {
-            ClickNamed("NewCharacter", "new character");
+            CharPress(mpsessionrules::kNewCharacter, "new character"); // its own NEW CHARACTER, through its page
             g_owns = true;
         }
         else if (in.back)
         {
-            ClickNamed(t.back, "back");
+            if (t.characters)
+                CharPress(mpsessionrules::kCharBack, "back"); // its own BACK (to the server list), through its page
+            else
+                ServerPress(mpsessionrules::kBack, "back"); // the server list's own MAIN MENU, through its page
             g_owns = true;
         }
         break;
@@ -608,14 +593,16 @@ void Update(float dt, const char* modeName)
     {
         const bool front = s == Screen::LoadFront;
         const u32 list = ListUnderCursor();
-        const promptbar::Prompt p[] = {{glyphs::A, L"LOAD"}, {glyphs::X, L"DELETE"}, {glyphs::RS, L"SCROLL"}, {glyphs::B, L"BACK"}};
+        const bool deletes = FollowRow(front, RowUnderCursor(list, front), false);
+        promptbar::Prompt p[] = {{glyphs::A, L"LOAD"}, {glyphs::X, L"DELETE"}, {glyphs::RS, L"SCROLL"}, {glyphs::B, L"BACK"}};
+        p[1].enabled = deletes;
         promptbar::Set("load", p, 4, false, 10);
         if (in.accept && list)
         {
             LoadRow(front, list);
             g_owns = true;
         }
-        else if (x.x && list)
+        else if (x.x && list && deletes)
         {
             DeleteRow(front, list); // a press into the game's own confirm: the dialog is the friction, no hold on a destructive action
             g_owns = true;
@@ -624,21 +611,24 @@ void Update(float dt, const char* modeName)
             g_owns = true; // (no right click while X is held here)
         else if (in.back)
         {
-            ClickNamed(front ? "MainMenu" : "LoadSave_Close", "back");
+            if (front)
+                FrontPress(frontrules::kBack, 0, "back"); // the screen's own MainMenu button
+            else
+                SavesPress(savesrules::kClose, 0, "back"); // the window's own X
             g_owns = true;
         }
         break;
     }
     case Screen::Save:
     {
-        if (!g_prefilled && now - g_since > 100)
-            Prefill();
         const u32 list = ListUnderCursor();
-        const promptbar::Prompt p[] = {{glyphs::A, L"SAVE"}, {glyphs::Y, L"KEYBOARD"}, {glyphs::X, L"DELETE"}, {glyphs::RS, L"SCROLL"}, {glyphs::B, L"CLOSE"}};
+        const bool deletes = FollowRow(false, RowUnderCursor(list, false), true);
+        promptbar::Prompt p[] = {{glyphs::A, list ? L"SELECT" : L"SAVE"}, {glyphs::Y, L"KEYBOARD"}, {glyphs::X, L"DELETE"}, {glyphs::RS, L"SCROLL"}, {glyphs::B, L"CLOSE"}};
+        p[2].enabled = deletes;
         promptbar::Set("save", p, 5, false, 10);
         if (in.accept && !list)
         {
-            ClickNamed("LoadSave_SaveGame", "save");
+            SavesPress(savesrules::kSave, 0, "save"); // the window's own SAVE (its overwrite confirm, IDS 1798, is the game's)
             g_owns = true;
         }
         else if (x.y)
@@ -646,7 +636,7 @@ void Update(float dt, const char* modeName)
             osk::Open(osk::Purpose::Save);
             g_owns = true;
         }
-        else if (x.x && list)
+        else if (x.x && list && deletes)
         {
             DeleteRow(false, list);
             g_owns = true;
@@ -655,21 +645,23 @@ void Update(float dt, const char* modeName)
             g_owns = true;
         else if (in.back)
         {
-            ClickNamed("LoadSave_Close", "close");
+            SavesPress(savesrules::kClose, 0, "close"); // the window's own X
             g_owns = true;
         }
         break;
     }
     case Screen::Pause:
     {
-        const u32 resume = PauseBox(1);
+        // (the page's actions: core\game\screens\pause_screen.h; B = the game's own Escape path, code 1 = Resume, by its button)
+        const u32 resume = pausescreen::BoxOf(pausescreen::Open(), pauserules::kCancelCode);
         if (!g_focused && settled && resume)
             SnapTo(resume), g_focused = true;
         static const promptbar::Prompt p[] = {{glyphs::A, L"SELECT"}, {glyphs::B, L"RESUME"}};
         promptbar::Set("pause", p, 2, false, 10);
         if (in.back)
         {
-            const bool ok = resume && uiclick::Click(resume);
+            const char* why = "";
+            const bool ok = resume && pausescreen::Press(pauserules::kCancelCode, &why);
             g_lastAction = ok ? "resume ok" : "resume failed";
             events::Push("menus resume %s", ok ? "ok" : "failed");
             if (!ok)
@@ -678,72 +670,52 @@ void Update(float dt, const char* modeName)
         }
         break;
     }
-    case Screen::Confirm:
+    case Screen::Question:
     {
-        // the focus starts on NO (the safe answer; the generic D-pad focus moves it); A = the game's own click on the
-        // focused answer, natively (the free cursor's button needs the game's hover, not recomputed out of focus); B =
-        // NO by the game's own button
-        const u32 yes = uiclick::FindVisible("Confirm_delBtnYes"), no = uiclick::FindVisible("Confirm_delBtnNo");
-        if (!g_focused && settled && no && ItemOf(no))
-            SnapTo(no), g_focused = true;
-        // prompts ("A NO, D-pad YES / NO, B NO" read as two NOs): A = the focused answer's verb, the D-pad
-        // CHOOSEs, B = NO
-        const u32 under = CtlUnderCursor();
-        // (the skin's dialog says verbs: the lane says the same; without it the game's YES and NO)
-        const wchar_t* action = views::SkinDialogAction();
-        const wchar_t* safe = views::SkinDialogSafe();
-        if (!action || !safe)
-            action = L"YES", safe = L"NO";
-        const promptbar::Prompt p[] = {{glyphs::A, under == yes ? action : under == no ? safe : L"SELECT"},
-                                       {glyphs::DL, L"CHOOSE", false, glyphs::DR},
-                                       {glyphs::B, safe}};
-        promptbar::Set("confirm", p, 3, true, 10);
-        if (in.accept && under && (under == yes || under == no))
-        {
-            ClickNamed(under == yes ? "Confirm_delBtnYes" : "Confirm_delBtnNo", under == yes ? "confirm yes" : "confirm no");
-            g_owns = true;
-        }
-        else if (in.back)
-        {
-            if (!ClickNamed("Confirm_delBtnNo", "confirm no"))
-                fl::TapKey(VK_ESCAPE); // the game's own cancel of the question
-            g_owns = true;
-        }
-        break;
-    }
-    case Screen::ExitDialog:
-    {
-        // the skin's Exit dialog (UI_HUD2_SKIN.md 6.2): the focus on EXIT GAME at the main menu, where nothing is at risk, on the safe answer in a game; A = the
-        // focused answer by the game's own click; B = the safe answer
-        const u32 yes = uiclick::FindVisible("ExitButtonBox0"), no = uiclick::FindVisible("ExitButtonBox1");
-        const u32 first = views::SkinDialogFocusAction() ? yes : no;
-        if (!g_focused && settled && first && ItemOf(first))
+        // a box of the game's that asks: the focus on the answer its row names, A the focused one, B the one that changes nothing
+        // (question_rules.h, HUD 2's rule too), each by the game's own button (the free cursor's click needs the game's hover, which a game out
+        // of focus never recomputes)
+        const int n = static_cast<int>(g_box.answers.size());
+        const auto ctl = [](int i) { return i >= 0 ? dialogscreen::AnswerCtl(g_boxRoot, g_box.answers[static_cast<size_t>(i)].button) : 0; };
+        const auto word = [](int i) { const std::wstring& w = g_box.answers[static_cast<size_t>(i)].word; return w.empty() ? std::wstring(L"BACK") : str::Upper(w); };
+        if (const u32 first = ctl(g_hands.first); !g_focused && settled && first && ItemOf(first))
             SnapTo(first), g_focused = true;
-        const u32 under = CtlUnderCursor();
-        const wchar_t* action = views::SkinDialogAction();
-        const wchar_t* safe = views::SkinDialogSafe();
-        if (!action || !safe)
-            action = L"YES", safe = L"NO";
-        const promptbar::Prompt p[] = {{glyphs::A, under == yes ? action : under == no ? safe : L"SELECT"},
-                                       {glyphs::DL, L"CHOOSE", false, glyphs::DR},
-                                       {glyphs::B, safe}};
-        promptbar::Set("exit", p, 3, true, 10);
-        if (in.accept && under && (under == yes || under == no))
+        // (by the answers' own places: what lies under the cursor may be a list of the window the question stands over)
+        int at = n == 1 ? 0 : -1;
+        for (int i = 0; i < n; ++i)
+            if (const ui::Item* it = ItemOf(ctl(i)); it && std::fabs(static_cast<float>(fl::MouseX()) - it->x) <= it->hw && std::fabs(static_cast<float>(fl::MouseY()) - it->y) <= it->hh)
+                at = i;
+        const std::wstring a = at >= 0 ? word(at) : L"SELECT", b = word(g_hands.esc);
+        promptbar::Prompt p[3];
+        int k = 0;
+        p[k++] = {glyphs::A, a.c_str()};
+        if (n > 1)
         {
-            ClickNamed(under == yes ? "ExitButtonBox0" : "ExitButtonBox1", under == yes ? "exit yes" : "exit no");
-            g_owns = true;
+            const ui::Item *i0 = ItemOf(ctl(0)), *i1 = ItemOf(ctl(1));
+            const bool rows = i0 && i1 && std::fabs(i0->y - i1->y) > std::fabs(i0->x - i1->x); // (one under the other)
+            p[k++] = {rows ? glyphs::DU : glyphs::DL, L"NAVIGATE", false, rows ? glyphs::DD : glyphs::DR};
+            p[k++] = {glyphs::B, b.c_str()};
         }
-        else if (in.back)
+        promptbar::Set(ScreenName(s), p, k, true, 10);
+        if (!in.accept && !in.back)
+            break;
+        g_owns = true; // (inside the box's first moment: held)
+        const int give = in.accept ? at : g_hands.esc;
+        if (settled && give >= 0)
         {
-            if (!ClickNamed("ExitButtonBox1", "exit no"))
-                fl::TapKey(VK_ESCAPE);
-            g_owns = true;
+            const char* const button = g_box.answers[static_cast<size_t>(give)].button;
+            const bool ok = dialogscreen::Press(g_boxRoot, button);
+            g_lastAction = std::string(ScreenName(s)) + (ok ? " answered" : " failed");
+            events::Push("menus %s %s %s", ScreenName(s), button, ok ? "ok" : "failed");
+            Log("menus: %s -> %s (%s)", ScreenName(s), button, ok ? "clicked" : "not clickable");
+            if (!ok && in.back)
+                fl::TapKey(VK_ESCAPE); // the game's own cancel of the question
         }
         break;
     }
     case Screen::Death:
     {
-        // single player: a button each, every choice in the lane (issue 50: the screen a HUD 2 page; the owner's rule, every button but shoulders, Menu, View)
+        // single player: a button each, every choice in the lane (issue 50: the screen a HUD 2 page; the maintainer's rule, every button but shoulders, Menu, View)
         // - A LOAD AUTOSAVE, X LOAD GAME, Y MAIN MENU, the game's own buttons clicked natively; B does nothing on purpose
         if (uiclick::FindVisible("LoadAutosaveButton"))
         {
@@ -781,35 +753,6 @@ void Update(float dt, const char* modeName)
             g_owns = true;
         if (in.back)
             g_owns = true; // B does nothing here on purpose
-        break;
-    }
-    case Screen::MpPrompt:
-    {
-        // "Which type of multiplayer game?": the focus on LAN; A = the focused answer by the game's own click (a modal
-        // loop: the host serves the frames from its render); B = the prompt's own cancel (PromptExit), never INTERNET
-        const u32 lan = uiclick::FindVisible("PromptYes");
-        if (!g_focused && settled && lan && ItemOf(lan))
-            SnapTo(lan), g_focused = true;
-        const u32 under = CtlUnderCursor();
-        const promptbar::Prompt p[] = {{glyphs::A, under == lan                                 ? L"LAN"
-                                                   : under == uiclick::FindVisible("PromptNo") ? L"INTERNET"
-                                                                                               : L"SELECT"},
-                                       {glyphs::DU, L"CHOOSE", false, glyphs::DD},
-                                       {glyphs::B, L"BACK"}};
-        promptbar::Set("mpprompt", p, 3, true, 10);
-        if (in.accept && settled)
-        {
-            ClickFocused({"PromptYes", "PromptNo", "PromptExit"}, "mp prompt");
-            g_owns = true;
-        }
-        else if (in.back && settled)
-        {
-            if (!ClickNamed("PromptExit", "mp prompt back"))
-                fl::TapKey(VK_ESCAPE);
-            g_owns = true;
-        }
-        else if (in.accept || in.back)
-            g_owns = true;
         break;
     }
     case Screen::Options:
@@ -857,10 +800,16 @@ void Update(float dt, const char* modeName)
                     }
         static const promptbar::Prompt p[] = {{glyphs::A, L"SELECT"}, {glyphs::B, L"BACK"}};
         promptbar::Set("options", p, 2, false, 10);
+        // (B: the page's close, core\game\screens\prefs_screen.h: the window's close X when it shows, else its MainMenuButton -
+        // the same buttons by the window's own fields; pressed whatever the window then does with it, as the click was before)
         if (in.back)
         {
-            if (!ClickNamed(uiclick::FindVisible("PreferencesCloseButton") ? "PreferencesCloseButton" : "MainMenuButton",
-                            "options back"))
+            const char* why = "";
+            const bool ok = prefsscreen::Press(prefsrules::kClose, 0, &why);
+            g_lastAction = ok ? "options back ok" : "options back failed";
+            events::Push("menus options back %s", ok ? "ok" : "failed");
+            Log("menus: options back -> options close (%s)", ok ? "pressed" : why);
+            if (!ok)
                 fl::TapKey(VK_ESCAPE);
             g_owns = true;
         }
@@ -868,32 +817,25 @@ void Update(float dt, const char* modeName)
     }
     case Screen::Popup:
     {
-        // A = OK / YES, B = NO / LATER, or OK when it is the box's only button: the game's own buttons, natively
-        // (uiclick: no cursor - the box sits over the flight view where the pad's cursor is the crosshair)
-        const char* acc = PopupAccept();
-        const char* dec = PopupDecline();
-        const bool single = acc && dec && strcmp(acc, dec) == 0;
-        promptbar::Prompt p[2];
+        // the game's own buttons, natively (uiclick: no cursor - the box sits over the flight view where the pad's cursor is the crosshair)
+        const PopupAsk box = Popup();
+        const questionrules::PadHands& h = box.hands;
+        const auto word = [&](int i) { return missionbox::kButtonWord[box.answers[static_cast<size_t>(i)]]; };
+        promptbar::Prompt p[3];
         int n = 0;
-        if (acc)
-            p[n++] = {glyphs::A, strcmp(acc, "MMYesButton") == 0 ? L"YES" : strcmp(acc, "DropCargoButton") == 0 ? L"DROP CARGO" : L"OK"};
-        if (dec)
-            p[n++] = {glyphs::B, single ? L"CLOSE" : strcmp(dec, "MMNoButton") == 0 ? L"NO" : strcmp(dec, "DCCancelButton") == 0 ? L"CANCEL" : L"LATER"};
-        // (the cargo demand over the flight HUD: HUD 2 shows these answers in its prompt lanes, clear of its panels - hud2::FlightAnswers)
-        if (!views::HudFlightAnswers())
-            promptbar::Set("popup", p, n, true, 10);
-        if (in.accept && acc && settled)
-        {
-            ClickNamed(acc, "popup accept");
-            g_owns = true;
-        }
-        else if (in.back && dec && settled)
-        {
-            ClickNamed(dec, "popup close");
-            g_owns = true;
-        }
-        else if (in.accept || in.back)
-            g_owns = true; // (inside the box's first 250 ms: held, not a flight action)
+        if (h.a >= 0)
+            p[n++] = {glyphs::A, word(h.a)};
+        if (h.x >= 0)
+            p[n++] = {glyphs::X, word(h.x)};
+        if (h.b >= 0)
+            p[n++] = {glyphs::B, h.b == h.a ? L"CLOSE" : word(h.b)};
+        promptbar::Set("popup", p, n, true, 10);
+        const int give = in.accept ? h.a : in.back ? h.b : x.x ? h.x : -1;
+        if (give < 0)
+            break;
+        g_owns = true; // (inside the box's first moment: held, not a flight action)
+        if (settled)
+            ClickNamed(missionbox::kButtonName[box.answers[static_cast<size_t>(give)]], "popup answer");
         break;
     }
     case Screen::Chat: // the OSK handles it (opened at the screen change; closed when CTID goes)
@@ -930,18 +872,17 @@ bool OnRawKey(int vk, bool down, bool)
 void Draw()
 {
     padbases::Overlay(); // the pad screens' arrow decision, or their stand-down when no pad frame ran (every pass)
+    if (HudMenu() || typeblock::OverPage()) // (over HUD 2's menu or its CHAT page, so after it: views.h DrawOver)
+        return;
     newgame::Draw(); // the prompt and the load screens' tags
     osk::Draw();     // (the prompt bar is drawn by OnRenderOverlay itself, after every pad screen)
 }
 
 bool OutsideModalBox(uintptr_t ctl)
 {
-    // NN_Confirm is a child of NN_Pause (FREELANCER_RE "The pause menu"), so its YES / NO share their top-level window with the pause menu's boxes and the
+    // NN_Confirm is a child of NN_Pause (docs\game\menus.md "The pause menu"), so its YES / NO share their top-level window with the pause menu's boxes and the
     // root filter keeps both: the D-pad's Up / Down walked from the question onto RESUME, SAVE ... behind it (item 4 of audit 133_, measured 14 Nov 2026)
-    if (g_screen != Screen::Confirm)
-        return false;
-    const u32 yes = uiclick::FindVisible("Confirm_delBtnYes");
-    const u32 box = yes ? RdOr<u32>(yes + 4, 0u) : 0; // (the button's parent: the question's own window)
+    const u32 box = g_screen == Screen::Question ? g_boxRoot : 0;
     if (!box)
         return false;
     u32 c = static_cast<u32>(ctl);
@@ -951,20 +892,29 @@ bool OutsideModalBox(uintptr_t ctl)
     return true;
 }
 
+unsigned FocusSnaps() { return g_snaps; }
+
 uintptr_t ModalRoot()
 {
-    if (g_screen != Screen::MpPrompt)
-        return 0;
-    const u32 lan = uiclick::FindVisible("PromptYes");
-    const ui::Item* it = lan ? ItemOf(lan) : nullptr;
+    u32 mark = 0; // a control every such window shows and lets be pressed
+    switch (g_screen)
+    {
+    case Screen::Question: mark = dialogscreen::AnswerCtl(g_boxRoot, g_box.answers[0].button); break;
+    case Screen::Save:
+    case Screen::LoadGame: mark = uiclick::FindVisible("LoadSave_Close"); break;
+    case Screen::Pause: mark = pausescreen::BoxOf(pausescreen::Open(), pauserules::kCancelCode); break;
+    case Screen::Options: mark = uiclick::FindVisible("PreferencesCloseButton"); break;
+    default: break;
+    }
+    const ui::Item* it = mark ? ItemOf(mark) : nullptr;
     return it ? it->root : 0;
 }
 
 std::string Status()
 {
     std::ostringstream o;
-    o << "menus screen=" << kScreenName[static_cast<int>(g_screen)] << " owns=" << g_owns << " focused=" << g_focused
-      << " prefilled=" << g_prefilled << " device=" << (device::Pad() ? "pad" : "kbm")
+    o << "menus screen=" << ScreenName(g_screen) << " owns=" << g_owns << " focused=" << g_focused
+      << " device=" << (device::Pad() ? "pad" : "kbm")
       << " last=" << (g_lastAction.empty() ? "-" : g_lastAction) << "\n"
       << osk::Status() << "\n" << newgame::Status() << "\n" << promptbar::Status();
     return o.str();
@@ -974,12 +924,6 @@ std::string Command(std::istream& in)
 {
     std::string sub;
     in >> sub;
-    if (sub == "prefill")
-    {
-        g_prefilled = false;
-        Prefill();
-        return Status();
-    }
     if (sub == "row") // menus row: the list under the cursor, its hovered-row field and the row this code would act on
     {
         const u32 list = ListUnderCursor();

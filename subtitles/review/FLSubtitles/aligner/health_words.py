@@ -1,8 +1,8 @@
-"""Health of the word timings across EVERY line (no ground truth needed): the symptoms the owner sees on the timeline.
+"""Health of the word timings across EVERY line (no ground truth needed): the symptoms the maintainer sees on the timeline.
 
     python -I health_words.py [word_times.tsv]       (default: out/word_times_cache.tsv, the aligner's own rows)
 
-Why (the owner, 1 Nov 2026: "some words get almost no time at all, others get too much or start too early or too
+Why (the maintainer, 1 Nov 2026: "some words get almost no time at all, others get too much or start too early or too
 late"; "the major concern is overall alignment issues across all lines"): bench_words.py scores the few hand-placed
 lines; this counts the visible failures on all ~25,000 lines plus the movies and mixes, per line kind. A word lasts
 until the next placed word starts (the last until end_ms), as the review tool's timeline shows it - unless the file

@@ -26,10 +26,13 @@ struct ShipFacts
     float hull = 0, hold = 0, nanobots = 0, batteries = 0;
     int guns = 0, gunClass = 0, turrets = 0, torpedoes = 0, shieldClass = 0;
     bool ok = false;
+    u32 classIds = 0; // its class in the ship dealer's words ("HEAVY FIGHTER"), a text id
 };
 ShipFacts Ship(u32 shipArch);
 // By the name the game shows ("Patriot"), the dealer's rows keep no id that reads.
 ShipFacts ShipNamed(const std::wstring& name);
+// The file of a ship's picture at its dealer's, under DATA\: its hull good's item_icon (the game's goods files, category shiphull); "" none.
+const std::string& ShipPicture(u32 shipArch);
 
 // What the item would stand against on the player's ship: the weakest mounted item on a hardpoint that takes it.
 struct Versus
@@ -77,7 +80,7 @@ struct Need
 struct BaseFacts
 {
     u32 id = 0, nameIds = 0;
-    std::string owner;       // mbases.ini local_faction: the "base owners" of a reputation refusal
+    std::string owner;       // mbases.ini local_faction, lower case (a reputation group's one form): the "base owners" of a reputation refusal
     std::vector<Need> needs; // by good (its equipment / ship id), only the goods that ask something
     std::vector<Faction> factions; // who keeps an office here, the heaviest first
     bool bar = false, trader = false, equipment = false, ships = false;
@@ -106,6 +109,7 @@ struct SystemFacts
 const SystemFacts& System(u32 systemId);
 // A group's display name's ids by nickname (initialworld.ini), 0 unknown.
 u32 FactionIds(const std::string& nick);
+u32 FactionShortIds(const std::string& nick); // ... its short one's ("Rogues"), its whole one's where it has none
 // The player's standing with a group by nickname; false unknown.
 bool Standing(const std::string& nick, float& out);
 } // namespace gamedata

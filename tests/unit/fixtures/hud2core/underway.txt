@@ -1,0 +1,2 @@
+# Cruise, a lane or a jump: the HUD turns cyan (OW 1089, 1677; h2_situation.h)
+situation.travel = true

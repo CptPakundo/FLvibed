@@ -21,9 +21,12 @@
 #include <mmreg.h>
 #include <tlhelp32.h>
 #include <intrin.h>
+#include <io.h>
 #include <share.h>
 
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <cctype>
 #include <cmath>
 #include <cstdarg>
@@ -35,8 +38,11 @@
 #include <cwchar>
 #include <deque>
 #include <fstream>
+#include <functional>
 #include <istream>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <optional>
 #include <ostream>
 #include <set>
@@ -45,7 +51,7 @@
 #include <unordered_map>
 #include <vector>
 
-// SDL3 (WORK_QUEUE Q5: the opt-in gamepad backend, modules\controller\src\host\sdlpad.cpp): only for the controller host's sources,
+// SDL3 (the opt-in gamepad backend, modules\controller\src\host\sdlpad.cpp): only for the controller host's sources,
 // whose wrappers define FLV_SDL3 (build.cmd :wrap; the headers come from build\sdl3\<version>\include as external
 // headers). The logic and the other modules never see SDL: the logic reads the backend through HostApi v33. SDL's
 // headers declare everything at global scope (extern "C"), so the host's namespace finds them as ::SDL_*.

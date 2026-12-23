@@ -1,0 +1,9 @@
+# The repair window's own charges (NN_Repair's list, +0x334, cost +0xC) beside the rule's inputs as dealers::Mends read them, in a
+# bench world (SaveC701, Manhattan's ship dealer, the game's window open: hud_style 0; `dealprobe repair` said both, EQUAL, 18 Dec 2026,
+# lane dockpages build\log\r5.log). Columns: kind (0 hull, 1 group, 2 item), health, basis (hit points or price), scale (the base's,
+# or the item's share), count, the window's charge. tests\unit\mend_rule_test.cpp runs core\game\mend_rule.h on each.
+0	0.5	1100	0.330000013	1	181
+2	0.600000024	500	0.300000012	1	59
+0	0.370000005	1100	0.330000013	1	228
+2	0.829999983	500	0.300000012	1	25
+2	0.915000021	500	0.300000012	1	12

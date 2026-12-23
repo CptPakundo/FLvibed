@@ -39,6 +39,36 @@ struct DeathButton
     float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     std::wstring word;
 };
+// The journal with no window (HUD 2's docked LOG page): what the window's
+// RebuildHistoryText 0x4BC2A0 would write, entry by entry, for one tab. `head`: the word the game puts before an entry with no ':'
+// of its own ("OBJECTIVE:\n", "PERSONAL ENTRY:\n", death's first "MISSION FAILED"-like 987), "" none; `current`: the window's
+// highlight style 0x3D0A (the current objective, or a death entry, mad-lib 0x723); `death`: that entry is a death's
+struct Entry
+{
+    std::wstring head, text;
+    bool current = false, death = false;
+    bool objective = false; // (the highlight test's own hit: the current objective, not a death's entry)
+    uintptr_t fs = 0;       // its FmtStr in the journal (JournalNow's, good for that frame)
+};
+constexpr int kTabLog = 0, kTabMission = 1; // (the window's +0x37C: 0 LOG, 1 MISSION)
+// The force mode's buttons (NeuroNetStoryStar::Create 0x4BB810 builds them, SetProperty 0x4BC110 runs them): single player LOAD
+// AUTOSAVE (ids 0x652), LOAD GAME (0x653), MAIN MENU (0x655); multiplayer RESPAWN (0x751), NEW PLAYER (0x5CE), NEW SERVER (0x5CF),
+// MAIN MENU
+enum DeathKey : int
+{
+    kDeathAutosave,
+    kDeathLoadGame,
+    kDeathMainMenu,
+    kDeathRespawn,
+    kDeathNewPlayer,
+    kDeathNewServer,
+};
+struct Journal
+{
+    int tab = kTabMission;
+    std::vector<Entry> entries; // newest first, as the window lists them
+    std::wstring empty;         // the window's word with no entry at all (1039), "" when there are some
+};
 struct DeathModel
 {
     DeathButton buttons[3]; // LOAD AUTOSAVE, MAIN MENU, LOAD GAME

@@ -1,0 +1,4 @@
+# HUD 2's new renderer's device back end (plan_050 unit 5; tests\unit\render_blocks_test.cpp, a fake device)
+core\game\render_blocks.cpp
+# its type's rasters built once and kept (plan_050 row P; tests\unit\fontcache_test.cpp)
+core\game\fontcache.cpp

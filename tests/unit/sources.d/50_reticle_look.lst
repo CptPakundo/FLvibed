@@ -1,0 +1,3 @@
+# the holographic reticle's look resolver (GitHub 86; tests\unit\reticle_look_test.cpp) and its tiles' motifs (motif_trace_test.cpp)
+core\game\screens\reticle_look.cpp
+core\game\screens\motif_trace.cpp

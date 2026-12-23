@@ -1,6 +1,6 @@
 // The spawn simulator's offline loader: fills spawnsim::World from the files the game loads (EXE\freelancer.ini [Data]
 // universe / solar, the system file, its [EncounterParameters] files, DATA\MISSIONS\shipclasses.ini, npcships.ini,
-// faction_prop.ini), read through ini::Read (text or BINI) with the game's keys and defaults (docs\kb\spawning.md
+// faction_prop.ini), read through ini::Read (text or BINI) with the game's keys and defaults (docs\game\spawning.md
 // sections 1-2, 6, 8). Host-free; the in-game loader will fill the same World from the game's memory.
 #pragma once
 

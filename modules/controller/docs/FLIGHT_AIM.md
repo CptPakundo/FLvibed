@@ -2,10 +2,10 @@
 
 Status: built; flight, aim modes, test bot and test saves as they work today.
 
-Detail moved out of CLAUDE.md. Code: `src/impl/controller.cpp` (UpdateSpace, PadAim, UpdateBot,
-kOptions), `../core/game/aim.cpp`. Measured with the virtual pad and the user's Xbox Elite Series 2.
+Code: `src/impl/controller_flight.cpp` (UpdateSpace, UpdateBot), `controller_settings.cpp`
+(kOptions), `..\..\core\game\aim.cpp`. Measured with the virtual pad and the user's Xbox Elite Series 2.
 Verified against e73fee3 (29 Oct 2026: steering, aim and bot unchanged; the pad's targeting and the open ideas brought
-to the built presets - the binds themselves: `docs\BINDINGS.md`, `..\..\docs\UI_SPEC.json`).
+to the built presets - the binds themselves: `docs\BINDINGS.md`, `docs\data\UI_SPEC.json`).
 
 ## Steering
 - Freelancer's mouse flight turns at `offset * 1.3 * max_rate` (max_rate = steering_torque /
@@ -33,7 +33,7 @@ to the built presets - the binds themselves: `docs\BINDINGS.md`, `..\..\docs\UI_
   (the D-pad holds the consumables since the 25 Oct presets). `fire_target` 1: with nothing targeted, firing while the reticle is over a
   hostile/neutral ship selects it (one left click = Freelancer's click selection; cursor shapes
   `hostile`/`fire`/`neutral`/`fire_neutral`). `auto_target` 1/2 = optional automatic selection.
-- Hostile = target attitude towards the player <= -0.55 (IObjInspect vt[26]).
+- Hostile = target attitude towards the player by the game's own band, <= -0.6 (`core\game\attitude.h`; IObjInspect vt[26]).
 
 ## Test bot (`Send-FL 'bot fight' | 'bot sloppy' | 'bot off' | 'bot'`)
 - `fight`: frame-rate dogfighter on the same aim code (hostile targets only). Range keeping modelled on
@@ -56,7 +56,7 @@ to the built presets - the binds themselves: `docs\BINDINGS.md`, `..\..\docs\UI_
   space save, makes Liberty police hostile. Planets still kill instantly.
 - Event log (host API v3): mission objectives/popups/mission messages/comm lines hooked from Content.dll
   (text resolved from string ids), plus `mode a -> b`, `player-death`, `bot ...`, `fire-target ...`.
-- Story missions: read the script / runbook first (`..\docs\missions\`); nag triggers fail missions;
+- Story missions: read the script / runbook first (`docs\game\missions\`); nag triggers fail missions;
   never reload code during timed phases.
 
 ## Open ideas
@@ -65,4 +65,4 @@ to the built presets - the binds themselves: `docs\BINDINGS.md`, `..\..\docs\UI_
 - The HUD's own next / previous target commands still walk the contact list under its filter (`RE_NOTES.md`
   "Gotchas"); native, filter-independent targeting exists for the pad UX to build on.
 - Physical-mouse handback: the device service reads one mouse report as jitter, a second within 150 ms as a move
-  (`device.cpp`); the 8-10 px threshold of `..\..\docs\UI_PLAN.md` 6.2 needs the host to report the motion's size.
+  (`device.cpp`); the 8-10 px threshold of `docs\design\settings.md` 6.2 needs the host to report the motion's size.

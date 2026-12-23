@@ -1,7 +1,7 @@
-// The arbiter's executor (IDEAS A37, the A37 plan's slice S7, private; setting `situation_arbiter`, default 0): the
+// The arbiter's executor (docs\design\autopilot.md A37, the A37 plan's slice S7, private; setting `situation_arbiter`, default 0): the
 // decision comes from Decide(Assess(snapshot), queue) and the goal queue; the executor turns the proposal into today's
 // ObjectiveStart calls (the same mode / target / action vocabulary), every side effect checking the game first.
-// This header is the executor's pure half (host-free, tests\situation_exec_test.cpp): the side-effect gate and its event
+// This header is the executor's pure half (host-free, tests\unit\situation_exec_test.cpp): the side-effect gate and its event
 // line, the plan comparison (the old path's start against the rules' plan), the ObjectiveStart arguments of a proposal,
 // the pause facts and what a resume restores (D10). The impure half: autopilot_objective.cpp (plan mode, the executor:
 // ArbiterExecute) and situation_snap.cpp (the snapshot, the queue across the pause: Arbitrate / ArbiterResume / ...).

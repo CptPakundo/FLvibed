@@ -1,5 +1,5 @@
 // Main menu and load screen, driven natively (the game's own button and load logic; no cursor, no key presses).
-// Facts: docs/FREELANCER_RE.md "Main menu and load screen". One instance for the whole logic (core/game).
+// Facts: docs/game "Main menu and load screen". One instance for the whole logic (core/game).
 #pragma once
 #include "common.h"
 
@@ -26,7 +26,7 @@ u32 LoadScreen();
 // The open NN_LoadSave in either mode (load or save), or 0.
 u32 LoadSaveScreen();
 
-// One column of a save list (the game's ListBox, FREELANCER_RE "The save lists' rows"): its rows as the game holds them and
+// One column of a save list (the game's ListBox, docs\game\menus.md "The save lists' rows"): its rows as the game holds them and
 // what it is drawn with: the box's height in pixels (+0x89C projected at its depth, as ListBox::Draw does) and the font's
 // line height (the row pitch of the draw and the hover).
 struct SaveColumn

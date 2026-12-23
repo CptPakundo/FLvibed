@@ -27,7 +27,7 @@ void WithdrawFrame();
 float LastSteerX(); // steering sent to the host this frame (diagnostics)
 float LastSteerY();
 // The player used the autopilot this session (a pad start, the goal panel's DoNow): the AUTOPILOT legend row and the
-// autopilot prompts may show from now on (UI_PLAN 6.3; D-FLIGHT's request).
+// autopilot prompts may show from now on (controller.md 6.5; D-FLIGHT's request).
 void MarkAutopilotUsed();
 // The player's stick deadzone (`stick_deadzone`): every pad reader applies it, not only the flight pad's (the options
 // page has its own reader, uikit.cpp).

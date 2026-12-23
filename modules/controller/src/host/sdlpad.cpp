@@ -1,4 +1,4 @@
-// FLvibed controller host - the opt-in SDL3 gamepad backend (sdlpad.h; WORK_QUEUE Q5 slice 1). The recipe follows the
+// FLvibed controller host - the opt-in SDL3 gamepad backend (sdlpad.h). The recipe follows the
 // 29 Oct 2026 measurement (research\evidence\sdl3\probe_report.md, build_results.md):
 // - SDL runs on ONE thread of its own, never the game thread: SDL_Init creates a helper window on its calling thread and
 //   HIDAPI's discovery window on the thread that first enumerates, and the discovery poll's PeekMessage would dispatch
@@ -18,13 +18,14 @@
 // - The read is synchronous to the frame without running SDL on the game thread: the game thread wakes the thread and
 //   waits for that read at most 2 ms (none while the previous read still runs: a hot-plug enumeration takes longer),
 //   then takes the newest state.
-// - The SDL virtual test pads (WORK_QUEUE Q5 slice 2, IDEAS T36 slice 2; TEST ONLY, single player: the debug `sdlpad`):
+// - The SDL virtual test pads (tools\test\research.md T36 slice 2; TEST ONLY, single player: the debug `sdlpad`):
 //   SDL's virtual joystick driver with a real pad's USB ids (pad_backend.h kTestPads), attached / detached on this
 //   thread at the game thread's request (the command waits for the answer, at most 1 s); their state comes from shm.h v3
 //   (the harness's XInput form, set on the device before every read) and what SDL sends them (rumble, trigger rumble,
 //   effects) is recorded there. While one is attached the newest is the pad in use (a real pad is ignored meanwhile).
 #include "sdlpad.h"
 
+#include "clock.h"
 #include "log.h"
 #include "../pad_backend.h"
 #include "../shm.h"
@@ -49,7 +50,8 @@ static_assert(SDL_GAMEPAD_TYPE_UNKNOWN == padbackend::kTypeUnknown && SDL_GAMEPA
 static_assert(SDL_GAMEPAD_BUTTON_TOUCHPAD == padbackend::kSdlTouchpad, "pad_backend.h kSdlTouchpad is SDL's touchpad click");
 static_assert(SDL_GAMEPAD_BUTTON_SOUTH == 0 && SDL_GAMEPAD_BUTTON_BACK == 4 && SDL_GAMEPAD_BUTTON_START == 6 &&
                   SDL_GAMEPAD_BUTTON_LEFT_SHOULDER == 9 && SDL_GAMEPAD_BUTTON_DPAD_RIGHT == 14 &&
-                  padbackend::kSdlButtons == SDL_GAMEPAD_BUTTON_DPAD_RIGHT + 1,
+                  SDL_GAMEPAD_BUTTON_MISC1 == 15 && SDL_GAMEPAD_BUTTON_LEFT_PADDLE2 == 19 && SDL_GAMEPAD_BUTTON_MISC2 == 21 &&
+                  padbackend::kSdlButtons == SDL_GAMEPAD_BUTTON_COUNT,
               "pad_backend.h kXiButtonForSdl is indexed by SDL_GamepadButton");
 static_assert(XINPUT_GAMEPAD_A == 0x1000 && XINPUT_GAMEPAD_BACK == 0x0020 && XINPUT_GAMEPAD_DPAD_RIGHT == 0x0008 &&
                   XINPUT_GAMEPAD_LEFT_SHOULDER == 0x0100,
@@ -103,6 +105,8 @@ static void Hint(const char* name, const char* value) { SDL_SetHintWithPriority(
 
 // ---- A mapper's keys and mouse (padbackend::DropInjected). Low-level hooks on a thread of their own, only while the logic says so (Filter); nobody else pays
 static volatile LONG g_nativeOnly = 0; // started by the fallback: only the physical PlayStation or Switch pad, set by Pad before the thread starts
+static volatile LONG g_playPads = 0; // ... and that start opens those (`pad_sdl_fallback`; off beside `pad_steam_direct`: the Steam Controller alone, kSdlStartSteamOnly)
+static volatile LONG g_steamDirect = 0; // `pad_steam_direct`: that native start also opens a Steam Controller (2026) (padbackend::kSdlStartSteam)
 static volatile LONG g_outputOnly = 0; // started for an Xbox pad's four motors: SDL's WGI driver sends, XInput goes on reading (padbackend::ImpulseRoute)
 static HANDLE g_hookThread = nullptr;
 static DWORD g_hookThreadId = 0;
@@ -255,6 +259,41 @@ static void ReadTouch(SDL_Gamepad* pad)
     ReleaseSRWLockExclusive(&g_lock);
 }
 
+static SdlPadMotion g_motion = {}; // under g_lock
+
+// The gyro (HostApi v59): any pad SDL reads with one (a DualSense, a Switch Pro, the Steam Controller 2026 - SDL turns
+// its sensor off by default, so it is turned on here, once per pad: SDL_GamepadSensorEnabled says)
+// The rest offset is learnt and taken off, a sample older than 250 ms counts as zero (padbackend::GyroRest; the SDL thread's alone): SDL keeps the last value of a
+// sensor that stopped, so the age is the time of the newest SDL_EVENT_GAMEPAD_SENSOR_UPDATE (the event drain below notes it).
+static padbackend::GyroRest g_rest;
+static ULONGLONG g_sensorAt = 0, g_motionAt = 0;
+static SDL_Gamepad* g_motionPad = nullptr;
+
+static void ReadMotion(SDL_Gamepad* pad)
+{
+    SdlPadMotion m = {};
+    const ULONGLONG now = flclock::WallMs64();
+    if (pad != g_motionPad) // another pad (or none): its own rest, its own samples
+        g_motionPad = pad, g_rest.Reset(), g_sensorAt = 0, g_motionAt = 0;
+    if (pad && SDL_GamepadHasSensor(pad, SDL_SENSOR_GYRO) &&
+        (SDL_GamepadSensorEnabled(pad, SDL_SENSOR_GYRO) || SDL_SetGamepadSensorEnabled(pad, SDL_SENSOR_GYRO, true)) &&
+        SDL_GetGamepadSensorData(pad, SDL_SENSOR_GYRO, m.g, 3))
+    {
+        m.gyro = 1;
+        const float age = g_sensorAt ? static_cast<float>(now - g_sensorAt) : 1.0e9f;
+        g_rest.Feed(m.g, g_motionAt ? static_cast<float>(now - g_motionAt) * 0.001f : 0.0f, age);
+        g_motionAt = now;
+        float out[3];
+        g_rest.Apply(m.g, out);
+        m.g[0] = out[0], m.g[1] = out[1], m.g[2] = out[2];
+    }
+    else
+        m.g[0] = m.g[1] = m.g[2] = 0;
+    AcquireSRWLockExclusive(&g_lock);
+    g_motion = m;
+    ReleaseSRWLockExclusive(&g_lock);
+}
+
 // The first gamepad SDL lists (the pad in use stays while it is connected: the pad_slots.h rule).
 static SDL_Gamepad* OpenFirst(int& count)
 {
@@ -267,8 +306,8 @@ static SDL_Gamepad* OpenFirst(int& count)
     }
     for (int i = 0; ids && i < count && !pad; ++i)
     {
-        const unsigned vendor = SDL_GetGamepadVendorForID(ids[i]);
-        if (!g_nativeOnly || vendor == padbackend::kVendorSony || vendor == padbackend::kVendorNintendo) // (an Xbox pad is XInput's: the fallback is for the pad beside it)
+        // (an Xbox pad is XInput's: the fallback is for the pad beside it; a Triton only with `pad_steam_direct`, never Steam's virtual pad or the Deck's)
+        if (padbackend::NativeOpens(g_nativeOnly != 0, g_playPads != 0, g_steamDirect != 0, SDL_GetGamepadVendorForID(ids[i]), SDL_GetGamepadProductForID(ids[i])))
             pad = SDL_OpenGamepad(ids[i]);
     }
     SDL_free(ids);
@@ -286,6 +325,9 @@ struct TestPad
 };
 static TestPad g_tp[kSlots] = {};
 static unsigned g_tpOrder[kSlots] = {}, g_tpNext = 0;
+static float g_tpGyro[3] = {};     // the test pad's gyro, rad/s: it stands until the next `gyro` and is sent again every pass (Feed) - a sample older than 250 ms counts as zero
+static bool g_tpGyroOn = false;
+static Uint64 g_tpGyroStamp = 0;
 static int g_slotIds[kSlots] = {0, 1, 2, 3}; // the device callbacks' userdata
 static volatile LONG g_inUse = -1;           // the slot of the test pad in use, -1 none
 
@@ -296,12 +338,13 @@ enum ReqOp
     kReqRumble,
     kReqTriggers,
     kReqEffect,
-    kReqTouch
+    kReqTouch,
+    kReqGyro
 };
 struct Request
 {
     int op, slot, kind; // kind: attach's kTestPads index; touch: the finger
-    u32 a, b, ms;       // send: the motor / trigger speeds and the duration, or the effect's bytes; touch: x, y in thousandths, ms 1 = down
+    u32 a, b, ms;       // send: the motor / trigger speeds and the duration, or the effect's bytes; touch: x, y in thousandths, ms 1 = down; gyro: pitch, yaw, roll in deg/s (int)
 };
 static Request g_req = {};
 static u32 g_reqSeq = 0, g_reqDone = 0; // under g_lock
@@ -378,6 +421,9 @@ static void Attach(int slot, int kind, char* reply, int len)
     static const SDL_VirtualJoystickTouchpadDesc touchpad = {2, {0, 0, 0}};
     d.ntouchpads = static_cast<Uint16>(k.touchpads);
     d.touchpads = k.touchpads ? &touchpad : nullptr;
+    static const SDL_VirtualJoystickSensorDesc gyro = {SDL_SENSOR_GYRO, 250.0f}; // (the pad with a touchpad has a gyro: the DualSense)
+    d.nsensors = static_cast<Uint16>(k.touchpads ? 1 : 0);
+    d.sensors = k.touchpads ? &gyro : nullptr;
     d.name = k.sdlName;
     d.userdata = &g_slotIds[slot];
     d.Rumble = DevRumble;
@@ -453,6 +499,19 @@ static void Serve(SDL_Gamepad*& pad)
         snprintf(reply, sizeof(reply), "touch: %s", ok ? "ok" : SDL_GetError());
         break;
     }
+    case kReqGyro:
+    {
+        // one gyro sample on the first attached test pad with a gyro; it stands until the next (0 0 0: the pad held still)
+        const float rad[3] = {static_cast<int>(r.a) / 57.2957795f, static_cast<int>(r.b) / 57.2957795f, static_cast<int>(r.ms) / 57.2957795f};
+        bool ok = false;
+        for (int i = 0; i < kSlots && !ok; ++i)
+            if (g_tp[i].id && padbackend::kTestPads[g_tp[i].kind].touchpads)
+                ok = SDL_SendJoystickVirtualSensorData(g_tp[i].joy, SDL_SENSOR_GYRO, g_tpGyroStamp += 4000000, rad, 3);
+        if (ok)
+            g_tpGyro[0] = rad[0], g_tpGyro[1] = rad[1], g_tpGyro[2] = rad[2], g_tpGyroOn = true;
+        snprintf(reply, sizeof(reply), "gyro: %s", ok ? "ok" : "no test pad with a gyro");
+        break;
+    }
     default:
     {
         // a command to the pad in use, the way the game's own would go (the test of the device read-back)
@@ -496,6 +555,8 @@ static void Feed()
         SDL_SetJoystickVirtualAxis(j, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, clamp(padbackend::SdlTriggerRaw(v.triggers & 0xFF)));
         SDL_SetJoystickVirtualAxis(j, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER,
                                    clamp(padbackend::SdlTriggerRaw((v.triggers >> 8) & 0xFF)));
+        if (g_tpGyroOn && padbackend::kTestPads[g_tp[i].kind].touchpads) // (a real gyro streams: the standing sample is sent again, else it would go stale)
+            SDL_SendJoystickVirtualSensorData(j, SDL_SENSOR_GYRO, g_tpGyroStamp += 4000000, g_tpGyro, 3);
     }
 }
 
@@ -551,6 +612,10 @@ static DWORD WINAPI Thread(void*)
         Hint(SDL_HINT_JOYSTICK_HIDAPI, "0");
         Log("SDL3 pad backend: a background game: SDL opens no real pad, the test pads alone");
     }
+    // `pad_steam_direct`: SDL's Steam Controller driver (SDL_hidapi_steam_triton.c IsEnabled: SDL_HINT_JOYSTICK_HIDAPI_STEAM, else the HIDAPI hint) on, whatever the
+    // environment says: the player asked for the pad (in a test game HIDAPI stays off above)
+    if (g_steamDirect && !testGame)
+        Hint(SDL_HINT_JOYSTICK_HIDAPI_STEAM, "1");
     // The fallback reads the physical pad: not XInput's pads through SDL (a mirror, or a real Xbox pad listed first), and not Steam's filter, which from memory hides that
     // pad from a game Steam starts, so that native comes first there too. If Steam hides it some other way, SDL finds no pad and XInput's is the pad.
     Hint(SDL_HINT_XINPUT_ENABLED, g_nativeOnly || g_outputOnly ? "0" : "1");
@@ -621,8 +686,12 @@ static DWORD WINAPI Thread(void*)
         SDL_Event ev[32];
         for (int n; (n = SDL_PeepEvents(ev, 32, SDL_GETEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST)) > 0;)
             for (int i = 0; i < n; ++i)
+            {
                 if (ev[i].type == SDL_EVENT_GAMEPAD_ADDED || ev[i].type == SDL_EVENT_GAMEPAD_REMOVED)
                     rescan = true;
+                else if (ev[i].type == SDL_EVENT_GAMEPAD_SENSOR_UPDATE && ev[i].gsensor.sensor == SDL_SENSOR_GYRO)
+                    g_sensorAt = flclock::WallMs64(); // (the gyro's age: ReadMotion)
+            }
         const int test = padbackend::NewestTestPad(g_tpOrder, kSlots);
         if (test >= 0)
         {
@@ -731,9 +800,11 @@ static DWORD WINAPI Thread(void*)
         r.padSerial = padSerial, r.effectFails = effectFails;
         r.seq = static_cast<u32>(InterlockedIncrement(&g_seq));
         ReadTouch(pad);
+        ReadMotion(pad);
         Publish(r);
         InterlockedExchange(&g_busy, 0);
     }
+    ReadMotion(nullptr); // (a stopped thread leaves no gyro turning: a stale read would roll on)
     if (pad)
     {
         ToRest(pad, driven);
@@ -789,6 +860,15 @@ void Touch(SdlPadTouch* out)
     ReleaseSRWLockShared(&g_lock);
 }
 
+void Motion(SdlPadMotion* out)
+{
+    if (!out)
+        return;
+    AcquireSRWLockShared(&g_lock);
+    *out = g_motion;
+    ReleaseSRWLockShared(&g_lock);
+}
+
 int Pad(int on, SdlPadState* out)
 {
     InterlockedExchange(&g_asked, static_cast<LONG>(GetTickCount()));
@@ -802,7 +882,9 @@ int Pad(int on, SdlPadState* out)
     }
     else if (!g_thread && !g_stuck)
     {
-        InterlockedExchange(&g_nativeOnly, on == 2);
+        InterlockedExchange(&g_nativeOnly, padbackend::StartIsNative(on));
+        InterlockedExchange(&g_playPads, padbackend::StartTakesPlay(on));
+        InterlockedExchange(&g_steamDirect, padbackend::StartTakesSteam(on));
         InterlockedExchange(&g_outputOnly, on == padbackend::kSdlStartImpulse);
         g_kick = CreateEventA(nullptr, FALSE, FALSE, nullptr);
         g_done = CreateEventA(nullptr, FALSE, FALSE, nullptr);
@@ -994,6 +1076,11 @@ void Command(const char* args, bool multiplayer, char* reply, int len)
         r.b = static_cast<u32>(n[1] < 0 ? 0 : n[1] > 1000 ? 1000 : n[1]);
         r.ms = n[2] != 0;
     }
+    else if (strcmp(op, "gyro") == 0 && got >= 4) // gyro <pitch> <yaw> <roll> in whole deg/s, SDL's signs; stands until the next
+    {
+        r.op = kReqGyro;
+        r.a = static_cast<u32>(atoi(w1)), r.b = static_cast<u32>(n[0]), r.ms = static_cast<u32>(n[1]);
+    }
     else if (strcmp(op, "send") == 0 && got >= 3)
     {
         r.op = strcmp(w1, "rumble") == 0 ? kReqRumble : strcmp(w1, "triggers") == 0 ? kReqTriggers
@@ -1011,7 +1098,7 @@ void Command(const char* args, bool multiplayer, char* reply, int len)
     else
     {
         snprintf(reply, len, "usage: sdlpad [status] | attach <xbox|ps5|switchpro> [slot] | detach [slot|all] | send "
-                             "rumble|triggers <low> <high> <ms> | send effect <bytes> | touch <finger> <x> <y> <1|0> (TEST ONLY, pad_backend 1)");
+                             "rumble|triggers <low> <high> <ms> | send effect <bytes> | touch <finger> <x> <y> <1|0> | gyro <pitch> <yaw> <roll> deg/s (TEST ONLY, pad_backend 1)");
         return;
     }
     Ask(r, reply, len);

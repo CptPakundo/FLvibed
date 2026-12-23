@@ -1,0 +1,4 @@
+# live_presses.tsv: what the live HUD editor wrote into the approved look files (modules\hud\data\looks\), a row a changed line:
+# the bench window's button "Save and make it live" (the maintainer's press is the word: word "-"), or `flbench do looksave` with the
+# line of docs\OWNER_WORDS.md that asks for it. Written by tools\bench\looklive.cpp alone; rows are added, never changed.
+when	by	word	draft	look file	what	from	to

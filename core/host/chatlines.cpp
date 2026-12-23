@@ -5,8 +5,9 @@
 
 namespace chatlines
 {
-// v30 ChatLineAt: the chat window's lines as they arrive (exe::ChatFlush: every line the chat log gets - a server's
-// or a player's message in multiplayer, the game's own and FLvibed's chatter lines), sender and the RDL's text nodes:
+// v30 ChatLineAt: the chat lines as they arrive (exe::ChatFlush: every received line - a server's or a player's
+// message in multiplayer, the group channel's events, the game's own and FLvibed's chatter lines; the game's chat log
+// has more writers than this one: core\game\screens\mpchat_* reads the log itself), sender and the RDL's text nodes:
 // a server says what it allows FLvibed through it (docs\MULTIPLAYER.md "Server permission").
 typedef void(__cdecl* ChatFlushFn)(int sender, const void* rdl, u32 size);
 static ChatFlushFn g_origChatFlush = nullptr;
@@ -104,10 +105,7 @@ static void __cdecl ChatFlushHook(int sender, const void* rdl, u32 size)
     RecordChat(sender, static_cast<const u8*>(rdl), size);
     // a server line that is only FLvibed's tag (the FLHook plugin server\flhook sends one at login) is for FLvibed
     // alone: read above, not shown (a line with other text around the tag is shown as the server wrote it)
-    const ChatLineRec& r = g_chat[(g_chatSerial - 1) % 32];
-    const size_t n = wcslen(r.text);
-    if ((sender == 0 || static_cast<u32>(sender) >= 0x10000) && n > 20 && r.text[n - 1] == L']' &&
-        _wcsnicmp(r.text, L"[flvibed autopilot=", 19) == 0 && !wcschr(r.text + 1, L'['))
+    if (IsMpTagLine(static_cast<u32>(sender), g_chat[(g_chatSerial - 1) % 32].text))
         return;
     g_origChatFlush(sender, rdl, size);
 }

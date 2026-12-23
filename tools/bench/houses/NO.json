@@ -1,0 +1,53 @@
+{
+  "_about": "Nomads (house.NO.*), the HoloHUD's house file (h2_house.h HouseRead). The whole look and its calm colour: approved on live frames (OW 1640, 1642). It is personas_r4's NO: r4.py fam('NO') draws the families' chain fam.py make('NO', state, 'medium'). Its values, paths under build\\package\\centre_rnd\\phase2\\holo_rnd\\personas_r4\\type\\fam\\: fam.py FAMS['NO'] (:646-653, named 'grown' :726), shape sh_no (:74-87), CHIPS 'cap' (:116), its veins ra_veins / po_no (:360-372, :540-547); its arch cells arch2.py s_no (:120-124). Decided: house.NO.picture, .calm, .face, .row, .hold, house.family.NO, house.card.nomads (decided.tsv).",
+  "id": "NO",
+  "name": "Nomads",
+  "game_name": "fc_n_grp",
+  "_game_name": "the faction's own name (initialworld.ini [Group] ids_name)",
+  "dress": "nomads_pods_traced.json",
+  "_dress": "house.NO.row: pods of unequal size on one membrane through the whole row, soft edges (arch2.py s_no)",
+  "drawn": "house.NO.calm house.NO.face house.NO.row arch.house.rim; designer values never asked: the outline's swelling drawn as a bulge over the top and one under the foot, deepest left of the middle (the drawing's outline swells and narrows all round), the body's veins three quiet lines (the drawing's a dense growth); not drawn: the veins through the arch's cells, the halo and the second membrane outside the arch's rim, the outline's sway, the single line under the status word (tab 'under'), the card's round cells (cells 'round'), the hold (the HoloHUD arch takes no Hold yet)",
+  "type": "NO",
+  "_type": "house.NO.face: Yanone Kaffeesatz (tools\\bench\\type_scheme.tsv NO)",
+  "fams": {"trim": [[190, 72, 190], [149, 34, 149]]},
+  "_fams": "fam.py FAMS['NO'] trim (190,72,190)-(149,34,149): the Nomad hulls' magenta",
+  "look": {"second": 0.5, "cornerHot": 0.0, "emitter": 0.0, "topLit": 0.0, "falloff": 0.0, "gap": 0.45, "wordGlow": 0.30},
+  "_look": "fam.py FAMS['NO'] var: second 0.5, cornerhot 0, emitter 0, toplit 0, falloff 0, gap 0.45, wglow 0.30",
+  "reach": [0, 4, 0, 4],
+  "life": {"line": 0.3, "glass": 0.6, "wide": 140, "every": 9, "way": 35, "breath": 1.4, "swell": 0.3, "band": 0.3, "glint": 0},
+  "_life": "its calm motion (LifeHabit): a slow wide wave; its numbers designer values, not asked",
+  "_reach": "the bulges 3 u over the top and under the foot (+1)",
+  "situations": {
+    "calm": [[104, 84, 255], [134, 78, 250]],
+    "scanned": [[204, 92, 255], [238, 82, 240]]
+  },
+  "_situations": "fam.py FAMS['NO'] medium: calm violet (104,84,255)-(134,78,250), hue 256 (house.NO.calm: designer's value, not asked), scanned (204,92,255)-(238,82,240): clear of its violet; the other situations the base's (fam.py states_of)",
+  "panel": {
+    "_": "fam.py sh_no (:74-87): grown, not cut: round corners 16 u, the outline swelling and narrowing by 2.2 u (its sine round the panel drawn here as the two edge curves the outline has); under 40 u of height (CvF.box) a capsule",
+    "corners": [["round", 16], ["round", 16], ["round", 16], ["round", 16]],
+    "top": {"curve": "arch", "amp": 3, "pow": 2, "n": 2},
+    "bottom": {"curve": "belly", "amp": 3, "pow": 1.7, "n": 2},
+    "roundN": 2,
+    "smallH": 40, "small": [["round", 20], ["round", 20], ["round", 20], ["round", 20]]
+  },
+  "chip": {"_": "fam.py CHIPS 'cap' (:116): a capsule", "corners": [["round", 12], ["round", 12], ["round", 12], ["round", 12]], "roundN": 4},
+  "ornaments": [
+    {"_": "the membrane's veins inside the body, behind the words (po_no: the light of the trim at 0.16): three lines grown from its edges, quiet (designer values, not asked)", "kind": "line", "fam": "trim", "w": 1.2, "v": 0.34, "minH": 60,
+     "pts": [{"x": [0, 0, 4], "y": [0, 0.30, 0]}, {"x": [0, 0.12, 0], "y": [0, 0.36, 0]}, {"x": [0, 0.23, 0], "y": [0, 0.15, 0]}, {"x": [0, 0.42, 0], "y": [0, 0, 0]}]},
+    {"kind": "line", "fam": "trim", "w": 1.2, "v": 0.34, "minH": 60,
+     "pts": [{"x": [0, 0.12, 0], "y": [2, 0, 0]}, {"x": [0, 0.16, 0], "y": [2, -0.14, 0]}, {"x": [0, 0.30, 0], "y": [2, -0.22, 0]}, {"x": [0, 0.54, 0], "y": [2, 0, 0]}]},
+    {"kind": "line", "fam": "trim", "w": 1.2, "v": 0.34, "minH": 60,
+     "pts": [{"x": [2, 0, -4], "y": [0, 0.22, 0]}, {"x": [2, -0.16, 0], "y": [0, 0.24, 0]}, {"x": [2, -0.30, 0], "y": [0, 0.40, 0]}, {"x": [2, -0.43, 0], "y": [0, 0.47, 0]}]}
+  ],
+  "generic": {
+    "_": "the membrane grown evenly: its swelling deepest in the middle, its veins in pairs (the maintainer, 10 Dec 16:06: \"Yes, all of them.\")",
+    "reach": [0, 4, 0, 4],
+    "panel": {"corners": [["round", 16], ["round", 16], ["round", 16], ["round", 16]], "top": {"curve": "arch", "amp": 3, "pow": 2, "n": 2}, "bottom": {"curve": "belly", "amp": 3, "pow": 1, "n": 2}, "roundN": 2, "smallH": 40, "small": [["round", 20], ["round", 20], ["round", 20], ["round", 20]]},
+    "ornaments": [
+      {"_": "the upper pair of veins", "kind": "line", "fam": "trim", "w": 1.2, "v": 0.34, "minH": 60, "both": true,
+       "pts": [{"x": [0, 0, 4], "y": [0, 0.3, 0]}, {"x": [0, 0.12, 0], "y": [0, 0.36, 0]}, {"x": [0, 0.23, 0], "y": [0, 0.15, 0]}, {"x": [0, 0.42, 0], "y": [0, 0, 0]}]},
+      {"_": "the lower pair", "kind": "line", "fam": "trim", "w": 1.2, "v": 0.34, "minH": 60, "both": true,
+       "pts": [{"x": [0, 0.1, 0], "y": [2, 0, 0]}, {"x": [0, 0.16, 0], "y": [2, -0.14, 0]}, {"x": [0, 0.27, 0], "y": [2, -0.2, 0]}, {"x": [0, 0.42, 0], "y": [2, 0, 0]}]}
+    ]
+  }
+}

@@ -1,8 +1,10 @@
 // The target picker: a pad-native list of objects by category with native target preview, input and drawing.
 #include "picker.h"
 
+#include "game/hudsize.h"
 #include "game/events.h"
 #include "game/aim.h"
+#include "game/contactlist.h"
 #include "ui/views.h"
 #include "ui/flightmodal.h"
 #include "ui/ease.h"
@@ -37,7 +39,7 @@ struct Row
     std::wstring name;
     float dist = 0;
     u32 colour = kWhite;           // the HUD's attitude colour
-    const wchar_t* action = L""; // what A would start on it (ATTACK / DOCK / FLY TO / TRACTOR)
+    const wchar_t* action = L""; // what A would start on it (ATTACK / DOCK / GOTO, the game's word / TRACTOR)
 };
 
 static bool g_open = false;
@@ -69,6 +71,7 @@ static void Select(const Row& r)
         ok = space::SelectFirstWaypoint() != 0 || space::SetWaypoint(r.nav) != 0;
     else
         ok = space::SetTarget(r.id);
+    views::ApNoteSelect(false); // (a preview, not the player's pick yet: the autopilot's fight does not take it as an order)
     g_previewed = r.waypoint ? ~0u : r.id;
     if (!ok)
         events::Push("picker: select %u refused", r.id);
@@ -88,7 +91,9 @@ static void Preview()
     Select(*r);
 }
 
-static void Rebuild()
+static void KeepVisible();
+// (`fresh`: as it opens)
+static void Rebuild(bool fresh = false)
 {
     const Row* f = Focused();
     const u32 keepId = f ? (f->waypoint ? ~0u : f->id) : 0;
@@ -116,10 +121,10 @@ static void Rebuild()
         }
         if (c.ship)
         {
-            const bool hostile = (c.attitudeAsked && c.attitude <= aim::kHostileAttitude) || c.preHostile;
+            const bool hostile = (c.attitudeAsked && attitude::Hostile(c.attitude)) || c.preHostile;
             r.colour = AttitudeColour(c.attitude, c.attitudeAsked);
             r.attacker = c.targetsPlayer;
-            r.action = hostile ? L"ATTACK" : L"FLY TO";
+            r.action = hostile ? L"ATTACK" : L"GOTO";
             g_rows[hostile ? Threats : Ships].push_back(r);
             if (mission)
                 g_rows[Mission].push_back(r);
@@ -129,7 +134,7 @@ static void Rebuild()
         float att = 0;
         const bool known = c.distance < 20000 && space::AttitudeToPlayer(c.id, att);
         r.colour = AttitudeColour(att, known);
-        const bool hostile = known && att <= aim::kHostileAttitude;
+        const bool hostile = known && attitude::Hostile(att);
         const bool named = r.name[0] != L'#'; // nameless solars (platform parts, buoys) are not navigation
         if (Dockable(c))
         {
@@ -146,13 +151,13 @@ static void Rebuild()
         }
         else if (c.targetable && named && ((c.type & space::kPlanet) || c.distance < 10000))
         {
-            r.action = L"FLY TO";
+            r.action = L"GOTO";
             g_rows[Navigation].push_back(r);
         }
         if (mission)
         {
             if (!*r.action)
-                r.action = L"FLY TO";
+                r.action = L"GOTO";
             g_rows[Mission].push_back(r);
         }
     }
@@ -168,17 +173,24 @@ static void Rebuild()
         r.nav[0] = step.nav[0], r.nav[1] = step.nav[1], r.nav[2] = step.nav[2];
         const float d[3] = {step.nav[0] - k.pos[0], step.nav[1] - k.pos[1], step.nav[2] - k.pos[2]};
         r.dist = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-        r.action = L"FLY TO";
+        r.action = L"GOTO";
         r.colour = kHud;
         g_rows[Mission].insert(g_rows[Mission].begin(), r);
     }
-    // relevance: threats with the attackers first, then by distance (Contacts is nearest first: a stable sort keeps it)
-    std::stable_sort(g_rows[Threats].begin(), g_rows[Threats].end(),
-                     [](const Row& a, const Row& b) { return a.attacker && !b.attacker; });
-    for (int c = 0; c < CatCount; ++c)
-        if (c != Threats && c != Mission)
-            std::stable_sort(g_rows[c].begin(), g_rows[c].end(),
-                             [](const Row& a, const Row& b) { return a.dist < b.dist; });
+    // each category in the order of the game's own list, as HUD 2's target list beside it; what that lacks (a base far off) after it, as it
+    // stood here, the new ones nearest first (Contacts), so no row trades places by a metre
+    static std::vector<u32> order, stood;
+    contactlist::Rows(order);
+    if (fresh)
+        stood.clear();
+    for (const space::Contact& c : all)
+        if (c.id && std::find(stood.begin(), stood.end(), c.id) == stood.end())
+            stood.push_back(c.id);
+    const auto place = [&](const Row& r) {
+        return contactlist::Place(order, r.id, static_cast<u32>(std::find(stood.begin(), stood.end(), r.id) - stood.begin()));
+    };
+    for (std::vector<Row>& v : g_rows)
+        std::stable_sort(v.begin(), v.end(), [&](const Row& a, const Row& b) { return a.waypoint != b.waypoint ? a.waypoint : place(a) < place(b); });
     // the focus stays on its object
     const std::vector<Row>& rows = g_rows[g_cat];
     if (keepId)
@@ -186,6 +198,7 @@ static void Rebuild()
             if ((rows[i].waypoint ? ~0u : rows[i].id) == keepId)
                 g_focus = static_cast<int>(i);
     g_focus = std::clamp(g_focus, 0, std::max(0, static_cast<int>(rows.size()) - 1));
+    KeepVisible(); // (the row in hand goes with its ship)
     g_rebuildIn = 0.5f;
 }
 
@@ -237,7 +250,7 @@ void Open()
     g_prevTarget = fl::TargetId();
     g_previewed = 0;
     g_focus = g_scroll = 0;
-    Rebuild();
+    Rebuild(true);
     // relevance: THREATS whenever there are any; else the current target's category; else the first with rows
     g_cat = Threats;
     int startCat = g_rows[Threats].empty() ? -1 : Threats;
@@ -280,30 +293,19 @@ void Close(bool keep)
         else
             Tap(fl::USER_CLEAR_TARGET);
     }
+    // kept: the confirmed row is the selection again (an autopilot fight writes its own target over a preview, so the
+    // confirm would else mark the fight's target as the player's pick - and a fight adopts that as an order); a row
+    // gone meanwhile is no pick
+    bool pick = keep;
+    if (keep && g_previewed && g_previewed != ~0u && now != g_previewed)
+        pick = space::SetTarget(g_previewed);
+    views::ApNoteSelect(pick); // (kept: the player's pick - a fight adopts a hostile one; restored: no pick)
     events::Push("picker close %s target=%u prev=%u", keep ? "keep" : "restore", fl::TargetId(), g_prevTarget);
 }
 
 bool IsOpen() { return g_open; }
 
-bool OwnsButton(glyphs::Id b)
-{
-    if (!g_open)
-        return false;
-    switch (b)
-    {
-    case glyphs::A:
-    case glyphs::B:
-    case glyphs::LB:
-    case glyphs::RB:
-    case glyphs::DU:
-    case glyphs::DD:
-    case glyphs::DL:
-    case glyphs::DR: return true;
-    default: return false;
-    }
-}
-
-void Update(float dt, const bool down[glyphs::COUNT])
+void Update(float dt, const bool down[glyphs::kAllCount])
 {
     if (!g_open)
         return;
@@ -327,6 +329,20 @@ void Update(float dt, const bool down[glyphs::COUNT])
         Close(true);
         return;
     }
+    // X: the autopilot's order on the focused row (views::ApOrderToggle, the one ORDER / CLEAR verb of every
+    // device: what fits it; X on the ordered row clears it). By the row's own id, so it reaches past a fight's own
+    // selection (the autopilot writes its target into the game's selection every frame of a fight).
+    if (p[glyphs::X] && views::ApPresent())
+    {
+        const Row* r = Focused();
+        if (r && !r->waypoint && r->id)
+        {
+            const u32 id = r->id;
+            Close(true);
+            views::ApOrderToggle(id, "pad picker");
+            return;
+        }
+    }
     if (p[glyphs::LB])
         SwitchCat(-1);
     if (p[glyphs::RB])
@@ -344,7 +360,7 @@ void Update(float dt, const bool down[glyphs::COUNT])
 void Render(void* device)
 {
     g_lastVisible = 0;
-    if (!g_open)
+    if (!g_open || lbmod::HudDrewPicker()) // (HUD 2 drew it last frame with an LB look: this one stands down, unit 11)
         return;
     Screen s;
     if (!BeginScreen(device, s))
@@ -356,11 +372,14 @@ void Render(void* device)
                                    {GlyphToken(glyphs::DU) + GlyphToken(glyphs::DD) + L" ROW"},
                                    {GlyphToken(glyphs::A) + L" TARGET"},
                                    {GlyphToken(glyphs::B) + L" KEEP OLD"}};
+    if (const Row* r = Focused(); r && !r->waypoint && r->id) // (the order: X, its word what it would do with the row)
+        if (const wchar_t* word = views::ApOrderHint(r->id).word)
+            prompts.push_back({GlyphToken(glyphs::X) + L" " + word});
     const float barTop = PromptBar(s, prompts, "flight.picker");
     // the panel: right-middle, where the legend sits (padhud steps aside while a modal is open)
     const float pitch = H * 0.036f * ts, headH = H * 0.048f * ts, catsH = f.body.lineHeight * 1.4f;
     const float pad = H * 0.012f, gap = H * 0.012f;
-    // Sized to its content (0.2.1 round 4, UI_HUD2.md 5.27; the owner: "only as big as the content they display"): the
+    // Sized to its content (0.2.1 round 4, hud2_flight.md 2; the maintainer: "only as big as the content they display"): the
     // width the header, the category strip and the widest row of EVERY category need (switching categories never
     // resizes it), the rows the fullest category shows (floor 3, at most kVisible); the old 0.42 H x ts / 0.45 W and
     // kVisible rows are the maxima. Eased as HUD 2's panels (hud2_layout.h EaseContent: grows fast, shrinks gently past
@@ -396,7 +415,7 @@ void Render(void* device)
     const float wantH = headH + catsH + shownRows * pitch + pad * 2.5f;
     static float ew = 0, eh = 0, hWas = 0;
     static ULONGLONG at = 0;
-    const ULONGLONG nowMs = GetTickCount64();
+    const ULONGLONG nowMs = flclock::WallMs64();
     if (H != hWas || !at || nowMs - at > 500) // (a new screen or a fresh open: snap)
         ew = eh = 0, hWas = H;
     const float edt = at ? std::min(0.25f, (nowMs - at) / 1000.0f) : 0.0f;
@@ -411,15 +430,16 @@ void Render(void* device)
     float y0 = H * 0.5f - h * 0.5f;
     if (y0 + h > barTop - H * 0.01f)
         y0 = barTop - H * 0.01f - h;
-    const double now = GetTickCount64() / 1000.0;
+    const double now = flclock::WallMs64() / 1000.0;
     uidraw::HudPanel(x0, y0, w, h, 0.92f, H, now);
+    Stands(x0, y0, x1, y0 + h);
     // the header: LB  <CATEGORY n>  RB
     float y = y0 + pad;
     const std::vector<Row>& rows = g_rows[g_cat];
     render::SetFont(f.title);
     wchar_t head[64];
     swprintf_s(head, L"%ls  %u", kCatNames[g_cat], static_cast<unsigned>(rows.size()));
-    const float gh = headH * 0.55f;
+    const float gh = hudsize::SignH(H);
     glyphs::Draw(glyphs::LB, x0 + pad + glyphs::Width(glyphs::LB, gh) * 0.5f, y + headH * 0.5f, gh, 0.9f);
     glyphs::Draw(glyphs::RB, x1 - pad - glyphs::Width(glyphs::RB, gh) * 0.5f, y + headH * 0.5f, gh, 0.9f);
     const float hw = static_cast<float>(render::TextWidth(f.title, head));
@@ -482,6 +502,30 @@ void Render(void* device)
         uidraw::Triangle(ax, y + shownRows * pitch - a, a, 1, g_scroll + kVisible < n ? uidraw::kText : uidraw::kDisabled);
     }
     render::End(false);
+}
+
+bool Snapshot(lbmod::PickerView& out)
+{
+    static_assert(CatCount == lbmod::kPickerCats, "the picker's categories");
+    out.open = g_open;
+    if (!g_open)
+        return out.rows.clear(), false;
+    out.cat = g_cat, out.focus = g_focus, out.first = g_scroll;
+    const std::vector<Row>& rows = g_rows[g_cat];
+    out.total = static_cast<int>(rows.size());
+    for (int c = 0; c < CatCount; ++c)
+        out.counts[c] = static_cast<int>(g_rows[c].size());
+    out.rows.clear();
+    for (int i = g_scroll; i < static_cast<int>(rows.size()) && i < g_scroll + kVisible; ++i)
+    {
+        const Row& r = rows[static_cast<size_t>(i)];
+        lbmod::PickRow p;
+        p.id = r.waypoint ? 0 : r.id, p.waypoint = r.waypoint, p.attacker = r.attacker;
+        p.name = r.name, p.verb = r.action, p.range = r.dist;
+        p.attitude = r.colour == kHostile ? 1 : r.colour == kFriendly ? 2 : 0; // (the HUD's attitude colour, flightmodal.h AttitudeColour)
+        out.rows.push_back(p);
+    }
+    return true;
 }
 
 std::string Command(std::istream& in)

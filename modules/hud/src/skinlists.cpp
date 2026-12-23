@@ -1,10 +1,13 @@
-// The save lists under HUD 2: the rows that fit their panel (skinlists.h; facts docs\FREELANCER_RE.md "The save lists' rows").
+// The save lists under HUD 2: the rows that fit their panel (skinlists.h; facts docs\game\menus.md "The save lists' rows").
 #include "skinlists.h"
 
+#include "flexe.h"
 #include "game/menu.h"
 #include "hook.h"
 #include "skin_rules.h"
+#include "ui/ui.h"
 
+#include <cmath>
 #include <sstream>
 
 namespace skinlists
@@ -112,6 +115,278 @@ void Bar(const menu::SaveLists& s, int rows, bool show)
     Put<int>(s.names.list + 0x88C, first);
     Put<int>(s.dates.list + 0x88C, first);
 }
+
+// ---- the dates' column (the maintainer, card 14, 21 Nov 2026; skinrules::FitDates). ListBox (Freelancer-Decomp list_box.*, Draw read at
+// 0x5A2360): +0x60 its position (x = the left edge, where every row's text starts), +0x898 its width; the draw measures each row's
+// text with the font +0x84 (vt+0x20: {w, h} in pixels) and cuts what passes the width projected at its depth. The hit test uses the
+// same two fields, so a click on a date still selects its row.
+// A column's place as the game made it and as this file moved it. Both windows make their lists anew at each open (in game 0x488970;
+// the front list's address changed at every open, seen 21 Nov 2026), so a closed list's record is only forgotten, never written: a
+// place is given back only while its window is open (HUD 2 leaving with the list open).
+struct Moved
+{
+    u32 list = 0;
+    bool moved = false;
+    float gameX = 0, gameW = 0, myX = 0, myW = 0;
+};
+Moved g_moved[2]; // names, dates
+struct Widest
+{
+    u32 list = 0, font = 0, hash = 0;
+    int count = -1, linePx = 0, px = 0, gapPx = 0;
+};
+Widest g_widest;
+std::string g_dates = "none";
+
+typedef const wchar_t*(__thiscall* RowTextFn)(u32);
+typedef void(__thiscall* MeasureFn)(u32, int*, const wchar_t*, int);
+int MeasurePx(u32 font, const wchar_t* text)
+{
+    int wh[2] = {0, 0};
+    __try
+    {
+        reinterpret_cast<MeasureFn>((*reinterpret_cast<void***>(font))[0x20 / 4])(font, wh, text, -1);
+        return wh[0];
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return -1;
+    }
+}
+const wchar_t* RowText(u32 list, int i)
+{
+    __try
+    {
+        const u32 row = Mem<u32>(list + 0x48C + 4 * i); // the row objects; vt+0x10 gives the text (Draw does the same)
+        return row ? reinterpret_cast<RowTextFn>((*reinterpret_cast<void***>(row))[0x10 / 4])(row) : nullptr;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return nullptr;
+    }
+}
+// The column's texts as one number, so they are measured again only when the game wrote others (a save, a delete, a refill).
+bool TextsHash(u32 list, int count, u32& hash)
+{
+    hash = 2166136261u;
+    __try
+    {
+        for (int i = 0; i < count; ++i)
+        {
+            const wchar_t* t = RowText(list, i);
+            for (int j = 0; t && t[j] && j < 256; ++j)
+                hash = (hash ^ static_cast<u32>(t[j])) * 16777619u;
+            hash = (hash ^ 0xFFFFu) * 16777619u;
+        }
+        return true;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return false;
+    }
+}
+// The widest date in pixels with the column's own font, and a space's width (the gap the names end before the dates); false when
+// anything could not be read (then the game's place stays).
+bool WidestDate(const menu::SaveColumn& c, int& px, int& gapPx)
+{
+    const u32 font = Get<u32>(c.list + 0x84, 0u);
+    const int count = std::min(std::max(c.count, 0), 256);
+    u32 hash = 0;
+    if (!font || !TextsHash(c.list, count, hash))
+        return false;
+    Widest& w = g_widest;
+    // (the font object stays when the text size changes, its line height does not: seen 21 Nov 2026, 100 % -> 125 % measured stale)
+    if (w.list != c.list || w.font != font || w.count != count || w.hash != hash || w.linePx != c.linePx)
+    {
+        int widest = 0;
+        for (int i = 0; i < count; ++i)
+            if (const wchar_t* t = RowText(c.list, i))
+            {
+                const int m = MeasurePx(font, t);
+                if (m < 0)
+                    return false;
+                widest = std::max(widest, m);
+            }
+        const int gap = MeasurePx(font, L"0 0") - MeasurePx(font, L"00"); // (a space between two characters: no trimmed end)
+        w = {c.list, font, hash, count, c.linePx, widest, std::max(gap, 0)};
+    }
+    px = w.px;
+    gapPx = w.gapPx;
+    return true;
+}
+// Pixels per unit of x at a column's depth, as ReadColumn projects its height (core\game\menu.cpp).
+float PxPerUnit(u32 list)
+{
+    const float z = fabsf(Get<float>(list + 0x68, 0.0f));
+    const float d = z < 0.001f ? -1.0f : -z;
+    float x0, x1, y;
+    if (!ui::Project(0, 0, d, x0, y) || !ui::Project(1, 0, d, x1, y))
+        return 0;
+    return fabsf(x1 - x0);
+}
+// The game's place back (only into the open window's list: a closed one is freed) and the record forgotten.
+void Restore(Moved& m, bool open = false)
+{
+    if (m.moved && open && Get<float>(m.list + 0x60, 0.0f) == m.myX && Get<float>(m.list + 0x898, 0.0f) == m.myW)
+    {
+        Put<float>(m.list + 0x60, m.gameX);
+        Put<float>(m.list + 0x898, m.gameW);
+    }
+    m = {};
+}
+// The column's place this frame: what stands there is the game's unless it is what this file wrote.
+void Take(Moved& m, const menu::SaveColumn& c)
+{
+    if (m.list != c.list)
+        m = {}, m.list = c.list;
+    const float x = Get<float>(c.list + 0x60, 0.0f), w = Get<float>(c.list + 0x898, 0.0f);
+    if (!m.moved || x != m.myX || w != m.myW)
+        m.gameX = x, m.gameW = w, m.moved = false;
+}
+void Place(Moved& m, float x, float w)
+{
+    if (x == m.gameX && w == m.gameW)
+    {
+        if (m.moved)
+            Put<float>(m.list + 0x60, m.gameX), Put<float>(m.list + 0x898, m.gameW);
+        m.moved = false;
+        return;
+    }
+    Put<float>(m.list + 0x60, x);
+    Put<float>(m.list + 0x898, w);
+    m.myX = x, m.myW = w, m.moved = true;
+}
+void Dates(const menu::SaveLists& s)
+{
+    Take(g_moved[0], s.names);
+    Take(g_moved[1], s.dates);
+    Moved& names = g_moved[0];
+    Moved& dates = g_moved[1];
+    int needPx = 0, gapPx = 0;
+    const float ppu = PxPerUnit(s.dates.list);
+    if (!(ppu > 0) || !WidestDate(s.dates, needPx, gapPx)) // (unread: the game's place)
+    {
+        Place(names, names.gameX, names.gameW);
+        Place(dates, dates.gameX, dates.gameW);
+        g_dates = "unread";
+        return;
+    }
+    // (+1 px: the draw floors the box's width before it compares)
+    const skinrules::DateColumns r =
+        skinrules::FitDates(names.gameX, names.gameW, dates.gameX, dates.gameW, (needPx + 1) / ppu, gapPx / ppu);
+    Place(names, names.gameX, r.namesW);
+    Place(dates, r.datesX, r.datesW);
+    std::ostringstream o;
+    o << "need " << needPx << " box " << static_cast<int>(dates.gameW * ppu) << (dates.moved ? " moved " : " game's ")
+      << static_cast<int>(r.datesW * ppu) << " names " << static_cast<int>(r.namesW * ppu) << " gap " << gapPx;
+    g_dates = o.str();
+}
+
+// ---- the names' column (the maintainer, 21 Nov 2026: "End with \"...\""; skinrules::CutName). A name its box cuts gets the row text
+// "<its start>..." while HUD 2 shows the list. Only the drawn row changes: the game keeps each save's name in its own records
+// (NN_LoadSave's entries, the front page's CHARACTER_IDs) and reads a row's text in nothing but the draw and the click, whose text
+// both windows' handlers ignore (they take the row's index; Freelancer.exe 0x486CA0 cases 0xF001 / 0xF002, 0x56C360; facts
+// docs\game\menus.md "The save lists' rows"). The row sets its text with its own setter (vt+0x14, which copies it) as the list's
+// SetItemText (0x5A1EB0) does. The game's text goes back when HUD 2 leaves the open list, or the name fits again; a row the game
+// wrote anew (a refill after a save or a delete) is the game's and is cut again from its new text.
+typedef void(__thiscall* SetTextFn)(u32, const wchar_t*);
+bool SetRowText(u32 list, int i, const wchar_t* text)
+{
+    __try
+    {
+        const u32 row = Mem<u32>(list + 0x48C + 4 * i);
+        if (!row || !exe::VtListRow.is(Mem<u32>(row)))
+            return false;
+        reinterpret_cast<SetTextFn>((*reinterpret_cast<void***>(row))[0x14 / 4])(row, text);
+        ++g_writes;
+        return true;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return false;
+    }
+}
+struct NameRow
+{
+    std::wstring game, mine; // the game's text; what this file wrote ("" = the row shows the game's)
+    bool fresh = true;       // to cut again (new text, new room)
+};
+struct Names
+{
+    u32 list = 0, font = 0;
+    int linePx = 0, gapPx = -1, boxPx = 0, roomPx = 0, cut = 0;
+    std::vector<NameRow> rows;
+};
+Names g_names;
+std::string g_cuts = "none";
+
+// The rows' texts back as the game wrote them, where they still show this file's (only into the open window's list: a closed one is
+// freed), and the record forgotten.
+void RestoreNames(bool open)
+{
+    if (open)
+        for (size_t i = 0; i < g_names.rows.size(); ++i)
+        {
+            const NameRow& r = g_names.rows[i];
+            const wchar_t* t = r.mine.empty() ? nullptr : RowText(g_names.list, static_cast<int>(i));
+            if (t && r.mine == t)
+                SetRowText(g_names.list, static_cast<int>(i), r.game.c_str());
+        }
+    g_names = {};
+    g_cuts = "none";
+}
+// The names' room this frame: the box as the game's draw compares it (floor of its projected width), and where a "..." ends: a
+// space before the dates' column (as FitDates leaves it when the dates moved; where they kept the game's place, the names' box
+// meets them), less a pixel for the projection's rounding.
+void CutNames(const menu::SaveLists& s)
+{
+    const u32 list = s.names.list;
+    if (g_names.list != list)
+        g_names = {}, g_names.list = list;
+    Names& n = g_names;
+    const u32 font = Get<u32>(list + 0x84, 0u);
+    const float ppu = PxPerUnit(list);
+    const float x = Get<float>(list + 0x60, 0.0f), w = Get<float>(list + 0x898, 0.0f), datesX = Get<float>(s.dates.list + 0x60, 0.0f);
+    // (a space's width: measured again with the font or its line height, which changes with the text size while the font stays)
+    const int gap = !font ? -1 : font == n.font && s.names.linePx == n.linePx ? n.gapPx : MeasurePx(font, L"0 0") - MeasurePx(font, L"00");
+    if (!font || !(ppu > 0) || !(w > 0) || gap < 0 || !(datesX > x)) // (unread: the game's texts)
+    {
+        RestoreNames(true);
+        g_names.list = list;
+        g_cuts = "unread";
+        return;
+    }
+    const int boxPx = static_cast<int>(w * ppu);
+    const int roomPx = std::min(boxPx, static_cast<int>((datesX - x) * ppu) - gap) - 1;
+    const bool again = n.font != font || n.linePx != s.names.linePx || n.boxPx != boxPx || n.roomPx != roomPx;
+    n.font = font, n.linePx = s.names.linePx, n.gapPx = gap, n.boxPx = boxPx, n.roomPx = roomPx;
+    const int count = std::min(std::max(s.names.count, 0), 256);
+    n.rows.resize(static_cast<size_t>(count));
+    auto width = [font](const std::wstring& t) { return MeasurePx(font, t.c_str()); };
+    for (int i = 0; i < count; ++i)
+    {
+        NameRow& r = n.rows[static_cast<size_t>(i)];
+        const wchar_t* t = RowText(list, i);
+        if (!t)
+            continue;
+        if (r.mine.empty() ? r.game != t : r.mine != t) // the game wrote this row anew: its text
+            r.game = t, r.mine.clear(), r.fresh = true;
+        if (!r.fresh && !again)
+            continue;
+        r.fresh = false;
+        const std::wstring cut = skinrules::CutName(r.game, boxPx, roomPx, width);
+        if (cut == r.mine)
+            continue;
+        if (SetRowText(list, i, cut.empty() ? r.game.c_str() : cut.c_str()))
+            r.mine = cut;
+    }
+    n.cut = 0;
+    for (const NameRow& r : n.rows)
+        n.cut += r.mine.empty() ? 0 : 1;
+    std::ostringstream o;
+    o << "cut " << n.cut << " of " << count << " box " << boxPx << " room " << roomPx;
+    g_cuts = o.str();
+}
 } // namespace
 
 void Frame(bool on)
@@ -119,8 +394,17 @@ void Frame(bool on)
     menu::SaveLists s;
     if (!on || !menu::OpenSaveLists(s))
     {
+        if (g_names.list) // the names' texts back into a list still open (the skin off with it up); a closed one is only forgotten
+        {
+            menu::SaveLists open;
+            RestoreNames(!on && menu::OpenSaveLists(open) && open.names.list == g_names.list);
+        }
         g_kept[0] = g_kept[1] = {};
+        Restore(g_moved[0]);
+        Restore(g_moved[1]);
+        g_widest = {}; // (measured again at the next open)
         g_last = "none";
+        g_dates = "none";
         return;
     }
     for (Kept& kept : g_kept) // another window's columns: forgotten
@@ -152,6 +436,8 @@ void Frame(bool on)
         k[i]->fit = fit;
         Put<float>(c[i]->list + 0x89C, h);
     }
+    Dates(s);
+    CutNames(s); // (after the dates: the names' box as they left it)
     if (s.names.count > fit)
         Bar(s, fit, true);
     else // every save drawn: from the first (the game's bar stays as it made it, hidden)
@@ -167,7 +453,13 @@ void Frame(bool on)
 void GiveBack()
 {
     menu::SaveLists s;
-    if (menu::OpenSaveLists(s))
+    const bool open = menu::OpenSaveLists(s);
+    for (Moved& m : g_moved) // the dates' and names' places
+        Restore(m, open && m.list && (m.list == s.names.list || m.list == s.dates.list));
+    RestoreNames(open && g_names.list && g_names.list == s.names.list);
+    g_widest = {};
+    g_dates = "none";
+    if (open)
     {
         for (const Kept& k : g_kept)
             if (Ours(k, s) && k.myHeight > 0 && Get<float>(k.list + 0x89C, 0.0f) == k.myHeight)
@@ -189,7 +481,7 @@ void GiveBack()
 std::string Status()
 {
     std::ostringstream o;
-    o << "skinlists " << g_last << " writes " << g_writes;
+    o << "skinlists " << g_last << " dates " << g_dates << " names " << g_cuts << " writes " << g_writes;
     return o.str();
 }
 } // namespace skinlists

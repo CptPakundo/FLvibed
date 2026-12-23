@@ -1,11 +1,11 @@
-// HUD 2's flight notice (GitHub issues 70 and 69; modules\hud\docs\UI_HUD2.md 5.43): a short card that appears on an
+// HUD 2's flight notice (GitHub issues 70 and 69; docs\design\hud2_flight.md 6.5): a short card that appears on an
 // event, holds a few seconds and fades - the credits a mission paid, the loot the tractor took in (a take that filled the
 // ship to its limit for that item says FULL: issue 87). Nothing permanent: the
-// owner's B9 (31 Oct 2026) keeps credits and the hold off the flight HUD as standing elements; a notice is new
-// information that comes and goes (the owner, 11 Nov 2026). This file is the pure half: what the card holds, how a
+// maintainer's B9 (31 Oct 2026) keeps credits and the hold off the flight HUD as standing elements; a notice is new
+// information that comes and goes (the maintainer, 11 Nov 2026). This file is the pure half: what the card holds, how a
 // second event merges into it, its time and fade, and the credits' gain watch. hud2.cpp / hud2_data.cpp feed it,
 // hud2_parts.cpp DrawNotice draws it, hud2_layout.h PlaceNotice places it. No game call, no system headers:
-// tests\hud2_notice_test.cpp runs the same code.
+// tests\unit\hud2_notice_test.cpp runs the same code.
 #pragma once
 #include "common.h"
 
@@ -25,7 +25,7 @@ struct Item
     bool full = false; // the latest take of it brought the ship to its limit for it (AtLimit): the line says FULL
 };
 
-// Whether a take brought the item to its limit (GitHub issue 87, the owner's decisions 71 and 72 "any item at its limit"):
+// Whether a take brought the item to its limit (GitHub issue 87, the maintainer's decisions 71 and 72 "any item at its limit"):
 // right after the take the ship cannot take one more unit of it, by the game's own answer at that moment (core\game\ai.h
 // CargoRoom, CShip::get_space_for_cargo_type: the hold's room by volume, and the ship's limit for batteries, nanobots and
 // each munition). One rule for every item: `known` false (the game did not answer) is never FULL, and only a room of
@@ -86,7 +86,7 @@ struct Notice
     }
     // Once a frame. `motion` = skin_motion (0 full, 1 fades, 2 none: on and off at once). An emptied card stays empty.
     // `wait`: the layout found it no place (hud2_layout.h PlaceNotice noticeWait): its time and fade stand still until a
-    // place frees (the owner, 13 Nov 2026: "it waits for room and its clock waits"; card N12).
+    // place frees (the maintainer, 13 Nov 2026: "it waits for room and its clock waits"; card N12).
     void Step(float dt, int motion, bool wait = false)
     {
         if (wait && !Empty())

@@ -1,23 +1,29 @@
-# Pad bindings: research and presets (18 Oct 2026)
+# Pad bindings: research and presets
+*18 Oct 2026.*
 
-Status: research behind the shipped presets. The binds as built are `docs\UI_SPEC.json` and `docs\SETTINGS.md`; this page's "placeholders" were replaced by them.
+Status: research behind the shipped presets. The binds as built are `docs\data\UI_SPEC.json` and `docs\data\SETTINGS.md`; this page's "placeholders" were replaced by them.
+`tests\unit\bindtable_test.cpp` holds the flight tables (the layout card's) to what the pad does: each row pressed through the dispatcher fires
+its action and no other (every preset, under the autopilot, each weapon_groups / y_swap / holds_as_toggles), each bound action is one the
+flight code acts on, and the rows the dispatcher never sees (the sticks; ACE's triggers, a throttle lever) are listed with what they do.
+A player's own layouts (up to three, `EXE\FLBindings1.ini` to `3.ini`, the bindings screen): `core\ui\bindings.*`, `docs\design\controller.md`.
+The shared situations' tables (dealers, menus, rooms, map, text) are docs only: the pages' own pad is walked by `tests\unit\pagewalk_test.cpp`.
 
-**The FREELANCER preset in short** (`pad_preset` 1 = ACE, 2 = ASSISTED) - flight: RS steer, LS throttle / strafe, RT fire, LT afterburner, RB missile / hold torpedo,
+**The FREELANCER preset in short** (`pad_preset` 1 = ACE) - flight: RS steer, LS throttle / strafe, RT fire, LT afterburner, RB missile / hold torpedo,
 A context (dock / lane / jump, tractor one item, else goto) / hold formation, B free flight (drops cruise too) / hold reverse, X tractor all / hold turret view,
-Y next weapon group / hold cruise, LB target picker / hold action wheel, RS click what the reticle ring is on, else the nearest enemy, in a run the next enemy (reticle first: the owner, 7 Nov 2026), double clear, hold
-rear view, LS click engine kill, (the nav map, docs\MAP_PLAN.md, 7 Nov 2026: A select / A again best path, X waypoint add or remove / hold clear), D-pad nanobot / battery / countermeasure / mine, View NeuroNet / **hold half a second = autopilot** (in every preset), Menu pause; any
-stick past `autopilot_cancel` hands back (the right stick aims in ASSISTED). Menus: D-pad focus, LS cursor, A click, X right click, B back, RS scroll.
+Y next weapon group / hold cruise, LB target picker / hold action wheel (the new flight HUD: the modifier, `core\ui\lbmod.h`; LB held + RS click the autopilot's order; LB held + A the target's next part (held: the whole ship again), LB held + X held the part before (its tap scans, as it is let go), the installed game's own steps (`core\game\subtarget.h`; in ACE RB held is the next part); LB held + B the game's cockpit / chase view, one tap of `USER_COCKPIT_CAMERA_MODE` whose state stays the game's - ACE, with no LB layer, holds L3 for it as it holds R3 for rear view: OW 2561-2562, 2564), RS click what the reticle ring is on, else the nearest enemy, in a run the next enemy (reticle first: the maintainer, 7 Nov 2026), double clear, hold
+rear view, LS click engine kill, (the nav map, docs\design\map.md, 7 Nov 2026: A select / A again best path, X sets a waypoint / hold removes the one pointed at, else clears all), D-pad nanobot / battery / countermeasure / mine, View NeuroNet / **hold half a second = autopilot** (in every preset), Menu pause; any
+stick past `autopilot_cancel` hands back (the right stick aims while the autopilot only flies). Menus: D-pad focus, LS cursor, A click, X right click, B back, RS scroll.
 
-The **binding pass** of `TASK_GLYPHS_HUD.md` (principle 9, phase 1b). User brief: research space and air combat games
+The **binding pass** of the controller-first UI (`docs\design\controller.md`; the brief in git before 25 Nov 2026). User brief: research space and air combat games
 across the spectrum, reason pros and cons, and propose a small number of presets that each make sense in their own
 way; the current flight binds are placeholders and may change fundamentally. Rules from the user: ergonomic,
 context-aware, industry-standard, good flow in the hand; **core functions one button**, two-button chords only for
 secondary functions; consumables need better, more intuitive buttons; opening the target picker by holding D-pad up
 is doubtful. Menus keep the one grammar (A accept, B back, LB/RB tabs, View = NeuroNet hub, Start = pause).
 
-Status (25 Oct 2026): **superseded by the decided presets** FREELANCER / ACE / ASSISTED of `..\..\docs\UI_SPEC.json`
-(`bindings`; design `..\..\docs\UI_PLAN.md` 6.4), built in `..\..\core\ui\presets.*` (the tables and the tap / hold /
-double-tap dispatcher) and run by `controller.cpp` UpdateSpace; the summary is in `..\CLAUDE.md` ("Controls summary").
+Status (25 Oct 2026): **superseded by the decided presets** FREELANCER / ACE of `docs\data\UI_SPEC.json`
+(`bindings`; design `docs\design\settings.md` 6.4), built in `..\..\core\ui\presets.*` (the tables and the tap / hold /
+double-tap dispatcher) and run by `controller.cpp` UpdateSpace; the current layout is in `docs\design\controller.md`.
 The L3 + R3 autopilot chord proposed below never became a choice: the autopilot is View held in every preset (the
 leftover `autopilot_pad` setting with the chord and hold Menu was removed on 28 Oct 2026).
 The dispatcher's tap / hold rule for a held-kind tap with a hold action (FREELANCER's RB: missiles, hold torpedo; 29
@@ -62,10 +68,10 @@ Patterns across the spectrum:
 
 ## 2. Freelancer's controls and how often they matter
 Freelancer flies by **pointing** (the ship turns towards the cursor: the controller's gimbal aim does this with a
-stick), has **no roll**, a persistent **throttle lever** plus a **hold-to-reverse**, **afterburner** (hold),
+stick), has a **roll** command that needs a key of its own (`USER_Z_ROTATE`, `docs\game\ai.md`), a persistent **throttle lever** plus a **hold-to-reverse**, **afterburner** (hold),
 **cruise** (toggle, charges, breaks on combat), **strafe** left / right / up / down (HDE leaves up / down unbound),
 **engine kill** (drift) and many one-shot commands. Frequency from the user's 2020 playlist study (15 videos, 7103 s
-of fights; HANDOFF.txt): in fights afterburner 29 % of the time (bursts ~1.3 s, 39 % when under fire), reverse 4 %
+of fights): in fights afterburner 29 % of the time (bursts ~1.3 s, 39 % when under fire), reverse 4 %
 (12 % in M01; bursts 1.5-3 s; 5-7 forward / reverse switches per minute), cruise 20 % overall; the throttle is used
 binary (full forward or full reverse), never partial.
 
@@ -83,7 +89,7 @@ off the target. So in combat the **D-pad is cheaper than the face buttons** — 
 is a spring throttle. Consumables belong on the D-pad, as one-button taps.
 
 ## 3. Presets
-Three presets plus two global variants. Each preset keeps the menu grammar and A = context in flight (dock, land,
+Two presets plus two global variants. Each preset keeps the menu grammar and A = context in flight (dock, land,
 lane, jump, tractor the loot in reach: whatever applies to the target / situation, shown by the contextual world
 prompt).
 
@@ -142,26 +148,8 @@ Rebel Galaxy Outlaw's stick-steer). Throttle and afterburner / reverse become on
 strafe (right stick) and firing compete for the same thumb; consumables on the D-pad now cost steering (left thumb),
 so they are slower in a fight than in Dogfighter.
 
-### Preset 3 — **Assisted** (one hand, accessibility, casual)
-The Advanced Autopilot flies; the player aims and decides (the "Turret Mode with the autopilot" idea in
-`..\CLAUDE.md`, the Mario Kart smart-steer / auto-accelerate pattern from the accessibility research).
-| Input | Action |
-|---|---|
-| Right stick | aim (the autopilot handles range, afterburner, reverse, evasion, countermeasures, repairs, loot) |
-| RT | fire guns |
-| RB | fire missile |
-| A | context / accept the autopilot's suggestion |
-| B | cancel / hand back manual flight |
-| Y | target nearest hostile (hold = picker) |
-| X | goal panel (autopilot actions / queue) |
-| Left side | unused by default (Southpaw mirrors everything to the left hand) |
-
-Why: the whole game is playable with one hand and a single stick; matches SpecialEffect's top input tier (single
-presses, one stick). **Cons:** depends on the autopilot's combat quality and the Turret Mode work; less control by
-design.
-
 ### Global variants (any preset)
-- **Southpaw**: swap the sticks (and for Assisted, mirror all buttons) — as Squadrons offers.
+- **Southpaw**: swap the sticks — as Squadrons offers.
 - **Holds ↔ toggles**: afterburner, reverse, drift, rear view, target picker (accessibility).
 - **Xbox Elite / paddles** (the user's pad): XInput does not report paddles separately, so paddles are mapped in the
   Xbox Accessories app to existing buttons. Suggested mapping for Dogfighter: P1 → D-pad ← (countermeasures), P2 → D-pad
@@ -180,9 +168,9 @@ design.
 | LB layer (8 actions) | Y-hold action wheel for rare actions | one secondary layer, sticky selection, no misfires |
 
 ## 5. How to decide and verify
-1. The user picks a preset (or a mix) from this table and the diagram page (`research\mockups\bindings.html`).
-2. Implement presets as data (`[Bindings] preset = dogfighter | ace | assisted`, every slot overridable), the HUD
-   tray / prompts read from it (TASK_GLYPHS_HUD principle 5).
+1. The user picks a preset (or a mix) from this table and the diagram page (`research\evidence\mockups\bindings.html`).
+2. Implement presets as data (`[Bindings] preset = dogfighter | ace`, every slot overridable), the HUD
+   tray / prompts read from it (`docs\design\controller.md` 6.5).
 3. Verify: virtual-pad tests per preset (each command fires once, holds / taps / double taps / hard pull recognised,
    no misfire between tap and hold), then **(user)** feel tests on the Elite pad in a free-roam fight (SaveC702) and a
    dock / lane / map round trip; log button usage (counts and timings per action) during the user's sessions to see

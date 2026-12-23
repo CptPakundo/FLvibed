@@ -3,7 +3,7 @@
 // the screens seen this session (3 s on the first appearance) and shows for as long as the owner reports a pending
 // decision; ALWAYS shows whenever prompts are set; OFF never. Pad only (device::Pad). Layout in fractions of H.
 //
-// Placement (modules\hud\docs\UI_HUD2_EXTENDED.md 13 "The bottom lane", both ui_style values - only the look differs): one row,
+// Placement (docs\design\hud2_skin.md 5 "The prompt lane", both ui_style values - only the look differs): one row,
 // right-aligned at the 0.05 W margin in the band 0.910-0.950 H, kept clear in 2D of everything else on the screen
 // (uiskin's geometry pass: the windows' plates / rects, the room bar, the tabs; uistrip's drawings; padbases' QUANTITY
 // line; the OSK; HUD 2's panels under a menu in flight). Where the row collides: the pills stack bottom-up in the free
@@ -15,15 +15,19 @@
 // (bus v3) are keep-outs like the rest. On a docked non-modal screen the lane in use is published on the HUD bus (v2) for
 // the subtitles, whether the pills show or have faded, and (v3) the open windows' floor per slice of the width.
 // A HUD 2 page (the dealers, the ship dealer, repair, jobs, news, LOG, INVENTORY, STATUS, INFO) has a rule of its own, the
-// owner's of 12 Nov 2026 (promptfit::PageRule): every prompt it sets, the free width first, then a second row clear of its
+// maintainer's of 12 Nov 2026 (promptfit::PageRule): every prompt it sets, the free width first, then a second row clear of its
 // content, a prompt giving way only last - the D-pad's hints first, never B. Every other screen shows its first five, as
 // before.
 #include "promptbar.h"
 
+#include "game/hudsize.h"
 #include "device.h"
 #include "ui/flufaware.h"
 #include "host.h"
 #include "ui/hud2_kit.h"
+#include "ui/flightmodal.h" // flightmodal::kBarPriority: the flight modals' rows
+#include "ui/hudplaces.h" // the game's own flight HUD: who stands where
+#include "ui/hud_rows.h"  // hudrows::Parts: the HUD parts list (BUTTON HINTS)
 #include "hud_bus.h"
 #include "log.h"
 #include "osk.h"
@@ -38,6 +42,8 @@
 #include "game/promptfit.h"
 #include "game/render.h"
 #include "game/room.h" // uiclick::FindVisible (the chat field)
+#include "game/deckmode.h"
+#include "ui/typeblock.h"
 #include "game/uidraw.h"
 
 #include <set>
@@ -53,7 +59,7 @@ static std::wstring g_labels[kMax]; // the labels' own storage (an owner may pas
 static int g_count = 0;
 static std::string g_screen;
 static bool g_pending = false;
-static bool g_ambient = false; // the owner's screen is no window (SetAmbient): the contextual timer applies
+static bool g_ambient = false; // the maintainer's screen is no window (SetAmbient): the contextual timer applies
 static bool g_fresh = false;
 static int g_priority = 0; // of the frame's prompts (a lower Set after a higher one is ignored until Draw)
 static std::set<std::string> g_seen;
@@ -67,7 +73,7 @@ static bool g_pageNow = false;        // this frame's prompts are a HUD 2 page's
 static float g_plates[kMax][4] = {};  // each pill drawn this pass, its word above it included (pixels x0 y0 x1 y1): Plates
 static int g_nPlates = 0;
 
-// The lane's placement this frame (the pure geometry: core\game\promptfit.h, host-free tests tests\promptfit_test.cpp).
+// The lane's placement this frame (the pure geometry: core\game\promptfit.h, host-free tests tests\unit\promptfit_test.cpp).
 using Mode = promptfit::LaneMode;
 using Placed = promptfit::LanePlaced;
 static const char* ModeName(Mode m) { return promptfit::LaneModeName(m); }
@@ -101,10 +107,16 @@ static void Apply(const char* screen, const Prompt* items, int count, bool pendi
 void Set(const char* screen, const Prompt* items, int count, bool pending, int priority) { Apply(screen, items, count, pending, priority, false); }
 void SetAmbient(const char* screen, const Prompt* items, int count, bool pending) { Apply(screen, items, count, pending, 0, true); }
 
-bool LaneWanted() { return g_fresh && g_count > 0 && device::Pad() && uiopt::Get().promptBar != 2; }
+// BUTTON HINTS off in the HUD parts list takes the flight's own bars: the flight modals' (the target picker, the wheel, the weapon groups, the
+// autopilot's goals: flightmodal::PromptBar, the only callers of flightmodal::kBarPriority). Every other screen's - rooms, windows, the map,
+// menus, the keyboard, new game, mod windows - stays under prompt_bar alone ("Docked pages aren't the same as ship flight": OW 2458-2462).
+static bool Wanted(int priority)
+{
+    return g_count > 0 && device::Pad() && uiopt::Get().promptBar != 2 &&
+           !(priority == flightmodal::kBarPriority && hudparts::Off(hudrows::Parts(), "keys"));
+}
+bool LaneWanted() { return g_fresh && Wanted(g_priority); }
 
-// The classic look's glyphs at 0.95 of the label font's line height, its pill (row) 1.25 of that.
-static float GlyphH(const render::Font& label) { return label.lineHeight * 0.95f; }
 
 // The chat's input field (CTID, the Console line) while the OSK types into it (FIX2: the pills sat ~40 px over its lower
 // right at 4K): the field's rect, for the row to keep clear of it. False when no chat prompts or no projectable field.
@@ -121,7 +133,17 @@ static bool ChatField(float& x0, float& y0, float& x1, float& y1)
     x0 = r.x, y0 = r.y, x1 = r.x + 2 * r.hw, y1 = r.y + 2 * r.hh;
     return true;
 }
-float Top(float H, const render::Font&) { return H * deckmode::LaneTopH(); }
+// A row of the classic look: a glyph's height and a line of its label
+static float RowH(float H, const render::Font& label) { return std::max(hudsize::SignH(H) * 1.25f, label.lineHeight * 1.2f); }
+// The top edge of the game's own flight panels at the screen's foot, which the prompts stand on; 0: none stand (HUD 2, a base, a menu over all)
+static float g_foot = 0;
+static float Foot(float W, float H) { return winplates::ModalShown() ? 0 : hudplaces::FootNow(W, H); }
+
+float Top(float H, const render::Font& label)
+{
+    const float foot = Foot(static_cast<float>(fl::ScreenWidth()), H);
+    return foot > 0 ? foot - H * 0.010f - RowH(H, label) : H * deckmode::LaneTopH();
+}
 
 void Update(float) {}
 
@@ -148,12 +170,21 @@ int Plates(float* xyxy, int max)
 static void CollectExtra(float W, float H, int priority)
 {
     g_extra.clear();
+    g_foot = Foot(W, H);
+    if (g_foot > 0)
+        for (const hudplaces::Box& b : hudplaces::Ask(hudplaces::Who::Prompts, W, H))
+            g_extra.push_back({b.x0, b.y0, b.x1, b.y1});
     for (const views::HudRect& r : views::HudStripDrawn())
         g_extra.push_back({r.x0, r.y0, r.x1, r.y1});
     float x0, y0, x1, y1;
     if (padbases::QuantityRect(x0, y0, x1, y1))
         g_extra.push_back({x0, y0, x1, y1});
-    if (osk::IsOpen())
+    if (osk::ChatBlock())
+    {
+        const typeblock::Block blk = typeblock::Pad(W, H, uiopt::Get().textSize / 100.0f, deckmode::SideW(), deckmode::LaneBottomH());
+        g_extra.push_back({blk.line.x0, blk.line.y0, blk.keys.x1, blk.keys.y1}); // (the line and the keyboard: the block above its pills)
+    }
+    else if (osk::IsOpen())
     {
         // its panel as osk.cpp Draw lays it out: centred, from 0.50 H, cell 0.042 H x text_size, 12.12 cells wide and 7.64
         // tall (+ a cell's margin for its frame) - its own width, so the chat's pills can stack beside it
@@ -175,7 +206,7 @@ static void CollectExtra(float W, float H, int priority)
             static u32 seen = 0;
             static ULONGLONG movedAt = 0;
             const u32 f = bus->DockedSubsFrame();
-            const ULONGLONG now = GetTickCount64();
+            const ULONGLONG now = flclock::WallMs64();
             if (f != seen)
                 seen = f, movedAt = now;
             HudDockedSubs s{};
@@ -202,7 +233,7 @@ static void CollectExtra(float W, float H, int priority)
             static u32 seen = 0;
             static ULONGLONG movedAt = 0;
             const u32 f = bus->Frame ? bus->Frame() : 0;
-            const ULONGLONG now = GetTickCount64();
+            const ULONGLONG now = flclock::WallMs64();
             if (f != seen)
                 seen = f, movedAt = now;
             HudLayout l{};
@@ -224,13 +255,13 @@ static float Left(float W, float H, float y0, float y1, float right)
     return std::min(left, right);
 }
 
-// The pills' places (core\game\promptfit.h LaneLayout, the order of modules\hud\docs\UI_HUD2_EXTENDED.md 13): wN = each pill's width
+// The pills' places (core\game\promptfit.h LaneLayout, the order of docs\design\hud2_skin.md 5 rule 4): wN = each pill's width
 // with its label at the nominal size, wF with the label at the fit rule's floor, ph the pill's height, pitch the gap
 // between pills in a row (pixels). The confirm = the A pill wherever the owner listed it (the dealers put their bumpers
 // first: BUY stays), else the first; BACK = the last.
 static const float* g_stackW = nullptr; // HUD 2's pills can stack (promptfit LaneLayout's wS); the classic look's cannot
 // A HUD 2 page's rule this frame (promptfit::PageRule; null on every other screen): its content's floor and the prompts' order
-// of giving way - the owner's last resort, `67_` rule 2 (12 Nov 2026): the D-pad's hints first (the list's highlight and the
+// of giving way - the maintainer's last resort, `67_` rule 2 (12 Nov 2026): the D-pad's hints first (the list's highlight and the
 // two panels already show what they walk), then the page's own actions, never B (it closes or goes back) nor the confirm.
 static const promptfit::PageRule* g_pageRule = nullptr;
 static int Confirm()
@@ -259,10 +290,10 @@ static void Layout(float W, float H, const float* wN, const float* wF, float ph,
         W, H, g_count, Confirm(), wN, wF, ph, pitch, winplates::NeuroNetBottom(),
         [&](float y0, float y1, float right) { return Left(W, H, y0, y1, right); },
         [](float x0, float x1, float below) { return winplates::LowestKeepOut(x0, x1, below); }, out, g_dropped, g_stackW, g_stackW ? W - H * 0.012f : 0.0f,
-        g_pageRule);
+        g_pageRule, g_foot);
 }
 
-// Symmetry (the owner, 6 Nov 2026): a row of pills stands centred on the screen where its band leaves the room, else where the lane put it; a column stands centred between
+// Symmetry (the maintainer, 6 Nov 2026): a row of pills stands centred on the screen where its band leaves the room, else where the lane put it; a column stands centred between
 // the panel beside it and the screen's edge, its height centred on that panel.
 static void CentreLane(float W, float H, Placed& p)
 {
@@ -280,7 +311,7 @@ static void CentreLane(float W, float H, Placed& p)
         float dy = (top + bottom) / 2 - (p.ry0 + p.ry1) / 2, x0 = 1e9f, x1 = -1e9f;
         if (p.ry1 - p.ry0 > bottom - top)
             dy = 0;
-        // (where the column goes may stand beside a wider panel than where it was: it touched the transfer window's, the owner, 6 Nov 2026)
+        // (where the column goes may stand beside a wider panel than where it was: it touched the transfer window's, the maintainer, 6 Nov 2026)
         float r2 = 0, t2 = 0, b2 = 0;
         if (winplates::PanelBeside(p.ry0 + dy, p.ry1 + dy, r2, t2, b2) && r2 > right)
         {
@@ -306,7 +337,7 @@ static void CentreLane(float W, float H, Placed& p)
             x0 = std::min(x0, p.x0[i]), x1 = std::max(x1, p.x0[i] + p.w[i]);
     if (x1 < x0)
         return;
-    // (something stands at the left of the band, the NeuroNet's strip: the row stays at the right edge, its mirror. Centred, the two read lopsided, the owner, 6 Nov 2026)
+    // (something stands at the left of the band, the NeuroNet's strip: the row stays at the right edge, its mirror. Centred, the two read lopsided, the maintainer, 6 Nov 2026)
     if (Left(W, H, p.ry0, p.ry1, x1) > W * deckmode::SideW() + 1)
         return;
     const float dx = W / 2 - (x0 + x1) / 2;
@@ -454,7 +485,7 @@ static void Fallback(const Placed& p, int sw, int sh)
 static promptfit::PillSteady g_steady;
 static void HoldLane(const Placed& before, const promptfit::HoldPlan& planBefore, float W, float H, const float* widths)
 {
-    // (the hold keeps pills from flickering, never over a panel: the infocard's plate opened under the bottom row, which stood on it for the wait, the owner, 6 Nov 2026)
+    // (the hold keeps pills from flickering, never over a panel: the infocard's plate opened under the bottom row, which stood on it for the wait, the maintainer, 6 Nov 2026)
     if (before.mode == Mode::None || winplates::Blocked(before.rx0, before.ry0, before.rx1, before.ry1))
         g_steady.NewLane();
     promptfit::LaneKey k;
@@ -465,22 +496,22 @@ static void HoldLane(const Placed& before, const promptfit::HoldPlan& planBefore
     mix(static_cast<int>(W)), mix(static_cast<int>(H)), mix(g_count);
     for (int i = 0; i < g_count; ++i)
         mix(static_cast<int>(widths[i] * 4));
-    if (!g_steady.Accept(k, layout, GetTickCount64()))
+    if (!g_steady.Accept(k, layout, flclock::WallMs64()))
         g_last = before, g_plan = planBefore;
 }
 
-// Extended HUD 2's look (modules\hud\docs\UI_HUD2_EXTENDED.md 10; the mock tools\uimock\hud2x.py `pills`): one glass pill per prompt
+// Extended HUD 2's look (docs\design\hud2_skin.md 5; the mock tools\uimock\hud2x.py `pills`): one glass pill per prompt
 // (glyph 0.032 H + the verb in Agency FB 0.026 H), 0.040 H tall. `page`: a HUD 2 page's prompts, every one of them, by its rule.
 static void DrawHud2(void* device, int sw, int sh, bool visible, bool page)
 {
     const float H = static_cast<float>(sh), W = static_cast<float>(sw);
     const uiopt::UiOptions& o = uiopt::Get();
     // (HUD 2's text size: hud2kit rebuilds its fonts when it changes)
-    const float k = std::min(1.3f, std::max(0.8f, o.hudScale / 100.0f)) * std::min(1.5f, std::max(0.8f, o.textSize / 100.0f));
+    const float k = std::min(1.5f, std::max(0.8f, o.textSize / 100.0f));
     if (!hud2kit::Begin(device, sw, sh, std::max(8, static_cast<int>(0.026f * H * k + 0.5f))))
         return;
     hud2kit::SetAlpha(1), hud2kit::SetOffset(0, 0);
-    const float size = H * 0.026f, g = H * 0.032f, half = H * 0.020f, pitch = H * 0.010f, pad = H * 0.012f;
+    const float size = H * 0.026f, g = hudsize::SignH(H), half = H * 0.020f, pitch = H * 0.010f, pad = H * 0.012f;
     const float floorSize = std::min(size, hud2kit::TextFloor()); // the fit rule's floor (0.024 H, >= 14 px)
     // a hold action writes the small dim word HOLD BEFORE its glyph, at the floor; where that
     // would cost a pill or change the lane, the cascade of promptfit.h (above the glyph, in the ring, one shared word,
@@ -499,18 +530,39 @@ static void DrawHud2(void* device, int sw, int sh, bool visible, bool page)
         bF[i] = promptfit::PillWidth(H, gls[i], lbl[i]);
         bS[i] = p.hold ? 0 : H * 0.024f + std::max(gls[i], hud2kit::TextWidth(p.label ? p.label : L"", size));
     }
-    g_stackW = bS;
-    promptfit::PageRule rule; // (a HUD 2 page: its own order, promptfit PageRule)
-    int giveWay[kMax] = {};
-    if (page)
-        PageRuleFor(rule, giveWay);
-    g_pageRule = page ? &rule : nullptr;
-    const Placed before = g_last;
-    const promptfit::HoldPlan planBefore = g_plan;
-    LayoutHold(W, H, bN, bF, gls, lbl, hold, d, 2 * half, pitch, floorSize, wN, wF);
-    g_stackW = nullptr, g_pageRule = nullptr;
-    CentreLane(W, H, g_last);
-    HoldLane(before, planBefore, W, H, bN);
+    if (g_screen == "chat" && osk::ChatBlock())
+    {
+        // the chat's keyboard under HUD 2: its pills under it in the typing block's room
+        // (core\ui\typeblock.h), their labels at the fit rule's floor where two rows do not hold them at their size
+        const typeblock::Block blk = typeblock::Pad(W, H, o.textSize / 100.0f, deckmode::SideW(), deckmode::LaneBottomH());
+        Placed p;
+        const float* widths = bN;
+        if (typeblock::Pills(blk.pills, H, g_count, bN, pitch, p.x0, p.cy) > typeblock::kPillRows)
+            widths = bF, p.atFloor = true, typeblock::Pills(blk.pills, H, g_count, bF, pitch, p.x0, p.cy);
+        p.mode = Mode::Rows, p.rx0 = W, p.ry0 = H, p.rx1 = blk.pills.x1, p.ry1 = blk.pills.y1;
+        for (int i = 0; i < g_count; ++i)
+        {
+            p.use[i] = true, p.w[i] = widths[i];
+            p.rx0 = std::min(p.rx0, p.x0[i]), p.ry0 = std::min(p.ry0, p.cy[i] - half);
+            wN[i] = bN[i], wF[i] = bF[i];
+        }
+        g_last = p, g_plan = promptfit::HoldPlan{};
+    }
+    else
+    {
+        g_stackW = bS;
+        promptfit::PageRule rule; // (a HUD 2 page: its own order, promptfit PageRule)
+        int giveWay[kMax] = {};
+        if (page)
+            PageRuleFor(rule, giveWay);
+        g_pageRule = page ? &rule : nullptr;
+        const Placed before = g_last;
+        const promptfit::HoldPlan planBefore = g_plan;
+        LayoutHold(W, H, bN, bF, gls, lbl, hold, d, 2 * half, pitch, floorSize, wN, wF);
+        g_stackW = nullptr, g_pageRule = nullptr;
+        CentreLane(W, H, g_last);
+        HoldLane(before, planBefore, W, H, bN);
+    }
     for (int i = 0; i < g_count; ++i) // (a word above its pill belongs to the lane's area: the subtitles keep clear of it)
         if (g_last.use[i] && promptfit::Raised(g_plan.at[i]))
             g_last.ry0 = std::min(g_last.ry0, g_last.cy[i] - half - H * 0.001f - floorSize);
@@ -594,7 +646,7 @@ static void DrawClassic(int sw, int sh, bool visible)
     const uikit::Fonts& f = uikit::FontsFor(sh, o.textSize);
     if (!f.ok)
         return;
-    const float gh = GlyphH(f.label), gap = gh * 0.3f, pitch = gh * 1.1f, rowH = gh * 1.25f;
+    const float gh = hudsize::SignH(H), gap = gh * 0.3f, pitch = gh * 1.1f, rowH = RowH(H, f.label);
     // the fit rule's floor for the label font (0.024 H x text_size): a scale under 1 only where the label is above it
     const float floorPx = textfit::MinSize(H);
     const float scale = f.label.px > 0 ? std::min(1.0f, floorPx / static_cast<float>(f.label.px)) : 1.0f;
@@ -617,6 +669,8 @@ static void DrawClassic(int sw, int sh, bool visible)
     const float labelScale = g_last.atFloor ? scale : 1.0f;
     PublishLane(&g_last, W, H);
     Fallback(g_last, sw, sh);
+    if (visible && g_foot > 0)
+        hudplaces::Say(hudplaces::Who::Prompts, {{g_last.rx0, g_last.ry0, g_last.rx1, g_last.ry1}}, flclock::WallMs64());
     if (!visible || !render::Begin(f.label))
         return;
     // the gradient behind each row's run of pills (one per distinct centre line)
@@ -695,13 +749,14 @@ static constexpr int kTraceRows = 256;
 static TraceRow g_trace[kTraceRows];
 static u32 g_traceChanges = 0, g_traceFrames = 0;
 static bool g_traceFresh = false;
+static int g_tracePriority = 0; // the frame's priority as Draw found it (DrawFrame clears it)
 
 // The hover help's two top-level controls on screen this frame (found again ten times a second; two byte reads a frame).
 static int HoverHelpBits()
 {
     static u32 tip = 0, roll = 0;
     static ULONGLONG foundAt = 0;
-    const ULONGLONG now = GetTickCount64();
+    const ULONGLONG now = flclock::WallMs64();
     if (now - foundAt > 100)
     {
         foundAt = now;
@@ -717,8 +772,8 @@ static void TraceFrame()
     ++g_traceFrames;
     TraceRow r;
     r.help = HoverHelpBits(), r.hovered = static_cast<u32>(ui::Hovered());
-    r.frame = g_traceFrames, r.at = GetTickCount64();
-    r.fresh = g_traceFresh, r.wanted = g_traceFresh && g_count > 0 && device::Pad() && uiopt::Get().promptBar != 2;
+    r.frame = g_traceFrames, r.at = flclock::WallMs64();
+    r.fresh = g_traceFresh, r.wanted = g_traceFresh && Wanted(g_tracePriority);
     r.visible = g_visible, r.pending = g_pending, r.mode = static_cast<int>(g_last.mode), r.count = g_count;
     r.x0 = static_cast<int>(g_last.rx0), r.y0 = static_cast<int>(g_last.ry0);
     r.x1 = static_cast<int>(g_last.rx1), r.y1 = static_cast<int>(g_last.ry1);
@@ -730,7 +785,7 @@ static void TraceFrame()
 static void DrawFrame();
 void Draw()
 {
-    g_traceFresh = g_fresh;
+    g_traceFresh = g_fresh, g_tracePriority = g_priority;
     DrawFrame();
     TraceFrame();
 }
@@ -758,10 +813,11 @@ static void DrawFrame()
     g_drawn = 0, g_rows = 0, g_dropped = 0, g_nPlates = 0;
     // the skin's overlay pieces first (the confirm's focus over its own dimming box): the one overlay call this
     // component and the skin share, so the controller's frame needs no extra call
-    if (views::SkinOn() && g_host && g_host->GetD3DDevice)
-        views::HudDrawOver(g_host->GetD3DDevice());
+    const bool own = views::SkinOn() && g_host && g_host->GetD3DDevice && views::HudDrawOver(g_host->GetD3DDevice());
     const bool wanted = LaneWanted();
     const int priority = g_priority;
+    if (own) // (a Neural Net window on its way to HUD 2's page: the page brings its own prompts)
+        g_fresh = false, g_priority = 0;
     if (!g_fresh)
     {
         g_visible = false;
@@ -780,8 +836,8 @@ static void DrawFrame()
         g_count = promptfit::kScreenMax;
     g_pageNow = page;
     const uiopt::UiOptions& o = uiopt::Get();
-    const ULONGLONG now = GetTickCount64();
-    // CONTEXTUAL in a room: shown while the player moves and acts, gone a few seconds after the last of it (the owner, 7 Nov 2026, as the HUD's contextual
+    const ULONGLONG now = flclock::WallMs64();
+    // CONTEXTUAL in a room: shown while the player moves and acts, gone a few seconds after the last of it (the maintainer, 7 Nov 2026, as the HUD's contextual
     // rule; before, a room showed them 3 s the first time it was seen, then never: "they disappear immediately"). A new room and new words count as an action
     std::wstring words;
     for (int i = 0; i < g_count; ++i)
@@ -792,11 +848,17 @@ static void DrawFrame()
         views::padflight.Raw(raw, &held);
     // (a stick held still moves the cursor: movement. Past the deadzone already: a light push reads 0.08)
     const bool moving = fabsf(raw[0]) > 0.05f || fabsf(raw[1]) > 0.05f || fabsf(raw[2]) > 0.05f || fabsf(raw[3]) > 0.05f;
-    if (g_screen != g_timedScreen || words != g_timedWords || moving)
-        g_timedScreen = g_screen, g_timedWords = words, g_activeAt = now;
+    // (the words that count are the room's own, SetAmbient's: a page standing over the room on its screen - the CHAT page, whose game
+    // window kept the room's words - sets its own while it stands, shown anyway, and the room's words coming back after it are no new
+    // words; a new screen, INVENTORY's, still is: audit 185_ U5 STATE 10)
+    if (g_screen != g_timedScreen || (g_ambient && words != g_timedWords) || moving)
+        g_activeAt = now;
+    g_timedScreen = g_screen;
+    if (g_ambient)
+        g_timedWords = words;
     g_seen.insert(g_screen);
     const u32 padAt = device::LastPadTick(), kMs = static_cast<u32>(kContextualSec * 1000);
-    const bool timer = now - g_activeAt < kMs || (padAt && static_cast<u32>(GetTickCount()) - padAt < kMs);
+    const bool timer = now - g_activeAt < kMs || (padAt && flclock::WallMs() - padAt < kMs);
     const bool pendingHeld = g_steady.Shown(g_pending, now); // (a gap of a few frames, the buy button's on a buy, never shows)
     g_visible = wanted && (o.promptBar == 1 || !g_ambient || pendingHeld || timer);
     void* device = g_host && g_host->GetD3DDevice ? g_host->GetD3DDevice() : nullptr;

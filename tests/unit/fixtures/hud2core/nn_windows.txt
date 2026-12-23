@@ -1,0 +1,28 @@
+# The Neural Net's windows' buttons of the player at the mouse (h2_edges_model.h NnWindow), over keyboard.txt: the game's five in
+# its order, their keys as the HD Edition ships them (keymap.ini: F5 to F9), their pictures as its buttons wear them.
+edges.nn.windows[0].tab = 0
+edges.nn.windows[0].word = "LOG"
+edges.nn.windows[0].key.glyph = none
+edges.nn.windows[0].key.key = "F5"
+edges.nn.windows[0].icon = "DATA\\interface\\NeuroNet\\icons\\NN_storystar.3db"
+edges.nn.windows[1].tab = 1
+edges.nn.windows[1].word = "MAP"
+edges.nn.windows[1].key.glyph = none
+edges.nn.windows[1].key.key = "F6"
+edges.nn.windows[1].icon = "DATA\\interface\\NeuroNet\\icons\\NN_Map.3db"
+edges.nn.windows[2].tab = 2
+edges.nn.windows[2].word = "INVENTORY"
+edges.nn.windows[2].key.glyph = none
+edges.nn.windows[2].key.key = "F7"
+edges.nn.windows[2].icon = "DATA\\interface\\NeuroNet\\icons\\NN_Inventory.3db"
+edges.nn.windows[3].tab = 3
+edges.nn.windows[3].word = "STATUS"
+edges.nn.windows[3].key.glyph = none
+edges.nn.windows[3].key.key = "F8"
+edges.nn.windows[3].icon = "DATA\\interface\\NeuroNet\\icons\\NN_PlayerStatus.3db"
+edges.nn.windows[4].tab = 4
+edges.nn.windows[4].word = "INFO"
+edges.nn.windows[4].key.glyph = none
+edges.nn.windows[4].key.key = "F9"
+edges.nn.windows[4].icon = "DATA\\interface\\NeuroNet\\icons\\NN_info.3db"
+edges.nn.hover = none

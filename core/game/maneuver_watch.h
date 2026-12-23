@@ -1,9 +1,9 @@
 // FLvibed - the maneuver watchdog's decision rule (0.2.1 hotfix). Header only; unit test
-// tests\maneuver_watch_test.cpp; the live part is maneuver_watchdog.cpp (setting `maneuver_watchdog`).
+// tests\unit\maneuver_watch_test.cpp; the live part is maneuver_watchdog.cpp (setting `maneuver_watchdog`).
 //
-// The owner's player report (M01, real Xbox pad): in formation with the Transport USV Brandt, at the mission's
+// The maintainer's player report (M01, real Xbox pad): in formation with the Transport USV Brandt, at the mission's
 // LockManeuvers the ship banked into a constant hard turn, braked 80 -> 1 m/s and kept turning in place while the
-// convoy flew away; leaving was refused (the lock). The owner: "ship controls and autopilot capabilities must be robust
+// convoy flew away; leaving was refused (the lock). The maintainer: "ship controls and autopilot capabilities must be robust
 // to capricious ship/solar targeting changes". So while the player's ship runs a game maneuver with a leader / goal
 // (formation, goto, dock) and the Advanced Autopilot is not flying: a ship slower than kMinSpeed for kStallSecs while
 // the goal is farther than kFarDist and not getting closer is stalled -> one snapshot line, then the maneuver is left

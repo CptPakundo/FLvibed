@@ -34,21 +34,22 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
     out.holes = Holes();
     out.holes.Add(W / 2 - kShipHoleHalfW * H, kShipHoleTop * H, W / 2 + kShipHoleHalfW * H, kShipHoleFoot * H);
     GroundBut(0, top, W, H, in.holes);
+    RecordTag("list.rows"); // (the layout sweep's owners, hud2_sweep.h: a tag's first word)
     float y = top + 0.024f * H;
-    Heading(ly0, ly1, y, H, L"SHIPS HERE", std::to_wstring(m.offers.size()) + L" ON SALE");
+    Heading(ly0, ly1, y, H, L"SHIPS", std::to_wstring(m.offers.size()) + L" FOR SALE");
     y += 0.036f * H;
     const float pitch = 0.100f * H, cell = 0.092f * H;
-    // the pad on the ship's side: its view framed as the focus, the stick's glyph and TURN under it (the owner: say plainly the stick turns the ship now)
+    // the pad on the ship's side: its view framed as the focus, the stick's glyph and ROTATE under it (the maintainer: say plainly the stick turns the ship now)
     const bool shipSide = m.focus == 1 && m.devicePad && m.sel >= 0;
     if (shipSide)
     {
-        const float hx0 = W / 2 - kShipHoleHalfW * H, hy0 = kShipHoleTop * H, hx1 = W / 2 + kShipHoleHalfW * H, hy1 = kShipHoleFoot * H, gh = 0.030f * H;
-        const float e = std::max(1.0f, 0.003f * H); // (a whole rectangle in the focus's yellow: the list's style left it three lines - the owner)
+        const float hx0 = W / 2 - kShipHoleHalfW * H, hy0 = kShipHoleTop * H, hx1 = W / 2 + kShipHoleHalfW * H, hy1 = kShipHoleFoot * H, gh = skinkit::SignH();
+        const float e = std::max(1.0f, 0.003f * H); // (a whole rectangle in the focus's yellow: the list's style left it three lines - the maintainer)
         Rect(hx0, hy0, hx1 - hx0, e, Argb(kActive, 0.85f));
         Rect(hx0, hy1 - e, hx1 - hx0, e, Argb(kActive, 0.85f));
         Rect(hx0, hy0, e, hy1 - hy0, Argb(kActive, 0.85f));
         Rect(hx1 - e, hy0, e, hy1 - hy0, Argb(kActive, 0.85f));
-        const std::wstring word = L"TURN";
+        const std::wstring word = L"ROTATE";
         const float tw = TextWidth(word, 0.026f * H), gw = GlyphWidth(glyphs::RS, gh), x = W / 2 - (gw + 0.008f * H + tw) / 2, ty = hy1 - 0.026f * H;
         Glyph(glyphs::RS, x + gw / 2, ty, gh, Argb(kInk, 1));
         Text(x + gw + 0.008f * H, ty, word, 0.026f * H, Argb(kInk, 1));
@@ -80,7 +81,7 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
             if (o.refusal == 1)
                 swprintf_s(b, L"NEEDS LEVEL %d", o.level);
             else
-                swprintf_s(b, o.refusal == 2 ? L"REFUSED" : L"TOO DEAR");
+                swprintf_s(b, o.refusal == 2 ? L"LOW REP" : L"NO FUNDS");
             Text(ly1 - pad, y + pitch * 0.72f, b, 0.024f * H, Argb(on ? kInk : kAmber, 1), Right);
         }
     }
@@ -88,26 +89,26 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
     y += 0.014f * H;
     skinkit::Rule(ly0, ly1, y);
     y += 0.008f * H;
-    const long long tradeIn = m.budget - m.credits;
+    const Offer* chosen = m.Chosen();
+    const auto deal = m.Deal();
     const float rowH = 0.038f * H;
     skinkit::Row(ly0, ly1, y, rowH, L"Your ship", m.own);
     y += rowH;
-    skinkit::Row(ly0, ly1, y, rowH, L"Trade-in, with its equipment", Money(tradeIn));
+    skinkit::Row(ly0, ly1, y, rowH, L"Trade-in of its hull", deal.known ? Money(deal.hull) : std::wstring(L"?"));
     y += rowH;
-    const Offer* chosen = m.Chosen();
     if (chosen)
     {
-        const long long net = chosen->price - tradeIn;
-        skinkit::Row(ly0, ly1, y, rowH, L"Costs you", Money(net));
+        skinkit::Row(ly0, ly1, y, rowH, L"Total", deal.known ? Money(deal.net) : std::wstring(L"?"));
         y += rowH;
-        skinkit::Row(ly0, ly1, y, rowH, L"Credits after", Money(m.credits - net));
+        skinkit::Row(ly0, ly1, y, rowH, L"Balance", deal.known ? Money(deal.after) : std::wstring(L"?"));
         y += rowH;
         if (!m.need.empty())
             y = skinkit::Body(ly0, y + 0.008f * H, ly1 - ly0, m.need, 2, kAmber);
         if (!in.pad)
-            ChipAt(in, out, ly0, y + 0.012f * H, 0.048f * H, L"BUY THIS SHIP", kActBuy, 0, m.canBuy);
+            ChipAt(in, out, ly0, y + 0.012f * H, 0.048f * H, L"BUY SHIP", kActBuy, 0, m.canBuy);
     }
     // the middle: the ship and its card
+    RecordTag("ship.card");
     if (chosen)
     {
         Text((cx0 + cx1) / 2, top + 0.040f * H, chosen->name, 0.044f * H, Argb(kInk, 1), Center);
@@ -122,6 +123,7 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
         if (m.cardLines > m.cardRoom)
             skinkit::ScrollBar(cx1 - 0.004f * H, cardTop, f.bottom, static_cast<float>(m.cardFirst) / m.cardLines, static_cast<float>(m.cardRoom) / m.cardLines);
         // the numbers against the player's
+        RecordTag("stats.rows");
         float ry = top + 0.024f * H;
         Heading(ry0, ry1, ry, H, L"AGAINST YOUR SHIP", m.own);
         ry += 0.040f * H;
@@ -129,8 +131,13 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
             ry = StatRow(ry0, ry1, ry, H, m.stats[i], m.compare);
     }
     else
-        Text((cx0 + cx1) / 2, view + 0.27f * H, in.pad ? L"CHOOSE A SHIP" : L"CLICK A SHIP", 0.032f * H, Argb(kDim, 1), Center);
+        Text((cx0 + cx1) / 2, view + 0.27f * H, in.pad ? L"SELECT SHIP" : L"CLICK A SHIP", 0.032f * H, Argb(kDim, 1), Center);
+    RecordTag("lane.chips");
     if (!in.pad)
-        ChipAt(in, out, ly0, in.laneY, in.laneH, L"CLOSE", kActClose, 0);
+    {
+        LaneRow row; // (page_kit.h: its line's place while the chat line shares the lane)
+        row.Chip(LaneRow::At, ly0, L"CLOSE", kActClose);
+        DrawLane(in, out, row);
+    }
 }
 } // namespace shiptradepage

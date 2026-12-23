@@ -1,4 +1,4 @@
-// The game's windows' text by role - see windowtext.h, core\game\roletext.h and docs\FREELANCER_RE.md "The game's text size is its
+// The game's windows' text by role - see windowtext.h, core\game\roletext.h and docs\game\windows.md "The game's text size is its
 // font's". One table row per window says which texts play which role. A text control takes another font the way the game's own init
 // does (0x58A110): the text object's +0x1C, each laid out line's vt[8], the layout's +0x28 cleared. Rich text reads one table for the
 // whole game, so the window's size goes in while the window is open and comes out when it closes; open text is laid out again by the
@@ -23,8 +23,15 @@
 #include "ui/winplates.h"
 #include "ui/hud2_kit.h"
 
+#include "game/screens/modwindows.h"
+#include "h2_housetype.h"
+#include "text.h"
+
+#include <algorithm>
 #include <map>
+#include <new>
 #include <sstream>
+#include <utility>
 #include <string>
 #include <vector>
 
@@ -48,7 +55,7 @@ constexpr u32 kBarCopy = 0x3DC; // the scroll bar's own copy of its pose (0x595F
 // A name stays at its base: its length is what the list holds, which is not known until it scrolls into view, so a name's top would change the column's font under the
 // player's eyes, and at 800 lines the next rung is also visibly bolder (GitHub issue 22). Numbers are short: they climb.
 constexpr float kPriceTop = 0.045f, kNameTop = 0;
-constexpr float kPriceFit = 0.039f; // what a row's price stands at, under the game's own size: bigger, it crossed the row's line and crowded the word over it (the owner, 6 Nov 2026)
+constexpr float kPriceFit = 0.039f; // what a row's price stands at, under the game's own size: bigger, it crossed the row's line and crowded the word over it (the maintainer, 6 Nov 2026)
 constexpr float kTraderPriceTop = 0.0435f; // the commodity trader's rows carry the FAIR / GOOD word over the price (uistrip)
 constexpr float kDealNumberTop = 0.0435f, kDealLabelTop = 0.0385f, kHelpTop = 0.035f;
 // One size for every item of an opening: a size per item read as text changing at random (GitHub issue 22). At 125 a long heading wraps across the plate's rule, which no
@@ -59,7 +66,7 @@ constexpr float kBoxGap = 0.02f;   // fractions of H between the description and
 constexpr float kBarRoom = 0.03f;  // the game's scroll bar stands right of a box: the wide box ends this short of the plate's edge
 constexpr int kPlaceRest = 4;      // frames a window stands still before its boxes change
 constexpr float kStatsW = 0.335f;  // the stats' labels, fractions of H: the longest ("Shield Damage Per Shot:") on one line, for a wrapped label moved every value after it a row off its own
-constexpr float kRowFloor = 0.024f; // a row's text gives way this far, fractions of H, sooner than it runs into its neighbour or out of its row (the owner, 6 Nov 2026)
+constexpr float kRowFloor = 0.024f; // a row's text gives way this far, fractions of H, sooner than it runs into its neighbour or out of its row (the maintainer, 6 Nov 2026)
 
 // Where a text's grown height goes: 0 down (its top stays), 0.5 both ways, 1 up (its foot stays)
 struct TextRole
@@ -95,10 +102,13 @@ struct Spec
     float boxFoot = 0;       // the box grows to its text up to here, fractions of H, in whole lines: a box cut through a line showed half of it
     float ruleTop = 0;       // the box starts this far under the window's top, fractions of H: under the title's rule, which ran through its first line
     float footOff = 0;       // ... and ends this far off the window's foot, in whole lines
-    float grow = 0;          // the window stands this much taller than the game's, fractions of H: there is the screen for it (the owner, 6 Nov 2026)
+    float grow = 0;          // the window stands this much taller than the game's, fractions of H: there is the screen for it (the maintainer, 6 Nov 2026)
     float shift = 0;         // the window stands this far right of the screen's middle, fractions of H: a NeuroNet page has its list or card at the left (nnpage.*)
-    const char* rightEdge = nullptr; // ... or this control of it ends at the page's right edge, on any aspect (shift until it shows): at 16:10 a shift in H left the list beside it 200 px
+    const char* rightEdge = nullptr; // ... or this control of it ends at the page's right edge, on any aspect (shift until it shows): at 16:10 a shift in H left the list beside it 200 px.
+                                     // (Place's test does not hold for the cards, rich boxes whose rect is their top left: STATUS's and INVENTORY's stand by the shift
+                                     // at every size, measured 21 Nov 2026, audit 283_. PlaceBoxes keeps this box on the screen: narrower where the shift put it past the edge)
     bool fit = false;                // the window's foot and its OK button follow its box, which grows to its text (boxFoot): FitFoot
+    const char* heading = nullptr;   // the title text over the rightEdge box (STATUS's faction name, centred in its own box from the card's left): centred over the card when it narrows
 };
 
 const TextRole kDealerTexts[] = {
@@ -175,13 +185,13 @@ const Spec kSpecs[] = {
     {"ScriptSequence_OfferDialog", nullptr, nullptr, 0, nullptr, 0, {"OfferDialogOfferText", nullptr, nullptr, nullptr},
      nullptr, nullptr, nullptr, nullptr, nullptr, 0, 0, 0, 0, nullptr},
     {"NN_PlayerInfo", nullptr, kPlayerTexts, 1, nullptr, 0, {"FactionInfoCard", nullptr, nullptr, nullptr},
-     nullptr, nullptr, nullptr, nullptr, nullptr, 0, 0, 0, 0.62f, nullptr, 0, 1, 0, 0, 0, 0.46f, 0.38f, "FactionInfoCard"},
+     nullptr, nullptr, nullptr, nullptr, nullptr, 0, 0, 0, 0.62f, nullptr, 0, 1, 0, 0, 0, 0.46f, 0.38f, "FactionInfoCard", false, "PlayerStatsTitle"},
     {"NN_LoadSave", nullptr, kSaveTexts, 4, nullptr, 0, {nullptr, nullptr, nullptr, nullptr},
      nullptr, nullptr, nullptr, nullptr, nullptr, 0, 0, 0, 0, nullptr},
-    // the nav map: its toolbar lay under the top panel of subtitles (UI_HUD2.md 5.34) and there is room under the map
+    // the nav map: its toolbar lay under the top panel of subtitles and there is room under the map
     {"NeuroNetNavMap", nullptr, nullptr, 0, nullptr, 0, {nullptr, nullptr, nullptr, nullptr},
      nullptr, nullptr, nullptr, nullptr, nullptr, 0, 0, 0, 0, nullptr, 0.05f},
-    // the story / tutorial popup (pub::Player::PopUpDialog, M01's boxes): at 1280x800's larger text its box took a scroll bar (the owner, 7 Nov 2026).
+    // the story / tutorial popup (pub::Player::PopUpDialog, M01's boxes): at 1280x800's larger text its box took a scroll bar (the maintainer, 7 Nov 2026).
     // Last, so a NeuroNet window open under it keeps its own
     {"NeuroNetMissionMessage", nullptr, nullptr, 0, nullptr, 0, {"MissionMessageText", nullptr, nullptr, nullptr},
      nullptr, nullptr, nullptr, nullptr, nullptr, 0, 0, 0, 0, nullptr, 0, 0, 0.80f, 0, 0, 0, 0, nullptr, true},
@@ -292,6 +302,13 @@ struct First
     float w = 0, h = 0; // a rich box's size in the setter's units
 };
 std::map<u32, First> g_first;
+bool g_cardPending = false; // a rightEdge box that runs off the screen and is not narrowed yet: its hole stays shut (TextReady)
+// The reads a rightEdge box narrows by (the UI camera's scale, the box's place) failed this many placed passes running; at kCardTries it shows
+// at the game's width with its text (skinrules::CardHold), logged once an opening (g_cardFailLogged). g_cardReadFail: `gametext cardfail 1`,
+// the test switch that makes the camera read fail.
+constexpr int kCardTries = 3;
+int g_cardFails = 0;
+bool g_cardFailLogged = false, g_cardReadFail = false;
 void Keep(u32 ctl)
 {
     if (!ctl || g_first.count(ctl))
@@ -311,7 +328,7 @@ bool Move(u32 ctl, const float* pos)
     return SetPos(ctl, pos);
 }
 
-// A row of a list: two lines in a frame the game draws. The game's offsets are for its own fonts: a larger price crossed the frame's foot (the owner, 6 Nov 2026). So each line is
+// A row of a list: two lines in a frame the game draws. The game's offsets are for its own fonts: a larger price crossed the frame's foot (the maintainer, 6 Nov 2026). So each line is
 // placed by the frame as it stands: the first under its top, the others on its foot. One rule for every list.
 struct FramedRole
 {
@@ -409,7 +426,7 @@ float HeightOf(u32 font)
     return it == g_heights.end() ? 0 : it->second;
 }
 
-// The dealer's quantity block, its button with it: it rises into the slider's room while the game hides the slider (the owner, 6 Nov 2026: no empty room), and goes back with it.
+// The dealer's quantity block, its button with it: it rises into the slider's room while the game hides the slider (the maintainer, 6 Nov 2026: no empty room), and goes back with it.
 struct Lifted
 {
     u32 ctl;
@@ -671,7 +688,7 @@ void CutName(u32 ctl, float width, float room, float size)
     }
     if (now != k.set)
         k.from = now;
-    // the owner, 7 Nov 2026: "Instead of clipping, I hope it marquees": the game's text is blanked (its layout kept) and HUD 2 draws the whole name over
+    // the maintainer, 7 Nov 2026: "Instead of clipping, I hope it marquees": the game's text is blanked (its layout kept) and HUD 2 draws the whole name over
     // the row as its marquee (DrawMarquees: hud2kit::TextMarquee - the cut form held, a smooth scroll to the end, held, back)
     if (now == L" ")
         return;
@@ -825,7 +842,7 @@ void Rows(Column& c, float screenH)
             over += r.name * g_ladder[static_cast<size_t>(rung)].height * H1 * roletext::kWidthMargin > nameRoom ? 1 : 0;
         return over;
     };
-    // (tried 7 Nov 2026 on the owner's word, "smaller is pointless with a marquee": without this step the game's own rows broke at full size - long names
+    // (tried 7 Nov 2026 on the maintainer's word, "smaller is pointless with a marquee": without this step the game's own rows broke at full size - long names
     // over their prices, the transfer panel's too - so the column still steps down to the floor, and the marquee takes what is still too wide there)
     while (p.name > floorRung && nameOver(p.name) > 0)
         --p.name;
@@ -1027,6 +1044,21 @@ static float ToPixels(u32 box, float units, float pixels, float want)
     return next;
 }
 
+bool DropBar(u32 box);
+// A title text centred in its own box (its rect's x is the box's left, `wrap` pixels wide) moved so that box's middle stands at `centre`: by where it
+// stands now, through its position as a text is moved (Move), so it is moved once and given back at the stand-down (GiveFirstBack)
+void CentreHeading(u32 ctl, float centre, float H)
+{
+    ui::Item it;
+    float pos[3] = {};
+    if (!IsText(ctl) || !Shown(ctl) || !ui::ControlRect(ctl, it) || !safemem::Read(ctl + kPos, pos, sizeof(pos)))
+        return;
+    const float wrap = static_cast<float>(R32(R32(ctl + kObj) + kWrapPx)), dx = centre - wrap / 2 - it.x;
+    if (wrap <= 0 || fabsf(dx) < 1.0f)
+        return;
+    pos[0] += dx / H;
+    Move(ctl, pos);
+}
 bool PlaceBoxes(const Spec& s, float screenH)
 {
     if (!exe::RichSetSize.ok())
@@ -1085,6 +1117,55 @@ bool PlaceBoxes(const Spec& s, float screenH)
                 changed = true;
             }
         }
+        // The box at the window's right (rightEdge: STATUS's and INVENTORY's cards, LOG's journal) stays on the screen. The window stands by a shift in H from the screen's
+        // middle, so on a screen narrower than 16:10 the box's game width ran past its right edge (1024x768: STATUS's card by 85 px; 1280x1024: LOG's journal by
+        // 19 px; audit 283_). Where the game's width would, the box narrows to end there with its scroll bar's room, and its text wraps to it (a long one scrolls,
+        // as before); where it fits, it keeps the game's width (skinrules::CardWidth). It narrows as soon as its window is placed (Place done), by the pixels
+        // the game makes of its width where the box now stands: each edge cut to a whole pixel (0x579E90; skinrules::GamePixels, from the box's exact place and
+        // the UI camera's scale), which the drawn box (+0x348 / +0x358) shows only a draw or two later; and its height is the one the box at the game's width
+        // settles at, boxHeight H over those pixels per width unit. (Read off the drawn box, the scale lagged the place: waiting for it to settle cost about
+        // 9 frames; and a height from the narrowed box's own whole pixels moved it by one, 475 -> 474 px, a bar for a text of 475. Audit 283_.)
+        const bool edgeBox = s.rightEdge && strcmp(ui::ControlName(box), s.rightEdge) == 0;
+        const auto first = edgeBox ? g_first.find(box) : g_first.end();
+        const float gameW = first != g_first.end() && first->second.rich ? first->second.w : w, screenW = static_cast<float>(fl::ScreenWidth());
+        float edgeK = 0, edgeW = w, edgeLeft = 0;
+        ui::Item at;
+        const char* readFailed = nullptr; // which read the narrowing could not make (once the window is placed)
+        bool camera = false;              // that read was the camera's: it will not come (an unresolved symbol, the test switch)
+        if (edgeBox && g_frameDone)
+        {
+            if (g_cardReadFail || !exe::UiCamera.ok())
+                readFailed = g_cardReadFail ? "the UI camera (gametext cardfail)" : "the UI camera (its signature not found)", camera = true;
+            else if (!ui::ControlRect(box, at) || !(at.depth > 0))
+                readFailed = "the box's place";
+            else
+            {
+                const int gamePx = skinrules::GamePixels(at.x, gameW, fabsf(Mem<float>(exe::UiCamera, 0x78)) / at.depth);
+                if (gamePx > 0)
+                {
+                    edgeK = static_cast<float>(gamePx) / gameW;
+                    edgeLeft = static_cast<float>(static_cast<int>(at.x));
+                    edgeW = skinrules::CardWidth(edgeLeft, gameW, edgeK, screenW, kBarRoom * screenH);
+                }
+                else
+                    readFailed = "the UI camera's scale";
+            }
+            g_cardFails = readFailed ? (camera ? kCardTries : std::min(g_cardFails + 1, kCardTries)) : 0;
+        }
+        const bool narrowing = edgeK > 0 && edgeW < gameW - 0.002f;
+        // A box that will run off the screen and is not narrowed yet keeps its text's hole shut (TextReady), while its narrowing can still come; a read
+        // that keeps failing (kCardTries placed passes) shows it at the game's width with its text, as before the narrowing: hiding the player's text is
+        // worse than an overflow (audit 302_).
+        if (edgeBox)
+        {
+            const bool runsOff = static_cast<float>(static_cast<int>(R32(box + kLeft))) + w * k > screenW + 0.5f;
+            g_cardPending = skinrules::CardHold(runsOff, edgeK > 0, g_frameDone, g_cardFails, kCardTries);
+            if (runsOff && readFailed && !g_cardPending && !g_cardFailLogged)
+            {
+                g_cardFailLogged = true;
+                Log("windowtext: %s runs off the screen and %s could not be read: shown at the game's width", ui::ControlName(box), readFailed);
+            }
+        }
         float wantW = w, wantH = h;
         if (box == g_stats && IsRich(g_values) && Shown(g_values))
         {
@@ -1111,13 +1192,19 @@ bool PlaceBoxes(const Spec& s, float screenH)
             wantH = ToPixels(box, h, static_cast<float>(R32(box + kBoxH)), floorf((bottom - top) / line) * line);
         }
         else if (s.boxHeight > 0)
-            wantH = s.boxHeight * screenH / k;
+            wantH = s.boxHeight * screenH / (narrowing ? edgeK : k);
         else if (s.boxFoot > 0)
         {
             const float line = kRichLine * screenH * static_cast<float>(g_rich) / kRichSize, text = static_cast<float>(R32(box + kTextH));
             const float lines = floorf((s.boxFoot * screenH - static_cast<float>(static_cast<int>(R32(box + kTop)))) / line);
             if (text > 0 && lines >= 2)
                 wantH = ToPixels(box, h, static_cast<float>(R32(box + kBoxH)), std::min(text, lines * line) + 2);
+        }
+        if (edgeK > 0)
+        {
+            wantW = edgeW;
+            if (s.heading && narrowing)
+                CentreHeading(winplates::Child(g_window, s.heading), edgeLeft + edgeW * edgeK / 2, screenH);
         }
         if (fabsf(wantW - w) > 0.002f || fabsf(wantH - h) > 0.002f)
         {
@@ -1134,6 +1221,14 @@ bool PlaceBoxes(const Spec& s, float screenH)
                 hk::Call<void(__thiscall*)(u32, const float*)>(exe::ControlSetPosition, bar, barPos);
                 for (int i = 0; i < 12; ++i)
                     W<float>(bar + kBarCopy + static_cast<u32>(i) * 4, barCopy[i]);
+            }
+            else if (edgeBox && fabsf(wantW - w) > 0.002f)
+            {
+                // (the card's width changed: its bar dropped and the box laid out again at the next draw, which makes the bar the game's way where the text
+                // overflows, as the stand-down does)
+                DropBar(box);
+                W<u8>(box + kDirty, 1);
+                W<u8>(box + kDirty + 1, 1);
             }
             changed = true;
         }
@@ -1183,7 +1278,7 @@ void FitRich()
         if (IsRich(box) && Shown(box))
             boxes.push_back(box);
     // (a window with a stats table stays at kRichSize whatever the window text does: the table is sized for it, and at 125 % a label wrapped at 800 lines, which put every
-    // number beside the wrong label and laid two bars over the values. tests\docked_text.ps1 LABELS)
+    // number beside the wrong label and laid two bars over the values. tests\game\docked_text.ps1 LABELS)
     const int chosen = g_stats ? kRichSize : std::max(kRichSize, gametext::Applied());
     g_richFits = 1;
     // one pass, and none when the table already holds the size: the game laid the new filling out in it (it set the table twice and laid out every box twice,
@@ -1234,7 +1329,7 @@ void Drop(const Spec& s)
 
 // R8: the window's top left on the one frame, once it has stopped sliding, through its own signed setter. A correction by measure, as the UI's units are not quite
 // pixels: a few tries, then it stands where it stands. No hook on the slide yet (0x55E120 goes with the strip's work), so the window arrives at the game's place first.
-bool g_inventoryFrame = true; // (the window keeps its rows' hit boxes as the status and log do: tests\\docked_text.ps1)
+bool g_inventoryFrame = true; // (the window keeps its rows' hit boxes as the status and log do: tests\\game\\docked_text.ps1)
 void Place(const Spec& s)
 {
     const u32 set = R32(R32(g_window) + 0x14);
@@ -1256,7 +1351,7 @@ void Place(const Spec& s)
     if (g_dropRest < kPlaceRest)
         return;
     const float H = static_cast<float>(fl::ScreenHeight()), W = static_cast<float>(fl::ScreenWidth());
-    // centred between what stands around it (the owner, 6 Nov 2026): on the screen's middle, and between the strip's tabs and the prompts' row; a window that grows downwards stands higher by half of it
+    // centred between what stands around it (the maintainer, 6 Nov 2026): on the screen's middle, and between the strip's tabs and the prompts' row; a window that grows downwards stands higher by half of it
     // (the log after a death or a failed mission is a page with nothing at its left - no ship, no place: the log stands in the middle, issue 50)
     const bool death = strcmp(s.window, "NeuroNetStoryStar") == 0 && uiclick::FindVisible("LoadAutosaveButton");
     float dx = (W / 2 + (death ? 0 : s.shift) * H - it.x) / H;
@@ -1354,7 +1449,7 @@ void StretchFoot(const Spec& s, float H)
             Move(text, pos);
         }
     }
-    // the death / mission-failed screen's buttons stand where the log's two would (the owner, 7 Nov 2026: they stood at the game's height, over the
+    // the death / mission-failed screen's buttons stand where the log's two would (the maintainer, 7 Nov 2026: they stood at the game's height, over the
     // taller window's text). The game adds them to the log for that screen only, each with its caption, a text of its own named after it
     // (LoadAutosaveButton / LoadAutosaveText, read 7 Nov 2026; the multiplayer respawn's caption by the same rule, not read): the caption keeps its place on the button
     static const char* const kDeath[][2] = {{"LoadAutosaveButton", "LoadAutosaveText"}, {"MainMenuButton", "MainMenuText"},
@@ -1472,6 +1567,9 @@ void Closed()
     g_dropRest = g_dropTries = 0;
     g_frameDone = g_placed = g_fitted = false;
     g_placedSet = 0;
+    g_cardPending = false;
+    g_cardFails = 0;
+    g_cardFailLogged = false;
     const int base = gametext::Applied();
     if (g_rich != base)
         gametext::RichSet(base);
@@ -1573,7 +1671,7 @@ void Frame(bool on)
     {
         perf::Scope ps("wt.collect");
         // every frame, as an open window's own check above: every 12th left the game's text at its own size and place for 12 frames, then it popped
-        // (the owner: "frame-perfect", 7 Nov 2026)
+        // (the maintainer: "frame-perfect", 7 Nov 2026)
         u32 window = 0;
         const Spec* spec = Find(window);
         if (!spec)
@@ -1626,6 +1724,7 @@ void Frame(bool on)
 }
 
 void SetInventoryFrame(bool on) { g_inventoryFrame = on; }
+void SetCardReadFail(bool on) { g_cardReadFail = on; }
 
 bool TextReady(u32 ctl)
 {
@@ -1633,8 +1732,8 @@ bool TextReady(u32 ctl)
         return true; // (a box nothing here moves stands where the game put it)
     if (!exe::RichSetSize.ok())
         return true; // (nothing here moves or sizes a box)
-    // (no fit to wait for: nothing to lay out, or the symbol unresolved)
-    return g_placed && g_placedSet == BoxSet() && (g_fitted || !exe::RichLayout.ok() || !RichKey());
+    // (no fit to wait for: nothing to lay out, or the symbol unresolved; a box that runs off the screen waits for its narrowing)
+    return !g_cardPending && g_placed && g_placedSet == BoxSet() && (g_fitted || !exe::RichLayout.ok() || !RichKey());
 }
 
 void StandText(const char* name, float centreY)
@@ -1792,6 +1891,175 @@ std::string Status()
             o << "\n  " << ui::ControlName(box) << " shown=" << Shown(box) << " w=" << w << " box " << R32(box + kBoxW) << " x " << R32(box + kBoxH)
               << " text " << R32(box + kTextH) << " bar " << (R32(box + 0x3F0) ? 1 : 0) << " at " << barPos << " top " << static_cast<int>(R32(box + kTop));
         }
+    return o.str();
+}
+
+// ---- a mod's window's words in our lettering (OW 2421), through the game's own text path: each of its text controls takes a font of
+// the game's own kind (FontImp, docs\game\windows.md "The game's text size is its font's") made in our look's face, at the mod's own height
+// times the face's size share, the way the game's init gives a text its font (SetFont above); a colour the mod did not give (the game's
+// caption colour, UiColourNormal) becomes the look's word colour, one it gave stays. Fails closed: the game's code not as read, the base
+// face (the game's own label face already), no house type loaded - the words stay as the mod made them.
+namespace
+{
+// FontImp (decomp src\freelancer\Client\font_imp.h, 0x170 bytes): its constructor 0x417D50, SetName 0x417CA0 (RET 4), Init 0x415A80
+// (RET 4: the LOGFONT from the description, the DC, the height fitted to the screen); +0xD0 fixed_height, +0xDC LOGFONTA (+0x10 its weight)
+constexpr u32 kFontNew = 0x417D50, kFontName = 0x417CA0, kFontInit = 0x415A80, kFontSize = 0x170, kFixed = 0xD0, kLogWeight = 0xDC + 0x10;
+constexpr u32 kTextColour = 0x348;
+struct FontDesc
+{
+    const char* face;
+    float fixed;
+    bool bold, italic, underline;
+};
+bool FontCodeAsRead()
+{
+    static int ok = -1;
+    if (ok < 0)
+    {
+        static const u8 kNew[] = {0x51, 0x8A, 0x44, 0x24, 0x03, 0x53, 0x33, 0xDB, 0x56, 0x8B, 0xF1}, kName[] = {0x53, 0x55, 0x8B, 0x6C, 0x24, 0x0C, 0x8B, 0xD1},
+                        kInit[] = {0x81, 0xEC, 0xA0, 0x00, 0x00, 0x00, 0x53, 0x55, 0x56, 0x8B, 0xE9};
+        u8 a[sizeof kNew] = {}, b[sizeof kName] = {}, c[sizeof kInit] = {};
+        const u32 base = static_cast<u32>(reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)));
+        ok = base == 0x400000 && safemem::Read(kFontNew, a, sizeof a) && !memcmp(a, kNew, sizeof a) && safemem::Read(kFontName, b, sizeof b) &&
+             !memcmp(b, kName, sizeof b) && safemem::Read(kFontInit, c, sizeof c) && !memcmp(c, kInit, sizeof c);
+        Log("window text: a mod's words in our face: the game's font code %s", ok ? "as read" : "not as read: they stay the mod's");
+    }
+    return ok == 1;
+}
+int FontCaught(const EXCEPTION_POINTERS* p)
+{
+    const EXCEPTION_RECORD& r = *p->ExceptionRecord;
+    if (r.ExceptionCode != EXCEPTION_ACCESS_VIOLATION)
+        return EXCEPTION_CONTINUE_SEARCH;
+    static bool said = false; // (once: every later font is refused the same way, the words staying the mod's own)
+    if (!std::exchange(said, true))
+        Log("window text: a bad access making a font of the game's kind for a mod's words: at %p, of %p; they stay in the mod's own lettering",
+            r.ExceptionAddress, reinterpret_cast<void*>(r.NumberParameters > 1 ? r.ExceptionInformation[1] : 0));
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+u32 MakeFont(u32 at, const char* name, const FontDesc* d)
+{
+    __try
+    {
+        reinterpret_cast<void(__thiscall*)(u32)>(kFontNew)(at);
+        reinterpret_cast<void(__thiscall*)(u32, const char*)>(kFontName)(at, name);
+        return reinterpret_cast<bool(__thiscall*)(u32, const FontDesc*)>(kFontInit)(at, d) ? at : 0;
+    }
+    __except (FontCaught(GetExceptionInformation()))
+    {
+        return 0;
+    }
+}
+// one font of the game's kind per face, height and weight, made once and kept for the process (the game never frees its own either)
+u32 OurFont(const std::string& face, float fixed, bool bold)
+{
+    static std::map<std::string, u32> made;
+    if (face.empty() || !(fixed > 0) || fixed > 0.5f || !FontCodeAsRead())
+        return 0;
+    char key[60]; // (its nickname too: one per font, as fonts.ini's are; TString<64>)
+    sprintf_s(key, "FLv %.40s,%.4f,%d", face.c_str(), fixed, bold ? 1 : 0);
+    const auto f = made.find(key);
+    if (f != made.end())
+        return f->second;
+    if (made.size() >= 32) // (a mod that sizes its words anew without end: no more)
+        return 0;
+    u8* mem = new (std::nothrow) u8[kFontSize + 16]();
+    const FontDesc d{face.c_str(), fixed, bold, false, false};
+    const u32 font = mem ? MakeFont(static_cast<u32>(reinterpret_cast<uintptr_t>(mem)), key, &d) : 0;
+    made[key] = font; // (a failed one is not tried again; its memory kept: the game may hold part of it)
+    Log("window text: a mod's words: font %s %s", key, font ? "made" : "refused");
+    return font;
+}
+struct Lettered
+{
+    u32 ctl = 0, font = 0, ours = 0, colour = 0, ourColour = 0; // ourColour 0: its colour left as it was
+    std::string name, look; // look: the face and word colour it was lettered under (another look: given back, lettered anew)
+    int lines = 0;          // its lines in its own lettering (0 not read yet)
+    bool tooLong = false;   // more lines in ours: its own kept while it stands
+};
+std::vector<Lettered> g_lettered;
+void Unletter(const Lettered& l)
+{
+    if (!ui::ControlName(l.ctl) || l.name != ui::ControlName(l.ctl) || !IsText(l.ctl)) // (gone, or another control there now: nothing written)
+        return;
+    const u32 obj = R32(l.ctl + kObj);
+    if (obj && R32(obj + kFont) == l.ours)
+        SetFont(l.ctl, l.font);
+    if (l.ourColour && R32(l.ctl + kTextColour) == l.ourColour)
+        W<u32>(l.ctl + kTextColour, l.colour);
+}
+template <class F> void EachBelow(u32 ctl, int depth, F f)
+{
+    for (u32 c = depth < 8 ? R32(ctl + 0x0C) : 0, n = 0; c && n < 256; c = R32(c + 0x08), ++n) // (its children, then theirs)
+        f(c), EachBelow(c, depth + 1, f);
+}
+} // namespace
+
+void ModLetters(bool on, const char* type, uint32_t white)
+{
+    const h2::TypeFaction* t = on && type && type[0] ? h2housetype::Type(type) : nullptr;
+    std::vector<u32> now;
+    if (t && t->has[h2::kBody])
+        for (const modwindows::Window& w : modwindows::Shown())
+            EachBelow(w.ctl, 0, [&](u32 c) {
+                if (exe::VtTitleText.is(R32(c)))
+                    now.push_back(c);
+            });
+    // (those no longer a shown mod window's text, or with another look: back to the mod's own first)
+    const std::string face = t ? text::Utf8(h2housetype::FaceW(t->v[h2::kBody])) : std::string();
+    const bool bold = t && t->v[h2::kBody].weight >= 600;
+    const std::string look = face + "," + std::to_string(white) + "," + std::to_string(bold);
+    for (size_t i = 0; i < g_lettered.size();)
+        if (std::find(now.begin(), now.end(), g_lettered[i].ctl) == now.end() || g_lettered[i].look != look)
+            Unletter(g_lettered[i]), g_lettered.erase(g_lettered.begin() + static_cast<std::ptrdiff_t>(i));
+        else
+            ++i;
+    const u32 normal = exe::UiColourNormal.ok() ? Mem<u32>(exe::UiColourNormal) : 0;
+    for (u32 c : now)
+    {
+        const u32 obj = R32(c + kObj), font = obj ? R32(obj + kFont) : 0;
+        auto l = std::find_if(g_lettered.begin(), g_lettered.end(), [&](const Lettered& x) { return x.ctl == c; });
+        if (l == g_lettered.end())
+        {
+            float fixed = 0;
+            if (!font || !safemem::Read(font + kFixed, &fixed, 4))
+                continue;
+            const u32 ours = OurFont(face, fixed * t->share / 100.0f, bold || R32(font + kLogWeight) >= 600);
+            if (!ours)
+                continue;
+            Lettered x;
+            x.ctl = c, x.font = font, x.ours = ours, x.name = ui::ControlName(c) ? ui::ControlName(c) : "", x.look = look;
+            g_lettered.push_back(x);
+            l = g_lettered.end() - 1;
+        }
+        else if (font != l->ours && font != l->font) // (the mod gave it another font since: that one is its own now)
+            l->font = font;
+        if (l->tooLong)
+            continue;
+        // (the fit: laid out in our face it takes more lines than in its own - wrapped where the mod did not - so it is given its own back)
+        const Now n = Read(c);
+        if (font == l->font && n.valid)
+            l->lines = n.lines;
+        else if (font == l->ours && n.valid && n.lines > l->lines && l->lines > 0)
+        {
+            l->tooLong = true, Unletter(*l);
+            Log("window text: a mod's words %s take %d lines in our face, %d in its own: its own lettering kept", l->name.c_str(), n.lines, l->lines);
+            continue;
+        }
+        SetFont(c, l->ours);
+        // (its colour: the game's caption colour is no colour of the mod's, so the look's; any other stays)
+        const u32 colour = R32(c + kTextColour);
+        const u32 want = (white & 0xFF) << 16 | (white & 0xFF00) | (white >> 16 & 0xFF) | (colour & 0xFF000000u);
+        if (normal && (colour & 0xFFFFFFu) == (normal & 0xFFFFFFu) && colour != want && W<u32>(c + kTextColour, want))
+            l->colour = colour, l->ourColour = want;
+    }
+}
+std::string ModLettersReport()
+{
+    std::ostringstream o;
+    o << "mod words lettered " << g_lettered.size();
+    for (const Lettered& l : g_lettered)
+        o << "\n  " << l.name << " font " << std::hex << l.font << " -> " << l.ours << " colour " << l.colour << " -> " << l.ourColour << std::dec;
     return o.str();
 }
 } // namespace windowtext

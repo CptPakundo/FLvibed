@@ -1,0 +1,45 @@
+# The bar's page pressed (tools\bench\dockpage.h ExpectBar): no one hovered at first; the walk asks the game's hover (here it follows at
+# once) and the card names the one hovered with its offer; A talks to that one (never to the player's own); a row's click hovers it; the
+# shoulders and a tab ask a room. Each expect judged on the page as described
+keys	pad
+expect	hovered	-
+expect	row	0	FRIENDLY
+expect	row	1	NEUTRAL
+expect	row	2	YOU
+# (everyone's card says what he offers before any hover: the maintainer, 19 Dec 2026)
+expect	row	0	INFO
+expect	row	3	MISSION
+expect	prompt	NAVIGATE
+expect	asked	-
+press	A
+expect	asked	-
+expect	hovered	Kent Raffray
+expect	card	INFO
+expect	card	FRIENDLY
+press	down
+expect	hovered	Captain Chris Yallalee
+expect	card	NEUTRAL
+press	down
+expect	hovered	Trent
+press	A
+expect	asked	-
+press	down
+expect	hovered	Captain Elaine Frazer
+expect	card	MISSION
+expect	prompt	TALK
+shot	bar_hover
+press	A
+expect	asked	talk 3
+click	row	0	1
+expect	hovered	Captain Chris Yallalee
+# (the cards stand side by side: the D-pad's left and right walk them too)
+press	yours
+expect	hovered	Kent Raffray
+press	theirs
+expect	hovered	Captain Chris Yallalee
+press	filter
+expect	asked	room 4
+press	filterback
+expect	asked	room 2
+click	tab	0	1
+expect	asked	room 1

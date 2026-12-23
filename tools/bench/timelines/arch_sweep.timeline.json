@@ -1,0 +1,15 @@
+{
+  "_about": "Bench studio U1b: the shield-value sweep of the personas' motion round (build\\package\\centre_rnd\\phase2\\holo_rnd\\personas_motion\\synth.py sweep_state; MOCK values): the shield at 100 % held 0.3 s, draining to 16 % in 1.6 s eased (synth.py ease(): smoothstep), held to 2.5 s. No hit report: a drain. The `sweep` state of hud2 draw --arch-state and flbench sheet. Judged from 0.3 s (the arch's appear: kAppearIn 0.25 s, reticle_view.cpp:79).",
+  "about": "arch_sweep: the shield drained from 100 % to 16 % in 1.6 s, no hit",
+  "subject": "arch",
+  "size": "1280x800",
+  "dt": 0.0166666667,
+  "seconds": 2.5,
+  "judge_from": 0.3,
+  "base": {"flying": 1, "hull": 0.9, "shield": 1.0, "power": 1, "speed": 80, "boost": 1, "ship": 101, "shieldArch": 202,
+           "hullMax": 2000, "shieldMax": 1000},
+  "events": [
+    {"t": 0.3, "label": "the shield drains", "add": {"shield": -0.84}, "ease": 1.6}
+  ],
+  "rules": ["T1", "T3", "T4", "T5"]
+}

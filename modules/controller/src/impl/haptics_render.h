@@ -165,7 +165,7 @@ inline Stance ChooseStance(const StanceInput& in, int side, float heldFor)
     {
     case Role::Fire:
     {
-        if (in.fire == FireState::Locked) // the owner's "you can't fire now": a limit
+        if (in.fire == FireState::Locked) // the maintainer's "you can't fire now": a limit
         {
             s.kind = StanceKind::Feedback, s.start = kStartZone, s.strength = Scaled(8, in, true);
             return s;

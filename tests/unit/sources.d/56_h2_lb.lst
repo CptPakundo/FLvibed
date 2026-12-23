@@ -1,0 +1,2 @@
+# HUD 2's pad LB layer (plan_050 unit 11, h2\h2_lb.h): the modifier's hints, the nearest hint, the picker, the goal panel
+modules\hud\src\h2\h2_lb.cpp

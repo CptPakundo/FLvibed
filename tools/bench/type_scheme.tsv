@@ -1,0 +1,172 @@
+# The type scheme the HUD Bench draws (plan U4; `flbench type fit | sheet`, tools\bench\typeroles.cpp reads this file, and
+# `flbench type sheet --watch <s>` redraws its sheets when it is saved). UTF-8, one row per line, cells by TAB; '#' a comment.
+# Source: build\package\centre_rnd\phase2\holo_rnd\personas_r4\type\SCHEME.md sections 2-4 with the maintainer's 30 Nov cards
+# (DECISIONS_2026-11-28.md, last line: Bretonia's Loud = Cabin Bold, the Nomads = Yanone Kaffeesatz, Quiet = Body dimmed under
+# ~12 px capitals). A row the bench cannot read is refused with its line number (nothing drawn from a half-read table).
+#
+# faction  key  name  family  share: Body's capitals as a per cent of Agency FB Bold's (r4.py ST share: the one size scale)
+# style    key  voice (Quiet Body Loud Italic Wide)  GDI family name (31 characters at most)  lfWeight  italic flag (0 / 1)
+#          log: the label of its line in personas_r4\type\logs\gdi_fit_r4.txt (the Nomads': gdi_fit_r4_nomads.txt) it must equal
+#          (every faction has all five; rule 4's substitutes are rows of their own)
+# role     name  voice  caps (1 = set in capitals)  example  px: its em at 1920 x 1080 in r4.py's PX4 scene (make_scene, u = H /
+#          1080)  dim: its brightness there  line: the mock-up line it shares (roles of one line are checked together; '-' none)
+#          room: that line's width in u at 1080 lines (0 = not checked: a free text, a chip, the arch's), from r4.py make_scene
+#          (r4.py = personas_r4\type\scripts\r4.py; rooms leave out the gaps between the texts of a line: lenient)
+# Roles 23-27 are the arch's (modules\hud\src\reticle_view.cpp: the plate at kPlateText 0.024 H, :70; the speed row's labels at
+# kLabel 0.024 H, :65; its speed figure 35 px = r4.py SPD's 26 px capitals over Agency FB Bold's 0.75): specimens here, not wired.
+# The ladder (the maintainer, 30 Nov: "Keep the steps, lift all"): the smallest role's px is the scheme's `smallest`; at every
+# screen size every role is multiplied by one lift that puts it on HUD 2's floor, max(0.024 H, 14 px), after the faction's scale.
+# A role chooses its voice - weight and slant (Italic = the faction's Body slanted) - and the faction only the face (the
+# maintainer, 4 Dec 18:50: "italics, bold and other modifiers ... context-sensitive, fitting the content and placement"). HUD 2's
+# core draws its panels' roles from these rows (modules\hud\src\h2\h2_paint.h Role / Look::role, held equal by h2_paint_test;
+# flbench core reads them, --role "<name>=<voice>" tries another).
+#
+# ---- the factions
+# faction	key	name	family	share
+# style	key	voice	face	weight	italic	log
+faction	BASE	BASE (PX4)	Agency FB (the game's)	100
+style	BASE	Quiet	Agency FB	400	0	BASE Quiet: Agency FB Regular
+style	BASE	Body	Agency FB	700	0	Agency FB Bold (base: Body, Loud)
+style	BASE	Loud	Agency FB	700	0	Agency FB Bold (base: Body, Loud)
+style	BASE	Italic	Agency FB	700	1	BASE italic: Agency FB Bold + the italic flag (no italic file)
+style	BASE	Wide	Agency FB	700	0	Agency FB Bold (base: Body, Loud)
+faction	LI	LIBERTY	Big Shoulders	101
+style	LI	Quiet	Big Shoulders	400	0	LI Quiet: Big Shoulders Regular (named instance)
+style	LI	Body	Big Shoulders SemiBold	400	0	LI Body: Big Shoulders SemiBold
+style	LI	Loud	Big Shoulders ExtraBold	400	0	LI Loud: Big Shoulders ExtraBold
+style	LI	Italic	Big Shoulders SemiBold	400	1	LI italic: Big Shoulders SemiBold + flag (no italic file)
+style	LI	Wide	Big Shoulders Text ExtraBold	400	0	LI wide Loud: Big Shoulders Text ExtraBold (upstream static)
+faction	BR	BRETONIA	Cabin	82
+style	BR	Quiet	Cabin Condensed	400	0	BR Quiet: Cabin Condensed Regular
+style	BR	Body	Cabin Condensed SemiBold	400	0	BR Body: Cabin Condensed SemiBold
+style	BR	Loud	Cabin	700	0	BR wide Loud: Cabin Bold (the variable file's named instance)
+style	BR	Italic	Cabin Condensed SemiBold	400	1	BR italic: Cabin Condensed SemiBold + flag (no condensed italic file)
+style	BR	Wide	Cabin	700	0	BR wide Loud: Cabin Bold (the variable file's named instance)
+faction	KU	KUSARI	Saira	100
+style	KU	Quiet	Saira ExtraCondensed	400	0	KU Quiet: Saira ExtraCondensed Regular
+style	KU	Body	Saira ExtraCondensed SemiBold	400	0	KU Body: Saira ExtraCondensed SemiBold
+style	KU	Loud	Saira ExtraCondensed ExtraBold	400	0	KU Loud: Saira ExtraCondensed ExtraBold
+style	KU	Italic	Saira ExtraCondensed SemiBold	400	1	KU italic: Saira ExtraCondensed SemiBold + flag (no narrow italic file)
+style	KU	Wide	Saira Condensed ExtraBold	400	0	KU wide Loud: Saira Condensed ExtraBold
+faction	RH	RHEINLAND	DINish	90
+style	RH	Quiet	DINish Condensed	400	0	RH Quiet: DINish Condensed Regular
+style	RH	Body	DINish Condensed SemiBold	400	0	RH Body: DINish Condensed SemiBold
+style	RH	Loud	DINish Condensed Heavy	400	0	RH Loud: DINish Condensed Heavy
+style	RH	Italic	DINish Condensed SemiBold	400	1	RH italic: DINish Condensed SemiBold Italic
+style	RH	Wide	DINish Heavy	400	0	RH wide Loud: DINish Heavy
+faction	CV	CIVILIANS	Barlow	91
+style	CV	Quiet	Barlow Condensed	400	0	CV Quiet: Barlow Condensed Regular
+style	CV	Body	Barlow Condensed SemiBold	400	0	CV Body: Barlow Condensed SemiBold
+style	CV	Loud	Barlow Condensed ExtraBold	400	0	CV Loud: Barlow Condensed ExtraBold
+style	CV	Italic	Barlow Condensed SemiBold	400	1	CV italic: Barlow Condensed SemiBold Italic
+style	CV	Wide	Barlow Semi Condensed ExtraBold	400	0	CV wide Loud: Barlow Semi Condensed ExtraBold
+faction	BW	BORDER WORLDS	Asap	89
+style	BW	Quiet	Asap Condensed	400	0	BW Quiet: Asap Condensed Regular
+style	BW	Body	Asap Condensed SemiBold	400	0	BW Body: Asap Condensed SemiBold
+style	BW	Loud	Asap Condensed ExtraBold	400	0	BW Loud: Asap Condensed ExtraBold
+style	BW	Italic	Asap Condensed	700	1	BW (for scale) Asap Condensed Bold Italic, round 3
+style	BW	Wide	Asap ExtraBold	400	0	BW wide Loud: Asap ExtraBold (the variable file's named instance)
+faction	PI	PIRATES	Big Shoulders Stencil	100
+style	PI	Quiet	Big Shoulders Stencil	400	0	PI Quiet: Big Shoulders Stencil Regular
+style	PI	Body	Big Shoulders Stencil SemiBold	400	0	PI Body: Big Shoulders Stencil SemiBold
+style	PI	Loud	Big Shoulders Stencil ExtraBold	400	0	PI Loud: Big Shoulders Stencil ExtraBold
+style	PI	Italic	Big Shoulders Stencil SemiBold	400	1	PI italic: Stencil SemiBold + flag (no italic file)
+style	PI	Wide	Big Shoulders Stencil ExtraBold	400	0	PI Loud: Big Shoulders Stencil ExtraBold
+faction	OR	THE ORDER	Sofia Sans	101
+style	OR	Quiet	Sofia Sans Extra Condensed	400	0	OR Quiet: Sofia Sans Extra Condensed Regular
+style	OR	Body	Sofia Sans Extra Condensed Semi	400	0	OR Body: Sofia Sans Extra Condensed SemiBold (name cut at 31)
+style	OR	Loud	Sofia Sans Extra Condensed	700	0	OR Loud, other route: Sofia Sans Extra Condensed at 700 (Bold)
+style	OR	Italic	Sofia Sans Extra Condensed Semi	400	1	OR italic: Sofia Sans Extra Condensed SemiBold Italic (name cut at 31)
+style	OR	Wide	Sofia Sans Condensed ExtraBold	400	0	OR wide Loud: Sofia Sans Condensed ExtraBold
+faction	BH	BOUNTY HUNTERS	League Gothic	100
+style	BH	Quiet	League Gothic	400	0	BH Body = Loud: League Gothic Regular
+style	BH	Body	League Gothic	400	0	BH Body = Loud: League Gothic Regular
+style	BH	Loud	League Gothic	400	0	BH Body = Loud: League Gothic Regular
+style	BH	Italic	League Gothic	400	1	BH italic: League Gothic Italic (upstream static)
+style	BH	Wide	League Gothic	400	0	BH Body = Loud: League Gothic Regular
+faction	CO	CORSAIRS	Economica	94
+style	CO	Quiet	Economica	400	0	CO Quiet: Economica Regular
+style	CO	Body	Economica	700	0	CO Body = Loud: Economica Bold
+style	CO	Loud	Economica	700	0	CO Body = Loud: Economica Bold
+style	CO	Italic	Economica	700	1	CO italic: Economica Bold Italic
+style	CO	Wide	Economica	700	0	CO Body = Loud: Economica Bold
+faction	BD	BLOOD DRAGONS	Antonio	102
+style	BD	Quiet	Antonio	400	0	BD Quiet: Antonio Regular
+style	BD	Body	Antonio SemiBold	400	0	BD Body: Antonio SemiBold
+style	BD	Loud	Antonio	700	0	BD Loud: Antonio Bold
+style	BD	Italic	Antonio SemiBold	400	1	BD italic: Antonio SemiBold + flag (no italic file)
+style	BD	Wide	Antonio	700	0	BD Loud: Antonio Bold
+faction	NO	NOMADS	Yanone Kaffeesatz	104
+style	NO	Quiet	Yanone Kaffeesatz	400	0	NO Quiet: Yanone Kaffeesatz Regular
+style	NO	Body	Yanone Kaffeesatz SemiBold	400	0	NO Body: Yanone Kaffeesatz SemiBold
+style	NO	Loud	Yanone Kaffeesatz	700	0	NO Loud: Yanone Kaffeesatz Bold
+style	NO	Italic	Yanone Kaffeesatz SemiBold	400	1	NO italic: Yanone Kaffeesatz SemiBold + flag (no italic file)
+style	NO	Wide	Yanone Kaffeesatz	700	0	NO Loud: Yanone Kaffeesatz Bold
+#
+# ---- the letters
+# letters	key	ranges: a type whose faces draw what another face lacks (core\game\letters.h), narrow as they are, and which letters
+#          it gives (in its own words a type draws every letter it has)
+# barred	key	ranges: letters of a type never used, in its own words neither: the Order's Cyrillic has the Bulgarian forms (a "t" like
+#          an m, a "d" like a g), so DINish draws that
+letters	OR	0100-02FF 0370-03FF 1E00-1FFF
+letters	RH	0400-052F
+barred	OR	0400-052F
+#
+# ---- the roles (SCHEME.md 2's 28 and the notice row; r4.py ROLES)
+# role	name	voice	caps	example	px	dim	line	room
+# r4.py:304-311: the card 440 u, the name from x0+16, the class line right-aligned at x1-14
+role	Target card: name	Loud	0	Dustin Leinenbach	31	1.0	card_top	410
+role	Target card: class line	Quiet	1	FIGHTER · LV 3	20	0.75	card_top	410
+# r4.py:314-325: from x0+32 to x1-14 (the 14 u before the status, the 5 spaces before the rate not counted)
+role	Target card: faction	Body	1	ROGUES	21	1.0	card_mid	394
+role	Status / warning word	Loud	1	HOSTILE	21	1.0	card_mid	394
+# r4.py:430-436: it follows the gun row's first half (the gun row's room is checked)
+role	Warning in an item's slot	Loud	1	SUNFURY I LOST	24	1.0	-	0
+role	Target card: range	Body	0	427 m	23	1.0	card_mid	394
+role	Target card: closing rate	Italic	0	85 m/s	23	1.0	card_mid	394
+# r4.py:350-359: SHIELD 30% from x0+16, 74% HULL right-aligned at x1-14: half the 410 u line each
+role	Target card: meter label	Quiet	1	SHIELD	21	1.0	meter	205
+role	Target card: meter figure	Body	0	30%	21	1.0	meter	205
+# r4.py:371-376: from lx0+22+the chip (~25 u) to x1-14 of the 330 u list (the right-aligned '6 HOSTILE' not counted)
+role	Panel title	Quiet	1	TARGETS	22	0.8	list_top	269
+# r4.py:362-401: the name from lx0+46, the range right-aligned at lx1-20 of the 330 u list
+role	List row, normal	Body	0	DETTWEILER  520 m	24	0.86	row	264
+# as the normal row
+role	List row, the current target (card 7)	Loud	0	LEINENBACH  427 m	24	1.0	row_held	264
+# the chip grows to its name
+role	Key chip	Body	1	RB	17	1.0	-	0
+# r4.py:419-423: the digit's cell 24 u wide
+role	Weapon-group digit	Loud	0	1	23	1.0	digit	24
+# r4.py:413-438: from wx0+22+chip(~28 u)+34 to wx1-16 of the 400 u box
+role	Gun row / launcher name	Body	0	Scrambler I ×3 · Sunfury I	24	1.0	gun	300
+# right-aligned beside the launcher name: not checked
+role	Ammunition count	Wide	0	39	26	1.0	-	0
+# r4.py:445-451: the 82 u cell's label from cx0+12, its count right-aligned at cx0+78
+role	Supply label	Quiet	1	NANO	17	0.7	supply	66
+role	Supply count	Loud	0	13	25	1.0	supply	66
+# the contact list's filter tabs (h2_panels_list.cpp ListTabs): as the status word's voice; its own smallest 13 u, under the floors
+# where the five must fit (h2_paint.h kRoleLeastU; his 12 Dec 21:16 "All names, smaller"): not checked
+role	Filter tab name	Loud	1	IMPORTANT	17	0.86	-	0
+# the name under a button's picture (the maintainer, 12 Dec 19:22: the game's icons "with the name in a small row just under the
+# icon"; modules\hud\src\h2\h2_iconcell.h): the Supply label's voice; short and small (12 Dec 22:42 "A: short, small"): its own
+# smallest 13 u, under the floors, its size (h2_paint.h kRoleLeastU, as the filter tabs'); px 17 as theirs: 13 here would be the
+# ladder's `smallest` and lift every role; not checked; its rest light a list row's
+role	Icon name	Quiet	1	DOCK	17	0.86	-	0
+# free: the tag follows its width (r4.py:274-292)
+role	Crosshair tag: group	Loud	1	GUNS	27	1.0	-	0
+# free
+role	Crosshair tag: launcher state	Italic	1	READY	27	1.0	-	0
+# free
+role	Reticle: target name	Body	1	LEINENBACH	22	1.0	-	0
+# free
+role	Reticle: range	Quiet	0	427 m	20	0.85	-	0
+# free: right-aligned left of the arrow
+role	Edge arrow label	Italic	0	KRESS  280 m	22	1.0	-	0
+# the arch's (reticle_view.cpp): not checked here
+role	Arch plate: label	Body	1	SHIELD	25.92	1.0	-	0
+role	Arch plate: figure	Wide	0	47%	25.92	1.0	-	0
+role	Speed row: speed	Wide	0	312	35	1.0	-	0
+role	Speed row: throttle	Body	0	60%	25.92	1.0	-	0
+role	Speed row: unit	Quiet	0	m/s	25.92	1.0	-	0
+# not in the scene
+role	Notice / countdown (not in the scene)	Italic	1	QUEUED 0:10	24	1.0	-	0

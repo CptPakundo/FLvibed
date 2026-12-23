@@ -1,0 +1,2 @@
+# the player's pad layouts: their rules and slot files (tests\unit\bindings_test.cpp)
+core\ui\bindings.cpp

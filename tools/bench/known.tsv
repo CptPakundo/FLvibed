@@ -1,0 +1,3 @@
+# Findings accepted as known in the HUD Bench's Review (audit 344_ 2.4): a thing to look at (tools\bench\folds.tsv's fold, or
+# <rule>:<control>) with the maintainer's reason and the day. A known thing is no longer new in any run; Undo in Review takes it out.
+fold	reason	day

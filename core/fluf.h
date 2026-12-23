@@ -1,7 +1,7 @@
 // FLvibed - the FLUF probe (docs\research\fluf.md "FLUF in play" E, docs\MOD_COMPATIBILITY.md FLUF): knows
 // whether FLUF (The Starport's framework) is loaded, which build, and - for a known build - its ImGui windows' live state
 // and rectangles, read from the Dear ImGui FLUF.dll exports. One instance in FLvibed.dll (compiled plain beside
-// core\hud_bus.cpp, which serves it as HudBus::ReadFluf); pure parts testable (tests\fluf_probe_test.cpp).
+// core\hud_bus.cpp, which serves it as HudBus::ReadFluf); pure parts testable (tests\unit\fluf_probe_test.cpp).
 //
 // Robust / fails closed: the build id (FLUF.dll's PE TimeDateStamp + SizeOfImage; every FLUF DLL's version resource says
 // 1.0.0) must be a known one AND the ImGui version string the expected one AND the layout checks below must pass before a

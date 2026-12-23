@@ -16,7 +16,7 @@ constexpr int kRows = 9; // the window's rows (RepairCheckBox0..8)
 enum Action
 {
     kActTick = 1, // a row's tick (arg: the window's row, Row::slot)
-    kActAll,      // TICK ALL / NONE (RepairToggleChecks)
+    kActAll,      // SELECT ALL / DESELECT ALL (RepairToggleChecks)
     kActRepair,   // REPAIR (RepairOkButton, while canMend)
     kActClose,    // CLOSE (RepairCancelButton)
     kHitRow = 100 // a click on a row (arg: its index): its pick, and on the row in focus its tick

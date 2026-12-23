@@ -9,17 +9,22 @@
 // default (Other changed settings, RESET THEM). A key with no module on the bus is written to its file when the page keeps.
 //
 // Hosting: (a) inside the game's Options screen when the host switched to FLvibed's page (HostApi v18 OptionsPageState() == 2: the host hid the game's page controls; this draws
-// the page in the panel area with the game's measured geometry, FREELANCER_RE "Options screen"); (b) standalone as an overlay panel from the pause menu's sixth button, the
+// the page in the panel area with the game's measured geometry, docs\game\menus.md "Options screen"); (b) standalone as an overlay panel from the
 // debug command `ui options` or Open(). The first-start card is the same machinery over the main menu, on four rows. Geometry = fractions of the screen height, times the
 // page's text scale (HUD size and text_size), so every resolution, aspect and DPI works and the page previews HUD size.
 #include "ui/options_page.h"
 
+#include "clock.h"
+
+#include "game/choices/choices.h" // the install's own choices (options_kit.h)
 #include "game/fl.h"
+#include "game/fov.h"
 #include "game/gamefont.h"
 #include "game/menu.h"
 #include "game/render.h"
 #include "game/uidraw.h"
 #include "log.h"
+#include "game/coreframe.h"
 #include "game/hostcalls.h"
 #include "game/hudsize.h"
 #include "game/modslots.h"
@@ -30,22 +35,29 @@
 #include "ui/hud_door.h"
 #include "ui/views.h"
 #include "ui_buttons.h"
+#include "text.h"
 #include "version.h"
 #include "settings_bus.h"
+#include "settings_owed.h" // (the local bus's)
 #include "ui/ui.h" // ControlRect: the Options screen's panel ("big box") while it slides
 #include "ui/hud_rows.h"
+#include "ui/options_kit.h"
 #include "ui/options_rules.h"
+#include "ui/subsbox.h" // the sample line of a page that sets the subtitles
+#include "ui/bindings.h" // the player's own layouts: the layout card, the rows one of them answers itself
 #include "ui/presets.h"  // the layout card's tables
 #include "ui/winplates.h"
-#include "ui/hud2_kit.h" // ui_style HUD 2: the tabs, buttons and focus in HUD 2's kit (modules\hud\docs\UI_HUD2_EXTENDED.md 10)
+#include "ui/hud2_kit.h" // ui_style HUD 2: the tabs, buttons and focus in HUD 2's kit (docs\design\hud2_skin.md 3)
 #include "ui/uiopt.h"
 #include "ui_meta.h"
 #include "ui/uikit.h"
+#include "str.h"
 #include "game/room.h" // uiclick::FindVisible
 #include "ui/flufaware.h"    // the FLUF row's note
 
 #include <algorithm>
 #include <fstream>
+#include <list>
 #include <map>
 #include <sstream>
 
@@ -89,7 +101,9 @@ enum class Modal
     None,
     DisableController,
     ResetEverything,
-    Layout
+    Layout,
+    Leave,  // keep the open tab's changes? (docs\design\settings.md 6.6)
+    Picture // is the new picture right? (choices.h NewPicture)
 };
 
 // A chip: DEFAULT, CANCEL, CLOSE and their kin. Each carries its button and is what a mouse clicks, so the page needs no second lane of prompts.
@@ -127,12 +141,15 @@ struct Layout
     float previewGap = 0;               // the room it takes between the rows
     int previewAfter = 0;               // the rows above it
     float descTop = 0, descH = 0;       // the description band
+    float noteH = 0;                    // the card's flash warning under its rows (0: the page)
     int visible = 0; // rows that fit
 };
 
 struct Snapshot
 {
-    std::string section, key, value;
+    std::string section, key, value; // the value as the open tab was entered
+    std::string back;                // ... or as another hand than this page's left it since: what CANCEL and REVERT go back to
+    bool players = false;            // the player's change on this page stands in it
 };
 
 static Host g_hostMode = Host::None;
@@ -146,12 +163,23 @@ static int g_hover = -1; // the entry under the pointer (-1 none), -2 - i chip i
 static bool g_card = false;  // the first-start card, not the page
 static Modal g_modal = Modal::None;
 static int g_modalFocus = 1; // the dialog's answer: the safe one first
+static int g_leaveTab = -1;  // Modal::Leave: the tab it goes on to; -1 the page's end ...
+static u32 g_leaveButton = 0; // ... and the button of the game's window that was clicked (0 none)
 static int g_layoutShown = 0; // the layout card's layout
+static bool g_layoutKept = false; // the bindings screen's layout is set and waits for its file (KeptLayout)
+static bool g_bindsStood = false; // the bindings screen stood over the page last frame
 static std::vector<Chip> g_chips;  // what answers the pointer now
 static std::vector<Chip> g_behind; // the page's own, behind what stands over it
 static bool g_cardChecked = false; // this start looked for the first card's stamp
+static bool g_cardDue = false, g_cardStamps = false; // the card waits to be shown; showing it stamps it (not the debug channel's)
+static std::wstring g_picture;         // Modal::Picture: what is new
+static float g_pictureWaited = 0;     // ... seconds it has waited for a menu of HUD 2's to ask it
+static float g_cardWaited = 0;     // seconds the main menu has stood with it due
+constexpr float kCardWaitS = 10;   // so long HUD 2's menu has for it (its slide is about 2 s, the frame made once on top)
 static std::vector<Entry> g_entries;
-static std::vector<Snapshot> g_snapshot;
+static std::vector<Snapshot> g_snapshot; // every value the bus has, taken as the open tab is entered
+static u32 g_lookedAt = 0;               // the bus's generation when g_snapshot was last held against it (Look)
+static int g_writing = 0;                // inside a write of this page's (PlayersWrite)
 static bool g_capturing = false;   // a key row waits for a key
 static uikit::Input g_input;
 static Layout g_layout;
@@ -172,10 +200,17 @@ static float g_sbGrab = 0;       // where on the thumb it was taken (px from its
 static bool g_lastAdvanced = false; // show_advanced as the entries were last built (its confirmation)
 static std::string g_toast;        // a line shown in the help area for a while (About, a refused key)
 static float g_toastTime = 0;
+static std::string g_startSays;   // said over this start's first main menu: a settings reset's word (once), the layout to fly has a file that does not read whole
+static float g_startSaysTime = 0; // ... seconds of it still to come
+static float g_startSaysWaited = 0;   // ... it has waited for a menu of HUD 2's to say it
+static bool g_startSaysHere = false;  // ... this page says it this frame, HUD 2 drawing no menu
+static bool g_toldOwed = false;   // the settings reset's word is in it and not stamped yet (settings_reset.h StampTold)
+static float g_toldStood = 0;     // ... seconds it has stood over the menu
+constexpr float kToldRead = 8.0f; // stamped after this long over the menu: read, not just flashed
 static bool g_padDrove = false;    // the last input came from the pad (the pointer is ignored until it moves)
 static float g_lastPx = -1, g_lastPy = -1;
-static std::vector<std::string> g_pressQueue; // debug `ui press ...`
-static bool g_suppressed = false;  // the pause menu's hit test is suppressed under the standalone panel
+static optrules::BuiltAnew g_anew;
+static bool g_suppressed = false;  // the game's window under the page takes no click (HoldWindow)
 static u32 g_busGeneration = 0;
 // The game's Options screen slides its parts in on every page switch (about 2 s: the page buttons from the left, the
 // panel from the right, its own rows riding on the panel). The hosted page draws at the settled geometry, so during
@@ -203,6 +238,7 @@ struct Entry
 static std::vector<Entry> g_sections;
 static int g_nextId = 1;
 static u32 g_generation = 0;
+static settings::OwedWrites g_owed;
 
 static Entry* FindSection(const char* section)
 {
@@ -283,12 +319,27 @@ static bool Save(const char* section)
     Entry* e = FindSection(section);
     if (!e || !e->sec.save)
         return false;
-    e->sec.save(e->sec.ctx);
-    return true;
+    const bool ok = e->sec.save(e->sec.ctx);
+    if (ok)
+        g_owed.Paid(section);
+    else
+        g_owed.Section(section);
+    return ok;
 }
 static u32 Generation() { return g_generation; }
-static const SettingsBus g_bus = {1, Register, Unregister, Count, Section, Find, Default, Set, Get, Reset, Save,
-                                  Generation};
+static void Owe(const char* ini, const char* section, const char* key, const char* value) { g_owed.Row(ini, section, key, value); }
+static bool SaveOwed(void (*say)(const char* line))
+{
+    return g_owed.Pay([](const char* section) { Entry* e = FindSection(section); return !e || !e->sec.save || e->sec.save(e->sec.ctx); }, say);
+}
+static bool OwedRow(const char* section, const char* key, char* out, int outLen)
+{
+    std::string value;
+    return g_owed.Holds(section, key, value) && strncpy_s(out, outLen, value.c_str(), _TRUNCATE) != EINVAL;
+}
+static const char* OwedSection(int i) { return g_owed.At(i); }
+static const SettingsBus g_bus = {2, Register, Unregister, Count, Section, Find, Default, Set, Get, Reset, Save,
+                                  Generation, Owe, SaveOwed, OwedRow, OwedSection};
 } // namespace localbus
 
 const SettingsBus* LocalBus() { return &localbus::g_bus; }
@@ -301,7 +352,7 @@ static const SettingsBus* Bus()
     return localbus::Count() ? &localbus::g_bus : nullptr;
 }
 
-// A row with no owner on the bus, its module off: the value its file holds, read once per list of rows, so the page never shows a false OFF.
+// A row with no owner on the bus, its module off: the value its file holds or is owed, read once per list of rows, so the page never shows a false OFF.
 static std::map<std::string, std::string> g_fileRows;
 
 static std::string SpecDefault(const std::string& section, const std::string& key)
@@ -310,7 +361,7 @@ static std::string SpecDefault(const std::string& section, const std::string& ke
     return row && row->def ? row->def : "";
 }
 
-// A key no module owns right now, as the page keeps it: written to its file when the page closes and kept, forgotten by CANCEL. `gone`: the key leaves the file (a reset).
+// A key no module owns right now, as the page keeps it: written to its file when the tab is left and kept, forgotten by CANCEL. `gone`: the key leaves the file (a reset).
 struct FileWrite
 {
     std::string section, key, value;
@@ -318,28 +369,29 @@ struct FileWrite
 };
 static std::map<std::string, FileWrite> g_fileWrites;
 
-static std::string IniOf(const std::string& section) { return std::string(DllDir().c_str()) + (section == "Subtitles" ? "FLSubtitles.ini" : "FLController.ini"); }
+static const char* FileOf(const std::string& section) { return section == "Subtitles" ? "FLSubtitles.ini" : section == "Modules" ? "FLvibed.ini" : "FLController.ini"; }
+static std::string IniOf(const std::string& section) { return std::string(DllDir().c_str()) + FileOf(section); }
 
-static std::string FileRow(const std::string& section, const std::string& key)
+static std::string WriteValue(const FileWrite& w) { return w.gone ? SpecDefault(w.section, w.key) : w.value; }
+
+static std::string SavedRow(const std::string& section, const std::string& key)
 {
     const std::string id = section + "." + key;
-    const auto pending = g_fileWrites.find(id);
-    if (pending != g_fileWrites.end())
-        return pending->second.gone ? SpecDefault(section, key) : pending->second.value;
     const auto have = g_fileRows.find(id);
     if (have != g_fileRows.end())
         return have->second;
     char buf[128] = {};
+    const SettingsBus* bus = Bus();
+    if (bus && bus->OwedRow(section.c_str(), key.c_str(), buf, sizeof(buf))) // (kept, and the file has not taken it yet)
+        return g_fileRows[id] = buf[0] ? buf : SpecDefault(section, key);
     const bool found = section != "Modules" && GetPrivateProfileStringA(section.c_str(), key.c_str(), "", buf, sizeof(buf), IniOf(section).c_str()) > 0;
     return g_fileRows[id] = found ? buf : SpecDefault(section, key);
 }
 
-static void FlushFileWrites()
+static std::string FileRow(const std::string& section, const std::string& key)
 {
-    for (const auto& w : g_fileWrites)
-        WritePrivateProfileStringA(w.second.section.c_str(), w.second.key.c_str(), w.second.gone ? nullptr : w.second.value.c_str(), IniOf(w.second.section).c_str());
-    g_fileWrites.clear();
-    g_fileRows.clear();
+    const auto pending = g_fileWrites.find(section + "." + key);
+    return pending != g_fileWrites.end() ? WriteValue(pending->second) : SavedRow(section, key);
 }
 
 static std::string Get(const std::string& section, const std::string& key)
@@ -364,8 +416,39 @@ static void Toast(const std::string& s);
 
 static bool Want(int row) { return atof(Get("Modules", modules::kRowNames[row]).c_str()) != 0; }
 
+// The bus's values held against the tab's, only when its generation has moved: what moved by this page's own write is the player's (the rows its
+// owner changed with it too), what moved by another hand is where the row goes back to.
+// `always`: before a write of the page's own, for what the debug channel and `config reload` change without the bus.
+static void Look(bool ownWrite, bool always = false)
+{
+    const SettingsBus* bus = Bus();
+    if (!bus || (!always && bus->Generation() == g_lookedAt))
+        return;
+    g_lookedAt = bus->Generation();
+    for (Snapshot& s : g_snapshot)
+        if (bus->Find(s.section.c_str(), s.key.c_str())) // (else its module is off now)
+            optrules::LookAt(Get(s.section, s.key), ownWrite, s.back, s.players);
+}
+// Round every write of this page's to the bus; one inside another counts once.
+struct PlayersWrite
+{
+    PlayersWrite()
+    {
+        if (!g_writing++)
+            Look(false, true);
+    }
+    ~PlayersWrite()
+    {
+        if (!--g_writing)
+            Look(true);
+    }
+    PlayersWrite(const PlayersWrite&) = delete;
+    PlayersWrite& operator=(const PlayersWrite&) = delete;
+};
+
 static bool BusSet(const std::string& section, const std::string& key, const std::string& value)
 {
+    const PlayersWrite mark;
     const SettingsBus* bus = Bus();
     const bool ok = bus && bus->Set(section.c_str(), key.c_str(), value.c_str());
     if (!ok)
@@ -445,21 +528,23 @@ static int RowOwner(const char* section, const char* key)
     {
         const char* key;
         int row;
-    } kRows[] = {{"borderless", modules::kDisplay},        {"run_in_background", modules::kDisplay},  {"speedrun_timer", modules::kSpeedrun},
+    } kRows[] = {{"speedrun_timer", modules::kSpeedrun},
                  {"livesplit", modules::kSpeedrun},        {"livesplit_port", modules::kSpeedrun},    {"livesplit_gametime", modules::kSpeedrun},
-                 {"movie_fit", modules::kMovies},          {"movie_skip", modules::kMovies},
+                 {"movie_fit", modules::kMovies},
                  {"npc_stall_log", modules::kNpc},         {"maneuver_button", modules::kAutopilot},  {"autopilot_key", modules::kAutopilot},
                  {"autopilot_cancel", modules::kAutopilot}, {"ap_hints", modules::kAutopilot},        {"maneuver_watchdog", -1},
                  {"text_size", -1},                        {"hud_size", -1},                          {"fluf_windows", -1},
-                 {"mouse_raw", -1},                        {"show_advanced", -1},                     {"button_hints", modules::kHud},
-                 {"hit_effects", modules::kHud}};
+                 {"camera_fit", modules::kDisplay},        {"camera_motion", modules::kDisplay},
+                 {"mouse_raw", -1},                        {"fov", modules::kDisplay},              {"show_advanced", -1},                    {"button_hints", -1}, {"hud_parts", -1},
+                 {"hit_effects", modules::kHud},           {"hud_font_source", -1},
+                 {"hud_house", modules::kHud},             {"dock_camera", -1}};
     for (const auto& r : kRows)
         if (!strcmp(key, r.key))
             return r.row;
     for (const settings::Def& d : hudrows::kRows)
         if (!strcmp(key, d.name))
             return modules::kHud;
-    if (!strcmp(section, "Modules"))
+    if (!strcmp(section, "Modules") || !strcmp(section, "Choices"))
         return -1;
     return !strcmp(section, "Autopilot") ? modules::kAutopilot : !strcmp(section, "Subtitles") ? modules::kSubtitles : modules::kController;
 }
@@ -562,7 +647,7 @@ static void ForEachRawRow(Fn fn)
     {
         const SettingsBusSection* sec = bus->Section(i);
         for (size_t r = 0; sec && r < sec->count; ++r)
-            if (!uimeta::FindRegistryRow(sec->section, sec->defs[r].name))
+            if (strcmp(sec->section, "Choices") != 0 && !uimeta::FindRegistryRow(sec->section, sec->defs[r].name)) // (the install's choices have their pages: options_kit.h)
                 fn(*sec, sec->defs[r]);
     }
 }
@@ -573,6 +658,163 @@ static int OtherChanged()
     ForEachRawRow([&n](const SettingsBusSection& sec, const settings::Def& d)
                   { n += !SameValue(Get(sec.section, d.name), Default(sec.section, d.name)); });
     return n;
+}
+
+// ------------------------------------------------------------------ the install's choices (core\game\choices\), for both looks
+// Where a choice stands is its row's word (rows.h `page`, OW 2318); here only which page of the options that word is. (New Game's own is on the
+// page NEW GAME opens.)
+constexpr int kOnHud = 0; // (the tab; the game's pages: prefsrules::Page, options_kit.h)
+constexpr struct
+{
+    const char* word;
+    int page;
+} kPages[] = {{"general", kit::kGamePages + 1}, {"performance", kit::kGamePages + 2}, {"audio", kit::kGamePages + 3}, {"hud", kOnHud}};
+constexpr const char* kChoices = "Choices"; // (their section on the settings bus)
+constexpr const char* kAsInstalled = "-1";
+
+static const choices::Live* Live() { return choices::Instance(); }
+static int ChoiceOf(const std::string& id)
+{
+    for (int c = 0; Live() && c < Live()->Count(); ++c)
+        if (id == Live()->Id(c))
+            return c;
+    return -1;
+}
+// What a choice stands on: the player's pick, else as the setup left it
+static int ValueOf(int c)
+{
+    const int picked = atoi(Get(kChoices, Live()->Id(c)).c_str());
+    return picked >= 0 ? picked : Live()->Installed(c);
+}
+static std::vector<int> ValuesOf(int c)
+{
+    std::vector<int> all;
+    for (int v = 0; v < Live()->Values(c); ++v)
+        if (Live()->Offered(c, v) || v == ValueOf(c))
+            all.push_back(v);
+    return all;
+}
+static void SetChoice(int c, int v) { BusSet(kChoices, Live()->Id(c), v == Live()->Installed(c) ? kAsInstalled : std::to_string(v)); }
+
+static int PageOf(int head)
+{
+    for (const auto& p : kPages)
+        if (!strcmp(p.word, Live()->HeadPage(head)))
+            return p.page;
+    return kit::kNone;
+}
+static std::vector<int> ChoicesUnder(int head)
+{
+    std::vector<int> all;
+    for (int c = 0; c < Live()->Count(); ++c)
+        if (Live()->HeadOf(c) == head)
+            all.push_back(c);
+    return all;
+}
+// A value in the page's words.
+static std::string ValueWord(int c, int v)
+{
+    std::string word = v < 0 ? "as installed" : Live()->ValueName(c, v);
+    if (word == "On" || word == "Off")
+        return word == "On" ? "ENABLED" : "DISABLED";
+    for (char& ch : word)
+        ch = static_cast<char>(toupper(static_cast<unsigned char>(ch)));
+    return word;
+}
+
+// The choices under a head that this start came too late for: how many, and why.
+static int LateOnes(int head, std::string& why)
+{
+    int n = 0;
+    for (const int c : ChoicesUnder(head))
+        if (*Live()->Late(c))
+            why = Live()->Late(c), ++n;
+    return n;
+}
+constexpr const wchar_t* kLateWord = L"FLVIBED STARTS TOO LATE";
+static std::string LateName(int n) { return std::to_string(n) + (n == 1 ? " more choice" : " more choices"); }
+
+// With the game's own HUD there is no page of the game's to stand on: the choices are rows of MORE here, those of the original HUD of HUD.
+// A row's words are made for it and live as long as the entries.
+struct ChoiceRow
+{
+    std::string label;
+    std::vector<std::string> words, numbers;
+    std::vector<const char*> options, values;
+    uimeta::Row row{};
+};
+static std::list<ChoiceRow> g_choiceRows;
+
+static void ChoiceEntry(int c)
+{
+    g_choiceRows.emplace_back();
+    ChoiceRow& r = g_choiceRows.back();
+    r.label = Live()->Name(c);
+    for (const int v : ValuesOf(c))
+        r.words.push_back(ValueWord(c, v)), r.numbers.push_back(std::to_string(v));
+    for (size_t i = 0; i < r.words.size(); ++i)
+        r.options.push_back(r.words[i].c_str()), r.values.push_back(r.numbers[i].c_str());
+    r.row.key = r.row.regKey = Live()->Id(c), r.row.section = kChoices, r.row.kind = uimeta::Picker, r.row.label = r.label.c_str();
+    r.row.options = r.options.data(), r.row.values = r.values.data(), r.row.optionCount = static_cast<int>(r.options.size());
+    r.row.scale = 1, r.row.unit = "", r.row.def = kAsInstalled, r.row.tier = uimeta::Simple, r.row.help = Live()->Help(c);
+    r.row.needs = Live()->When(c) == 's' ? uimeta::Restart : uimeta::Live;
+    g_entries.push_back(RowEntry(r.row, nullptr, false));
+}
+
+static void ChoiceEntries()
+{
+    std::string why;
+    int late = 0;
+    for (int h = 0; Live() && h < Live()->Heads(); ++h)
+    {
+        if (PageOf(h) == kOnHud ? !TabIs("hud") : !TabIs("more"))
+            continue;
+        bool head = false;
+        for (const int c : ChoicesUnder(h))
+            if (Live()->Offered(c, -1))
+            {
+                if (!head)
+                    HeaderEntry(Widen(Live()->HeadName(h))), head = true;
+                ChoiceEntry(c);
+            }
+        late += LateOnes(h, why);
+    }
+    if (!late)
+        return;
+    g_choiceRows.emplace_back();
+    ChoiceRow& r = g_choiceRows.back();
+    r.label = LateName(late);
+    r.row.key = "choices_late", r.row.section = kChoices, r.row.kind = uimeta::Button, r.row.label = r.label.c_str(), r.row.btn = "NOT AVAILABLE", r.row.help = "";
+    r.row.scale = 1, r.row.unit = "", r.row.tier = uimeta::Simple, r.row.needs = uimeta::Live;
+    Entry e = RowEntry(r.row, nullptr, false);
+    e.interactive = false, e.offNote = kLateWord, e.offHelp = why;
+    g_entries.push_back(e);
+}
+
+static bool g_looksDue = false; // the look's row was built while the HUD could not name its looks (LookEntry): built again once it can (Update)
+
+// The faction look's row: the spec's words with the looks between them that this install has (the HUD's: hud_door.h Looks), each by its own name. None yet
+// (the classic HUD, or their files not read): a look the player chose before reads KEPT, never its bare letters
+static void LookEntry(const uimeta::Row& row, const char* head, bool indent)
+{
+    std::vector<huddoor::Look> looks;
+    huddoor::Looks(looks);
+    g_looksDue = looks.empty();
+    g_choiceRows.emplace_back();
+    ChoiceRow& r = g_choiceRows.back();
+    for (int i = 0; i < row.optionCount; ++i)
+    {
+        if (i + 1 == row.optionCount) // (the spec's last, NONE, stands last)
+            for (const huddoor::Look& l : looks)
+                r.words.push_back(str::Narrow(str::Upper(l.name))), r.numbers.push_back(l.id);
+        r.words.push_back(row.options[i]), r.numbers.push_back(row.values[i]);
+    }
+    if (const std::string v = Get(row.section, row.regKey); looks.empty() && std::none_of(r.numbers.begin(), r.numbers.end(), [&](const std::string& n) { return SameValue(v, n); }))
+        r.words.push_back("KEPT"), r.numbers.push_back(v);
+    for (size_t i = 0; i < r.words.size(); ++i)
+        r.options.push_back(r.words[i].c_str()), r.values.push_back(r.numbers[i].c_str());
+    r.row = row, r.row.options = r.options.data(), r.row.values = r.values.data(), r.row.optionCount = static_cast<int>(r.options.size());
+    g_entries.push_back(RowEntry(r.row, head, indent));
 }
 
 static void BuildCardEntries()
@@ -592,6 +834,8 @@ static void BuildCardEntries()
 static void BuildEntries()
 {
     g_entries.clear();
+    g_looksDue = false;
+    g_choiceRows.clear();
     g_fileRows.clear();
     if (g_tab < 0 || g_tab >= uimeta::kTabCount)
         g_tab = 0;
@@ -616,6 +860,8 @@ static void BuildEntries()
             const bool shown = row.tier == uimeta::Simple || advanced || (uiopt::Get().padTriggers && !strcmp(row.key, "trigger_effects"));
             if (!strcmp(row.key, "other_changed") && otherChanged == 0)
                 continue;
+            if (!optrules::OffersChoice(row.kind == uimeta::Picker, row.optionCount)) // (one word: nothing to choose; options_rules.h)
+                continue;
             if (!shown)
             {
                 const bool alias = row.regKey && uimeta::FindRegistryRow(row.section, row.regKey) != &row; // the same key stands on another row
@@ -629,7 +875,10 @@ static void BuildEntries()
                 HeaderEntry(Widen(sec.label));
                 header = true;
             }
-            g_entries.push_back(RowEntry(row, sec.head, sec.indent));
+            if (!strcmp(row.key, "hud_house"))
+                LookEntry(row, sec.head, sec.indent);
+            else
+                g_entries.push_back(RowEntry(row, sec.head, sec.indent));
             if (!strcmp(row.key, "other_changed"))
                 g_entries.back().label = Widen(("Other changed settings: " + std::to_string(otherChanged)).c_str());
         }
@@ -639,6 +888,8 @@ static void BuildEntries()
         HeaderEntry(L"YOU CHANGED");
         g_entries.insert(g_entries.end(), changed.begin(), changed.end());
     }
+    if (!kit::Opened()) // (the one options screen puts them by their pages: kit::Make)
+        ChoiceEntries();
 }
 
 // Everything but a section label takes the focus: a row that cannot change says why in the description.
@@ -704,13 +955,46 @@ static const uimeta::Row* HeadRowOf(const Entry& e)
     return uimeta::FindRow(e.head);
 }
 
-// The row cannot change now: under a head that is not ENABLED, or its owner is not on the bus.
+static bool IsFov(const Entry& e) { return e.kind == Entry::Row && e.key == "fov"; }
+
+// The slot the pad flies (bindings.h SlotOf); -1: a shipped layout
+static int SlotFlown() { return bindings::SlotOf(atoi(Get("Controller", "pad_preset").c_str())); }
+// A row a shipped layout is flown with, while a layout of the player's own flies: that one answers it itself (bindings.h Flown)
+static bool OwnLayoutSays(const Entry& e)
+{
+    if (e.kind != Entry::Row || (e.key != "weapon_groups" && e.key != "y_swap" && e.key != "holds_as_toggles"))
+        return false;
+    const int slot = SlotFlown();
+    return slot >= 0 && bindings::InSlot(slot).status == bindings::File::Ok;
+}
+
+// the row that opens the list of the flight HUD's parts under itself (hudparts.h). The game's own page has no list: there its button turns the
+// one part both HUDs have, the button hints, on and off
+constexpr const char* kPartsKey = "hud_parts";
+static hudparts::Mask PartsNow() { return hudparts::Read(Get("Controller", kPartsKey).c_str()); }
+static bool OnBothHuds(const Entry& e) { return e.kind == Entry::Row && (e.key == kPartsKey || !strcmp(e.meta->key, "button_hints")); }
+// BUTTON HINTS says when the hints show. It stays live with their part off in the list: the part takes the flight's hints only, and its
+// prompt_bar still says when the row shows docked, in windows, the map and menus (OW 2458-2462; it waited dimmed from the MARKS review of
+// 20 Dec until then)
+
+// The row does nothing on the HUD that is on (the cues' rows, the game's text size, on the game's own HUD)
+static bool Idle(const Entry& e)
+{
+    if (e.kind != Entry::Row || !e.meta->acts)
+        return false;
+    const uimeta::Row* hud = uimeta::FindRow("hud_style");
+    return !optrules::Acts(e.meta->acts, hud && optrules::RowsLive(HeadStateOf(*hud)), atof(Get("Controller", "classic_cues").c_str()) != 0);
+}
+
+// The row cannot change now: under a head that is not ENABLED, its owner is not on the bus, or another mod holds what it sets.
 static bool Dimmed(const Entry& e)
 {
+    if ((IsFov(e) && !fovrules::Free(fov::Now().state)) || OwnLayoutSays(e) || Idle(e))
+        return true;
     if (e.kind == Entry::Header || (e.kind == Entry::Row && e.meta->head))
         return false;
     if (const uimeta::Row* head = HeadRowOf(e))
-        if (!optrules::RowsLive(HeadStateOf(*head)))
+        if (!OnBothHuds(e) && !optrules::RowsLive(HeadStateOf(*head)))
             return true;
     return !e.interactive || !e.offNote.empty();
 }
@@ -727,6 +1011,13 @@ static std::string DimHelp(const Entry& e)
         case Head::Stopped: return "It stopped after a fault. Restart the game.";
         default: break;
         }
+    if (e.offHelp.empty() && Idle(e))
+        return e.meta->offHelp ? e.meta->offHelp : "";
+    if (e.offHelp.empty() && OwnLayoutSays(e))
+        return "Custom layouts set this in BINDINGS.";
+    if (IsFov(e) && e.offHelp.empty())
+        return std::string(fov::Now().state == fovrules::Cams::Others ? "Another mod sets the camera's angle" : "FLvibed cannot reach this game's cameras") +
+               ", so this row does nothing. Your setting is kept.";
     return e.offHelp;
 }
 
@@ -814,7 +1105,7 @@ static int PickerIndex(const Entry& e)
         const Head h = SubtitlesHead() ? HeadStateOf(*SubtitlesHead()) : Head::Disabled;
         return h == Head::Enabled || h == Head::EnabledAtNextStart ? 1 + atoi(Get("Subtitles", "size").c_str()) : 0;
     }
-    const std::string v = Get(e.section, e.key);
+    const std::string v = e.section == kChoices ? std::to_string(ValueOf(ChoiceOf(e.key))) : Get(e.section, e.key);
     if (e.meta->values)
     {
         for (int i = 0; i < e.meta->optionCount; ++i)
@@ -824,6 +1115,15 @@ static int PickerIndex(const Entry& e)
     }
     const int i = atoi(v.c_str());
     return i >= 0 && i < e.meta->optionCount ? i : -1;
+}
+
+// hud_size on this screen (core\game\hudsize.h OnScreen, core\ui\hud_door.h SizeSameAs; HUD 2 only, the classic HUD keeps every
+// preset): the preset `value` draws as here. Another than itself = greyed: never picked, a saved one drawn grey with what draws instead.
+static bool IsHudSize(const Entry& e) { return e.kind == Entry::Row && e.meta && e.meta->key && !strcmp(e.meta->key, "hud_size"); }
+static int SizeOnScreen(int value)
+{
+    const float W = static_cast<float>(fl::ScreenWidth()), H = static_cast<float>(fl::ScreenHeight());
+    return hudsize::OnScreen(value, huddoor::SizeSameAs(value, W, H));
 }
 
 static void SetPickerIndex(const Entry& e, int i)
@@ -847,12 +1147,18 @@ static void SetPickerIndex(const Entry& e, int i)
             SetAnywhere("Subtitles", "size", std::to_string(i - 1));
         return;
     }
+    if (e.section == kChoices)
+        return SetChoice(ChoiceOf(e.key), atoi(e.meta->values[i]));
     Set(e.section, e.key, e.meta->values ? e.meta->values[i] : std::to_string(i));
 }
 
+// The row's highest value: the field of view's ends where this screen's does.
+static float SliderMax(const Entry& e) { return IsFov(e) ? std::min(fov::Now().highest, e.meta->max) : e.meta->max; }
+
 static float SliderValue(const Entry& e) // in ui units
 {
-    return static_cast<float>(atof(Get(e.section, e.key).c_str())) * e.meta->scale;
+    const float v = static_cast<float>(atof(Get(e.section, e.key).c_str())) * e.meta->scale;
+    return IsFov(e) ? std::min(v, SliderMax(e)) : v; // (a file from another screen may hold more: the saved value stays)
 }
 
 static void SetSliderValue(const Entry& e, float v)
@@ -860,7 +1166,7 @@ static void SetSliderValue(const Entry& e, float v)
     const uimeta::Row& m = *e.meta;
     const float step = m.step > 0 ? m.step : 1.0f;
     v = std::round(v / step) * step;
-    v = std::clamp(v, m.min, m.max);
+    v = std::clamp(v, m.min, SliderMax(e));
     char buf[64];
     sprintf_s(buf, "%g", v / m.scale);
     Set(e.section, e.key, buf);
@@ -868,6 +1174,8 @@ static void SetSliderValue(const Entry& e, float v)
 
 static std::wstring SliderCaption(const Entry& e, float v)
 {
+    if (IsFov(e))
+        return !e.offNote.empty() || fovrules::Free(fov::Now().state) ? Widen(fov::Caption(v).c_str()) : L"NOT AVAILABLE";
     const uimeta::Row& m = *e.meta;
     std::string s = FormatNumber(v, Decimals(m.step)) + m.unit;
     if (m.optionCount > 0 && m.max > m.min)
@@ -882,6 +1190,11 @@ static bool Changed(const Entry& e)
 {
     if (e.kind == Entry::Row && e.meta->preset && !e.meta->regKey)
         return PresetIndex(e) != 0; // a bundle's first word is its default
+    if (IsCardSubtitles(e)) // (its one word stands for the head and the size: what ResetEntry puts back)
+        return optrules::HeadChanged(Get("Modules", "subtitles"), Default("Modules", "subtitles"), true, Get("Subtitles", "enabled"), Default("Subtitles", "enabled")) ||
+               !SameValue(Get("Subtitles", "size"), Default("Subtitles", "size"));
+    if (e.kind == Entry::Row && e.meta->head)
+        return optrules::HeadChanged(Get("Modules", e.meta->head), Default("Modules", e.meta->head), TwoKeys(*e.meta), Get(e.section, e.key), Default(e.section, e.key));
     if (e.key.empty())
         return false;
     return !SameValue(Get(e.section, e.key), Default(e.section, e.key));
@@ -900,46 +1213,86 @@ static void TakeSnapshot()
     const SettingsBus* bus = Bus();
     if (!bus)
         return;
+    g_lookedAt = bus->Generation();
     for (int i = 0; i < bus->Count(); ++i)
     {
         const SettingsBusSection* sec = bus->Section(i);
         if (!sec)
             continue;
         for (size_t r = 0; r < sec->count; ++r)
-            g_snapshot.push_back({sec->section, sec->defs[r].name, Get(sec->section, sec->defs[r].name)});
+        {
+            const std::string now = Get(sec->section, sec->defs[r].name);
+            g_snapshot.push_back({sec->section, sec->defs[r].name, now, now});
+        }
     }
 }
 
-// Leaving keeps: every section with a value changed since the snapshot is written through its owner.
-static void SaveChanged()
+static bool IsOwed(const SettingsBus* bus, const std::string& section)
 {
-    FlushFileWrites();
+    for (int i = 0; const char* s = bus->OwedSection(i); ++i)
+        if (section == s)
+            return true;
+    return false;
+}
+
+// Leaving a tab or the page. Kept: the rows no module owns go to what is owed to the files, and every section with a value changed since the
+// snapshot is written through its owner. Either way what an earlier save still owes is tried again (core\settings_owed.h).
+static void SaveChanged(bool keep)
+{
     const SettingsBus* bus = Bus();
     if (!bus)
         return;
+    if (keep)
+        for (const auto& w : g_fileWrites)
+            bus->Owe(IniOf(w.second.section).c_str(), w.second.section.c_str(), w.second.key.c_str(), w.second.gone ? nullptr : w.second.value.c_str());
+    g_fileWrites.clear();
+    g_fileRows.clear();
+    if (bus->OwedSection(0))
+        Log("options page: owed writes -> %s", bus->SaveOwed([](const char* line) { Log("%s", line); }) ? "ok" : "not written, still owed");
+    const bool layout = g_layoutKept;
+    g_layoutKept = false;
+    if (!keep)
+    {
+        if (layout) // (kept on its own screen; what this tab changed beside it is taken back by now: RevertTab)
+            Log("options page: save Controller -> %s", bus->Save("Controller") ? "ok" : "not written, owed");
+        return;
+    }
     std::vector<std::string> sections;
     for (const Snapshot& s : g_snapshot)
         if (!SameValue(Get(s.section, s.key), s.value) &&
             std::find(sections.begin(), sections.end(), s.section) == sections.end())
             sections.push_back(s.section);
     for (const std::string& s : sections)
-        Log("options page: save %s -> %s", s.c_str(), bus->Save(s.c_str()) ? "ok" : "no writer");
+        Log("options page: save %s -> %s", s.c_str(), bus->Save(s.c_str()) ? "ok" : IsOwed(bus, s) ? "not written, owed" : "no writer");
 }
 
-static void RevertAll()
+// The open tab has a change of the player's: on the bus, or a pending one for a file that says another (asked every frame).
+static bool HasChanges()
 {
-    const SettingsBus* bus = Bus(); // (not Set: going back to where the page opened is no player's choice to refuse)
+    Look(false);
+    for (const auto& w : g_fileWrites)
+        if (!SameValue(WriteValue(w.second), SavedRow(w.second.section, w.second.key)))
+            return true;
+    return std::any_of(g_snapshot.begin(), g_snapshot.end(), [](const Snapshot& s) { return s.players; });
+}
+
+// The player's changes on the open tab taken back, and nothing else: a value a module changed meanwhile stays.
+static void RevertTab()
+{
+    const PlayersWrite mark;
+    const SettingsBus* bus = Bus(); // (not Set: going back is no player's choice to refuse)
     g_fileWrites.clear();
     int n = 0;
     for (const Snapshot& s : g_snapshot)
-        if (bus && !SameValue(Get(s.section, s.key), s.value))
-            n += bus->Set(s.section.c_str(), s.key.c_str(), s.value.c_str()) ? 1 : 0;
-    Log("options page: cancel reverted %d value(s)", n);
+        if (bus && s.players)
+            n += bus->Set(s.section.c_str(), s.key.c_str(), s.back.c_str()) ? 1 : 0;
+    Log("options page: %d value(s) of tab %s taken back", n, uimeta::kTabs[g_tab].label);
 }
 
 // A row back to its default: on the bus, or for its file when no module owns it now.
 static bool ResetRow(const char* section, const char* key)
 {
+    const PlayersWrite mark;
     const SettingsBus* bus = Bus();
     if (bus && bus->Find(section, key))
         return bus->Reset(section, key);
@@ -949,36 +1302,44 @@ static bool ResetRow(const char* section, const char* key)
     return true;
 }
 
-// DEFAULT: this tab's rows, heads and bundles and YOU CHANGED rows included, back at once. A bundle's members are hidden rows, so its row resets them.
-static void ResetTab()
+// An entry of the page back to its default, a head's and a bundle's too (a bundle's members are hidden rows, so its row resets them): the values reset
+static int ResetEntry(const Entry& e)
 {
     int n = 0;
-    for (const Entry& e : g_entries)
+    if (e.kind == Entry::Header)
+        return n;
+    if (e.kind == Entry::Row && e.meta->head)
+        n += ResetRow("Modules", e.meta->head) ? 1 : 0;
+    if (IsCardSubtitles(e))
     {
-        if (e.kind == Entry::Header)
-            continue;
-        if (e.kind == Entry::Row && e.meta->head)
-            n += ResetRow("Modules", e.meta->head) ? 1 : 0;
-        if (IsCardSubtitles(e))
-        {
-            ResetRow("Modules", "subtitles");
-            ResetRow("Subtitles", "enabled");
-            ResetRow("Subtitles", "size");
-            continue;
-        }
-        if (!e.key.empty())
-            n += ResetRow(e.section.c_str(), e.key.c_str()) ? 1 : 0;
-        if (e.kind == Entry::Row && e.meta->preset)
-            if (const uimeta::PresetSet* s = PresetsOf(*e.meta))
-                for (int m = 0; m < s->presets[0].count; ++m)
-                    n += ResetRow(s->presets[0].values[m].section, s->presets[0].values[m].key) ? 1 : 0;
+        ResetRow("Modules", "subtitles");
+        ResetRow("Subtitles", "enabled");
+        ResetRow("Subtitles", "size");
+        return n;
     }
+    if (!e.key.empty())
+        n += ResetRow(e.section.c_str(), e.key.c_str()) ? 1 : 0;
+    if (e.kind == Entry::Row && e.meta->preset)
+        if (const uimeta::PresetSet* s = PresetsOf(*e.meta))
+            for (int m = 0; m < s->presets[0].count; ++m)
+                n += ResetRow(s->presets[0].values[m].section, s->presets[0].values[m].key) ? 1 : 0;
+    return n;
+}
+
+// DEFAULT: this tab's rows, heads and bundles and YOU CHANGED rows included, back at once.
+static void ResetTab()
+{
+    const PlayersWrite mark;
+    int n = 0;
+    for (const Entry& e : g_entries)
+        n += ResetEntry(e);
     Log("options page: default reset %d row(s) of tab %s", n, g_card ? "card" : uimeta::kTabs[g_tab].label);
 }
 
 // RESET THEM: the keys no row lists. CANCEL still takes it back.
 static void ResetOthers()
 {
+    const PlayersWrite mark;
     const SettingsBus* bus = Bus();
     int n = 0;
     ForEachRawRow([&](const SettingsBusSection& sec, const settings::Def& d)
@@ -991,6 +1352,7 @@ static void ResetOthers()
 
 static void ResetEverything()
 {
+    const PlayersWrite mark;
     const SettingsBus* bus = Bus();
     if (!bus)
         return;
@@ -1019,24 +1381,45 @@ static void ResetEverything()
     Toast("Every FLvibed setting is back to its default");
 }
 
+// The game's window under the page takes no click (0: it does again). Told every frame while it holds.
+static void HoldWindow(uintptr_t root)
+{
+    g_suppressed = root != 0 && hostcalls::g.SetHudHitSuppression;
+    hostcalls::LeaveOutOfHitTest(hostcalls::kHitOptions, &root, root ? 1 : 0);
+}
+
 static void SuppressPauseMenu(bool on)
 {
-    if (!hostcalls::g.SetHudHitSuppression)
-        return;
-    if (on)
-    {
-        // under the standalone panel the game's own buttons must not take the clicks: the pause menu's, the main menu's under the first-start card
-        const uintptr_t root = g_card ? session::MainMenuRoot() : menu::PauseMenu();
-        if (!root)
-            return;
-        hostcalls::g.SetHudHitSuppression(true, &root, 1);
-        g_suppressed = true;
-    }
-    else if (g_suppressed)
-    {
-        hostcalls::g.SetHudHitSuppression(false, nullptr, 0);
-        g_suppressed = false;
-    }
+    // under the standalone panel the game's own buttons must not take the clicks: the pause menu's, the main menu's under the first-start card
+    const uintptr_t root = !on ? 0 : g_card ? session::MainMenuRoot() : menu::PauseMenu();
+    HoldWindow(root);
+}
+
+// The game's window our page is hosted in: the parent of the button the host put there. 0 none.
+static u32 HostWindow()
+{
+    u32 root = 0;
+    const u32 ours = g_hostMode == Host::Options ? uiclick::FindVisible("FLvibedOptionsButton") : 0;
+    return ours && winplates::R32(ours + winplates::kParent, root) ? root : 0;
+}
+
+// Hosted, with a change to ask about: the window's own buttons (the game's pages, its close) would take a click and turn the page before any question.
+// They take none then; the page sees the click itself (GameButtonAt) and runs the button once it has its answer.
+static void HoldGameButtons()
+{
+    if (g_hostMode == Host::Options)
+        HoldWindow(HasChanges() ? HostWindow() : 0);
+    else if (g_hostMode == Host::Standalone)
+        SuppressPauseMenu(true);
+}
+static u32 GameButtonAt(float px, float py)
+{
+    const u32 root = g_suppressed ? HostWindow() : 0;
+    if (root)
+        for (const ui::Item& i : ui::Collect())
+            if (i.root == root && strcmp(i.name, "FLvibedOptionsButton") != 0 && std::fabs(px - i.x) <= i.hw && std::fabs(py - i.y) <= i.hh)
+                return static_cast<u32>(i.ctl);
+    return 0;
 }
 
 // The focus stands on a row: never past the list's end or on a section label.
@@ -1048,6 +1431,22 @@ static void SettleFocus()
         ++g_focus;
     if (g_focus >= n)
         g_focus = 0;
+}
+
+// The list built anew under the player's hand (a setting changed, from here or elsewhere): the focus stays on its row and the row where it stood on
+// the screen, so a second press, by whatever device, is for the same row. (23 Dec 2026: SHOW ALL SETTINGS adds rows above itself, and the next press
+// changed another setting)
+static void RebuildInPlace()
+{
+    const auto key = [](int i) { return Interactive(i) && g_entries[i].meta ? std::string(g_entries[i].meta->key) : std::string(); };
+    const std::string was = key(g_focus);
+    const int at = g_focus, rows = static_cast<int>(g_entries.size());
+    BuildEntries();
+    if (!was.empty())
+        g_focus = optrules::PlaceOf(static_cast<int>(g_entries.size()), at, [&](int i) { return key(i) == was; });
+    g_scroll = optrules::TopFor(g_focus, static_cast<float>(at - g_scroll), [](int) { return 1.0f; });
+    g_anew.on = g_anew.on || g_focus != at || static_cast<int>(g_entries.size()) != rows;
+    SettleFocus();
 }
 
 static void OpenAs(Host how)
@@ -1069,7 +1468,7 @@ static void OpenAs(Host how)
     if (how == Host::Standalone)
         SuppressPauseMenu(true);
     g_settled = how != Host::Options; // hosted: drawn once the screen's slide has settled (HostedSettled)
-    g_settleOpenTick = g_settleChangedTick = GetTickCount64();
+    g_settleOpenTick = g_settleChangedTick = flclock::WallMs64();
     memset(g_settleRect, 0, sizeof(g_settleRect));
     Log("options page: open (%s, %u rows on tab %s, %u values snapshotted)",
         how == Host::Options ? "options screen" : "standalone", static_cast<unsigned>(g_entries.size()),
@@ -1080,8 +1479,8 @@ static void CloseAs(bool keep)
 {
     if (!g_open)
         return;
-    if (keep)
-        SaveChanged();
+    huddoor::BindsClose(); // (the game left the page by itself: what its screen asked was not answered)
+    SaveChanged(keep);
     if (!g_card)
         g_tabFocus[g_tab] = g_focus;
     g_open = false;
@@ -1135,6 +1534,10 @@ void Shutdown()
 {
     if (g_open)
         CloseAs(true);
+    else if (kit::Opened())
+        kit::Close(true);
+    else
+        SaveChanged(false); // (what is owed, while its owners are there)
     uikit::FreeFonts();
     FreePreview();
     FreeCaption();
@@ -1152,7 +1555,7 @@ static bool HostedSettled()
     if (const u32 b = uiclick::FindVisible("big box"))
         if (ui::ControlRect(b, box))
             r[4] = box.x, r[5] = box.y, r[6] = box.depth;
-    const ULONGLONG now = GetTickCount64();
+    const ULONGLONG now = flclock::WallMs64();
     if (!button || memcmp(r, g_settleRect, sizeof(r)) != 0)
     {
         memcpy(g_settleRect, r, sizeof(r));
@@ -1225,8 +1628,8 @@ static bool HostedPlate(float out[4])
     int w = 0, h = 0;
     if (!box || !winplates::PlateOffsets("options", anchor, off) || !ui::ControlRect(box, it) || !render::ScreenSize(w, h) || h < 100)
         return false;
-    const float H = static_cast<float>(h);
-    out[0] = it.x + off[0] * H, out[1] = it.y + off[1] * H, out[2] = it.x + off[2] * H, out[3] = it.y + off[3] * H;
+    const float H = static_cast<float>(h), s = ui::InterfaceScale(H); // (the skin's plate in the game's interface lengths, as winplates WindowPlates places it)
+    out[0] = it.x + off[0] * s * H, out[1] = it.y + off[1] * s * H, out[2] = it.x + off[2] * s * H, out[3] = it.y + off[3] * s * H;
     return true;
 }
 
@@ -1249,7 +1652,10 @@ static Layout ComputeLayout()
         // over the main menu, one plate, its title and lead above the sample
         const float halfW = std::min(0.55f * H, l.sw * 0.49f);
         l.left = l.cx - halfW, l.right = l.cx + halfW;
-        l.panelTop = 0.12f * H, l.panelBottom = 0.83f * H;
+        // the flash warning (OW 1074): two lines of the description's text under the rows; the plate grows by them (to the
+        // page's own foot at most), so the rows keep the room they had
+        l.noteH = 0.030f * H * k * 1.28f * 2 + 0.012f * H;
+        l.panelTop = 0.12f * H, l.panelBottom = std::min(0.83f * H + l.noteH, 0.972f * H);
         l.titleX = l.cx, l.titleY = l.panelTop + 0.036f * H * k;
         stripTop = l.panelTop + 0.104f * H * k;
     }
@@ -1262,7 +1668,7 @@ static Layout ComputeLayout()
         l.right = std::min(l.cx + 0.610f * H, l.sw - 0.01f * H);
         l.panelTop = (0.125f + ig) * H;
         l.panelBottom = 0.965f * H;
-        // ... but the page stands in the window's frame as it is drawn (Shockwave via the owner, 7 Nov 2026: "In-game FLvibed menu clips pretty roughly" -
+        // ... but the page stands in the window's frame as it is drawn (Shockwave via the maintainer, 7 Nov 2026: "In-game FLvibed menu clips pretty roughly" -
         // the tabs on the frame's top edge, the chips under its foot, the rows on its left line: the measured panel is 0.825 H wide and 0.125..0.965 H,
         // the frame drawn round it - the skin's plate, the one RenderUnder fills - 0.77 H and 0.150..0.920 H in game). The plate read live, as RenderUnder does
         float plate[4];
@@ -1310,14 +1716,14 @@ static Layout ComputeLayout()
                                      MakeChip(L"CLOSE", glyphs::Menu(glyphs::B), L"ESC", ChipAct::Close, "Keeps what is set here, and goes on.")});
     else
         FootChips(l, l.panelBottom, {MakeChip(L"DEFAULT", glyphs::X, L"D", ChipAct::Default, "This tab back to its defaults, at once. CANCEL takes it back."),
-                                     MakeChip(L"CANCEL", glyphs::Y, L"C", ChipAct::Cancel, "Every change since the page opened is undone, and it closes."),
-                                     MakeChip(L"CLOSE", glyphs::Menu(glyphs::B), L"ESC", ChipAct::Close, "Keeps the changes and closes the page.")});
+                                     MakeChip(L"CANCEL", glyphs::Y, L"C", ChipAct::Cancel, "What you changed on this tab since you came to it is undone."),
+                                     MakeChip(L"CLOSE", glyphs::Menu(glyphs::B), L"ESC", ChipAct::Close, "Closes the page. With changes it asks first whether to keep them.")});
     const float footTop = g_chips[0].y - 0.006f * H;
     // the description: inside the plate, under the rows, in the same place on every tab
     l.descH = 0.030f * H * k * 1.28f * 2 + 0.016f * H;
     l.descTop = footTop - l.descH;
     l.rowsTop = g_card ? stripTop + 0.010f * H : std::max(stripTop + l.tabH + 0.008f * H, closeFoot);
-    l.rowsBottom = l.descTop;
+    l.rowsBottom = l.descTop - l.noteH; // (the card's flash warning kept under its rows at every size)
     if (g_card || TabIs("subtitles"))
     {
         // the sample stands under the head, always, and as tall as it needs; the card has no head, so it stands first
@@ -1350,9 +1756,9 @@ static void ModalChips(Layout& l)
     }
     const float w = std::min(1.02f * H, l.sw * 0.96f), hh = (0.300f + 0.2f * std::max(0.0f, k - 1)) * H;
     const float x0 = l.cx - w * 0.5f, y0 = H * 0.5f - hh * 0.5f, bw = w * 0.5f - 0.066f * H, bh = 0.062f * H * k, by = y0 + hh - bh - 0.032f * H;
-    const bool reset = g_modal == Modal::ResetEverything;
-    Chip act = MakeChip(reset ? L"RESET EVERYTHING" : L"DISABLE IT", glyphs::COUNT, L"", ChipAct::Confirm, "");
-    Chip safe = MakeChip(reset ? L"KEEP MY SETTINGS" : L"KEEP IT ON", glyphs::COUNT, L"", ChipAct::Refuse, "");
+    const bool reset = g_modal == Modal::ResetEverything, leave = g_modal == Modal::Leave || g_modal == Modal::Picture; // (the same two words)
+    Chip act = MakeChip(leave ? L"KEEP" : reset ? L"RESET EVERYTHING" : L"DISABLE IT", glyphs::COUNT, L"", ChipAct::Confirm, "");
+    Chip safe = MakeChip(leave ? L"REVERT" : reset ? L"KEEP MY SETTINGS" : L"KEEP IT ON", glyphs::COUNT, L"", ChipAct::Refuse, "");
     act.x = x0 + 0.050f * H, act.y = by, act.w = bw, act.h = bh;
     safe.x = x0 + w - 0.050f * H - bw, safe.y = by, safe.w = bw, safe.h = bh;
     g_chips.push_back(act);
@@ -1380,7 +1786,7 @@ static void KeepFocusVisible()
 static void ScrollBy(int rows)
 {
     const int n = static_cast<int>(g_entries.size());
-    g_scroll = std::clamp(g_scroll + rows, 0, std::max(0, n - g_layout.visible));
+    g_scroll = std::clamp(g_scroll + rows, 0, std::max(0, n - g_layout.visible)), g_anew.on = false;
     const int last = std::min(n, g_scroll + g_layout.visible) - 1;
     // a focus on the top row under a header that just scrolled out would pull the list back (KeepFocusVisible keeps that
     // header in view): the focus moves on to the next row instead
@@ -1456,9 +1862,62 @@ static void SwitchTab(int tab)
     SettleFocus();
 }
 
+// On from the open tab, its changes kept (written) or taken back: the tab, or the page's end and the game's button that was clicked.
+static void Go(bool keep)
+{
+    const u32 button = g_leaveButton;
+    g_modal = Modal::None;
+    g_leaveButton = 0;
+    if (!keep)
+        RevertTab();
+    if (g_leaveTab >= 0)
+    {
+        SaveChanged(keep);
+        SwitchTab(g_leaveTab);
+        TakeSnapshot();
+        return;
+    }
+    CloseAs(keep); // hosted: back to the game's page (the host keeps the screen open)
+    if (button && !uiclick::Click(button))
+        Log("options page: the game's button 0x%08X takes no click", button);
+}
+
+// Away from the open tab: at once, or past the question when it has changes.
+static void Leave(int tab, u32 button)
+{
+    g_leaveTab = tab, g_leaveButton = button;
+    g_capturing = false;
+    if (!optrules::AsksOnLeave(HasChanges(), g_card))
+    {
+        Go(true);
+        return;
+    }
+    g_modal = Modal::Leave;
+    g_modalFocus = 0; // (KEEP, where the game's question puts YES)
+    Log("options page: leaving tab %s with changes: asked", uimeta::kTabs[g_tab].label);
+}
+static void LeavePage(u32 button = 0) { Leave(-1, button); }
+static void LeaveForTab(int tab)
+{
+    const int n = uimeta::kTabCount, to = ((tab % n) + n) % n;
+    if (to != g_tab)
+        Leave(to, 0);
+}
+
+// the layouts the card shows, by pad_preset's numbers: the shipped ones, and each slot that holds one
+static std::vector<int> CardLayouts()
+{
+    std::vector<int> all = {presets::FREELANCER, presets::ACE};
+    for (int i = 0; i < bindings::kSlots; ++i)
+        if (bindings::InSlot(i).status == bindings::File::Ok)
+            all.push_back(presets::CUSTOM + i);
+    return all;
+}
 static void ShowLayout(int step)
 {
-    g_layoutShown = (g_layoutShown + step + uimeta::kBindingPresetCount) % uimeta::kBindingPresetCount;
+    const std::vector<int> all = CardLayouts();
+    const int n = static_cast<int>(all.size()), at = static_cast<int>(std::find(all.begin(), all.end(), g_layoutShown) - all.begin());
+    g_layoutShown = all[static_cast<size_t>(((at + step) % n + n) % n)];
 }
 
 static void PressChip(ChipAct act)
@@ -1467,14 +1926,14 @@ static void PressChip(ChipAct act)
     {
     case ChipAct::Default: ResetTab(); break;
     case ChipAct::Cancel:
-        RevertAll();
-        CloseAs(false); // hosted: the game's page comes back; standalone: the panel goes
+        RevertTab(); // (and stays, as the game's own)
+        RebuildInPlace();
         break;
     case ChipAct::Close:
         if (g_modal == Modal::Layout)
             g_modal = Modal::None;
         else
-            CloseAs(true);
+            LeavePage();
         break;
     case ChipAct::LayoutPrev: ShowLayout(-1); break;
     case ChipAct::LayoutNext: ShowLayout(1); break;
@@ -1482,13 +1941,24 @@ static void PressChip(ChipAct act)
     {
         const Modal was = g_modal;
         g_modal = Modal::None;
-        if (was == Modal::ResetEverything)
+        if (was == Modal::Picture)
+            Live()->KeepPicture(), CloseAs(false);
+        else if (was == Modal::Leave)
+            Go(true);
+        else if (was == Modal::ResetEverything)
             ResetEverything();
         else if (const uimeta::Row* head = uimeta::FindRow("mod_controller"))
             ActHead(*head, false, -1, true);
         break;
     }
-    case ChipAct::Refuse: g_modal = Modal::None; break;
+    case ChipAct::Refuse:
+        if (g_modal == Modal::Picture)
+            Live()->Revert(), CloseAs(false);
+        else if (g_modal == Modal::Leave)
+            Go(false);
+        else
+            g_modal = Modal::None;
+        break;
     }
 }
 
@@ -1511,10 +1981,33 @@ static void ActOnHead(const Entry& e, int dir)
         ActHead(m, want, -1, false);
 }
 
-static void OpenLayoutCard()
+// The bindings screen's KEEP: the layout to fly, on the bus and in the file now. Its own question has been answered, so neither CANCEL nor this
+// tab's REVERT takes it back. With other changes on the tab the file waits for the tab's end (SaveChanged): they are not kept yet.
+static void KeptLayout(int preset)
 {
+    const SettingsBus* bus = Bus();
+    const std::string value = std::to_string(preset);
+    if (!bus || !bus->Set("Controller", "pad_preset", value.c_str()))
+        return Log("options page: layout %d not set", preset);
+    Look(false, true);
+    for (Snapshot& s : g_snapshot)
+        if (s.section == "Controller" && s.key == "pad_preset")
+            s.back = value, s.players = false;
+    if (g_layoutKept = HasChanges(); !g_layoutKept)
+        Log("options page: save Controller -> %s", bus->Save("Controller") ? "ok" : "not written, owed");
+    RebuildInPlace();
+}
+// Every button of the layout: the bindings screen (modules\hud\src\binds_screen.h); where HUD 2 does not draw, the card that only shows them
+static void OpenBindings()
+{
+    if (huddoor::BindsOpen(atoi(Get("Controller", "pad_preset").c_str()), atoi(Get("Controller", "weapon_groups").c_str()),
+                           atof(Get("Controller", "y_swap").c_str()) != 0, atof(Get("Controller", "holds_as_toggles").c_str()) != 0, KeptLayout))
+        return;
     g_modal = Modal::Layout;
-    g_layoutShown = std::clamp(atoi(Get("Controller", "pad_preset").c_str()), 0, uimeta::kBindingPresetCount - 1);
+    g_layoutShown = atoi(Get("Controller", "pad_preset").c_str());
+    const std::vector<int> all = CardLayouts();
+    if (std::find(all.begin(), all.end(), g_layoutShown) == all.end())
+        g_layoutShown = presets::FREELANCER; // (a slot that holds none flies it)
 }
 
 // left / right on a row (dir -1 / +1), accept (dir 0)
@@ -1528,9 +2021,9 @@ static void ActOnRow(Entry& e, int dir)
     if (Dimmed(e))
     {
         // the second signal: nothing to change here, A or Enter goes where it can change
-        if (dir == 0 && e.head)
+        if (const char* const where = OwnLayoutSays(e) ? "pad_preset" : e.head; dir == 0 && where)
             for (size_t i = 0; i < g_entries.size(); ++i)
-                if (g_entries[i].kind == Entry::Row && !strcmp(g_entries[i].meta->key, e.head))
+                if (g_entries[i].kind == Entry::Row && !strcmp(g_entries[i].meta->key, where))
                 {
                     g_focus = static_cast<int>(i);
                     KeepFocusVisible();
@@ -1555,11 +2048,15 @@ static void ActOnRow(Entry& e, int dir)
     {
         if (dir == 0 && !strcmp(m.key, "pad_preset")) // A shows every button of the layout
         {
-            OpenLayoutCard();
+            OpenBindings();
             break;
         }
         const int i = PickerIndex(e);
-        const int next = i < 0 ? 0 : i + (dir == 0 ? 1 : dir);
+        int next = i < 0 ? 0 : i + (dir == 0 ? 1 : dir);
+        // hud_size: a preset this screen draws as another is passed over (Automatic and Normal never are: the walk ends)
+        if (IsHudSize(e))
+            for (int k = 0, n = m.optionCount; k < n && SizeOnScreen(((next % n) + n) % n) != ((next % n) + n) % n; ++k)
+                next += dir < 0 ? -1 : 1;
         SetPickerIndex(e, next);
         break;
     }
@@ -1581,11 +2078,17 @@ static void ActOnRow(Entry& e, int dir)
             }
             else if (strcmp(m.key, "other_changed") == 0)
                 ResetOthers();
+            else if (strcmp(m.key, kPartsKey) == 0)
+            {
+                hudparts::Mask parts = PartsNow();
+                parts.off ^= hudparts::Bit("keys");
+                Set(e.section, e.key, hudparts::Write(parts));
+            }
             else if (strcmp(m.key, "about") == 0)
                 Toast("FLvibed " FLV_VERSION " (built " __DATE__ "). Freelancer (c) Microsoft; subtitle data GPL-3.0; credits in the README. "
                       "Settings: FLController.ini, FLSubtitles.ini and FLvibed.ini in the EXE folder.");
             else if (strcmp(m.key, "edit_bindings") == 0)
-                OpenLayoutCard();
+                OpenBindings();
         }
         break;
     }
@@ -1686,7 +2189,7 @@ static void ClickRow(Entry& e, int visibleIndex, float px, bool firstClick)
         if (px >= a.x - g.sh * 0.02f && px <= a.x + a.w + g.sh * 0.02f)
         {
             const float t = std::clamp((px - a.x) / a.w, 0.0f, 1.0f);
-            SetSliderValue(e, e.meta->min + t * (e.meta->max - e.meta->min));
+            SetSliderValue(e, e.meta->min + t * (SliderMax(e) - e.meta->min));
             g_dragging = true;
         }
         break;
@@ -1726,8 +2229,15 @@ static void ModalInput(const uikit::UiInput& in)
         g_modalFocus = 0;
     if (in.right)
         g_modalFocus = 1;
+    if (g_modal == Modal::Leave)
+    {
+        const optrules::LeaveAnswer a = optrules::AnswerOf(in.back, in.accept, g_modalFocus);
+        if (a != optrules::LeaveAnswer::None)
+            Go(a == optrules::LeaveAnswer::Keep);
+        return;
+    }
     if (in.back)
-        g_modal = Modal::None;
+        PressChip(ChipAct::Refuse);
     else if (in.accept)
         PressChip(g_modalFocus == 0 ? ChipAct::Confirm : ChipAct::Refuse);
 }
@@ -1752,7 +2262,7 @@ static void HandleInput(const uikit::UiInput& in, float dt)
         if (g_capturing)
             g_capturing = false;
         else
-            CloseAs(true); // hosted: back to the game's page (the host keeps the screen open)
+            LeavePage();
         return;
     }
     else if (!g_capturing && (in.defaultKey || pad.x))
@@ -1765,9 +2275,13 @@ static void HandleInput(const uikit::UiInput& in, float dt)
     else
     {
         if (!g_card && in.tabPrev)
-            SwitchTab(g_tab - 1);
-        if (!g_card && in.tabNext)
-            SwitchTab(g_tab + 1);
+            LeaveForTab(g_tab - 1);
+        else if (!g_card && in.tabNext)
+            LeaveForTab(g_tab + 1);
+        if (g_modal != Modal::None) // (asked: the same frame's other keys are not the page's any more)
+            return;
+        if (in.up || in.down || in.pageUp || in.pageDown)
+            g_anew.on = false;
         if (in.up)
             MoveFocus(-1);
         if (in.down)
@@ -1800,7 +2314,7 @@ static void HandleInput(const uikit::UiInput& in, float dt)
     // the pointer: hover = focus once it moved since the pad drove; a click acts
     const bool moved = in.pointer && (in.px != g_lastPx || in.py != g_lastPy);
     if (moved)
-        g_lastPx = in.px, g_lastPy = in.py, g_padDrove = false;
+        g_lastPx = in.px, g_lastPy = in.py, g_padDrove = false, g_anew.on = false;
     g_hover = -1;
     if (in.pointer && !g_padDrove)
     {
@@ -1845,38 +2359,31 @@ static void HandleInput(const uikit::UiInput& in, float dt)
         {
             if (hit >= 0)
             {
+                const bool takes = g_anew.OnlyTakes(hit, g_focus);
                 g_focus = hit;
-                ClickRow(g_entries[hit], hit - g_scroll, in.px, true);
+                if (!takes)
+                    ClickRow(g_entries[hit], hit - g_scroll, in.px, true);
             }
             else if (hit <= -10)
-                SwitchTab(-10 - hit);
+                LeaveForTab(-10 - hit);
             else if (hit <= -2)
                 PressChip(g_chips[-2 - hit].act);
             else if (g_capturing)
                 g_capturing = false;
+            else if (const u32 button = GameButtonAt(in.px, in.py))
+                LeavePage(button);
         }
     }
 }
 
-static void ApplyDebugPresses(uikit::UiInput& in)
+// The settings reset's word has been read: not said again at the next start
+static void StampTold()
 {
-    for (const std::string& p : g_pressQueue)
-    {
-        if (p == "up") in.up = true;
-        else if (p == "down") in.down = true;
-        else if (p == "left") in.left = true;
-        else if (p == "right") in.right = true;
-        else if (p == "a" || p == "accept") in.accept = true;
-        else if (p == "b" || p == "back") in.back = true;
-        else if (p == "lb") in.tabPrev = true;
-        else if (p == "rb") in.tabNext = true;
-        else if (p == "pgup") in.pageUp = true;
-        else if (p == "pgdn") in.pageDown = true;
-        else if (p == "x" || p == "d") in.defaultKey = true;
-        else if (p == "y" || p == "c") in.cancelKey = true;
-        in.anyKey = true;
-    }
-    g_pressQueue.clear();
+    g_toldOwed = false;
+    if (std::string why; !settings_reset::StampTold(DllDir().c_str(), why))
+        Log("settings: %s; the reset's word is said at the next start too", why.c_str());
+    else
+        Log("settings: the reset's word was read: not said again");
 }
 
 void Update(double dtd)
@@ -1887,26 +2394,70 @@ void Update(double dtd)
     if (state == 2 && !g_open)
         OpenAs(Host::Options);
     else if (state != 2 && g_open && g_hostMode == Host::Options)
-        CloseAs(true);
-    // the page button's state while the Options screen is open: shown, lit (the selected page's yellow) on our page
+        CloseAs(true); // (the game left by itself: nobody can be asked any more, so it keeps)
+    HoldGameButtons();
+    // the page button while the Options screen is open: lit (the selected page's yellow) on our page. Only where the game's own window is seen:
+    // HUD 2's options have these pages among their tabs (OW 2368)
     if (state != 0 && hostcalls::g.SetUiButton)
-        hostcalls::g.SetUiButton(kUiBtnOptionsPage, true, state == 2, true);
-    // the first-start card: once, at the first main menu of a fresh install, after the startup movies; stamped as it opens, so a crash or a quit never shows it twice
+        hostcalls::g.SetUiButton(kUiBtnOptionsPage, !kit::Opened(), state == 2, true, false);
+    // the first-start card: once, at the first main menu after the startup movies (settings_reset.h CardShowsFor, the one rule); stamped as it
+    // stands (options_kit.h CardTaken), so a crash or a quit never shows it twice
     if (!g_cardChecked && !g_open && session::MainMenuVisible())
     {
         g_cardChecked = true;
         const std::string dir = DllDir().c_str();
-        if (settings_reset::FirstCardFor(settings_reset::CardStamped(dir.c_str()), false) == settings_reset::FirstCard::Show)
+        // a settings reset of this release (settings_reset.h Run): where the old files are, once; stamped once it has stood
+        // kToldRead seconds over the menu (below), so a player who leaves the menu at once reads it at the next start
+        const std::string told = settings_reset::ToldWords(dir.c_str()), trouble = bindings::SlotTrouble(SlotFlown());
+        g_toldOwed = !told.empty();
+        if (g_startSays = told + (told.empty() || trouble.empty() ? "" : " ") + trouble; !g_startSays.empty())
+            g_startSaysTime = told.empty() ? 12.0f : 25.0f, Log("options page: said at the main menu: %s", g_startSays.c_str());
+        g_cardDue = g_cardStamps = settings_reset::CardShowsFor(settings_reset::CardStamp(dir.c_str()));
+    }
+    // HUD 2's main menu takes it (options_kit.h CardTaken). Where HUD 2 draws no menu - the classic HUD, or it could not in kCardWaitS -
+    // this page's own card says it: the flash warning is never lost
+    if (g_cardDue && !g_open && !kit::Opened() && session::MainMenuVisible())
+        if (g_cardWaited += dt; !huddoor::FlightHud() || g_cardWaited > kCardWaitS)
         {
-            settings_reset::StampCard(dir.c_str());
+            kit::CardTaken();
             g_card = true;
             OpenAs(Host::Standalone);
         }
+    // what waits for a menu of HUD 2's to say it is this page's where that draws none: on the classic HUD, or not in kCardWaitS
+    const auto here = [&](float& waited) {
+        waited = huddoor::PageOn() ? 0 : waited + dt;
+        return !huddoor::FlightHud() || waited > kCardWaitS;
+    };
+    // whether a new picture is right, and that one went back: HUD 2's main menu asks and says it (h2_menus_columns.cpp MainSays), else
+    // this page. The time to answer runs in the host
+    if (const choices::Live* const c = Live(); c && !g_open && !kit::Opened() && session::MainMenuVisible())
+    {
+        const choices::Word word = choices::NextWord(c->NewPicture(), c->Notice(), false, false);
+        if (word == choices::Word::Picture && here(g_pictureWaited))
+        {
+            g_picture = Widen(c->NewPicture());
+            c->PictureAsked();
+            OpenAs(Host::Standalone);
+            g_modal = Modal::Picture, g_modalFocus = 1;
+        }
+        else if (word == choices::Word::Notice && !huddoor::FlightHud() && g_startSaysTime <= 0)
+            g_startSays = c->Notice(), g_startSaysTime = 12, c->NoticeSeen();
+    }
+    if (g_open && g_modal == Modal::Picture && Live()->PictureLeft() <= 0)
+        CloseAs(false);
+    g_startSaysHere = false;
+    if (kit::StartSays()) // (gone with the menu)
+    {
+        const bool shown = session::MainMenuVisible();
+        g_startSaysHere = shown && here(g_startSaysWaited);
+        g_startSaysTime = !shown ? 0 : g_startSaysHere ? g_startSaysTime - dt : g_startSaysTime;
+        if (g_toldOwed && g_startSaysHere && (g_toldStood += dt) >= kToldRead)
+            StampTold();
     }
     if (!g_open)
     {
-        g_pressQueue.clear();
-        if (hostcalls::g.RealMouseWheel && !navview::Movable() && !huddoor::PageOn()) // (the nav map's wheel is the map's, a NeuroNet page's the page's)
+        const bool boxReads = coreframe::g_frame - hostcalls::g_wheelReadAt <= 1; // (a long question's, over a flight too: it read last frame)
+        if (hostcalls::g.RealMouseWheel && !boxReads && !navview::Movable() && !huddoor::PageOn()) // (the nav map's wheel is the map's, a page's or a menu's of HUD 2 its own)
             hostcalls::g.RealMouseWheel(); // drained while closed: no old notches on the next open
         g_sb.on = false, g_sbDrag = false, g_sbHeld = 0;
         return;
@@ -1915,26 +2466,38 @@ void Update(double dtd)
         g_toastTime -= dt;
     // a bus change from elsewhere: the entries' availability may change (show_advanced). The debug channel's `set` /
     // `ap set` and `config reload` write the registry without the bus, so the generation stays: Show all settings
-    // changed that way is caught by its own value
+    // changed that way is caught by its own value (options_rules.h Rebuild)
     const SettingsBus* bus = Bus();
     const u32 gen = bus ? bus->Generation() : 0;
-    if (gen != g_busGeneration || ShowAdvanced() != g_lastAdvanced)
+    if (optrules::Rebuild(gen, g_busGeneration, [] { return ShowAdvanced(); }, g_lastAdvanced))
     {
         g_busGeneration = gen;
-        const size_t was = g_entries.size();
         const bool wasAdvanced = g_lastAdvanced;
-        BuildEntries();
-        if (g_entries.size() != was)
-            SettleFocus();
+        RebuildInPlace();
         // its rows land on every tab, and few on MORE where the switch is: say so
         if (g_lastAdvanced != wasAdvanced)
             Toast(g_lastAdvanced ? "All settings shown: more rows on every tab." : "Only the main settings shown.");
     }
+    if (g_looksDue)
+    {
+        std::vector<huddoor::Look> looks;
+        huddoor::Looks(looks);
+        if (!looks.empty())
+            RebuildInPlace();
+    }
     g_layout = ComputeLayout();
     ModalChips(g_layout);
     KeepFocusVisible();
+    if (huddoor::BindsStand()) // (the bindings screen: the pad, the keys, the mouse and the wheel are its own)
+    {
+        g_bindsStood = true, g_capturing = false;
+        views::NoteFrame(true);
+        return;
+    }
     uikit::UiInput in = g_input.Poll(dt, g_capturing);
-    ApplyDebugPresses(in);
+    if (g_bindsStood) // (the press that closed it is not this page's)
+        g_bindsStood = false, g_input.Reset(), in = {};
+    uikit::Input::TakeTest(in);
     HandleInput(in, dt);
     // the mouse wheel: 3 rows a notch (+ = up), the list's own as in the game's lists
     const int wheel = hostcalls::g.RealMouseWheel ? hostcalls::g.RealMouseWheel() : 0;
@@ -1957,7 +2520,7 @@ void Update(double dtd)
     }
 }
 
-// ------------------------------------------------------------------ the subtitles preview (UI_PLAN 1.6)
+// ------------------------------------------------------------------ the subtitles preview (settings.md 1.6)
 // A sample line drawn from the SAME settings the subtitles module reads (size words -> fraction of H, the faces, the
 // text colour, the shadow, the background style / opacity, the speaker-name mode, the speaker colours), through the
 // shared core\game\uidraw / gamefont code - the display's own drawing lives in the subtitles DLL, so this is a
@@ -2079,7 +2642,7 @@ static void DrawPreview(const uikit::Fonts& f)
     if (opacity > 0)
     {
         if (style == 1)
-            uidraw::HudPanel(bx, by, bw, bh, opacity / 100.0f, sh, GetTickCount64() / 1000.0);
+            uidraw::HudPanel(bx, by, bw, bh, opacity / 100.0f, sh, flclock::WallMs64() / 1000.0);
         else
             uidraw::SoftPanel(bx, by, bw, bh, opacity / 100.0f, std::max(2.0f, px * 0.12f));
     }
@@ -2127,6 +2690,8 @@ static void DrawCaption()
     float cx = 0, cy = 0, hw = 0, hh = 0;
     if (!hostcalls::g.UiButtonRect(kUiBtnOptionsPage, &cx, &cy, &hw, &hh) || hh <= 1)
         return;
+    if (!winplates::Enabled(uiclick::FindVisible("FLvibedOptionsButton"))) // (a HUD 2 page stands in the screen's place and the
+        return;                                                           // button is out of sight: modules\hud\src\pages\sight.h)
     void* device = hostcalls::g.GetD3DDevice();
     if (!device)
         return;
@@ -2221,16 +2786,48 @@ static std::string RowHelp(const Entry& e)
         if (!why.empty())
             return why;
     }
+    if (e.kind == Entry::Row && e.key == "pad_preset") // (the flown one's stands on every tab: DrawDescription)
+        for (int i = 0; i < bindings::kSlots; ++i)
+            if (const std::string trouble = bindings::SlotTrouble(i); i != SlotFlown() && !trouble.empty())
+                return trouble;
+    if (e.key == "pad_preset" && SlotFlown() >= 0 && bindings::InSlot(SlotFlown()).status == bindings::File::Ok)
+        return Expand("Your own layout. {A} shows the buttons.", false);
     if (e.kind == Entry::Row && e.meta->kind == uimeta::Picker && e.meta->valueHelp)
     {
         const int i = PickerIndex(e);
         if (i >= 0 && i < e.meta->optionCount && e.meta->valueHelp[i])
             return Expand(e.meta->valueHelp[i], false);
     }
+    // hud_size: which sizes this screen has, where it has fewer than all three (the greyed ones are passed over, unseen on the picker);
+    // first, as the description keeps two lines (Wrap cuts the rest)
+    if (IsHudSize(e))
+    {
+        static const char* const kNames[] = {"Small", "Normal", "Large"};
+        std::string has;
+        int count = 0;
+        for (int p = hudsize::Small; p <= hudsize::Large; ++p)
+            if (SizeOnScreen(p) == p)
+                has += std::string(count++ ? " and " : "") + kNames[p - hudsize::Small];
+        if (count < 3)
+            return "This resolution has " + (count == 1 ? has + " only. " : has + ". ") + Expand(e.help, false);
+    }
     return Expand(e.help, false);
 }
 
+// The files that have not taken what the player kept, in words; "" while there is none.
+static std::string OwedWords()
+{
+    const SettingsBus* bus = Bus();
+    std::vector<std::string> files;
+    for (int i = 0; const char* s = bus ? bus->OwedSection(i) : nullptr; ++i)
+        if (const char* file = FileOf(s); std::find(files.begin(), files.end(), file) == files.end())
+            files.push_back(file);
+    return optrules::OwedWords(files);
+}
+
 // The description: inside the plate, under the rows, in the same place on every tab, what the focused row or the chip under the pointer does.
+// While a file does not take the player's changes, or the layout picked cannot be read from its own, its first line says so and the row's
+// words have the rest.
 static void DrawDescription(const uikit::Fonts& f)
 {
     const Layout& l = g_layout;
@@ -2245,11 +2842,19 @@ static void DrawDescription(const uikit::Fonts& f)
     else if (g_focus < static_cast<int>(g_entries.size()))
         text = RowHelp(g_entries[g_focus]);
     render::Box(l.left + 0.018f * H, l.descTop, l.right - l.left - 0.036f * H, std::max(2.0f, H * 0.0012f), uidraw::Fade(uidraw::kFrame, 0.5f));
-    if (text.empty())
+    std::string owed = OwedWords();
+    if (owed.empty() && SlotFlown() >= 0)
+        owed = bindings::SlotTrouble(SlotFlown());
+    if (text.empty() && owed.empty())
         return;
     render::SetFont(f.body);
-    const float lh = f.body.lineHeight * 1.05f, x = l.left + 0.026f * H;
-    const std::vector<std::wstring> lines = Wrap(f.body, Widen(text.c_str()), l.right - l.left - 0.052f * H, 2);
+    const float lh = f.body.lineHeight * 1.05f, x = l.left + 0.026f * H, w = l.right - l.left - 0.052f * H;
+    std::vector<std::wstring> lines;
+    if (!owed.empty())
+        lines = Wrap(f.body, Widen(owed.c_str()), w, 2);
+    if (lines.size() < 2 && !text.empty())
+        for (const std::wstring& line : Wrap(f.body, Widen(text.c_str()), w, 2 - static_cast<int>(lines.size())))
+            lines.push_back(line);
     for (size_t i = 0; i < lines.size(); ++i)
         render::Text(x, l.descTop + 0.008f * H + i * lh, lines[i], uidraw::kText);
 }
@@ -2282,6 +2887,19 @@ static void DrawHead(const uikit::Fonts& f, const uikit::RowGeom& g, const uikit
         render::Box(g.labelX - g.sh * 0.01f, g.y + g.h + g.sh * 0.001f, g.controlRight - g.labelX + g.sh * 0.02f, std::max(1.0f, g.sh * 0.0008f), uidraw::Fade(uidraw::kFrame, 0.43f));
 }
 
+// A picker's value in words.
+static std::wstring PickerWord(const Entry& e)
+{
+    if (e.key == "pad_preset" && SlotFlown() >= 0)
+        return L"CUSTOM " + std::to_wstring(SlotFlown() + 1); // (which of the player's own: the bindings screen's word)
+    if (const int i = PickerIndex(e); i >= 0)
+        return Widen(Expand(e.meta->options[i], true).c_str());
+    if (e.section == kChoices)
+        return L"AS INSTALLED";
+    const std::string v = e.key.empty() ? "" : Get(e.section, e.key);
+    return v.empty() ? L"NOT AVAILABLE" : Widen(v.c_str());
+}
+
 static void DrawEntry(const uikit::Fonts& f, Entry& e, int visibleIndex, bool focused)
 {
     const uikit::RowGeom g = GeomOf(visibleIndex);
@@ -2311,23 +2929,22 @@ static void DrawEntry(const uikit::Fonts& f, Entry& e, int visibleIndex, bool fo
     {
         if (e.meta->needs == uimeta::Load)
             s.note = L"AT THE NEXT LOAD";
+        static std::wstring stateNote;
+        if (const int c = e.section == kChoices ? ChoiceOf(e.key) : -1; c >= 0 && *Live()->State(c))
+            stateNote = Widen(Live()->State(c)), s.note = stateNote.c_str();
         // the FLUF row says whether FLUF is there and whether FLvibed reads its windows (docs\MOD_COMPATIBILITY.md FLUF)
         if (e.meta->key && strcmp(e.meta->key, "fluf_windows") == 0)
             s.note = !flufaware::Present()               ? L"NO FLUF INSTALLED"
                      : flufaware::State().present == 2   ? L"FLUF DETECTED"
                                                          : L"FLUF DETECTED - CO-RESIDENCY ONLY";
-        // the borderless row says who provides it at this start (the Display module, through hostcalls; the setting acts at the next)
-        if (e.meta->key && strcmp(e.meta->key, "borderless") == 0)
+        // hud_size: a saved preset this screen draws as another stays saved (a larger screen brings it back), drawn grey, the note
+        // naming what draws (hudsize::OnScreen)
+        if (IsHudSize(e))
         {
-            const char* p = hostcalls::g.WindowMode ? hostcalls::g.WindowMode(nullptr, 0) : "off";
-            s.note = !strcmp(p, "flvibed")      ? L"BY FLVIBED"
-                     : !strcmp(p, "game")       ? L"BY THE GAME (HDE)"
-                     : !strcmp(p, "wrapper")    ? L"BY THE DIRECT3D WRAPPER"
-                     : !strcmp(p, "unverified") ? L"NOT AVAILABLE - THE GAME'S MODE"
-                     : !strcmp(p, "off")        ? L"OFF"
-                                                : L"AFTER RESTART";
-            if (s.changed)
-                s.note = L"AFTER RESTART"; // (the pick acts at the next start: the provider above is this start's)
+            static std::wstring sizeNote;
+            const int pick = atoi(Get(e.section, e.key).c_str()), drawn = SizeOnScreen(pick);
+            if (drawn != pick && drawn >= 0 && drawn < e.meta->optionCount)
+                sizeNote = Widen(e.meta->options[drawn]) + L" AT THIS RESOLUTION", s.note = sizeNote.c_str(), s.greyValue = true;
         }
         if (dim)
             s.note = nullptr;
@@ -2338,23 +2955,11 @@ static void DrawEntry(const uikit::Fonts& f, Entry& e, int visibleIndex, bool fo
     switch (m.kind)
     {
     case uimeta::Toggle: uikit::RowToggle(f, g, s, atof(v.c_str()) != 0); break;
-    case uimeta::Picker:
-    {
-        const int i = PickerIndex(e);
-        std::wstring word;
-        if (i >= 0)
-            word = Widen(Expand(m.options[i], true).c_str());
-        else if (!v.empty())
-            word = Widen(v.c_str());
-        else
-            word = L"NOT AVAILABLE";
-        uikit::RowPicker(f, g, s, word);
-        break;
-    }
+    case uimeta::Picker: uikit::RowPicker(f, g, s, PickerWord(e)); break;
     case uimeta::Slider:
     {
-        const float val = SliderValue(e);
-        const float t = m.max > m.min ? (val - m.min) / (m.max - m.min) : 0;
+        const float val = SliderValue(e), top = SliderMax(e);
+        const float t = top > m.min ? std::min((val - m.min) / (top - m.min), 1.0f) : 0;
         uikit::RowSlider(f, g, s, t, SliderCaption(e, val));
         break;
     }
@@ -2362,7 +2967,9 @@ static void DrawEntry(const uikit::Fonts& f, Entry& e, int visibleIndex, bool fo
     case uimeta::Button:
     {
         const float bw = g.sh * 0.335f, bh = g.h * 0.72f;
-        uikit::Button(f, g.controlRight - bw, g.y + (g.h - bh) * 0.5f, bw, bh, g.sh, Widen(m.btn ? m.btn : "..."),
+        const std::wstring word = strcmp(m.key, kPartsKey) ? Widen(m.btn ? m.btn : "...")
+                                                           : std::wstring(L"BUTTON HINTS ") + (hudparts::Off(PartsNow(), "keys") ? L"DISABLED" : L"ENABLED");
+        uikit::Button(f, g.controlRight - bw, g.y + (g.h - bh) * 0.5f, bw, bh, g.sh, word,
                       focused, true);
         break;
     }
@@ -2403,7 +3010,7 @@ static void Hud2Plate(float x, float y, float tw, float th, bool current, bool l
         hud2kit::Line(x + H * 0.012f, y + th - H * 0.004f, x + tw - H * 0.012f, y + th - H * 0.004f, H * 0.004f, hud2kit::Argb(hud2kit::kActive, 1));
 }
 
-// ui_style HUD 2 (modules\hud\docs\UI_HUD2_EXTENDED.md 10; the mock tools\uimock\options.py): the page's chrome in HUD 2's kit, under the texts the classic pass draws after it -
+// ui_style HUD 2 (docs\design\hud2_skin.md 3; the mock tools\uimock\options.py): the page's chrome in HUD 2's kit, under the texts the classic pass draws after it -
 // the tab and chip plates (no purple fill; the current tab with the yellow underline), the focused row's fill at 28 % active yellow with the bar outside its left edge, the
 // standalone panel as one glass plate over a scrim.
 static void DrawHud2Back(const Layout& l, int n)
@@ -2483,7 +3090,7 @@ static void DrawButtons(const uikit::Fonts& f, const std::vector<Chip>& chips, c
     if (!KitBegin(w, h))
         return;
     const Layout& l = g_layout;
-    const float gh = 0.032f * l.sh * l.k;
+    const float gh = hudsize::SignH(l.sh);
     const u32 tint = hud2kit::Argb(hud2kit::kChrome, 1);
     const bool pad = views::DevicePad();
     for (const Chip& c : chips)
@@ -2506,13 +3113,13 @@ static void DrawButtons(const uikit::Fonts& f, const std::vector<Chip>& chips, c
     {
         const float xl = l.tabsLeft - 0.020f * l.sh * l.k, xr = l.tabsRight + 0.020f * l.sh * l.k;
         if (pad)
-            hud2kit::Glyph(glyphs::LB, xl, l.tabsY, gh * 0.875f, tint), hud2kit::Glyph(glyphs::RB, xr, l.tabsY, gh * 0.875f, tint);
+            hud2kit::Glyph(glyphs::LB, xl, l.tabsY, gh, tint), hud2kit::Glyph(glyphs::RB, xr, l.tabsY, gh, tint);
         else
-            hud2kit::Keycap(L"Q", xl, l.tabsY, gh * 0.875f, tint), hud2kit::Keycap(L"E", xr, l.tabsY, gh * 0.875f, tint);
+            hud2kit::Keycap(L"Q", xl, l.tabsY, gh, tint), hud2kit::Keycap(L"E", xr, l.tabsY, gh, tint);
     }
     if (lines)
         for (size_t i = 0; i < lines->size(); ++i)
-            hud2kit::Glyph((*lines)[i].btn, lineX, lineY + (i + 0.5f) * pitch, 0.034f * l.sh * l.k, tint);
+            hud2kit::Glyph((*lines)[i].btn, lineX, lineY + (i + 0.5f) * pitch, gh, tint);
     hud2kit::End();
 }
 
@@ -2550,7 +3157,7 @@ static void DrawModal(const uikit::Fonts& f, const Layout& l, bool hud2)
     if (!hud2)
     {
         render::Box(0, 0, l.sw, l.sh, 0xB3000000);
-        uidraw::HudPanel(x0, y0, w, y1 - y0, 1.0f, H, GetTickCount64() / 1000.0);
+        uidraw::HudPanel(x0, y0, w, y1 - y0, 1.0f, H, flclock::WallMs64() / 1000.0);
     }
     const auto centred = [&](const render::Font& font, float y, const std::wstring& s, u32 col)
     {
@@ -2561,9 +3168,12 @@ static void DrawModal(const uikit::Fonts& f, const Layout& l, bool hud2)
     float lineY = 0, pitch = 0;
     if (card)
     {
-        const presets::Table t = presets::Effective(g_layoutShown, atoi(Get("Controller", "weapon_groups").c_str()), atof(Get("Controller", "y_swap").c_str()) != 0);
+        // (as it flies: a slot's own table, a shipped one with the options applied)
+        const presets::Table t = bindings::Flown(g_layoutShown, atoi(Get("Controller", "weapon_groups").c_str()), atof(Get("Controller", "y_swap").c_str()) != 0, false)
+                                     .binds[bindings::Flight]
+                                     .table;
         lines = presets::LayoutLines(t);
-        centred(f.big, y0 + 0.034f * H * k, L"LAYOUT: " + Widen(uimeta::kBindingPresets[g_layoutShown].name), uidraw::kText);
+        centred(f.big, y0 + 0.034f * H * k, L"LAYOUT: " + Widen(presets::PresetName(g_layoutShown)), uidraw::kText);
         render::Box(x0 + 0.018f * H, y0 + 0.072f * H * k, w - 0.036f * H, std::max(2.0f, H * 0.0012f), uidraw::Fade(uidraw::kFrame, 0.5f));
         lineY = y0 + 0.086f * H * k;
         pitch = (g_chips[0].y - 0.006f * H - lineY) / std::max<size_t>(1, lines.size());
@@ -2574,8 +3184,23 @@ static void DrawModal(const uikit::Fonts& f, const Layout& l, bool hud2)
     else
     {
         const bool reset = g_modal == Modal::ResetEverything;
-        centred(f.big, y0 + 0.052f * H * k, reset ? L"RESET EVERYTHING?" : L"DISABLE THE CONTROLLER?", uidraw::kText);
-        centred(f.body, y0 + 0.108f * H * k, reset ? L"Every FLvibed setting goes back to its default, hidden ones too." : L"From the next start the game is keyboard and mouse only.", uidraw::kText);
+        if (g_modal == Modal::Leave) // the game's own question, in the player's language
+        {
+            std::wstring ask = text::Ids(1912);
+            if (ask.empty())
+                ask = L"DO YOU WANT TO KEEP THESE SETTINGS?";
+            centred(render::TextWidth(f.big, ask) <= 0.94f * w ? f.big : f.body, y0 + 0.105f * H * k, ask, uidraw::kText);
+        }
+        else
+        {
+            const bool picture = g_modal == Modal::Picture;
+            centred(f.big, y0 + 0.052f * H * k, picture ? L"IS THE PICTURE RIGHT?" : reset ? L"RESET EVERYTHING?" : L"DISABLE THE CONTROLLER?", uidraw::kText);
+            centred(f.body, y0 + 0.108f * H * k,
+                    picture ? g_picture + L". With no answer the last one comes back: " + std::to_wstring(static_cast<int>(std::ceil(Live()->PictureLeft())))
+                    : reset ? std::wstring(L"Every FLvibed setting goes back to its default, hidden ones too.")
+                            : std::wstring(L"From the next start the game is keyboard and mouse only."),
+                    uidraw::kText);
+        }
     }
     for (size_t i = 0; i < g_chips.size(); ++i)
         DrawChip(f, g_chips[i], (!card && static_cast<int>(i) == g_modalFocus) || g_hover == -2 - static_cast<int>(i), hud2);
@@ -2583,8 +3208,37 @@ static void DrawModal(const uikit::Fonts& f, const Layout& l, bool hud2)
     DrawButtons(f, g_chips, card ? &lines : nullptr, x0 + 0.060f * H, lineY, pitch);
 }
 
+// What the start has to say where HUD 2 draws no menu (else that menu's box: options_kit.h StartSays), at the foot of the main menu for a
+// while; after that the options page alone says it (DrawDescription)
+static void DrawStartSays()
+{
+    void* const device = g_startSaysHere && !g_open && hostcalls::g.GetD3DDevice ? hostcalls::g.GetD3DDevice() : nullptr;
+    int w = 0, h = 0;
+    if (!device || !session::MainMenuVisible())
+        return;
+    render::SetDevice(device);
+    if (!render::ScreenSize(w, h) || h < 100)
+        return;
+    const uikit::Fonts& f = uikit::PageFontsFor(h, 100);
+    if (!f.ok || !render::Begin(f.body))
+        return;
+    const float W = static_cast<float>(w), H = static_cast<float>(h), pad = 0.014f * H, line = f.body.lineHeight * 1.1f;
+    const std::vector<std::wstring> lines = Wrap(f.body, Widen(g_startSays.c_str()), 0.7f * W, 4);
+    float wide = 0;
+    for (const std::wstring& s : lines)
+        wide = std::max(wide, static_cast<float>(render::TextWidth(f.body, s)));
+    const float high = static_cast<float>(lines.size()) * line, y = 0.95f * H - high;
+    render::Box((W - wide) / 2 - pad, y - pad, wide + 2 * pad, high + 2 * pad, 0xD0000000);
+    for (size_t i = 0; i < lines.size(); ++i)
+        uidraw::TextShadow((W - static_cast<float>(render::TextWidth(f.body, lines[i]))) / 2, y + static_cast<float>(i) * line, lines[i], uidraw::kText, std::max(1.0f, H * 0.001f));
+    render::End(false);
+}
+
 void Draw()
 {
+    if (huddoor::BindsStand()) // (drawn before this pass, in this page's place)
+        return;
+    DrawStartSays();
     DrawCaption(); // the page button's caption whenever the Options screen is open (the page itself only when open)
     if (!g_open || !HostedSettled())
         return;
@@ -2609,7 +3263,7 @@ void Draw()
         return;
     }
     const float sh = l.sh;
-    const double now = GetTickCount64() / 1000.0;
+    const double now = flclock::WallMs64() / 1000.0;
     if (g_hostMode == Host::Standalone && !hud2)
     {
         render::Box(0, 0, l.sw, l.sh, 0xB3000000);
@@ -2643,6 +3297,14 @@ void Draw()
     const int n = static_cast<int>(g_entries.size());
     for (int i = g_scroll, vi = 0; i < n && vi < l.visible; ++i, ++vi)
         DrawEntry(f, g_entries[i], vi, i == g_focus);
+    if (g_card) // the flash warning, always shown, right under the rows (beside Hit effects): in the room the layout kept for it
+    {
+        render::SetFont(f.body);
+        const float lh = f.body.lineHeight * 1.05f, top = l.rowsTop + l.previewGap + std::min(n, l.visible) * l.pitch + 0.006f * sh;
+        const std::vector<std::wstring> lines = Wrap(f.body, Widen(uimeta::kCardWarning), l.right - l.left - 0.052f * sh, 2);
+        for (size_t i = 0; i < lines.size(); ++i)
+            render::Text(l.left + 0.026f * sh, top + i * lh, lines[i], uidraw::kText);
+    }
     g_sb.on = n > l.visible;
     if (n > l.visible) // the scroll arrows at the right, as the Controls page's table has them
     {
@@ -2674,12 +3336,6 @@ void Draw()
 // ------------------------------------------------------------------ host events
 void OnUiButton(int id)
 {
-    if (id == kUiBtnPauseFlvibed)
-    {
-        if (!g_open)
-            OpenAs(Host::Standalone);
-        return;
-    }
     if (id == kUiBtnOptionsPage)
     {
         // the host switches the page itself (the state byte); Update sees state 2 and opens the hosted page
@@ -2690,7 +3346,7 @@ void OnUiButton(int id)
 
 bool OnRawKey(int vk, bool down, bool textField)
 {
-    if (!g_open || textField)
+    if (!g_open || textField || huddoor::BindsStand()) // (the bindings screen's keys go to the HUD's module)
         return false;
     return g_input.PushKey(vk, down, g_capturing); // (Esc too, hosted: CLOSE goes back to the game's Options column, as B does)
 }
@@ -2758,7 +3414,7 @@ std::string Command(std::istream& in)
         else if (arg == "cancel")
         {
             if (g_open)
-                RevertAll();
+                RevertTab();
             CloseAs(false);
         }
         else if (arg == "open" || !g_open)
@@ -2782,29 +3438,29 @@ std::string Command(std::istream& in)
             t = atoi(arg.c_str());
         if (t < 0 || t >= uimeta::kTabCount)
             return "tabs: 0 hud, 1 controller, 2 subtitles, 3 autopilot, 4 more";
-        SwitchTab(t);
+        g_leaveTab = t; // (a test's own way, asked nothing: kept and on)
+        Go(true);
         return std::string("tab ") + uimeta::kTabs[g_tab].label;
     }
     if (sub == "rows")
         return g_open ? RowsReport() : "closed";
     if (sub == "card") // ui card: the first-start card, as a fresh install meets it; the stamp stays as it is
     {
-        if (g_open)
+        if (g_open || kit::Opened())
             return "open";
-        g_card = true;
-        OpenAs(Host::Standalone);
+        g_cardDue = true, g_cardStamps = false, g_cardWaited = 0;
         return "card";
     }
-    if (sub == "press") // ui press up|down|left|right|a|b|x|y|lb|rb|pgup|pgdn [...]: the next frame's input
+    if (sub == "press") // ui press up|down|left|right|a|b|x|y|lb|rb|pgup|pgdn [...]: on whichever page reads its input now
     {
-        if (!g_open)
-            return "closed";
+        int n = 0;
         do
-        {
-            if (!arg.empty())
-                g_pressQueue.push_back(arg);
-        } while (in >> arg);
-        return "queued " + std::to_string(g_pressQueue.size());
+            if (!arg.empty() && !uikit::Input::TestPress(arg))
+                return "closed";
+            else
+                n += !arg.empty();
+        while (in >> arg);
+        return "queued " + std::to_string(n);
     }
     if (sub == "focus") // ui focus <key>: the focus onto a row of the current tab
     {
@@ -2827,7 +3483,7 @@ std::string Command(std::istream& in)
     if (sub == "state")
     {
         std::ostringstream o;
-        o << "open=" << (g_open ? 1 : 0) << " host=" << (g_hostMode == Host::Options ? "options" : g_hostMode == Host::Standalone ? "standalone" : "none")
+        o << "open=" << (g_open || (kit::Opened() && kit::Page() == kit::kCard) ? 1 : 0) << " host=" << (g_hostMode == Host::Options ? "options" : g_hostMode == Host::Standalone ? "standalone" : "none")
           << " tab=" << g_tab << " focus=" << g_focus << " capturing=" << (g_capturing ? 1 : 0)
           << " bus=" << (Bus() ? Bus()->Count() : -1) << " pageState="
           << (hostcalls::g.OptionsPageState ? hostcalls::g.OptionsPageState() : -1)
@@ -2842,4 +3498,400 @@ std::string Command(std::istream& in)
     }
     return "ui: options [open|close|cancel] | tab <n|name> | rows | press <keys...> | focus <key> | default | card | state";
 }
+
+// ------------------------------------------------------------------ the rows without a look (options_kit.h)
+namespace kit
+{
+struct Stood // what a line is
+{
+    int entry = -1, choice = -1, part = -1;
+};
+static bool g_partsOpen = false;
+static bool g_on = false, g_made = false;
+static int g_at = 0, g_goes = kNone;
+static std::vector<Line> g_lines;
+static std::vector<Stood> g_stood;
+static u32 g_madeAt = 0;
+static float g_madeFor = 0;
+
+static std::wstring Upper(std::wstring s)
+{
+    return str::Upper(std::move(s));
+}
+static int OnValue(int c) // which of its two values is "On"; -1: it is no on and off
+{
+    for (int v = 0; Live()->Values(c) == 2 && v < 2; ++v)
+        if (!strcmp(Live()->ValueName(c, v), "On") && !strcmp(Live()->ValueName(c, 1 - v), "Off"))
+            return v;
+    return -1;
+}
+
+static Line LineOf(int c)
+{
+    Line o;
+    const std::vector<int> all = ValuesOf(c);
+    const int now = ValueOf(c), installed = Live()->Installed(c);
+    o.id = Live()->Id(c), o.name = Widen(Live()->Name(c)), o.help = Widen(Live()->Help(c));
+    o.name = o.name.substr(0, o.name.find(L" (")); // ("(original HUD)": the head over it says so)
+    o.restart = Live()->When(c) == 's', o.mod = Upper(Widen(Live()->Mod(c)));
+    o.changed = now != installed, o.state = Widen(Live()->State(c));
+    const auto word = [c](int v) { return Widen(ValueWord(c, v).c_str()); };
+    o.value = word(now);
+    if (const int on = OnValue(c); on >= 0)
+        o.look = Look::Toggle, o.on = now == on;
+    else
+    {
+        for (const int v : all)
+        {
+            o.at = v == now ? static_cast<int>(o.values.size()) : o.at;
+            o.values.push_back(word(v));
+        }
+        o.usual = o.changed ? word(installed) : L"";
+    }
+    return o;
+}
+
+static Line LineOf(const Entry& e)
+{
+    Line o;
+    o.name = e.label;
+    if (e.kind == Entry::Header)
+        return o.look = Look::Head, o;
+    const uimeta::Row& m = *e.meta;
+    o.id = m.key, o.help = Widen(RowHelp(e).c_str()), o.indent = e.indent;
+    o.off = Dimmed(e) || ParentOff(e);
+    o.changed = Changed(e);
+    o.restart = m.needs == uimeta::Restart;
+    o.state = m.needs == uimeta::Load ? L"AFTER LOADING" : L"";
+    if (m.key && !strcmp(m.key, "fluf_windows"))
+        o.state = !flufaware::Present() ? L"NO FLUF" : flufaware::State().present == 2 ? L"FLUF DETECTED" : L"FLUF FOUND, NOT READ";
+    if (m.head)
+    {
+        const Head h = HeadStateOf(m);
+        o.on = h == Head::Enabled || h == Head::EnabledAtNextStart;
+        const bool onOff = m.kind != uimeta::Picker || (m.optionCount == 2 && !strcmp(m.options[0], "ENABLED") && !strcmp(m.options[1], "DISABLED")); // (HUD 2's)
+        o.look = onOff ? Look::Toggle : Look::Value;
+        o.value = h == Head::Enabled ? L"ENABLED" : h == Head::Disabled ? L"DISABLED" : h == Head::DisabledAtNextStart ? L"OFF AFTER RESTART" : h == Head::EnabledAtNextStart ? L"ON AFTER RESTART" : L"STOPPED";
+        o.off = h == Head::Stopped, o.restart = o.restart && !o.off;
+        if (!onOff)
+        {
+            o.at = o.on ? std::max(0, PickerIndex(e)) : m.optionCount - 1;
+            for (int i = 0; i < m.optionCount; ++i)
+                o.values.push_back(Widen(m.options[i]));
+            if (h == Head::Enabled)
+                o.value = o.values[static_cast<size_t>(o.at)];
+        }
+        return o;
+    }
+    const std::string def = e.key.empty() ? "" : Default(e.section, e.key);
+    switch (m.kind)
+    {
+    case uimeta::Toggle:
+        o.look = Look::Toggle, o.on = atof(Get(e.section, e.key).c_str()) != 0, o.value = o.on ? L"ENABLED" : L"DISABLED";
+        break;
+    case uimeta::Picker:
+        o.value = PickerWord(e), o.at = PickerIndex(e);
+        for (int i = 0; i < m.optionCount; ++i)
+            o.values.push_back(Widen(Expand(m.options[i], true).c_str()));
+        if (IsHudSize(e))
+            if (const int pick = atoi(Get(e.section, e.key).c_str()), drawn = SizeOnScreen(pick); drawn != pick && drawn >= 0 && drawn < m.optionCount)
+                o.state = Widen(m.options[drawn]) + L" AT THIS RESOLUTION";
+        if (o.changed && IsCardSubtitles(e))
+            o.usual = o.values[static_cast<size_t>(std::clamp(atof(Default("Modules", "subtitles").c_str()) != 0 ? 1 + atoi(Default("Subtitles", "size").c_str()) : 0, 0, m.optionCount - 1))];
+        else if (o.changed)
+            for (int i = 0; i < m.optionCount; ++i)
+                if (m.preset ? i == 0 && !m.regKey : SameValue(def, m.values ? m.values[i] : std::to_string(i)))
+                    o.usual = o.values[static_cast<size_t>(i)];
+        break;
+    case uimeta::Slider:
+    {
+        const float v = SliderValue(e), top = SliderMax(e);
+        o.look = Look::Slider, o.share = top > m.min ? std::clamp((v - m.min) / (top - m.min), 0.0f, 1.0f) : 0, o.value = SliderCaption(e, v);
+        o.usual = o.changed ? SliderCaption(e, static_cast<float>(atof(def.c_str())) * m.scale) : L"";
+        break;
+    }
+    case uimeta::Key:
+        o.look = Look::Key, o.value = Widen(Get(e.section, e.key).c_str()), o.usual = o.changed ? Widen(def.c_str()) : L"";
+        break;
+    case uimeta::Button: o.look = Look::Button, o.value = Widen(m.btn ? m.btn : "..."); break;
+    }
+    return o;
+}
+
+// A part of the flight HUD as a line: on, off, and for the four panels that close to their title bar that too
+static bool PartActs(const hudparts::Part& part) { return part.classic || huddoor::Style() != 0; } // (with HUD 2 off only what both HUDs have)
+static Line PartLine(int i)
+{
+    const hudparts::Part& part = hudparts::kParts[i];
+    const hudparts::Mask now = PartsNow();
+    const bool off = now.off >> i & 1, closed = now.closed >> i & 1, second = part.second && (now.second >> i & 1);
+    Line o;
+    o.id = std::string("part_") + part.key, o.name = part.name, o.help = part.help, o.indent = true, o.changed = off || closed || second;
+    o.value = off ? L"DISABLED" : closed ? L"MINIMIZED" : L"ENABLED";
+    if (part.closes)
+        o.values = {L"ENABLED", L"MINIMIZED", L"DISABLED"}, o.at = off ? 2 : closed ? 1 : 0, o.help += L" Minimized: its title alone.";
+    else if (part.second) // (its two forms in this one row, hudparts.h Part::second: no second switch, OW 2427)
+        o.values = {part.forms[0], part.forms[1], L"DISABLED"}, o.at = off ? 2 : second ? 1 : 0, o.value = o.values[static_cast<size_t>(o.at)];
+    else
+        o.look = Look::Toggle, o.on = !off;
+    o.off = !PartActs(part);
+    return o;
+}
+static void ActOnPart(int i, int dir)
+{
+    if (!PartActs(hudparts::kParts[i]))
+        return;
+    hudparts::Mask m = PartsNow();
+    const uint32_t bit = 1u << i;
+    const bool forms = !hudparts::kParts[i].closes && hudparts::kParts[i].second; // (its second form the middle value, as MINIMIZED is)
+    const int n = hudparts::kParts[i].closes || forms ? 3 : 2, at = m.off & bit ? n - 1 : (forms ? m.second : m.closed) & bit ? 1 : 0, to = (at + (dir < 0 ? n - 1 : 1)) % n;
+    m.off &= ~bit, m.closed &= ~bit, m.second &= ~bit;
+    (to == n - 1 ? m.off : forms ? m.second : m.closed) |= to ? bit : 0;
+    Set("Controller", kPartsKey, hudparts::Write(m));
+}
+static int LineOfEntry(int entry)
+{
+    for (size_t i = 0; i < g_stood.size(); ++i)
+        if (g_stood[i].entry == entry)
+            return static_cast<int>(i);
+    return kNone;
+}
+
+// The open page's lines made again: its entries (a tab's), then the choices that stand on it
+static void Make()
+{
+    g_made = true, g_madeAt = Bus() ? Bus()->Generation() : 0, g_madeFor = 0;
+    g_lines.clear(), g_stood.clear();
+    g_card = g_at == kCard;
+    if (g_at < uimeta::kTabCount)
+        g_tab = g_at;
+    if (g_at < uimeta::kTabCount || g_card)
+        BuildEntries();
+    else
+        g_entries.clear();
+    for (size_t i = 0; i < g_entries.size(); ++i)
+    {
+        const bool parts = g_entries[i].key == kPartsKey;
+        // (a part with a row of its own: over the list, always in sight, and not in the list again: one switch, OW 2427)
+        for (int k = 0; parts && k < hudparts::kCount; ++k)
+            if (hudparts::kParts[k].alone)
+                g_lines.push_back(PartLine(k)), g_lines.back().indent = false, g_stood.push_back({-1, -1, k});
+        g_lines.push_back(LineOf(g_entries[i])), g_stood.push_back({static_cast<int>(i)});
+        if (!parts)
+            continue;
+        const bool open = g_partsOpen && !g_lines.back().off;
+        g_lines.back().value = open ? L"CLOSE LIST" : L"OPEN LIST";
+        for (int k = 0; open && k < hudparts::kCount; ++k)
+            if (!hudparts::kParts[k].alone)
+                g_lines.push_back(PartLine(k)), g_stood.push_back({-1, -1, k});
+    }
+    int late = 0;
+    std::string lateWhy;
+    for (int h = 0; Live() && h < Live()->Heads(); ++h)
+    {
+        if (PageOf(h) != g_at)
+            continue;
+        std::wstring whose; // (a head for each mod's: it names the mod)
+        for (const int c : ChoicesUnder(h))
+        {
+            if (!Live()->Offered(c, -1))
+                continue;
+            const Line l = LineOf(c);
+            if (l.mod != whose)
+            {
+                Line o;
+                o.look = Look::Head, o.name = Widen(Live()->HeadName(h)), o.mod = whose = l.mod;
+                g_lines.push_back(o), g_stood.push_back({});
+            }
+            g_lines.push_back(l), g_stood.push_back({-1, c});
+        }
+        late += LateOnes(h, lateWhy);
+    }
+    if (late)
+    {
+        Line l;
+        l.id = "choices_late", l.name = Widen(LateName(late).c_str()), l.value = L"NOT AVAILABLE", l.state = kLateWord, l.help = Widen(lateWhy.c_str()), l.off = true;
+        g_lines.push_back(l), g_stood.push_back({});
+    }
+    if (const int at = g_capturing ? LineOfEntry(g_focus) : kNone; at != kNone)
+        g_lines[static_cast<size_t>(at)].waits = true;
+}
+
+int Tabs() { return uimeta::kTabCount; }
+std::wstring Word(int tab) { return tab >= 0 && tab < uimeta::kTabCount ? Widen(uimeta::kTabs[tab].label) : L""; }
+
+bool Open(int page)
+{
+    if (g_open || g_on)
+        return g_on;
+    g_on = true, g_card = false, g_modal = Modal::None, g_capturing = false, g_toastTime = 0;
+    g_fileWrites.clear();
+    TakeSnapshot();
+    Enter(page);
+    return true;
+}
+bool Opened() { return g_on; }
+int Page() { return g_at; }
+void Enter(int page)
+{
+    g_at = page, g_focus = 0, g_capturing = g_partsOpen = false, g_goes = kNone;
+    Make();
+}
+void Close(bool keep)
+{
+    if (!g_on)
+        return;
+    huddoor::BindsClose();
+    if (!keep)
+        RevertTab();
+    SaveChanged(keep);
+    g_on = g_capturing = g_card = false, g_modal = Modal::None;
+    g_lines.clear(), g_stood.clear();
+    Log("options: closed (%s)", keep ? "kept" : "reverted");
+}
+
+bool CardDue() { return g_cardDue; }
+void CardTaken()
+{
+    g_cardDue = false;
+    if (std::string why; g_cardStamps && !settings_reset::StampCardSeen(DllDir().c_str(), why))
+        Log("settings: %s; the old file stands, the card shows at the next start too", why.c_str());
+    g_cardStamps = false;
+}
+const char* StartSays() { return g_startSaysTime > 0 && !g_open && !g_cardDue && !g_card ? g_startSays.c_str() : nullptr; }
+void StartSaid()
+{
+    g_startSaysTime = 0;
+    if (g_toldOwed)
+        StampTold();
+}
+std::wstring CardTitle() { return Widen(uimeta::kCardTitle); }
+std::wstring CardLead() { return Widen(uimeta::kCardLead); }
+std::wstring CardWarning() { return Widen(uimeta::kCardWarning); }
+bool SetsSubtitles(int page) { return page == kCard || (page >= 0 && page < uimeta::kTabCount && !strcmp(uimeta::kTabs[page].id, "subtitles")); }
+bool Sample(const SampleBox& in, subsbox::Line& line, bool& box, bool largest)
+{
+    if (!SubtitlesHead() || HeadStateOf(*SubtitlesHead()) != Head::Enabled)
+        return false;
+    const bool colors = atof(Get("Subtitles", "speaker_colors").c_str()) != 0;
+    const int size = largest ? static_cast<int>(std::size(subsbox::kSizes)) - 1 : atoi(Get("Subtitles", "size").c_str());
+    line = subsbox::SampleLine(static_cast<float>(fl::ScreenHeight()), in.x0, in.y0, in.x1, in.y1, size, atoi(Get("Subtitles", "speaker_names").c_str()),
+                               colors ? SampleSpeakerColor() : 0x8DDB85, atoi(Get("Subtitles", "text_color").c_str()) == 1 ? 0xFFF04A : 0);
+    box = atof(Get("Subtitles", "box_behind").c_str()) != 0;
+    return true;
+}
+
+const std::vector<Line>& Lines()
+{
+    if (g_on && (!g_made || (Bus() && Bus()->Generation() != g_madeAt) || g_madeFor > 0.5f)) // (what another hand or the game changes without the bus)
+        Make();
+    return g_lines;
+}
+bool Changed() { return g_on && HasChanges(); }
+void Keep()
+{
+    SaveChanged(true);
+    TakeSnapshot();
+    g_made = false;
+}
+void Revert()
+{
+    RevertTab();
+    SaveChanged(false);
+    TakeSnapshot();
+    g_made = false;
+}
+void Defaults()
+{
+    if (g_at < uimeta::kTabCount || g_at == kCard)
+        ResetTab();
+    const PlayersWrite mark;
+    for (const Stood& s : g_stood)
+        if (s.choice >= 0)
+            BusSet(kChoices, Live()->Id(s.choice), kAsInstalled);
+    g_made = false;
+}
+bool MayReset(int line) { return line >= 0 && line < static_cast<int>(g_lines.size()) && g_lines[static_cast<size_t>(line)].changed && !g_lines[static_cast<size_t>(line)].off; }
+bool ResetLine(int line)
+{
+    if (!MayReset(line))
+        return false;
+    const PlayersWrite mark;
+    const Stood s = g_stood[static_cast<size_t>(line)];
+    if (s.choice >= 0)
+        BusSet(kChoices, Live()->Id(s.choice), kAsInstalled);
+    else if (s.part >= 0)
+    {
+        hudparts::Mask m = PartsNow();
+        const uint32_t bit = 1u << s.part;
+        m.off &= ~bit, m.closed &= ~bit, m.second &= ~bit;
+        Set("Controller", kPartsKey, hudparts::Write(m));
+    }
+    else if (s.entry >= 0)
+        (void)ResetEntry(g_entries[static_cast<size_t>(s.entry)]);
+    Log("options page: %s back to its default", g_lines[static_cast<size_t>(line)].id.c_str());
+    g_made = false;
+    return true;
+}
+
+Asks Act(int line, int dir)
+{
+    g_goes = kNone;
+    if (line < 0 || line >= static_cast<int>(g_stood.size()))
+        return Asks::No;
+    const Stood s = g_stood[static_cast<size_t>(line)];
+    g_made = false;
+    if (s.choice >= 0)
+    {
+        const std::vector<int> all = ValuesOf(s.choice);
+        const int n = static_cast<int>(all.size()), at = static_cast<int>(std::find(all.begin(), all.end(), ValueOf(s.choice)) - all.begin());
+        if (n)
+            SetChoice(s.choice, all[static_cast<size_t>(at >= n ? 0 : ((at + (dir < 0 ? -1 : 1)) % n + n) % n)]);
+        return Asks::No;
+    }
+    if (s.part >= 0)
+        return ActOnPart(s.part, dir), Asks::No;
+    if (s.entry < 0 || s.entry >= static_cast<int>(g_entries.size()) || g_entries[static_cast<size_t>(s.entry)].kind == Entry::Header)
+        return Asks::No;
+    if (g_entries[static_cast<size_t>(s.entry)].key == kPartsKey && !Dimmed(g_entries[static_cast<size_t>(s.entry)]))
+        return g_partsOpen = dir ? dir > 0 : !g_partsOpen, Asks::No;
+    g_focus = s.entry, g_modal = Modal::None;
+    ActOnRow(g_entries[static_cast<size_t>(s.entry)], dir);
+    const Modal asks = g_modal;
+    g_modal = Modal::None;
+    g_goes = g_focus != s.entry ? LineOfEntry(g_focus) : kNone;
+    if (asks == Modal::Layout) // (the bindings screen did not open)
+        Toast("The bindings cannot be shown now.");
+    return asks == Modal::ResetEverything ? Asks::ResetAll : asks == Modal::DisableController ? Asks::DisableController : Asks::No;
+}
+void Yes(Asks asked)
+{
+    if (asked == Asks::ResetAll)
+        ResetEverything();
+    else if (const uimeta::Row* head = uimeta::FindRow("mod_controller"); asked == Asks::DisableController && head)
+        ActHead(*head, false, -1, true);
+    g_made = false;
+}
+void SetShare(int line, float share)
+{
+    const int i = line >= 0 && line < static_cast<int>(g_stood.size()) ? g_stood[static_cast<size_t>(line)].entry : -1;
+    if (i < 0 || g_entries[static_cast<size_t>(i)].kind == Entry::Header)
+        return;
+    const Entry& e = g_entries[static_cast<size_t>(i)];
+    if (e.meta->kind == uimeta::Slider && !Dimmed(e) && !ParentOff(e))
+        SetSliderValue(e, e.meta->min + std::clamp(share, 0.0f, 1.0f) * (SliderMax(e) - e.meta->min)), g_made = false;
+}
+bool Listens() { return g_on && g_capturing; }
+void Heard(int vk)
+{
+    if (vk)
+        CaptureKey(vk);
+    else
+        g_capturing = false;
+    g_made = false;
+}
+int Goes() { return g_goes; }
+std::wstring Said() { return g_toastTime > 0 ? Widen(g_toast.c_str()) : Widen(OwedWords().c_str()); }
+void Step(float dt) { g_toastTime -= g_on && g_toastTime > 0 ? dt : 0, g_madeFor += dt; }
+} // namespace kit
 } // namespace options_page

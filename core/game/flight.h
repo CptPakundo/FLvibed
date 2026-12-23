@@ -48,8 +48,14 @@ struct Model
     // components), the slower of pitch and yaw (Starflier 25000 / 15000 = 1.667 rad/s; measured 91-94 deg/s).
     float turnRate = 0;
     float TurnTime(float angle) const { return turnRate > 0 ? angle / turnRate : 0; }
+    // How far it banks in a turn (rad; the ship file's max_bank_angle, CShip::get_max_bank_angle; 0: not at all), and the time
+    // its roll takes to build up (s): its moment of inertia over its angular drag about its length (0 unread)
+    float bankMost = 0, bankEase = 0;
 };
 bool ReadModel(Model& m);
+// The same model of any ship (a CShip*, Common.dll's exported class checked; an NPC's: the dock queue's holders, GitHub
+// 96): its forces, mass, engine and turn rate from its own object.
+bool ReadModelOf(void* cship, Model& m);
 
 // A straight run of `distance` metres from speed v0, arriving at vArrive, the fastest way the ship can: afterburner
 // then full reverse, or (if it gains) cruise - charge, ramp, cruise, out and reverse. Simulated with the game's
@@ -71,6 +77,23 @@ RunPlan PlanRun(const Model& m, float v0, float distance, float vArrive, float c
 // cruise run (charge at the engine's top speed, linear ramp, cruise), each plus a full-reverse stop when `stop`.
 // From rest it matches PlanRun within ~0.1 s.
 float QuickRunTime(const Model& m, float v0, float distance, bool stop);
+// A run under way, as the ship flies it now (the game's goto / dock: the engine, cruise when the game engaged it): with
+// cruise engaged the charge's rest (cruiseChargeElapsed), the ramp and cruise; else the engine's force law from v0 (the
+// speed toward the point). `stop`: plus the stop at the end (as QuickRunTime). `cruiseOff` > 0: cruise ends that far
+// before the point and the engine's law flies the rest (the game's dock maneuver: hudinfo::kDockCruiseOff). Seconds;
+// -1 without a model. `exitDip`: leaving cruise the speed falls to ~20 m/s (a lane ring's / gate's dock: the face at
+// 10 m/s follows the goto at once); false: the drag law down to the engine's speed (a move follows: a berth, the far
+// side of a lane ring).
+float TimeToReach(const Model& m, float v0, float distance, bool stop, float cruiseOff = 0, bool exitDip = true);
+
+// The dock maneuver's final approach (Common.dll DockBehavior, Freelancer-Decomp common_dockbehavior.cpp
+// BuildFinalApproachSpline; docs\FREELANCER_RE.md "The dock maneuver's path"): a Catmull-Rom segment P0..P3 from the
+// ship (P1) into the dock point (P2), P0 = P1 + the ship's back axis x 0.5 span, P3 = P2 + the way x 2.5 span.
+// DockSpline builds it as the game does; SplinePoint is ICRSplineSegment::calculate_spline_vector; SplineLeft the
+// segment's length from its point nearest `me` to P2 (pure: tests\flight_test.cpp).
+void DockSpline(const float from[3], const float back[3], const float dest[3], const float way[3], float out[4][3]);
+void SplinePoint(const float p[4][3], float t, float out[3]);
+float SplineLeft(const float p[4][3], const float me[3]);
 // Distance needed to slow from v to vArrive at full reverse (leaving cruise first if cruising: the same law).
 float BrakeDistance(const Model& m, float v, float vArrive);
 

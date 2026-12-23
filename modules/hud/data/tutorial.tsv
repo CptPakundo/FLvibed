@@ -1,0 +1,327 @@
+# The words of the story's tutorial boxes, by what is true for the player now: the keys and buttons bound, the device in use, where the
+# HUD's parts stand. What of the game's own words is still true is taken from the box itself ({own:...}, {tail:...}), so no sentence of the
+# game's stands here (tests\unit\tutorial_test.cpp holds the table to that). What a line may hold, its marks and its conditions: core\game\screens\tutorial_model.h. A box is known by the
+# fingerprints of the game's own words (HD Edition 0.8's first, the original 1.1's second where it differs): none of those words is here.
+# Each box keeps its own voice (OWNER_WORDS, 23 Dec 2026): the game's sentence stays, and only what is untrue for this player is exchanged in it;
+# a sentence a controller needs of its own is written as that box's author would have.
+# A box's fingerprint: the debug verb `uiskin popup words`. Compiled into FLvibed.dll (core\flvibed.rc).
+
+# ---- phrases
+say	hold	hold
+say	twice	double tap
+say	press	press
+say	in	in
+say	pull	pull
+say	pulled	(pulled all the way)
+say	held	(held down)
+say	doubled	(tapped twice)
+say	clicked	(pressed in)
+say	pulled.verb	all the way
+say	and	and
+say	choose	choose
+say	unset.keys	No key yet (Options, Controls)
+say	unset.pad	No button yet (Options, Controller)
+say	missing.keys	not set yet: Options, Controls
+say	missing.pad	not set yet: Options, Controller
+say	set.keys	set a key for it (Options, Controls)
+say	set.pad	set a button for it (Options, Controller)
+say	gone	(not set now: Options, Controls)
+say	at.top_left	at the top left
+say	at.top	at the top
+say	at.top_right	at the top right
+say	at.left	at the left
+say	at.middle	in the middle
+say	at.right	at the right
+say	at.bottom_left	at the bottom left
+say	at.bottom	at the bottom
+say	at.bottom_right	at the bottom right
+say	to.top_left	to the top left
+say	to.top	to the top
+say	to.top_right	to the top right
+say	to.left	to the left
+say	to.middle	to the middle
+say	to.right	to the right
+say	to.bottom_left	to the bottom left
+say	to.bottom	to the bottom
+say	to.bottom_right	to the bottom right
+# ---- the buttons as words, for the game's own window, which draws no pictures
+say	key.LMB	left mouse button
+say	key.RMB	right mouse button
+say	key.MMB	middle mouse button
+say	pad.LS	the left stick
+say	pad.RS	the right stick
+say	pad.L3	the left stick
+say	pad.R3	the right stick
+say	pad.DU	D-pad up
+say	pad.DD	D-pad down
+say	pad.DL	D-pad left
+say	pad.DR	D-pad right
+say	pad.VIEW	View
+say	pad.MENU	Menu
+say	pad.A.playstation	Cross
+say	pad.B.playstation	Circle
+say	pad.X.playstation	Square
+say	pad.Y.playstation	Triangle
+say	pad.LB.playstation	L1
+say	pad.RB.playstation	R1
+say	pad.LT.playstation	L2
+say	pad.RT.playstation	R2
+say	pad.VIEW.playstation	touch pad
+say	pad.MENU.playstation	Options
+say	pad.A.nintendo	B
+say	pad.B.nintendo	A
+say	pad.X.nintendo	Y
+say	pad.Y.nintendo	X
+say	pad.LB.nintendo	L
+say	pad.RB.nintendo	R
+say	pad.LT.nintendo	ZL
+say	pad.RT.nintendo	ZR
+say	pad.VIEW.nintendo	Minus
+say	pad.MENU.nintendo	Plus
+say	pad.LB.steam	L1
+say	pad.RB.steam	R1
+say	pad.LT.steam	L2
+say	pad.RT.steam	R2
+
+# ---- Objectives and Base Navigation
+box	21925	aee143fb341b6aed,c3fe342f601be185
+line	classic	{own:1}
+line	else -	{own:1.1/:9}[ {at:objective} of the screen]. {own:1.2}
+line	-
+line	-	{own:2}
+line	keys	• {USER_DISPLAY_LAST_OBJECTIVE} {own:3/1:}
+line	pad bound:USER_DISPLAY_LAST_OBJECTIVE	• {USER_DISPLAY_LAST_OBJECTIVE} {tail:3}
+line	keys hud2 open:neuralnet	• {USER_STORY_STAR} {own:4/1:3} LOG {at:neuralnet} {tail:4}
+line	else keys classic open:neuralnet	• {USER_STORY_STAR} {own:4/1:5} {at:neuralnet} {tail:4}
+line	else keys	• {USER_STORY_STAR} key {tail:4}
+line	pad	• {act:hub}, then {pad:LB} or {pad:RB} to LOG {tail:4}
+line	-
+line	keys	{own:5}
+line	keys bound:USER_PAUSE	{own:6/:9} {USER_PAUSE}, {own:6/10:}
+line	else keys	{own:6/:7} in Options, under Controls.
+line	pad	BUTTON SETTINGS:
+line	pad hud2 bound:pause	{own:6/:5} button {own:6/6:9} {does:pause}, opening Options and Controller, and then choosing Button layout.
+line	else pad bound:pause	{own:6/:5} button {own:6/6:9} {does:pause}, opening Options and FLvibed, and then choosing Controller.
+line	else pad	{own:6/:5} button {own:6/6:7} in Options, under Controller.
+
+# ---- Room Navigation
+box	21930	178f2e87debaf71e,529855d8190ab00a
+line	classic keys	{own:1.1/:13}[ {at:rooms} of your screen] {own:1.1/-9:} {own:1.2/:15}.
+line	else hud2	{own:1.1/:13}[ {at:rooms} of your screen] {own:1.1/-9:} The name under each icon will identify it.
+line	else -	{own:1.1/:13}[ {at:rooms} of your screen] {own:1.1/-9:}
+line	-
+line	-	{own:2}
+line	keys	{own:3}
+line	keys hud2	• Click on the room icon[ ({at:rooms} of screen)] {tail:4}
+line	keys hud2	• Click on service icon (same row) {tail:5}
+line	keys classic	• Click on the room icon[ ({at:rooms} of screen, top row)] {tail:4}
+line	keys classic	• Click on service icon[ ({at:rooms} of screen, bottom row)] {tail:5}
+line	pad	• Choose a character in the room with {pad:DL} or {pad:DR} and press {menu:A} {tail:3}
+line	pad	• Go to the room icon with {pad:LB} or {pad:RB} {tail:4}
+line	pad	• Press the button shown for the service[ ({at:prompts} of screen)] {tail:5}
+
+# ---- Saving and Status
+box	21935	9f0ee6a0e1356eac,406d5c876a6d003d
+line	-	{own:1}
+line	-	{own:2}
+line	keys	• {USER_PAUSE} {own:3/1:}
+line	keys	• {USER_PAUSE} {own:4/1:}
+line	keys	• {USER_PAUSE} {own:5/1:}
+line	pad	• {act:pause} {tail:3}
+line	pad	• {act:pause} and choose Save Game {tail:4}
+line	pad	• {act:pause} and choose Load Game {tail:5}
+line	-
+line	-	{own:6}
+line	keys hud2 open:neuralnet	• {USER_NAV_MAP} {own:7/1:3} MAP {at:neuralnet} {tail:7}
+line	else keys classic open:neuralnet	• {USER_NAV_MAP} {own:7/1:5} {at:neuralnet} {tail:7}
+line	else keys	• {USER_NAV_MAP} key {tail:7}
+line	keys hud2 open:neuralnet	• {USER_INVENTORY} {own:8/1:3} INVENTORY {tail:8}
+line	else keys classic open:neuralnet	• {USER_INVENTORY} {own:8/1:}
+line	else keys	• {USER_INVENTORY} key {tail:8}
+line	keys hud2 open:neuralnet	• {USER_PLAYER_STATS} {own:9/1:3} STATUS {tail:9}
+line	else keys classic open:neuralnet	• {USER_PLAYER_STATS} {own:9/1:}
+line	else keys	• {USER_PLAYER_STATS} key {tail:9}
+line	keys hud2 open:neuralnet	• {USER_HELP} or INFO {tail:10}
+line	else keys classic open:neuralnet	• {USER_HELP} {own:10/1:}
+line	else keys	• {USER_HELP} {tail:10}
+line	pad	• {act:hub}, then {pad:LB} or {pad:RB} to MAP {tail:7}
+line	pad	• {act:hub}, then {pad:LB} or {pad:RB} to INVENTORY {tail:8}
+line	pad	• {act:hub}, then {pad:LB} or {pad:RB} to STATUS {tail:9}
+line	pad	• {act:hub}, then {pad:LB} or {pad:RB} to INFO {tail:10}
+
+# ---- Basics of Combat
+box	21940	da4a2e3adaaa7e25,46f9b17eea1c445a
+line	-	{own:1}
+line	keys	• {own:2/:5} {key:LMB} {own:2/8:}
+line	keys bound:USER_TURN_SHIP	• {own:3/:2} {USER_TURN_SHIP} {own:3.1/3:} {own:3.2} {own:3.3/:-2} {USER_TURN_SHIP} again.
+line	else keys	• {own:3/:2} {USER_TURN_SHIP}.
+line	pad bound:steer	• TURNING: Push {does:steer} {own:2/12:}
+line	else pad	• TURNING: {does:steer}.
+line	pad bound:strafe_ud	• STRAFING: Push {does:strafe_ud} {own:2/12:-1} strafe.
+line	else pad !lever bound:throttle	• STRAFING: Push {does:throttle} to the side you want to strafe.
+line	-
+line	-	{own:4}
+line	keys	• {USER_INC_THROTTLE} {own:5/1:5}; {USER_DEC_THROTTLE} {own:5/6:}
+line	pad lever	• {pad:RT} {own:5/2:5}; {pad:LT} {own:5/7:}
+line	else pad bound:throttle	• {does:throttle} up {own:5/2:5}; {does:throttle} down {own:5/7:}
+line	else pad	• {does:throttle} {own:5/2:5}.
+line	keys bound:USER_AFTERBURN	• {does:USER_AFTERBURN} {own:6/1:}
+line	else keys	• {does:USER_AFTERBURN} {own:6/4:}
+line	pad held:afterburner	• {does:afterburner} {own:6/4:}
+line	else pad bound:afterburner !toggles:afterburner	• {does:afterburner} {own:6/2:}
+line	else pad	• {does:afterburner} {own:6/4:}
+line	-
+line	-	{own:7}
+line	keys	• {does:USER_FIRE_WEAPONS} {own:8/2:6}; {key:LMB} {own:8/8:}
+line	keys	• {does:USER_CLOSEST_ENEMY} {own:9/1:}
+line	pad	• {does:fire} {own:8/3:6}.
+line	pad !bound:target_smart bound:USER_CLOSEST_ENEMY	• {does:USER_CLOSEST_ENEMY} {own:9/2:}
+line	else pad	• {does:target_smart} selects the target ahead of you, or a hostile one nearby.
+
+# ---- Tractoring, Loot, and Mining
+box	21945	46800a9435ef85a7,1d3e66d14b270bf7
+line	-	{own:1}
+line	-
+line	-	{own:2}
+line	keys classic open:loot	• {USER_COLLECT_LOOT} {own:3/1:}
+line	else -	• {USER_COLLECT_LOOT} {tail:3}
+line	-	• {USER_TRACTOR_BEAM} {tail:4}
+line	-
+line	-	{own:5}
+line	-	{own:6}
+line	-	{own:7}
+line	-	{own:8}
+line	-	{own:9}
+
+# ---- Fly to Waypoint
+box	21900	76e1717f9c1fc8d0,a22a713f16643a8f
+line	hud2 !off:targets	{own:1.1} {own:1.2/:17} TARGETS {at:targets} under IMPORTANT.
+line	else hud2	{own:1.1} {own:1.2/:11}.
+line	else classic	{own:1}
+line	-
+line	hud2 shown:navline	{own:2.1/:5}, a line in space will lead to it. {own:2.2}
+line	else hud2	{own:2.1/:5}, an arrow {own:2.1/8:} {own:2.2}
+line	else classic	{own:2}
+line	-
+line	-	{own:3}
+
+# ---- Dock with the Trade Lane
+box	21905	2a14829e50d6c2eb,07f7bf7a34947fec
+line	-	{own:1}
+line	-
+line	-	{own:2}
+line	-
+line	-	{own:3}
+line	keys open:targets	{own:4}
+line	else keys closed:targets	{own:4}
+line	else keys	• {own:4/:9}.
+line	keys hud2 shown:targets	• {own:5/:5} TARGETS[ {at:targets} of your HUD].
+line	else keys hud2 rests:targets	• Move your mouse {to:targets} of your screen and click {own:5/1:5} TARGETS.
+line	else keys hud2 closed:targets	• Click on TARGETS[ {at:targets} of your HUD] to open it, and then click {own:5/1:4}.
+line	else keys classic open:targets	• {own:5/:8}[ {at:targets} of your HUD].
+line	pad bound:target_smart bound:target_picker	• Turn toward the ring in space and {press:target_smart}, or
+line	else pad bound:target_smart	• Turn toward the ring in space and {press:target_smart}.
+line	pad bound:target_picker	• {Press:target_picker} to open the target list, choose the ring under MISSION, and then press {menu:A}.
+line	else pad !bound:target_smart	• Set a button for the target list (Options, Controller) and choose the ring there.
+line	-
+line	keys classic open:maneuvers	{own:6/:10}[ {at:maneuvers} of your screen].
+line	else keys open:maneuvers	{own:6/:5}[ {at:maneuvers} of your screen].
+line	else -	Then {press:USER_MANEUVER_DOCK} to {own:1/-4:}
+
+# ---- Enter Formation with the USV Brandt
+box	21910	a42e181c553b993f,aa7cabb24e8da4ff
+line	-	{own:1}
+line	-
+line	-	{own:2}
+line	keys open:targets	{own:3}
+line	else keys closed:targets	{own:3}
+line	else keys	• {own:3/:9}.
+line	keys hud2 shown:targets	• {own:4/:5} TARGETS[ {at:targets} of your HUD].
+line	else keys hud2 rests:targets	• Move your mouse {to:targets} of your screen and click {own:4/1:5} TARGETS.
+line	else keys hud2 closed:targets	• Click on TARGETS[ {at:targets} of your HUD] to open it, and then click {own:4/1:4}.
+line	else keys classic open:targets	• {own:4/:8}[ {at:targets} of your HUD].
+line	pad bound:target_smart bound:target_picker	• Turn toward the ship in space and {press:target_smart}, or
+line	else pad bound:target_smart	• Turn toward the ship in space and {press:target_smart}.
+line	pad bound:target_picker	• {Press:target_picker} to open the target list, choose the ship under MISSION or SHIPS, and then press {menu:A}.
+line	else pad !bound:target_smart	• Set a button for the target list (Options, Controller) and choose the ship there.
+line	-
+line	keys classic open:maneuvers	{own:5/:10}[ {at:maneuvers} of your screen].
+line	else keys open:maneuvers	{own:5/:5}[ {at:maneuvers} of your screen].
+line	else -	Then {press:USER_MANEUVER_FORMATION} to {own:1/-4:}
+
+# ---- Dock with Planet Pittsburgh
+box	21915	abbc534b2256e733,bf612a6765e8dbbb
+line	-	{own:1}
+line	-
+line	-	{own:2}
+line	keys open:targets	{own:3}
+line	else keys closed:targets	{own:3}
+line	else keys	• {own:3/:10}.
+line	keys hud2 shown:targets	• {own:4/:5} TARGETS[ {at:targets} of your HUD].
+line	else keys hud2 rests:targets	• Move your mouse {to:targets} of your screen and click {own:4/1:5} TARGETS.
+line	else keys hud2 closed:targets	• Click on TARGETS[ {at:targets} of your HUD] to open it, and then click {own:4/1:4}.
+line	else keys classic open:targets	• {own:4/:8}[ {at:targets} of your HUD].
+line	pad bound:target_smart bound:target_picker	• Turn toward the docking ring in space and {press:target_smart}, or
+line	else pad bound:target_smart	• Turn toward the docking ring in space and {press:target_smart}.
+line	pad bound:target_picker	• {Press:target_picker} to open the target list, choose the docking ring under MISSION, and then press {menu:A}.
+line	else pad !bound:target_smart	• Set a button for the target list (Options, Controller) and choose the docking ring there.
+line	-
+line	keys classic open:maneuvers	{own:5/:10}[ {at:maneuvers} of your screen].
+line	else keys open:maneuvers	{own:5/:5}[ {at:maneuvers} of your screen].
+line	else -	Then {press:USER_MANEUVER_DOCK} to {own:1.1/-4:}
+
+# ---- Nanobots and Shield Batteries
+box	21946	00d79acca63df2e3,741bcc635b167a81
+line	-	{own:1}
+line	-
+line	-	{own:2}
+line	keys classic open:supplies	• {USER_REPAIR_SHIELD} {own:3/1:4} {at:supplies} {tail:3}
+line	else -	• {USER_REPAIR_SHIELD} {tail:3}
+line	keys classic open:supplies	• {USER_REPAIR_HEALTH} {own:4/1:}
+line	else -	• {USER_REPAIR_HEALTH} {tail:4}
+
+# ---- Free Play and Level Requirements
+box	21947	fde81a641ef43067,ac0a593b1374e774
+line	keys hud2 open:neuralnet	{own:1.1} {own:1.2} {own:1.3/:6} STATUS (your key is {USER_PLAYER_STATS})[ {at:neuralnet} of your HUD].
+line	else keys classic open:neuralnet	{own:1.1} {own:1.2} {own:1.3/:12}, your key is {USER_PLAYER_STATS})[ {at:neuralnet} of your HUD].
+line	else keys	{own:1.1} {own:1.2} {own:1.3/:4}, {press:USER_PLAYER_STATS}.
+line	pad	{own:1.1} {own:1.2} {own:1.3/:4}, {press:hub} and go to STATUS with {pad:LB} or {pad:RB}.
+line	-
+line	-	{own:2}
+line	-
+line	-	{own:3}
+
+# ---- Fly to the Waypoint
+box	22100	3c0102ca976c9549,09492e848f0bcb70
+line	-	{own:1}
+line	-
+line	-	{own:2}
+line	keys classic open:cruise	• {USER_CRUISE} {own:3/1:7}[ {at:cruise} of your screen] {tail:3}
+line	else -	• {USER_CRUISE} {tail:3}
+line	-
+line	-	{own:-1}
+
+# ---- Start Scanning Nearby Ships
+box	22207	3ed78887c048f969,5afc91b49b707d64
+line	keys classic open:targets	{own:1}
+line	else keys hud2 !off:targets	{own:1.1/:15} TARGETS {at:targets}. {Press:USER_SCAN_CARGO} to scan its cargo.
+line	else keys	{own:1.1/:10}. {Press:USER_SCAN_CARGO} to scan its cargo.
+line	pad bound:target_smart bound:target_picker	{own:1.1/:4}, turn toward the ship and {press:target_smart}, or {press:target_picker} and select the ship under SHIPS. {Press:USER_SCAN_CARGO} to scan its cargo.
+line	else pad bound:target_smart	{own:1.1/:4}, turn toward the ship and {press:target_smart}. {Press:USER_SCAN_CARGO} to scan its cargo.
+line	else pad bound:target_picker	{own:1.1/:4}, {press:target_picker} and select the ship under SHIPS. {Press:USER_SCAN_CARGO} to scan its cargo.
+line	else pad	{own:1.1/:4}, set a button for the target list (Options, Controller) and select the ship there. {Press:USER_SCAN_CARGO} to scan its cargo.
+line	-
+line	-	{own:2}
+
+# ---- Neural Net Pathing
+box	22530	c38a70e89824a586
+line	keys bound:USER_NAV_MAP	{own:1.1/:6} (your key is {USER_NAV_MAP}), {own:1.1/10:} {own:1.2}
+line	else pad	{own:1.1/:6} ({act:hub}, then {pad:LB} or {pad:RB} to MAP), {own:1.1/10:} {own:1.2}
+line	else -	{own:1.1/:6}, {own:1.1/10:} {own:1.2}
+
+# ---- an objective's line in the LOG: Wait near the Waypoint
+box	24835	7769e42297d8fe08
+line	keys bound:USER_DEC_THROTTLE	{own:1.1} {own:1.2/:3} {USER_DEC_THROTTLE} {own:1.2/4:}
+line	else pad lever	{own:1.1} {own:1.2/:2} {pad:LT} {own:1.2/5:}
+line	else pad bound:throttle	{own:1.1} Pull {does:throttle} back {own:1.2/5:}
+line	else -	{own:1.1}

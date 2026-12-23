@@ -1,0 +1,247 @@
+# HUD sizes: Small / Normal / Large as data, per screen shape (unit SIZES1, 3 Dec 2026). A PROPOSAL until its card is answered: no game or bench code reads it but tests\game\hud_sizes_pass.py, which draws and checks it
+# The `h2` and `h2m` rows (first section) are the flight HUD as it is drawn now (modules\hud\src\h2, flbench core): the pass reads the first and writes the second. Every row after that section is the 3 Dec proposal for the older panels (px4_panels.cpp) with the places of parts the new HUD does not draw yet (subtitles, feed, typing block): nothing has drawn or read them since 9 Dec, kept for those parts' cards
+# the maintainer, 3 Dec 2026 ~03:45 (docs\OWNER_WORDS.md): "Rather than forcing ourselves to 130%, maybe we can change, but design, the largest HUD size such that no overlaps will be permitted? Basically, every time the HUD's design changes we do a pass on how Large, Normal and Small look for it."
+# the pass: python -I tests\game\hud_sizes_pass.py --out <new folder> [--write]; exit 4 when a cell of any size has a finding (a crossing, text under the floor, the panels over their share); --write puts its measures in the `h2m` rows
+# rows: row size screen key value note. size S / N / L or * (all); screen WxH or * (all); the most specific row wins. Lengths: _u = 1/1080 of the screen's height (PX4's unit); _h = of the height
+row	size	screen	key	value	note
+# ---- HUD 2's core (h2): the sizes as the few parameters its text lift already has, and what they measure on the bench (5 Dec, SIZES r2)
+# the limits: the maintainer 5 Dec 06:39 / 06:43 (docs\OWNER_WORDS.md:1337-1338): "Allow up to 25%." and "Normal only": 25 % is Normal's; Large keeps its 1.20 text, ~30 %; Small ~15.6-20.8 %. The floor: rule.text_floor (14 px) after a house's type scale (rule.text_floor_house, OW 1278 "Floor after house")
+# a share's measure (the one his 25 % answered: lane_scratch\panelpad share5.py): the card, list and weapons outlines drawn, each with 10 u of glow round it, + the pad's reference box 190 x 100 u with its glow (as LiftU counts it), over the screen.
+# measured on two models, the rest and the stress fight with the NeuroNet's block, a notice and the prompts round it (tests\unit\fixtures\hud2core), in the base look and two houses (LI the bold, OR the conservative), on the pad's form
+h2	*	*	floor_px	14	the text floor, em px, after a house's type scale (h2_elements.h kTextFloorPx; h2_paint.h Painter::Px, TypeEm): a WORD stops at it; the panels, rows and chips follow the share on every screen (OW 9 Dec 21:15). 14 = vanilla 1.1's smallest HUD text at 800x600 (docs\game\hud.md "The flight HUD's text sizes"). The steps of the size table stop higher: 17 u (kSmallest), so the 14 px decides only where 17 u is less
+h2	N	*	share_pct	25	Normal's limit (OW 1337-1338), a limit, not an ask to grow
+h2	S	*	body_em	18	the body's em, px at 1920x1080; every screen's is this x its height / 1080 (h2_elements.h FlightTextAt: one table for every scene, flight, docked pages and menus: OW 2117, 2172)
+h2	N	*	body_em	21	as Small's row
+h2	L	*	body_em	27	as Small's row
+h2	L	*	share_pct	30	Large's limit, "about 30 %" (OW 1338)
+# measured (h2m): a row a size and screen; value = the panels' share (%), the largest over the looks and models; the note: the smallest word and what gave way, each way seen over the looks and models (rows left, a slide clear of the arch)
+h2m	S	800x600	panels_pct	20.8	the smallest word 14.0 px (the floor); gave way: list slid 19 px; weapons slid 23 px | list slid 5 px; weapons slid 8 px | list slid 9 px; weapons slid 8 px
+h2m	N	800x600	panels_pct	20.8	the smallest word 14.0 px (the floor); gave way: list slid 19 px; weapons slid 23 px | list slid 5 px; weapons slid 8 px | list slid 9 px; weapons slid 8 px
+h2m	L	800x600	panels_pct	20.8	the smallest word 14.0 px (the floor); gave way: list slid 19 px; weapons slid 23 px | list slid 5 px; weapons slid 8 px | list slid 9 px; weapons slid 8 px
+h2m	S	1024x768	panels_pct	20.1	the smallest word 14.0 px (the floor); gave way: list slid 11 px; weapons slid 5 px | list slid 23 px; weapons slid 25 px | list slid 5 px
+h2m	N	1024x768	panels_pct	20.1	the smallest word 14.0 px (the floor); gave way: list slid 11 px; weapons slid 5 px | list slid 23 px; weapons slid 25 px | list slid 5 px
+h2m	L	1024x768	panels_pct	27.9	the smallest word 16.6 px; gave way: list 4 rows, slid 36 px; weapons slid 36 px | list 4 rows, slid 46 px; weapons 5 rows, slid 49 px; in the clear centre: no smaller form | list slid 28 px; weapons slid 29 px
+h2m	S	1400x1050	panels_pct	15.6	the smallest word 16.6 px; gave way: weapons slid 5 px
+h2m	N	1400x1050	panels_pct	20.4	the smallest word 18.9 px; gave way: list slid 17 px; weapons slid 11 px | list slid 27 px; weapons slid 30 px | list slid 5 px; weapons slid 3 px
+h2m	L	1400x1050	panels_pct	27.8	the smallest word 22.7 px; gave way: list 2 rows, slid 64 px; weapons 5 rows, slid 67 px; in the clear centre: no smaller form | list 4 rows, slid 51 px; weapons slid 46 px | list slid 44 px; weapons slid 40 px
+h2m	S	1600x1200	panels_pct	15.6	the smallest word 18.9 px; gave way: weapons slid 3 px
+h2m	N	1600x1200	panels_pct	20.4	the smallest word 21.6 px; gave way: list slid 12 px; weapons slid 3 px | list slid 18 px; weapons slid 9 px | list slid 31 px; weapons slid 36 px
+h2m	L	1600x1200	panels_pct	26.9	the smallest word 26.0 px; gave way: list 2 rows, slid 72 px; weapons 5 rows, slid 73 px; in the clear centre: no smaller form | list 4 rows, slid 50 px; weapons slid 48 px | list 4 rows, slid 58 px; weapons slid 52 px
+h2m	S	1280x1024	panels_pct	15.5	the smallest word 15.6 px; gave way: list slid 10 px; weapons slid 1 px | list slid 2 px | list slid 23 px; weapons slid 23 px
+h2m	N	1280x1024	panels_pct	20.4	the smallest word 17.9 px; gave way: list slid 22 px; weapons slid 18 px | list slid 32 px; weapons slid 27 px | list slid 44 px; weapons slid 47 px
+h2m	L	1280x1024	panels_pct	26.9	the smallest word 21.5 px; gave way: list 2 rows, slid 73 px; weapons 5 rows, slid 75 px; in the clear centre: no smaller form | list 4 rows, slid 51 px; weapons slid 49 px | list 4 rows, slid 62 px; weapons slid 57 px
+h2m	S	1280x800	panels_pct	15.8	the smallest word 14.0 px (the floor)
+h2m	N	1280x800	panels_pct	20.2	the smallest word 15.8 px
+h2m	L	1280x800	panels_pct	29.5	the smallest word 19.0 px; gave way: list 4 rows, slid 10 px; weapons slid 11 px
+h2m	S	1920x1200	panels_pct	15.7	the smallest word 20.7 px
+h2m	N	1920x1200	panels_pct	20.3	the smallest word 23.7 px
+h2m	L	1920x1200	panels_pct	29.0	the smallest word 28.4 px; gave way: list 4 rows, slid 14 px; weapons slid 18 px
+h2m	S	1280x720	panels_pct	17.5	the smallest word 14.0 px (the floor)
+h2m	N	1280x720	panels_pct	20.4	the smallest word 15.0 px
+h2m	L	1280x720	panels_pct	29.3	the smallest word 18.0 px; gave way: list 4 rows
+h2m	S	1366x768	panels_pct	15.3	the smallest word 14.0 px (the floor)
+h2m	N	1366x768	panels_pct	20.6	the smallest word 16.0 px
+h2m	L	1366x768	panels_pct	29.2	the smallest word 19.2 px; gave way: list 4 rows
+h2m	S	1920x1080	panels_pct	15.6	the smallest word 19.7 px
+h2m	N	1920x1080	panels_pct	20.3	the smallest word 22.5 px
+h2m	L	1920x1080	panels_pct	29.2	the smallest word 27.0 px
+h2m	S	2560x1080	panels_pct	15.5	the smallest word 22.7 px
+h2m	N	2560x1080	panels_pct	20.3	the smallest word 25.9 px
+h2m	L	2560x1080	panels_pct	29.0	the smallest word 31.1 px
+h2m	S	2560x1440	panels_pct	15.5	the smallest word 26.2 px
+h2m	N	2560x1440	panels_pct	20.4	the smallest word 30.0 px
+h2m	L	2560x1440	panels_pct	29.2	the smallest word 36.0 px; gave way: list 4 rows
+h2m	S	3840x2160	panels_pct	15.5	the smallest word 39.4 px
+h2m	N	3840x2160	panels_pct	20.3	the smallest word 45.0 px
+h2m	L	3840x2160	panels_pct	29.2	the smallest word 54.0 px; gave way: list 4 rows
+# ---- the screen shapes the pass draws (one sample each; 1280x800 is also the handheld's)
+screen	*	800x600	aspect	4:3	the smallest height judged: PX4's 14 px floor decides every size here
+screen	*	1024x768	aspect	4:3	PX4's 14 px floor decides Small and Normal here
+screen	*	1400x1050	aspect	4:3	-
+screen	*	1600x1200	aspect	4:3	-
+screen	*	1280x1024	aspect	5:4	-
+screen	*	1280x800	aspect	16:10 handheld	hud_size automatic resolves to Large on a handheld (core\game\hudsize.h Resolve)
+screen	*	1920x1200	aspect	16:10	-
+screen	*	1280x720	aspect	16:9	16:9 at 720 rows: the 14 px floor is 1.235
+screen	*	1366x768	aspect	16:9	16:9 at 768 rows: the 14 px floor is 1.158
+screen	*	1920x1080	aspect	16:9	-
+screen	*	2560x1080	aspect	21:9	-
+# ---- what a size is for HUD 2's own parts: hud_size's presets as they are today (core\game\hudsize.h Apply, deckmode.h). This design changes one: Large's text_size per screen (the `preset L <WxH> text_size` rows the search writes), because today's 120 % puts HUD 2's area over its ceiling
+preset	S	*	base_k	0.875	hudsize::kSmallK
+preset	S	*	floor_h	0.021	hudsize::kSmallFloorH
+preset	S	*	deck	0	-
+preset	S	*	text_size	100	-
+preset	S	*	handheld_h	800	at or under this height Small keeps Normal's text (hudsize::kHandheldH)
+preset	N	*	base_k	1	-
+preset	N	*	floor_h	0.0240000002	hudsize::kNormalFloorH
+preset	N	*	deck	0	-
+preset	N	*	text_size	100	-
+preset	L	*	base_k	1	-
+preset	L	*	floor_h	0.0240000002	-
+preset	L	*	deck	1	Large's margins (deckmode::g_on)
+preset	L	*	text_size	120	deckmode::kTextSize: today's value, for a screen with no found row
+grow	L	*	max_pct	120	Large = Normal x g: PX4's lift and HUD 2's text size grow by one factor g (so Large is Normal made larger, not a second layout); g at most this (today's Large text, 120 %). --search finds the largest g per screen that leaves no finding and writes Large's px4 lift and preset text_size rows
+# ---- PX4's panels: the factor all its words and panels are drawn at (1 = the mock-up's sizes; never under the 14 px floor: px4_scene.h LiftAsked)
+# Small: the mock-up's own size. Normal: the text size of the 3 Dec card ("20%": the lift at which the card's panels covered 20 % of the screen), on the compact r4 panels, which then cover less than 20 %, or where that leaves a finding the largest under it that leaves none, never under the floor (--search); a wider screen takes no larger text than 16:9 (lift_cap).
+# Large: Normal x g (the `grow` row), the largest g at which the pass has no finding in any state and situation (no crossing with the ring's effects judged, every place rule kept, HUD 2's area under its ceiling): FOUND by --search (a walk from the top down: findings do not grow steadily with the size; 2 % steps, then the 1 % over the first clean one; Normal in 0.005 steps of the lift, then the 0.001 steps over the first clean one), never chosen by hand
+px4	N	2560x1080	lift_cap	=1920x1080	the 16:9 screen's Normal lift (`=WxH`: that screen's): text no larger because the screen is wider
+# the rows below: FOUND 3 Dec (w5) by --search with the give-way order, on the pass with w4's rank bug removed (scratch\sizes1\w5_s2\found.tsv has the walk; w4's Normal rows held, four Large rows fell). Normal is the 3 Dec card's size on every screen but 800x600. What stops Large one step higher is in each row's note
+px4	S	800x600	lift	1.482	the 14 px floor. FAILED: not clean at any size (w7, the subtitles at the top panel: 33 findings at the floor, w5 counted 54 with the subtitles under the ring: at 600 rows the floor's panels, the alert cards and the typing block do not fit one screen); S = N = L
+px4	N	800x600	lift	1.482	the 14 px floor (FAILED, as Small)
+px4	L	800x600	lift	1.482	Normal x 1.00 (FAILED, as Small)
+preset	L	800x600	text_size	100	found with the lift above
+px4	S	1024x768	lift	1.158	the 14 px floor (the mock-up's 12.1 px is under it)
+px4	N	1024x768	lift	1.158	the 14 px floor (the card's rule gives the same)
+px4	L	1024x768	lift	1.170	Normal x 1.01, KEPT by w7: with the subtitles at the top panel x 1.02 (1.181) has no crossing (scratch\sizes1\w7_s1\found.tsv; x 1.03: a held alert card has no place, the comm feed no room), but PX4 then covers 19.82 %, over this size's `ceiling px4` 19.5, and only the maintainer raises a limit
+preset	L	1024x768	text_size	101	found with the lift above: HUD 2's text at the same factor (today's Large: 120)
+px4	S	1400x1050	lift	1.000	-
+px4	N	1400x1050	lift	1.093	the card's size
+px4	L	1400x1050	lift	1.137	Normal x 1.04; over it (x 1.05) an alert card has no place by its rule and the comm feed has less than its least room
+preset	L	1400x1050	text_size	104	found with the lift above
+px4	S	1600x1200	lift	1.000	-
+px4	N	1600x1200	lift	1.094	the card's size
+px4	L	1600x1200	lift	1.138	Normal x 1.04; over it (x 1.05) an alert card has no place by its rule and the comm feed has less than its least room (as 1400x1050)
+preset	L	1600x1200	text_size	104	found with the lift above
+px4	S	1280x1024	lift	1.000	-
+px4	N	1280x1024	lift	1.059	the card's size
+px4	L	1280x1024	lift	1.059	Normal x 1.00: Large is Normal here. At x 1.01 and x 1.02 the ring's reach mark crosses a left prompt (the larger text widens it; at x 1.01 the prompt also stands in the lower centre); found again by w7 with the subtitles at the top panel. (w3 found x 1.03 before prompts were judged at their one-line width)
+preset	L	1280x1024	text_size	100	found with the lift above
+px4	S	1280x800	lift	1.112	the 14 px floor
+px4	N	1280x800	lift	1.197	the card's size
+px4	L	1280x800	lift	1.197	Normal x 1.00: Large is Normal here (the handheld, where hud_size automatic resolves to Large). At x 1.01 the comm feed has less than its least room and an alert card no place by its rule, with the give-way order walked. (w3 found x 1.07 with a feed floor of 0.10 H and no least width)
+preset	L	1280x800	text_size	100	found with the lift above
+px4	S	1920x1200	lift	1.000	-
+px4	N	1920x1200	lift	1.199	the card's size
+px4	L	1920x1200	lift	1.259	Normal x 1.05; over it (x 1.06) an alert card has no place by its rule, a left prompt meets it and the comm feed has less than its least room
+preset	L	1920x1200	text_size	105	found with the lift above
+px4	S	1280x720	lift	1.235	the 14 px floor
+px4	N	1280x720	lift	1.264	the card's size
+px4	L	1280x720	lift	1.315	Normal x 1.04; over it (x 1.05) the comm feed has less than its least room in the longest situation, with the give-way order walked
+preset	L	1280x720	text_size	104	found with the lift above
+px4	S	1366x768	lift	1.158	the 14 px floor
+px4	N	1366x768	lift	1.263	the card's size
+px4	L	1366x768	lift	1.314	Normal x 1.04; over it (x 1.05) the comm feed has less than its least room in the longest situation
+preset	L	1366x768	text_size	104	found with the lift above
+px4	S	1920x1080	lift	1.000	-
+px4	N	1920x1080	lift	1.266	the card's size (w3: 1.056, the trade the critic failed). With the give-way order the cell that decided w3's trade has room: while the keyboard's chat line is open the list's 7th row waits (else the line stands on the left alert card from lift 1.200), and in the longest situation it waits for the comm feed (with the keyboard's prompts up a prompt over the escorts waits too). Found again by w5 on the corrected pass (scratch\sizes1\w5_s1\found.tsv: 0 findings at 1.266, HUD 2's area 32.99 of 33.267 %)
+px4	L	1920x1080	lift	1.266	Normal x 1.00: Large is Normal here (w7; w5 found x 1.03 = 1.304). With the subtitles at the top panel the prompts keep out of the lower centre only (0.40-0.60 W), no longer out of a wider subtitles' column, so in the longest situation a prompt stands that waited before and HUD 2's area is larger: at x 1.01 it is 33.27 % of 33.267 % (over by 0.003), at x 1.02 33.52 % (scratch\sizes1\w7_s1\found.tsv)
+preset	L	1920x1080	text_size	100	found with the lift above: HUD 2's text at the same factor (today's Large: 120)
+px4	S	2560x1080	lift	1.000	-
+px4	N	2560x1080	lift	1.266	the cap (16:9's found Normal)
+px4	L	2560x1080	lift	1.317	Normal x 1.04; over it (x 1.05) the comm feed has less than its least room in the longest situation (w4's x 1.11 was found with the rank bug)
+preset	L	2560x1080	text_size	104	found with the lift above
+# ---- the contact list's rows (Normal keeps today's 100 % content: seven, no row cap)
+list	S	*	rows	7	-
+list	N	*	rows	7	-
+list	L	*	rows	6	the mock-up's six: Large trades the 7th row for its text (the count stays in the list's head)
+# ---- the give-way order: ONE order for every screen and size, keyed on the CONDITION of no room, never on a resolution (the lead, 3 Dec, after the critic of w3). Every part stands; while a condition holds, the next step that answers it and has something to give fires, and the cell is placed again. value = <order>:<the conditions the step answers>. feed.room: the comm feed has less than its least room (the `feed` rows) - not judged while the player types (then a card that does not fit waits: the game's rule today, modules\hud\src\hud2.cpp:198-204 TypingBand, display.cpp:2380 fitOnly). chat.room: the keyboard's open chat line stands on a part. A cell where a condition still holds with the order walked to its end FAILS. The pass's summary.tsv names each step fired (gave_way)
+giveway	*	*	alerts_right	1:feed.room,chat.room	first, at no cost to any part: the alert cards of the left stack join the right stack. On a narrow screen a card left of the ring leaves the comm feed less than its least width, so the feed ends above the card (the game's rule) and has no height left; chat.room: the keyboard's open chat line (the band's last row, its whole width) would stand on the card. A step added by w4 before the lead's two: ACCEPTED by the lead, 3 Dec (w5's brief)
+giveway	*	*	list.row7	2:feed.room,chat.room	then the contact list's 7th row waits (the count stays in the list's head, as at Large): it frees one row of the left column for the comm feed and lowers the keyboard's open chat line off an alert card left of the ring (found at 16:9: with the row up the line stood on the card from lift 1.200). (Until w7 it also answered subtitles.room, a condition of the unapproved place under the ring: removed with it)
+giveway	*	*	context_over	3:feed.room	then a prompt that stands over the escorts waits (the last of the lane first, one a step): a prompt beside the escorts costs the feed nothing and stays
+# a step fires only when it frees room for the condition (the cell placed with it is nearer the least room than without): no part waits for nothing
+# w4's deviations from the lead's order, each ACCEPTED by the lead on 3 Dec (w5's brief): (1) alerts_right as the first step (its row); (2) four typing states as the game hides its parts (hud2_parts.cpp:1438-1453, hud2.cpp:198-204: the next comment); (3) the 7th row also answers chat.room, the keyboard's open chat line (the list.row7 row); (4) the feed's floor 0.1085 H and least width 0.297 H from display.cpp (the `feed` rows); (5) the edge arrow slid and judged along its edge (the px4.arrow place row); (6) the coarse-then-fine search walk (the px4 comment above)
+# while the player types (either input form) the context prompts are away: the game's rule today, not a give-way of this design (the context line steps aside, modules\hud\src\hud2_parts.cpp:1438-1453, :1495); the pass draws no prompt in its two typing states and fails one that is up there
+# ---- edges and gaps
+edge	*	*	edge_u	12	every flight part's distance from the screen's edge (the maintainer, 3 Dec: "keep free space between panels and screen edge minimal by default"); PX4's light reaches 10 u past its box. PX4 is DRAWN at its own 18 u (no knob yet); HUD 2's parts at this value
+gap	*	*	gap_h	0.008	between two parts that stand next to each other
+# ---- the comm feed's least room, from the game's own drawing (modules\subtitles\src\impl\display.cpp DrawHud2Feed). Least height = one card (the newest always shows, :2473) of a name line and card_rows text rows: (name_h x 1.02 + card_rows x line_h x 1.04) x the face's line height + pad_h (:2433, :2460, :2482) = 0.1085 H with these rows (w3's 0.10 had no citation). Least width = text_w_h + accent_h + 2 x pad_h + feather_h = 0.297 H (:2407-2408, :2482-2485): beside a part the feed narrows down to this, with less it ends above the part (:2421-2424). The line height is measured with PIL on Agency FB (1.2 em), not by the game's rasterizer: a MODEL
+feed	*	*	card_rows	2	the text rows of the card that must fit: two (a spoken comm line at the least width wraps to two or more rows; one row would be the name and three or four words). A design choice of this proposal
+feed	*	*	line_h	0.027	a text row's em height, of the height: chat_size Normal, the default (modules\subtitles\src\impl\chat_size.h ForSetting; Large is 0.034)
+feed	*	*	name_h	0.0238	the name line's em height (chat_size.h, Normal; Large is 0.030)
+feed	*	*	pad_h	0.012	the card's pad (display.cpp:2407)
+feed	*	*	text_w_h	0.25	the text column's least width, of the HEIGHT (display.cpp:2408, :2421)
+feed	*	*	accent_h	0.003	the accent bar (display.cpp:2407; never under 2 px)
+feed	*	*	feather_h	0.02	the scrim's feather right of the card (display.cpp:2407, :2485)
+# ---- a context prompt's least width: a key glyph (0.036 H, hud2_parts.cpp:1443 CtxGlyph), its pads and two letters of a label; a narrower box is a stub, not a prompt (the critic of w3: 20 px boxes while typing). A prompt with no label drawn is not up. A prompt the record wrapped to two label lines (core\game\promptfit.h FitLabel: the maintainer's rule of 0.2.1, a label too long for its lane's room wraps) is judged at its one-line width, since here it stands where it has that room; the picture stays the record's and the pass reports it (wrap)
+prompt	*	*	min_w_h	0.08	of the height
+# ---- the subtitles' top panel, the game's default place (space_position 2: modules\subtitles\src\impl\display.h:54; the maintainer, 3 Dec: the pass models what the game does by default). Its box is computed from the subtitles' own placing code (display.cpp PlaceHud2 :2138-2178, DrawImpl :3438-3440, :3475-3491; the pass's subs_top). The least width (the lead, 3 Dec: "a least-width row; cells fail where there is no room") is the game's own for this place: least_chars characters a row; a band narrower than that is spilled over its neighbours (display.cpp:2168-2170) and the cell FAILS (`subtitles x room`). The row before w7 (one full line, 42 characters at the smallest size, for the place under the ring) does not hold at the top on 4:3 / 5:4: the game wraps the line there instead. The pass measures the face with PIL, not the game's GDI: a MODEL
+subs	*	*	chars	42	the line length limit (display.cpp:56 kMaxChars)
+subs	*	*	size_h	0.036	the default text size, `size 1` medium, of the height (display.cpp:54 kSizes[1]; display.h:33)
+subs	*	*	flight_k	0.9	the flight top panel's text is 10 % under the size table (display.cpp:2906-2912)
+subs	*	*	least_chars	20	the top panel's rows are never under 20 characters (display.cpp:2168-2170); under it the portrait goes above the rows (:3091)
+subs	*	*	rows	3	the modelled block: a name row and two text rows, the game's own extent of a new block (display.cpp:1706, :1728; a page holds at most two rows: linebreak.h:30-35), the widest row a full one; one speaker (a second speaker's block stacks under it, shrunk by the stack fit: not modelled)
+subs	*	*	portrait_h	0.11	the comm portrait's slot in the panel, of the height (comm_portrait, default on: display.h:98; display.cpp:3090)
+subs	*	*	face_k	1.2	in flight with HUD 2 the text is Agency FB, built 1.2 x the size (display.cpp:1800)
+subs	*	*	face_file	AGENCYR.TTF	Agency FB regular (weight 400), Windows' Fonts folder
+# ---- where each part stands: one rule set for every size and shape (the pass implements exactly these)
+place	*	*	px4.card	top_right	PX4's own (px4_panels.cpp)
+place	*	*	px4.list	bottom_left	PX4's own, r4 (Low corners)
+place	*	*	px4.weapons	bottom_right	PX4's own, r4; gives way while the pad's typing block is up
+place	*	*	px4.consumables	above_weapons	PX4's own, r4 (the pad's cross, the keyboard's thin row); gives way while the pad's typing block is up
+place	*	*	px4.tags	beside_crosshair	PX4's own
+place	*	*	nav	top_left	the objective block, at the edge
+place	*	*	escorts	above_list	left column, on the list's top (today: the bottom-left corner, under PX4's list)
+place	*	*	notice	under_nav	the top-left stack: under the objective block (today: bottom left, over PX4's list)
+place	*	*	feed	left_band	the comm feed: from the top-left stack (objective, notice) down to the bottom-left one (escorts, list); beside a part it narrows, down to its least width (the `feed` rows), with less it ends above the part (today's rule for the alert cards, display.cpp:2418-2424); while the keyboard's chat line is open the line is the band's last row and the cards end 0.0075 H over it (today's rule, hud2.cpp:195, :213)
+place	*	*	context_left	beside_escorts	the left lane (prompts 0 and 2: the ship's movement and control): right of the escorts on the list's top, one over the other; each prompt too long to stand there left of the lower centre (never right of 0.40 W) stands over the escorts instead, at the edge (today: beside the arch, on its top and under PX4's list). The lower centre stays clear (hud2_presets.md 1.2). Away while the player types (the game's rule); one over the escorts waits when the comm feed has no room (the `giveway` rows)
+place	*	*	context_right	beside_weapons	the right lane (prompt 1: what you fire, use, target): on the weapons' top line, left of the consumables, never left of 0.60 W (today: under PX4's weapons). Away while the player types (the game's rule)
+place	*	*	px4.arrow	edge_clear	the edge arrow: on the screen edge nearest the target, at the target's bearing, slid along that edge to the nearest place clear of every part by a gap (hud2_presets.md 3.2, :201: "never over a HUD element"). The bench's fixture pins it, so the pass slides it (moved by the sheet) and judges it like any part. OWED in the drawing code: PX4's arrow (modules\hud\src\px4_panels.cpp:1072-1090) has no keep-out yet (the native arrows have one: display.cpp HudKeepOuts :2628)
+place	*	*	subtitles	top_panel	the game's default (space_position 2): one panel hanging flush from the top edge, in the band between the objective block and the target card, centred on the screen and moved aside as far as its width needs; its rows as wide as the band less the panel's sides, at most a full line, never under 20 characters (the `subs` rows; narrower: the cell FAILS, `subtitles x room`); the alert cards keep off it (hud2_layout.h:1334-1345); nothing moves it while the player types; the comm feed is hidden while it shows a line (display.cpp:2268), so the two are not judged against each other. The band ends at PX4's card here; OWED in the drawing code: HUD 2 publishes the band to its own card's place (hud2_layout.h:1471, :1480), and PX4's card reaches further left (the today sheet shows the panel on it). (w3's `under_ring` was a worker's proposal, never approved: removed by w7 on the maintainer's word, 3 Dec)
+place	*	*	alerts	above_tags	a stack either side of the ring from the tags' top line upward, as today's sides; a card with no room on its side joins the other; while the pad's typing block is up a HELD card with no room waits (the live card never does)
+place	*	*	typing	weapons_corner	the pad's chat line and on-screen keyboard: in the weapons' corner, as low as the arch lets them (today: mid-right, over the tags, the consumables and the weapons)
+place	*	*	ring	centre	as today
+# ---- screen-space ceilings, % of the screen (a ratchet: lowered freely, raised only by the maintainer; the pass fails over one). px4 = the union of PX4's boxes in the stress scene (the mock-up: 12.4-16.8 %; the game today: 29-39 %);
+# all = with HUD 2's other parts and the modelled ones at their fullest (the comm feed's whole band, the typing block: upper bounds). NOT the measure of tools\bench\space_limits.tsv (no arch here, modelled bands there differ): never compare the two. First take 3 Dec 2026 by the SIZES1 worker = what the pass measured IN THE COMBAT SCENE ALONE. Since w4 the pass reads them against every situation (the longest union too) and the four states: 21 rows of Small and Normal are passed by 0.1 to 2.2 points by the measure's change alone (Small's sizes did not move) and stay FAILED until the maintainer answers (only the maintainer raises a limit); rows over the new measure were lowered to it (their notes). w5, on the corrected pass: the 13 rows w4 lowered were taken again from their values before w4 (f75b21a11) and lowered only to the measure of the sizes found again (scratch\sizes1\w5_s2\ceilings_measured.tsv): 11 land where w4 put them, two lower (L 1920x1080 all, L 2560x1080 all), and L 2560x1080 px4 was lowered too; none raised. 22 rows are passed and stay FAILED: Small 10, Normal 11, Large 1 (L 1920x1080 px4). The five screens w4 added have no row: a first take would be a new limit, their measures are in the pass's ceilings_measured.tsv
+# w7 (3 Dec, the subtitles modelled at the top panel, their default place, in place of the smaller box under the ring): the `all` measure rose by about 2 to 3 points (the panel is larger), so 29 rows are passed in scratch\sizes1\pass9 (12 px4: Small and Normal on the six screens, in the longest situation only; 17 all, 14 of them in the combat scene too; L 1920x1080 px4 is within its row again, Large being Normal there). None raised, none lowered: they stay FAILED until the maintainer answers (only the maintainer raises a limit)
+ceiling	S	1024x768	px4	19.4	the 14 px floor holds it over the mock-up's 16.8
+ceiling	S	1280x1024	px4	15.3	-
+ceiling	S	1280x800	px4	14.9	-
+ceiling	S	1920x1200	px4	11.9	-
+ceiling	S	1920x1080	px4	10.7	-
+ceiling	S	2560x1080	px4	8.0	-
+ceiling	N	1024x768	px4	19.4	-
+ceiling	N	1280x1024	px4	17.2	-
+ceiling	N	1280x800	px4	17.2	-
+ceiling	N	1920x1200	px4	17.2	-
+ceiling	N	1920x1080	px4	17.2	-
+ceiling	N	2560x1080	px4	12.9	-
+ceiling	L	1024x768	px4	19.5	lowered 3 Dec (w4) from 20.1 to the measure
+ceiling	L	1280x1024	px4	17.0	lowered 3 Dec (w4) from 18.8
+ceiling	L	1280x800	px4	17.7	lowered 3 Dec (w4) from 23.0
+ceiling	L	1920x1200	px4	19.1	lowered 3 Dec (w4) from 22.8
+ceiling	L	1920x1080	px4	18.7	OVER, FAILED (w5: 19.40 in the longest situation): not raised
+ceiling	L	2560x1080	px4	15.5	lowered 3 Dec (w5) from 16.5 to the measure (Large fell to x 1.04 here)
+ceiling	S	1024x768	all	52.4	lowered 3 Dec (w4) from 53.1
+ceiling	S	1280x1024	all	47.9	lowered 3 Dec (w4) from 48.9
+ceiling	S	1280x800	all	50.3	-
+ceiling	S	1920x1200	all	48.0	-
+ceiling	S	1920x1080	all	45.8	-
+ceiling	S	2560x1080	all	39.7	-
+ceiling	N	1024x768	all	52.4	lowered 3 Dec (w4) from 53.1
+ceiling	N	1280x1024	all	50.0	-
+ceiling	N	1280x800	all	51.8	-
+ceiling	N	1920x1200	all	51.7	-
+ceiling	N	1920x1080	all	50.9	-
+ceiling	N	2560x1080	all	42.1	-
+ceiling	L	1024x768	all	52.7	lowered 3 Dec (w4) from 54.3
+ceiling	L	1280x1024	all	50.1	lowered 3 Dec (w4) from 51.8
+ceiling	L	1280x800	all	52.8	lowered 3 Dec (w4) from 58.2
+ceiling	L	1920x1200	all	55.6	lowered 3 Dec (w4) from 57.2
+ceiling	L	1920x1080	all	53.0	lowered 3 Dec (w5) from 60.0 to the measure
+ceiling	L	2560x1080	all	44.8	lowered 3 Dec (w5) from 48.9 to the measure
+# ---- what the pass judges, and in which situations
+scene	*	*	situations	combat,longest	combat: the stress scene as the bench makes it. longest: PX4's rows under their full names (--panel-opts longnames) and each of HUD 2's drawn parts from the made case that draws it largest (the objective of apwait, the prompts of loot / dock ...): no real state shows all of it at once, an upper bound. The modelled comm feed stays the combat record's (it sizes itself by its neighbours); the subtitles' top panel is computed in each situation from the band the objective block and the card leave
+scene	*	*	sheet	longest	the situation the sheets draw (every situation is judged; summary.tsv has each)
+judge	*	*	ring.hit	yes	the ring's hit flash is judged like any part (the maintainer, 3 Dec: "no overlaps will be permitted"); hud2_presets.md 1.2 exempts it today
+judge	*	*	ring.missiles	yes	the missile chevrons at the ring: judged too
+judge	*	*	area	combat,longest	the situations in which HUD 2's area is judged: by the space check's own measure (PX4's parts, HUD 2's other parts as placed, the ring, the arch's triangles; one state at a time as the ceilings were taken: plain, or with one of full / alerts_stacked / notice) against tools\bench\space_limits.tsv's `area <WxH> hud2` row, where that file has one for the screen (1024x768, 1280x800, 1920x1080); a screen without a row is shown, not judged. The longest union counts against the ceiling too (the lead, 3 Dec, decision 5: an area breach fails), though no real state shows all of it at once
+open	*	*	ring.hit|px4.tags	card	OPEN, for the maintainer: the hit flash (an arc 0.117 H from the centre, at the bearing of the hit) passes over the words of PX4's crosshair tags (0.07 to 0.18 H either side of the centre) whenever a hit comes from the left or the right, at every size and lift; no text size cures it. Shown orange, not judged, until answered: the tags start outside the flash, the flash is drawn outside the tags, or the flash stays an effect that may pass
+open	*	*	grow	card	OPEN, for the maintainer: under the ceilings Large is only a few per cent over Normal (the `px4 L` and `preset L text_size` rows the search found), not today's 120 %. A larger Large needs a ceiling raised, a part given up at Large, or a second layout; only the maintainer raises a screen-space limit
+open	*	1280x1024	area	card	OPEN, for the maintainer: tools\bench\space_limits.tsv has no `area hud2` row for this screen, so HUD 2's area is shown here, never judged
+open	*	1920x1200	area	card	OPEN, as above
+open	*	2560x1080	area	card	OPEN, as above
+open	*	800x600	area	card	OPEN, as above (a screen added by w4)
+open	*	1400x1050	area	card	OPEN, as above (a screen added by w4)
+open	*	1600x1200	area	card	OPEN, as above (a screen added by w4)
+open	*	1280x720	area	card	OPEN, as above (a screen added by w4)
+open	*	1366x768	area	card	OPEN, as above (a screen added by w4)
+# ---- crossings the design names (the pass does not judge them)
+designed	*	*	px4.bracket	dim	the target's bracket is a mark at the object: it shows through the panels "dimmed, never cut or moved" (hud2_presets.md 3.2), so it is never placed and its frame may cross a part. Its WORDS (the name, the distance) over a part must be drawn dimmed there; 3.2 names the panels, this row extends it to every HUD part (the alert cards, the prompts: a PROPOSAL). The bench draws them at full strength over the cards, so the pass lists each part the words cross as OWED (it fails the pass, at every size; the size search does not answer for it: the target stands anywhere). OWED in the drawing code: the bracket's words dimmed under a part (px4_panels.cpp)
+# ---- the sheets' own words
+words	S	*	line1	SMALL = the mock-up's size. PX4's panels and words at the mock-up's own sizes (never under 14 px); HUD 2's other parts at hud_size Small (0.875; at 800 rows and under: Normal's).
+words	S	*	line2	The contact list shows 7 rows. One rule set at every size: left column (objective, notice, comm feed, escorts with the left prompts, list), centre (the subtitles' panel at the top, their default place; alert cards over the tags), right (card, right prompt, consumables, weapons).
+words	N	*	line1	NORMAL = the default. PX4's text at the size of the 3 Dec card's "20 %" option, on the compact panels (so they cover less than 20 %), or the largest under it with no finding; HUD 2's other parts at hud_size Normal.
+words	N	*	line2	At least today's 100 % content: the contact list keeps 7 rows; every part of today's flight HUD is placed. Where a part has no room, one give-way order on every screen: the left alert cards join the right stack, then the list's 7th row waits, then a prompt over the escorts waits (WAITS under a tile names them).
+words	L	*	line1	LARGE = Normal made larger by one factor (PX4's text and HUD 2's text together), the largest at which nothing crosses and HUD 2's area keeps under its ceiling: x 1.00 to 1.05 by screen (OPEN: a small step over Normal; none at 1920x1080, 1280x1024, 1280x800 and 800x600). (Was: HUD 2's other parts at hud_size Large, text 120 %).
+words	L	*	line2	The contact list shows the mock-up's 6 rows. The size is FOUND by the check, not chosen: after a HUD design change the pass runs again and Large moves with it.
+words	*	*	line3	Drawn: the LONGEST situation (PX4 rows under full names; each HUD 2 part from the made case that draws it largest: no real state shows all of this at once). Judged too: the combat scene; the ring hit flash and missile chevrons; each placement rule; the edge arrow; HUD 2 area against its ceiling in both situations (1024x768, 1280x800, 1920x1080 have one; the other screens none yet: OPEN). While the player types the prompts are away (the game's rule today).

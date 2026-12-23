@@ -1,8 +1,10 @@
 // FLvibed - what a page's view is given and gives back (the HUD 2 page framework: audit 70b 2.4). A view draws its model
 // in the box it is given and keeps nothing of the game: View(const ViewIn&, const Model&, PageState&, ViewOut&). Pure: no
-// game include (a view includes only this, page_kit.h and its model: tools\module_lint.py).
+// game include (a view includes only this, page_kit.h and its model: tools\test\module_lint.py).
 #pragma once
 #include "game/screens/screen_rules.h" // (pure: screens::List, a list's window on its rows, as a model holds it)
+
+#include "ui/hud2_kit.h" // (the kit's recorder's item, Drawn: the shared lane's ContentFloor)
 
 #include <vector>
 
@@ -31,7 +33,22 @@ struct ViewIn
     float pageTop = 0;  // where a docked page's ground starts, under the strip and the room's words
     bool pad = false;  // the pad's form: no mouse chips, the pad's words
     float laneY = 0, laneH = 0, laneMid = 0; // the prompts' lane: the mouse's chips stand in it, level with CLOSE; its middle line
-    Holes holes;        // the page's holes as its last frame left them (its ground is drawn round them)
+    bool laneTaken = false; // the chat line's own view (pages\mp\chatline_view.cpp): its lane form, one row in the prompt lane
+    // The keyboard's lane shared with the open chat line (audit 185_ U5 STATE 6; modules\hud\src\chatline.h): the page's mouse hints
+    // stand in it by core\game\promptfit.h Share (page_kit.h LaneRow), the line in the rest; ViewOut::line says where.
+    struct LaneShare
+    {
+        bool on = false;
+        float left = 0, right = 0;  // the row: the page's left edge, the lane's right limit (on the NeuroNet the strip's CLOSE's left)
+        float need = 0, needMin = 0; // the line's width with its keys' words / keycaps alone (chatline_page.h Need)
+        float needLeast = 0;         // ... at its least (Share step 5)
+        float lineTop = 0;          // the line's top edge: a second row stands 0.008 H above it
+        // what the page drew this frame before its hints (the kit's recorder): where a second row would stand clear of it
+        const std::vector<hud2kit::Drawn>* drawn = nullptr;
+        bool words = true; // the chat line's own view: its keys with their words (false: keycaps alone, Share step 3)
+        bool least = false; // ... and at its least (Share step 5: no count, the recipient's chip at its least)
+    } share;
+    Holes holes;       // the page's holes as its last frame left them (its ground is drawn round them)
     // What the NeuroNet's pages also take of the screen (audit 70b F4a; their shell, nnpage.cpp, fills them): the game's text
     // the page shows through its hole, its box as the page cuts it (pixels), and whether that text stands laid out where it
     // stays (until then the hole stays shut: nnpage_kit.h OpenHole).
@@ -54,7 +71,7 @@ struct PageState
 {
     int first = 0;        // the first line shown (the wheel, the D-pad and the right stick move it; the view clamps it)
     int room = 1;         // lines that fit the box (the view's)
-    bool scrolls = false; // the text is longer than the box: the pad's SCROLL shows only then (the owner, 12 Nov 2026)
+    bool scrolls = false; // the text is longer than the box: the pad's SCROLL shows only then (the maintainer, 12 Nov 2026)
     float wrapW = -1;     // the width the text was laid out for (-1: lay it out again)
 };
 
@@ -128,5 +145,29 @@ struct ViewOut
     static constexpr int kLists = 2;
     GameList lists[kLists]; // worked after the view, in this order, before the icon sets
     int nLists = 0;
+    // The shared lane's plan (ViewIn::share; page_kit.h LaneRow): the line's left edge and whether its keys keep their words;
+    // `set` false: the page put no hint in the lane this frame (the line takes the row).
+    struct LinePlan
+    {
+        bool set = false;
+        float x0 = 0;
+        bool words = true;
+        bool least = false; // the line at its least (Share step 5: no count, the recipient's chip at its least)
+        int step = 0;       // promptfit.h Share's step (kShareOverflow: overflow)
+    } line;
 };
+
+// A list the view laid out in its model's copy, handed to the runtime as the page's live one instead (in the page's Drawn,
+// pagerun.h PageInput): the runtime keeps a list past the view, and its Under sends the rows' models before the next view from
+// the list as it stands then, so a step or a scroll the page's input made since lands in that frame's icons (issue 58). A model
+// is refreshed only right before its view (Prepare), so a list kept in it would give the icons of the frame before (audit 296_
+// VERIFIER F2). Returns how many lists it pointed at `live`.
+inline int KeepLive(ViewOut& out, const screens::List* drawn, const screens::List* live)
+{
+    int n = 0;
+    for (int i = 0; i < out.nLists && i < ViewOut::kLists; ++i)
+        if (out.lists[i].list == drawn)
+            out.lists[i].list = live, ++n;
+    return n;
+}
 } // namespace page

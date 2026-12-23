@@ -5,12 +5,14 @@
 #include "game/modslots.h"
 #include "livesplit.h"
 #include "log.h"
+#include "ui/runclock.h"
 #include "ui/ui.h"
 #include "ui/uikit.h"
 #include "ui/uiopt.h"
 #include "ui/views.h"
 #include "game/render.h"
 #include "game/uidraw.h"
+#include "wholefile.h"
 
 #include <fstream>
 #include <map>
@@ -47,19 +49,18 @@ static void LoadBest()
 }
 static void SaveBest()
 {
-    const size_t slash = g_file.find_last_of('\\');
-    if (slash != std::string::npos)
-        CreateDirectoryA(g_file.substr(0, slash).c_str(), nullptr);
-    // beside the file, then over it: a crash while writing keeps the old bests
-    const std::string temp = g_file + ".tmp";
-    std::ofstream out(temp, std::ios::trunc);
-    out << "; FLvibed speedrun mode: the player's best segment per story checkpoint (ms of game time, loads excluded)\n"
-           "[Best]\n";
-    for (const auto& kv : g_best)
-        out << kv.first << " = " << kv.second << '\n';
-    out.close();
-    if (out.good())
-        MoveFileExA(temp.c_str(), g_file.c_str(), MOVEFILE_REPLACE_EXISTING);
+    wholefile::Draft draft(g_file, wholefile::kText);
+    if (draft.f)
+    {
+        fprintf(draft.f, "; FLvibed speedrun mode: the player's best segment per story checkpoint (ms of game time, loads excluded)\n"
+                         "[Best]\n");
+        for (const auto& kv : g_best)
+            fprintf(draft.f, "%s = %u\n", kv.first.c_str(), kv.second);
+    }
+    std::string why;
+    static bool said = false;
+    if (wholefile::Tell(draft.Place(wholefile::kNoWait, why), said))
+        Log("timer: %s", why.c_str());
 }
 
 void Init()
@@ -70,9 +71,9 @@ void Init()
     u32 seg = 0;
     g_lastSeq = livesplit::TimedSplit(cp, seg);
 }
-void Shutdown() {}
+void Shutdown() { runclock::box.on = false; }
 
-void Update(float dt)
+static void Splits(float dt)
 {
     if (g_deltaFor > 0)
         g_deltaFor -= dt;
@@ -122,11 +123,43 @@ static std::wstring Label(const char* cp)
     return w;
 }
 
+// What the timer says now, for this module's own drawing and for HUD 2's (core\ui\runclock.h)
+static void Post()
+{
+    runclock::Box& b = runclock::box;
+    b.on = livesplit::Running() && livesplit::TimerEnabled();
+    if (!b.on)
+        return;
+    b.ms = livesplit::RunMs();
+    const char* nextName = livesplit::CheckpointName(livesplit::CheckpointIndex() + 1);
+    b.split = nextName ? Label(nextName) : L"END";
+    // the delta: the last split's for 8 s, else the live segment against its best once it is behind
+    b.hasDelta = false;
+    if (g_deltaFor > 0)
+        b.hasDelta = g_deltaValid, b.deltaMs = g_deltaMs;
+    else if (nextName)
+    {
+        const auto it = g_best.find(nextName);
+        if (it != g_best.end())
+        {
+            b.deltaMs = static_cast<int>(b.ms - livesplit::LastSplitMs()) - static_cast<int>(it->second);
+            b.hasDelta = b.deltaMs > 0;
+        }
+    }
+}
+
+void Update(float dt)
+{
+    Splits(dt);
+    Post();
+}
+
 void Draw()
 {
     modslots::FaultPoint(modslots::kSpeedrun, 2);
     g_drawn = false;
-    if (!livesplit::Running() || !livesplit::TimerEnabled())
+    const runclock::Box& b = runclock::box;
+    if (!b.on || b.core) // (HUD 2 draws it: the Neural Net panel's foot row)
         return;
     void* device = hostcalls::g.GetD3DDevice ? hostcalls::g.GetD3DDevice() : nullptr;
     if (!device)
@@ -151,29 +184,16 @@ void Draw()
     float right = g_nnRight > 0 ? g_nnRight : W - W * 0.02f;
     float y = (g_nnBottom > 0 ? g_nnBottom : H * 0.03f) + H * 0.012f;
     float r2 = 0, b2 = 0;
-    if (views::HudTargetCardAnchor(r2, b2)) // HUD 2 shows: under its target card (and threat list), its right edge
-        right = r2, y = b2;
-    const std::wstring time = Clock(livesplit::RunMs());
-    const int next = livesplit::CheckpointIndex() + 1;
-    const char* nextName = livesplit::CheckpointName(next);
-    const std::wstring split = nextName ? Label(nextName) : L"END";
-    // the delta: the last split's for 8 s, else the live segment against its best once it is behind
+    if (views::HudTargetCardAnchor(r2, b2)) // HUD 2 shows: under its top right column, else in its corner; under the game's NeuroNet box where that shows
+        right = r2, y = g_nnBottom > 0 ? std::max(b2, y) : b2;
+    const std::wstring time = Clock(b.ms);
+    const std::wstring& split = b.split;
     std::wstring delta;
     u32 col = uidraw::kText;
-    if (g_deltaFor > 0 && g_deltaValid)
-        delta = Delta(g_deltaMs), col = g_deltaMs <= 0 ? 0xFF6EE07A : 0xFFE86A6A;
+    if (b.hasDelta)
+        delta = Delta(b.deltaMs), col = b.deltaMs <= 0 ? 0xFF6EE07A : 0xFFE86A6A;
     else if (g_deltaFor > 0)
         delta = L"NEW", col = 0xFFE0C060;
-    else if (nextName)
-    {
-        const auto it = g_best.find(nextName);
-        if (it != g_best.end())
-        {
-            const int live = static_cast<int>(livesplit::RunMs() - livesplit::LastSplitMs()) - static_cast<int>(it->second);
-            if (live > 0)
-                delta = Delta(live), col = 0xFFE86A6A;
-        }
-    }
     const float w1 = static_cast<float>(render::TextWidth(f.title, time));
     render::SetFont(f.body);
     const float w2 = static_cast<float>(render::TextWidth(f.body, split)),

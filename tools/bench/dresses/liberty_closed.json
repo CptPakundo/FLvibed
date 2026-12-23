@@ -1,0 +1,56 @@
+{
+  "_about": "Liberty, the closed row (personas_r2 houses LIb: arch2.py geom 'LI' + paint + pattern, sheet_equipment.png): one arrowhead per cell number - the shield cell its upper arm, the hull cell its lower arm, leaning 0.80 px along per px across from the point between the rows (Y -38); service bars outside the rim repeat the shield from the fifth cell, a second line at Y +14; the indigo calm on the glass rim; the equipment's tone on rims and motifs, 0.30 to white; the r3 hold (edge band) under fire for every look. Mock-up px (1920: shield band Y -33..-10, hull -61..-40) turned into HUD 2's band half-widths.",
+  "name": "Liberty, closed row (LIb)",
+  "glassRim": [110, 110, 255],
+  "hold": {"gate": "fire", "bandPx": 3, "alpha": 0.85, "rgb": [94, 140, 234], "edgeWhite": 0.30, "lumMin": 0.75,
+           "body": [159, 47, 111], "bodyShare": 1.0},
+  "rows": [
+    {
+      "meter": "shield",
+      "_shape": "lat(qd - 0.80 (Y + 38) / w, -36, -5, w, gap 3, edge 1.5): v = (Y + 21.5) / 11.5",
+      "shapes": [[-0.5, -1.26, 0.5, -1.26, 0.5, 1.435, -0.5, 1.435]],
+      "lean": 0.80, "pivotPx": -1.5, "gapPx": 3,
+      "body": [70, 115, 228], "bodyAlpha": 0.95, "shadeIn": 0.83, "shadeOut": 1.05, "bodyLight": 0.06,
+      "unlit": [20, 26, 65], "unlitAlpha": 0.92, "outline": [70, 105, 210], "outlineAlpha": 0.85,
+      "rimPx": 1.5, "rimWhite": 0.30, "rimAlpha": 1.0, "glowPx": 4.5, "glowAlpha": 0.30,
+      "motifs": [
+        {"_": "the default: one picture a cell", "count": 1, "size": 2.4, "alpha": 0.85, "white": 0.30, "gain": 2.0},
+        {"tex": "kioncanring", "count": 2, "spread": 0.22, "size": 2.0, "v": 0.09, "alpha": 1.0, "white": 0.50, "gain": 6.0, "floor": 0.30},
+        {"tex": "planetflare", "count": 1, "size": 3.0, "v": 0.09, "alpha": 0.95, "white": 0.45, "gain": 2.0, "floor": 0.05},
+        {"tex": "lightningaxm", "count": 1, "size": 7.0, "v": 0.09, "alpha": 1.0, "white": 0.45, "gain": 4.0, "floor": 0.10},
+        {"tex": "smokecard", "count": 0, "pitchPx": 46, "alpha": 0.85, "white": 0.30, "gain": 1.6},
+        {"tex": "hexagon", "count": 0, "pitchPx": 10, "alpha": 0.85, "white": 0.30, "gain": 2.0}
+      ]
+    },
+    {
+      "meter": "hull",
+      "_shape": "lat(qd - 0.80 (-38 - Y) / w, -63, -40, w, gap 3, edge 1.5): v = (Y + 50.5) / 10.5",
+      "shapes": [[-0.5, -1.19, 0.5, -1.19, 0.5, 1.0, -0.5, 1.0]],
+      "lean": -0.80, "pivotPx": -1.5, "gapPx": 3, "align": true,
+      "body": [205, 80, 82], "bodyAlpha": 0.95, "shadeIn": 0.74, "shadeOut": 0.94, "bodyLight": 0.06,
+      "unlit": [26, 16, 30], "unlitAlpha": 0.92, "outline": [120, 40, 50], "outlineAlpha": 0.85,
+      "rimPx": 1.5, "rimWhite": 0.30, "rimAlpha": 0.9, "glowPx": 0, "glowAlpha": 0,
+      "motifs": [
+        {"_": "the hull's ring (kioncanring, 0.52 of the cell's half height, an oval), 0.60", "count": 1, "size": 1.7, "alpha": 0.60, "white": 0.30, "gain": 2.0}
+      ]
+    },
+    {
+      "meter": "shield", "extra": true, "from": 4,
+      "_shape": "service bars: lat(qd - 0.80 x 33 / w, +5, +10, w, gap 9, edge 9), lit with their cell",
+      "shapes": [[-0.5, 2.30, 0.5, 2.30, 0.5, 2.74, -0.5, 2.74]],
+      "lean": 0.80, "pivotPx": -1.5, "gapPx": 9, "hub": false,
+      "body": [110, 151, 236], "bodyAlpha": 0.85, "shadeIn": 1.0, "shadeOut": 1.0, "bodyLight": 0,
+      "unlit": [52, 74, 160], "unlitAlpha": 0.62, "outlineAlpha": 0,
+      "rimPx": 0, "glowPx": 0, "motifs": [{"count": 1, "alpha": 0, "unlit": 0}]
+    },
+    {
+      "meter": "shield", "extra": true, "from": 4,
+      "_shape": "the second line at Y +14 (0.9 px sigma), the rim's colour x 0.8",
+      "shapes": [[-0.5, 3.03, 0.5, 3.03, 0.5, 3.19, -0.5, 3.19]],
+      "gapPx": 0, "hub": false,
+      "body": [70, 70, 210], "bodyAlpha": 0.8, "shadeIn": 1.0, "shadeOut": 1.0, "bodyLight": 0,
+      "unlit": [70, 70, 210], "unlitAlpha": 0.8, "outlineAlpha": 0,
+      "rimPx": 0, "glowPx": 0, "motifs": [{"count": 1, "alpha": 0, "unlit": 0}]
+    }
+  ]
+}

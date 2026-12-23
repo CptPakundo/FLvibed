@@ -1,0 +1,12 @@
+{
+  "_about": "audit 263_ VERIFY / STATE 3: in a fight (pad, REVERSE + TURRET with their HOLD words) with the subtitles' dialogue panel at the bottom, at 1920x1200 with HUD size 100 and text size 130, the panel stands on HUD 2's published context top; the rows' air under it closed the upper row, TURRET lifted over the panel, the top rose, the panel followed, the row opened again: the layout never settled (fixed by 4ed5b53d, first d3276fba). The stage: the recorded pad fight (hud2 sim combat) of bench_record u0_take3, drawn at 1920x1200; prompts always drawn (hud_prompts 0) as the verifier ran it. hud_size small: its prompt plates (263 px) are the verifier's in-game ones (L0 267 px, vsettle_burst.log); the dialogue block 0.255 W x 0.11 H is the in-game panel's (0.366..0.634 W, 0.13 H with its 0.01 H pads). Red with 4ed5b53d reverted (T4: TURRET flips between its row and the row lifted over the panel every frame), green on main (audit 325_).",
+  "about": "promptlay: the fight's prompts and a bottom subtitle settle",
+  "subject": "hud2",
+  "stage": "research/experience/bench/record/u0_take3/1280x800/pad_combat_1280x800_f0.flstate.json",
+  "size": "1920x1200",
+  "dt": 0.0166666667,
+  "seconds": 6,
+  "set": {"hud_size": "small", "hud_scale": 100, "text_size": 130, "hud_prompts": 0},
+  "couple": {"subtitles": {"text_w": 0.255, "text_h": 0.11, "from": 0.5}},
+  "rules": ["T1", "T3", "T4", "T5"]
+}

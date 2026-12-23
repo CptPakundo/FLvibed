@@ -1,0 +1,2 @@
+# the hit looks built off the game's thread (audit 303_; tests\unit\hitlook_test.cpp)
+core\game\hitlook.cpp

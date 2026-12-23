@@ -1,4 +1,4 @@
-// Controller glyphs drawn by FLvibed itself (the UI build record 1 "Glyphs", private; UI_PLAN.md 6.3): GDI shapes and letters
+// Controller glyphs drawn by FLvibed itself (the UI build record 1 "Glyphs", private; docs\design\controller.md 6.3): GDI shapes and letters
 // rasterised at the needed pixel size into an atlas texture (render::Image), so they are sharp at any resolution and
 // need no art file, licence or download. Four families over one positional layout (south = confirm): Xbox (A B X Y
 // coloured letters), PlayStation (cross circle square triangle), Nintendo (B A Y X), Steam (A B X Y plain, L1 / R1). The
@@ -34,7 +34,22 @@ enum Id : int
     DR,
     VIEW,
     MENU,
-    COUNT
+    COUNT, // the 18 every family has, and "no button" wherever an Id is kept (the recorded states too): never a button's own id
+    // a pad's extra buttons as SDL names them (SDL_gamepad.h:171-181: MISC1, the four paddles, MISC2-6; here the paddles
+    // first): any pad that has them reports them (an Xbox Elite's P1-P4, a DualSense Edge's back and Fn buttons, the Steam
+    // Controller's R4 L4 R5 L5, its QAM and grips); bindable, no preset gives them an action (OW 2568). Their chips: HUD 2's
+    // rows (h2_buttons.h H2B_EXTRA)
+    RP1, // upper right paddle (Elite P1, Steam R4)
+    LP1, // upper left (Elite P3, Steam L4)
+    RP2, // lower right (Elite P2, Steam R5)
+    LP2, // lower left (Elite P4, Steam L5)
+    M1,  // SDL MISC1 (Xbox Share, DualSense mic, Switch capture, Steam QAM)
+    M2,
+    M3,
+    M4,
+    M5,
+    M6,
+    kAllCount // a table with a place per button (COUNT's own place stays empty)
 };
 enum class Family
 {
@@ -44,7 +59,7 @@ enum class Family
     Steam, // the Deck / Steam Controller's own names: Xbox's face buttons and View / Menu, L1 / L2 / R1 / R2 (GitHub issue 19)
 };
 
-Id FromName(const char* name); // "A" .. "MENU" (the spec's names); COUNT if unknown
+Id FromName(const char* name); // "A" .. "MENU" (the spec's names), "RP1" .. "M6"; COUNT if unknown
 const char* Name(Id id);
 // The menu grammar's button for a prompt written as A (accept) / B (back): the same, or exchanged when confirm_button
 // is 1 (the right button accepts: the Nintendo habit; device.h ConfirmMask). Every other id is returned as it is.
@@ -86,7 +101,7 @@ enum class Look
     Hud2,
 };
 Look LookFor(bool hud2Surface); // LookOf with the glyph_look setting
-// HUD 2 draws the face marks in the family colours (the owner, 6 Nov 2026): glyph_look 1, or 0 with a family that has any.
+// HUD 2 draws the face marks in the family colours (the maintainer, 6 Nov 2026): glyph_look 1, or 0 with a family that has any.
 bool FaceColours(Family f); // FaceColoursOf with the glyph_look setting
 constexpr u32 kPressedArm = 0xF0F4F8; // the coloured look's pressed D-pad arm (and Steam's letters)
 
@@ -109,7 +124,7 @@ inline u32 FaceRgb(Family f, Id id)
 {
     if (id < A || id > Y)
         return 0;
-    // Each family takes the shades of its latest generation with coloured buttons (the owner, 6 Nov 2026): the Xbox Series pad, the DualShock 4 (the DualSense is
+    // Each family takes the shades of its latest generation with coloured buttons (the maintainer, 6 Nov 2026): the Xbox Series pad, the DualShock 4 (the DualSense is
     // monochrome), the New Nintendo 3DS (the Switch and Switch 2 are). Sampled from photos, no maker publishes them; a shade under 4.5:1 on the glyph's plate is
     // only brightened: docs\research\pad-face-colours.md.
     static const u32 kXbox[4] = {0x78BE04, 0xD84830, 0x0D7CD5, 0xD3C906};
@@ -117,7 +132,7 @@ inline u32 FaceRgb(Family f, Id id)
     static const u32 kNintendo[4] = {0xD7A44C, 0xF04050, 0x268E71, 0x4075E2}; // by position: B yellow, A red, Y green, X blue
     return f == Family::Xbox ? kXbox[id] : f == Family::PlayStation ? kPs[id] : f == Family::Nintendo ? kNintendo[id] : kPressedArm;
 }
-// The colour of a face button's outline (the owner, 11 Nov 2026: the ring shares its button's colour, so the prompts read
+// The colour of a face button's outline (the maintainer, 11 Nov 2026: the ring shares its button's colour, so the prompts read
 // less monochrome): FaceRgb's for a family whose buttons have colours of their own, 0 = the outline keeps the caller's
 // colour (Steam, whose buttons have none; every button but A B X Y). The kits use it only where the mark is coloured.
 inline u32 OutlineRgb(Family f, Id id) { return f == Family::Steam ? 0 : FaceRgb(f, id); }
@@ -127,8 +142,8 @@ bool Draw(Id id, float cx, float cy, float h, float alpha, u32 tintRgb = kChrome
 // The glyph's width at height h (bumpers and triggers are wider than tall).
 float Width(Id id, float h);
 // Text with inline glyph tokens ("{A} DOCK", "{VIEW}"): draws with the pass's current font from (x, yTop), the glyphs
-// at the font's line height; returns the width drawn. `measure` = width only, nothing drawn.
-float Text(const render::Font& font, float x, float yTop, const std::wstring& s, u32 argb, bool measure = false);
+// `gh` high (hudsize::SignH) on the line's middle; returns the width drawn. `measure` = width only, nothing drawn.
+float Text(const render::Font& font, float x, float yTop, const std::wstring& s, u32 argb, float gh, bool measure = false);
 
 void Shutdown(); // frees the atlases (before the logic unloads)
 std::string Status();

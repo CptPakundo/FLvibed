@@ -1,0 +1,11 @@
+# How a part that takes damage looks (modules\hud\src\h2\h2_damage.h DamageLook: what each number is): the lines and strips of its lost
+# signal at rest, after a hit and as it is destroyed, what stays of it, and its health's thin meter under its name. Read by h2_lookfile.h
+# (cells by TAB; fails closed with the line; the fields and their ends: h2_damage.cpp kSets). Lines: look key [from-key] [note]; set key
+# name value.
+# base: every number at its default (DamageLook), after the mock-up chosen on 11 Dec (signal loss; red and crossed out) and his pick of
+# 12 Dec for its health (OW 1810, "A: thin meter under"). THE LOOK IS base (the file's first). Its red is the alarms' (h2_paint.h
+# kAlarmRed), its other colours the part's own.
+# SHIPPED: the game reads EXE\FLvibed\looks\damage.tsv once, when HUD 2 goes on (modules\hud\src\h2_game.cpp
+# Looks; deploy.ps1, package.ps1 and the Setup copy modules\hud\data\looks\). Missing or refused: a damaged part shows its meter
+# alone, a destroyed one is red and crossed out at once, and `hud2 core status` says why.
+look	base	-	the mock-up's, 11 Dec; its health's meter, 12 Dec

@@ -1,0 +1,59 @@
+# The public repository's check (decided 25 Nov 2026, "Both"): the build, the unit tests and the doc checks of exactly what was
+# pushed, with no game (the game is not redistributable; the in-game checks stay on a local Windows PC: CONTRIBUTING.md section 11).
+# It runs the same script as the local release step, tools/build/export_check.ps1: the published snapshot (git archive of HEAD)
+# in a throw-away folder, SDL3 fetched by its pinned SHA-256, `build.cmd test` (fltest: 0 failures) and `build.cmd release`,
+# then private_check.py, lean.ps1 and docrefs.py. -NoCompare: there is no second build here to compare the DLL with.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# read-only: the job reads the code and writes nothing back; no secrets are used
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    # The toolset: build.cmd pins MSVC 14.44 (newer toolsets drop Windows 7, which FLvibed supports) and refuses any other.
+    # GitHub's windows-2022 image carries Visual Studio 2022 17.14, whose own toolset is 14.44, with the CMake / Ninja
+    # component build_sdl3.cmd uses; the next step adds the 14.44 component through the Visual Studio Installer only if an
+    # image update has removed it. That is chosen over a third-party "setup MSVC" action: it is Microsoft's own installer,
+    # pinned by component id, with no extra code to trust, and build.cmd's pin check still fails the job closed on any other
+    # toolset.
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: MSVC 14.44 toolset present (installed only when missing)
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -property installationPath
+          if (-not $vs) { throw 'no Visual Studio on the runner' }
+          $have = @(Get-ChildItem "$vs\VC\Tools\MSVC" -Directory | Where-Object Name -like '14.44.*')
+          if ($have) { "MSVC $($have[0].Name) in $vs"; exit 0 }
+          "MSVC 14.44 missing in $vs - adding the component"
+          $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\setup.exe"
+          $p = Start-Process -FilePath $installer -Wait -PassThru -ArgumentList @('modify', '--installPath', "`"$vs`"",
+            '--add', 'Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64', '--quiet', '--norestart', '--nocache')
+          if ($p.ExitCode -notin 0, 3010) { throw "the Visual Studio Installer failed: exit $($p.ExitCode)" }
+          if (-not (Get-ChildItem "$vs\VC\Tools\MSVC" -Directory | Where-Object Name -like '14.44.*')) { throw 'MSVC 14.44 still missing' }
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Snapshot build, unit tests and doc checks (tools/build/export_check.ps1)
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE\tools\build\export_check.ps1" -NoCompare -Python (Get-Command python).Source
+          exit $LASTEXITCODE

@@ -1,5 +1,5 @@
 // The stall rule of the NPC stall recorder (docs\research\npc-ai.md; live part stallrec.*), pure: unit test
-// tests\stallwatch_test.cpp. A ship stalled when it stayed within kMoveM of one point for kStallSec of game time; it is
+// tests\unit\stallwatch_test.cpp. A ship stalled when it stayed within kMoveM of one point for kStallSec of game time; it is
 // over when it left that point, or when the ship is gone.
 #pragma once
 #include <map>

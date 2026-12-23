@@ -190,9 +190,9 @@ textfit::Result FitText(const render::Font& f, const std::wstring& s, float maxW
 {
     static textfit::Cache cache;
     const float size = static_cast<float>(f.px);
-    // (the font's identity: its atlas texture, size and weight - a rebuilt font is a new key)
+    // (the font's identity: its atlas texture, size and weight, and how often it grew by a letter - its widths are others then)
     const unsigned id = static_cast<unsigned>(reinterpret_cast<uintptr_t>(f.texture)) ^ (static_cast<unsigned>(f.px) << 20) ^
-                        static_cast<unsigned>(f.weight);
+                        static_cast<unsigned>(f.weight) ^ f.grown << 12;
     cache.Bound();
     if (const textfit::Result* r = cache.Find(s, size, floorPx, maxW, 0, id))
         return *r;

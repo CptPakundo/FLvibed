@@ -1,4 +1,4 @@
-// FLvibed - the pages' prompt rule, pure (the HUD 2 page framework: audit 70b 2.2 "Prompts"). The owner's rule
+// FLvibed - the pages' prompt rule, pure (the HUD 2 page framework: audit 70b 2.2 "Prompts"). The maintainer's rule
 // (12 Nov 2026, audit owner_notes entry 44: "Use free width, then try for a second row if that's possible, rule 2 is an
 // absolute last resort"), for every HUD 2 page:
 //  1. the prompts fit by their measured widths into the row's free width: no count cap (today's lane takes five,
@@ -7,7 +7,7 @@
 //  3. only then does a prompt give way: the action with the lowest priority (ties: the later one), one at a time, until
 //     the rest fit; never the one that closes or goes back (Role::Close / Back), which keeps its place.
 // The order stays the page's: a row holds its prompts left to right as given; the second row takes the ones that did not
-// fit the first. Pixels in, rows out. tests\promptlane_test.cpp holds every rule. No game include.
+// fit the first. Pixels in, rows out. tests\unit\promptlane_test.cpp holds every rule. No game include.
 #pragma once
 #include "pageinput.h"
 

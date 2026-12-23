@@ -9,7 +9,7 @@ static ShmBlock* g_block = nullptr;
 
 bool Init()
 {
-    if (!TestSwitch()) // a player's game: no channel (the harness reads this line to fail at once, tools\fldata.ps1)
+    if (!TestSwitch()) // a player's game: no channel (the harness reads this line to fail at once, tools\test\fldata.ps1)
     {
         Log("debug channel: closed (FLVIBED_TEST is not 1)");
         return false;

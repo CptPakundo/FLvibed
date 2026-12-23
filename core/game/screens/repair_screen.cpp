@@ -2,6 +2,8 @@
 // as it drew, the actions its MendTick / MendAll / MendGo and the close, moved unchanged (audit 70b F3a).
 #include "repair_screen.h"
 
+#include "clock.h"
+
 #include "compare_screen.h"
 #include "parked.h"
 #include "screen_rules.h"
@@ -17,7 +19,7 @@
 
 namespace repairscreen
 {
-constexpr u32 kTickState = 0x3A0; // (the toggle's state, 0 ticked, 1 not: read in game, FREELANCER_RE "The docked pages")
+constexpr u32 kTickState = 0x3A0; // (the toggle's state, 0 ticked, 1 not: read in game, docs\game\bases.md "The docked pages")
 static int g_soonMs = -1;         // an action asks the rows to be read again this soon (ms), -1 none
 
 static void ReadRows(Model& m)
@@ -88,7 +90,7 @@ uint64_t Stamp()
 
 bool Read(Model& m, u32)
 {
-    const u32 now = GetTickCount();
+    const u32 now = flclock::WallMs();
     if (g_soonMs >= 0)
         m.rowsDue = (now + static_cast<u32>(g_soonMs)) | 1, g_soonMs = -1;
     bool rows = false;
@@ -134,9 +136,9 @@ static bool Mend(u32, int)
 static bool Close(u32, int) { return screens::PressClose(kCloseButton); }
 
 const screens::ActionDesc kActions[] = {
-    {kActTick, "tick", L"TICK", nullptr, nullptr, nullptr, Tick, nullptr, screens::Route::Borrowed, screens::Route::Borrowed, nullptr, false,
+    {kActTick, "tick", L"SELECT", nullptr, nullptr, nullptr, Tick, nullptr, screens::Route::Borrowed, screens::Route::Borrowed, nullptr, false,
      screens::Answer::Now, 0, nullptr, nullptr},
-    {kActAll, "all", L"TICK ALL / NONE", nullptr, nullptr, nullptr, All, nullptr, screens::Route::Borrowed, screens::Route::Borrowed, nullptr,
+    {kActAll, "all", L"SELECT ALL", nullptr, nullptr, nullptr, All, nullptr, screens::Route::Borrowed, screens::Route::Borrowed, nullptr,
      false, screens::Answer::Now, 0, nullptr, nullptr},
     {kActRepair, "repair", L"REPAIR", nullptr, nullptr, nullptr, Mend, nullptr, screens::Route::Borrowed, screens::Route::Borrowed, nullptr,
      false, screens::Answer::Now, 0, nullptr, nullptr},

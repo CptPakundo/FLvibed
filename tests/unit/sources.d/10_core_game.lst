@@ -1,0 +1,13 @@
+# The host-free sources every unit build compiles besides tests\unit\*.cpp (build.cmd :testsources reads every *.lst in this folder,
+# in name order; the three unit builds test, testasan and testubsan share them).
+# One path per line, relative to the repository root. Blank lines and lines starting with # are skipped.
+# A test that needs a new pure source adds a NEW file here (its own name, e.g. <feature>.lst), so build.cmd is never edited
+# and two lanes adding tests do not collide on one line.
+core\game\flhash.cpp
+core\game\mission.cpp
+core\game\mission_live.cpp
+core\game\ini.cpp
+core\game\universe_data.cpp
+core\game\spawnsim.cpp
+core\game\spawnsim_ini.cpp
+core\game\influence.cpp

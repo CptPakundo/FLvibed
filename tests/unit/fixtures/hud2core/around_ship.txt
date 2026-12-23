@@ -1,0 +1,5 @@
+# The threat sphere's other place, the player's choice (HUD parts row THREAT SPHERE: AROUND SHIP, the setting hud_parts "orb:ship";
+# core\ui\hudparts.h Part::second, the sphere's bit 1 << 13), over fight.txt+threats.txt+outside.txt: the sphere round the own ship
+# in place of the default, the scope above the target list (OW 2536).
+# over: its facts in place of the others'
+given.parts_second = 8192

@@ -1,0 +1,5 @@
+# In cruise (arch.cruise), over a whole model.
+# over: its facts in place of the others'
+own.engine = 5
+own.throttle = 1
+own.speed = 300

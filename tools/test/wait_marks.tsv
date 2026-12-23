@@ -1,0 +1,19 @@
+# The wait lint's marks (tools\test\wait_lint.py; bench v2 unit B9 day one, 22 Nov 2026): every wait with no timeout in core\ and modules\,
+# by file and the line's trimmed text, with where it runs (worker / stop / debt) and what bounds it. A new one is marked in its commit.
+file	text	kind	note
+core\game\hitlook.cpp	WaitForSingleObject(g_thread, INFINITE);	stop	hitlook::Stop from core's frame Stop (coreframe.cpp:220, the logic stops): g_cancel set first, the worker ends at its next look (the tables' read ~50-70 ms)
+core\game\influence.cpp	h.join();	worker	influence::Compute joins its helper threads; its one caller is the map cells' worker (mapcells.cpp:128), never the game's thread
+core\game\space_rounds.cpp	WaitForSingleObject(g_tablesThread, INFINITE);	stop	StopRoundTables from core's frame Stop (coreframe.cpp:221): the worker reads four files and builds maps, no game call or lock: ms
+core\game\letterworker.cpp	SleepConditionVariableSRW(&g_wake, &g_lock, INFINITE, 0);	worker	the letters' own worker (Worker) waits for a letter to make or its end (Stop: g_life moved on, all woken)
+core\game\space_universe.cpp	WaitForSingleObject(g_zThread, INFINITE), CloseHandle(g_zThread), g_zThread = nullptr;	stop	AdoptZones on the game's thread, only once the worker published kZonesFailed: it has returned or is returning
+core\game\space_universe.cpp	WaitForSingleObject(g_zThread, INFINITE); // (it has returned or is returning)	stop	AdoptZones on the game's thread, only once the worker published kZonesBuilt: it has returned or is returning
+core\game\space_universe.cpp	WaitForSingleObject(g_zThread, INFINITE);	stop	StopSystemZones from core's frame Stop (coreframe.cpp:222): the worker reads a few files and builds maps, no game call or lock: ms
+core\host\dimouse.cpp	if (MsgWaitForMultipleObjects(1, &g_rawStop, FALSE, INFINITE, QS_ALLINPUT) != WAIT_OBJECT_0 + 1)	worker	the raw mouse thread's message loop (RawThread, dimouse.cpp:337), ended by g_rawStop
+modules\controller\src\host\sdlpad.cpp	if (WaitForSingleObject(g_kick, driven ? kLeaseLookMs : INFINITE) == WAIT_TIMEOUT)	worker	the pad thread (Thread, sdlpad.cpp:814) waits for a kick; bounded by the lease while it drives the pad
+modules\hud\src\archlook.cpp	WaitForSingleObject(g_wake, INFINITE);	worker	the arch's looks worker waits for a key to resolve or its stop
+modules\hud\src\h2_navread.cpp	WaitForSingleObject(g_wake, INFINITE);	worker	the navigation line's worker waits for a route to lay or its stop
+modules\hud\src\h2_navread.cpp	WaitForSingleObject(g_thread, INFINITE); // (a route is tens of ms)	stop	h2nav::Shutdown (the module stops): the waiting route dropped, g_stop + wake, the worker raised to normal priority; it lays pure geometry, makes no game call, holds g_lock only for a swap and never waits on the game's thread: waits only for the route in hand (11-25 ms measured, 94 at the most)
+modules\hud\src\mapcells.cpp	WaitForSingleObject(g_wake, INFINITE);	worker	the map cells' worker waits for a job or its stop
+modules\hud\src\mapcells.cpp	WaitForSingleObject(g_thread, INFINITE);	stop	mapcells::Shutdown (the module stops, audit 312_ fix): queue dropped, g_stop + wake, the worker raised to normal priority: waits only for the job in hand (3-13 ms measured, 312_)
+modules\hud\src\npcicons.cpp	WaitForSingleObject(g_thread, INFINITE);	stop	npcicons' stop: jobs cleared, g_stop + wake; the worker holds g_lock only for a swap and never waits on the game's thread (its comment). Same pattern as 312_'s, not seen to stall; it keeps normal priority
+modules\subtitles\src\impl\movie.cpp	while (WaitForSingleObject(g_sampleGo, INFINITE) == WAIT_OBJECT_0 && !g_samplerStop)	worker	the movie sampler thread (SamplerThread) waits for a frame to sample or its stop

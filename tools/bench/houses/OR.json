@@ -1,0 +1,38 @@
+{
+  "_about": "The Order (house.OR.*), the HoloHUD's house file (modules\\hud\\src\\h2\\h2_house.h HouseRead). Moved from the compiled row (h2_house.cpp at ea5360796, Order()) unchanged: every value below is that row's, with its sources. Paths: build\\package\\centre_rnd\\phase2\\holo_rnd\\. Its calm and situation ends are a DESIGNER'S VALUE, never asked of the maintainer (house.OR.calm: proposal; the patterns plan's Q2).",
+  "id": "OR",
+  "name": "The Order",
+  "game_name": "fc_or_grp",
+  "_game_name": "the faction's own name (initialworld.ini [Group] ids_name)",
+  "dress": "order_keystones_traced.json",
+  "_dress": "house.OR.row: the keystones (OW 1117, 1119, motifs OW 1145, 1159-1161, 1168)",
+  "drawn": "house.OR.calm (proposal) house.OR.face house.OR.row arch.house.rim; the dot raster (raster 'dots') drawn through the arch's lit cells with the patterns only (the dress's raster 'dots': soft bright dots at every size, their light and the rows between fitted to OR_calm_1920; the rings under them faint 1-px lines at 0.7 of the light, OW 6 Dec 03:15); not drawn: the dot raster over the panels (rows drawn; a dot matrix needs a tiled texture)",
+  "type": "OR",
+  "_type": "house.OR.face: Sofia Sans (tools\\bench\\type_scheme.tsv OR)",
+  "fams": {"trim": [[170, 168, 200], [170, 168, 200]]},
+  "look": {"second": 0.35, "cornerHot": 0.15, "emitter": 0.3, "topLit": 0.5, "gap": 0.40, "wordGlow": 0.12, "frameK": 0.85, "cellSlant": 0},
+  "_look": "personas_r2\\families\\scripts\\fam.py FAMS['OR'] (:653-660): the frame 0.85, the inner line 0.35, hot corners 0.15, the emitter 0.3, top light 0.5, the raster's dark row 0.40, the words' glow 0.12, the trim (170,168,200), upright square bars",
+  "reach": [0, 6, 0, 0],
+  "life": {"line": 0.5, "glass": 0.7, "wide": 8, "every": 7, "way": 90, "steps": 12, "swell": 0.3, "band": 0.3, "glint": 0},
+  "_life": "its calm motion (LifeHabit): a line walking down in twelve steps; its numbers designer values, not asked",
+  "_reach": "the tab 5 u over the top edge (+1)",
+  "situations": {
+    "calm": [[72, 98, 236], [94, 90, 230]],
+    "travel": [[92, 200, 236], [84, 160, 236]],
+    "danger": [[244, 160, 60], [240, 124, 64]],
+    "combat": [[204, 104, 112], [192, 98, 140]],
+    "good": [[120, 232, 150], [180, 236, 130]]
+  },
+  "_situations": "fam.py FAMS['OR'] (:653-660): its calm (house.OR.calm, dark hue 238: designer's value, not asked) and its own travel / danger / combat / good ends",
+  "panel": {
+    "_": "the keystone moved to the edge: three 9 u chamfers and a long one at the inner foot, the trapezoid tab 5 u up over 36 % of the top edge, its middle at 0.27 of the width",
+    "corners": [["cut", 9, 9], ["cut", 9, 9], ["cut", 26, 20], ["cut", 9, 9]],
+    "tab": [0.18, 5, 0.27]
+  },
+  "chip": {"_": "fam.py CHIPS 'trap' (:106): its top edge 5 u in from each side", "corners": [["cut", 5, 0], ["cut", 5, 0], "square", "square"]},
+  "generic": {
+    "_": "the tab over the middle: the form of the approved drawings (the maintainer, 10 Dec 16:06: \"Yes, all of them.\"; the left one above is new: \"Give them edge versions\")",
+    "reach": [0, 6, 0, 0],
+    "panel": {"corners": [["cut", 9, 9], ["cut", 9, 9], ["cut", 9, 9], ["cut", 9, 9]], "tab": [0.18, 5]}
+  }
+}

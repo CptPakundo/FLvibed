@@ -2,39 +2,26 @@
 // the shield damage model, and the round outcome learning (TrackRounds). Split from space.cpp on 24 Oct 2026 (a file
 // move: the functions are unchanged).
 #include "game/space_internal.h"
+#include "clock.h"
 
 #include "fldll.h"
 #include "flexe.h"
+#include "game/ai.h"
+#include "game/events.h"
+#include "game/flhash.h"
 #include "game/gameclock.h"
+#include "game/hostcalls.h"
 #include "game/ini.h"
+#include "game/round_tables.h"
+#include "log.h"
+#include "workerguard.h"
 
+#include <atomic>
 #include <sstream>
 #include <unordered_map>
 
 namespace space
 {
-// A munition's damage per hit: its own hull_damage plus its explosion's (missiles carry theirs in the explosion:
-// Archetype::Root explosionArchId +0x24 -> Archetype::GetExplosion -> Explosion radius +0x4, hull_damage +0xC).
-// Not a Munition (e.g. a countermeasure's projectile): no damage.
-void MunitionDamage(uintptr_t munition, float& damage, float& radius)
-{
-    static const auto getExplosion = reinterpret_cast<const void*(__cdecl*)(const u32*)>(
-        GetProcAddress(GetModuleHandleA("common.dll"), "?GetExplosion@Archetype@@YAPAUExplosion@1@ABUID_String@@@Z"));
-    damage = 0;
-    radius = 0;
-    if (!IsMunitionArch(reinterpret_cast<const void*>(munition)))
-        return;
-    damage = Mem<float>(munition + kMunitionHullDamage);
-    const u32 explosion = Mem<u32>(munition + 0x24);
-    if (explosion && getExplosion)
-        if (const void* e = getExplosion(&explosion))
-        {
-            const uintptr_t ep = reinterpret_cast<uintptr_t>(e);
-            radius = Mem<float>(ep + 0x4);
-            damage += Mem<float>(ep + 0xC);
-        }
-}
-
 static bool ReadMissile(const Api& a, void* o, void*(__fastcall* guidedTarget)(void*, void*), Missile& m)
 {
     const Accessors& acc = Acc();
@@ -45,13 +32,7 @@ static bool ReadMissile(const Api& a, void* o, void*(__fastcall* guidedTarget)(v
         m.id = *a.getId(o, nullptr);
         const u32* owner = acc.projOwner(o);
         m.owner = owner ? *owner : 0;
-        const uintptr_t arch = reinterpret_cast<uintptr_t>(acc.getArchetype(o));
-        if (arch && IsMunitionArch(reinterpret_cast<const void*>(arch)))
-        {
-            MunitionDamage(arch, m.hullDamage, m.blastRadius);
-            m.cruiseDisruptor = Mem<u8>(arch + kMunitionCruiseDisruptor) != 0;
-            m.homing = Mem<u32>(arch + kMunitionSeeker) == 2; // SeekerType: 0 none, 1 dumb, 2 seeker
-        }
+        m.what = MunitionOf(acc.getArchetype(o));
         if (guidedTarget)
         {
             void* t = guidedTarget(o, nullptr); // IObjRW (its get_id)
@@ -59,6 +40,26 @@ static bool ReadMissile(const Api& a, void* o, void*(__fastcall* guidedTarget)(v
             m.targetId = getId ? getId(t) : 0;
         }
         return m.id != 0;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return false;
+    }
+}
+
+// A guided object's own velocity: CObject::get_velocity by its slot in the CGuided's vtable (CGuided does not override it;
+// the Vector comes back by value, a hidden pointer), as a round's is read (ReadBeam). False when unread or not finite.
+static hk::Virtual g_guidedVelocity{"common.dll", "??_7CGuided@@6B@", "?get_velocity@CObject@@UBE?AVVector@@XZ"};
+static bool ReadGuidedVelocity(const void* o, float v[3])
+{
+    typedef float*(__fastcall * Fn)(const void*, void*, float*);
+    const Fn fn = g_guidedVelocity.get<Fn>(o);
+    if (!fn || !IsClass(o, "??_7CGuided@@6B@"))
+        return false;
+    __try
+    {
+        fn(o, nullptr, v);
+        return std::isfinite(v[0]) && std::isfinite(v[1]) && std::isfinite(v[2]);
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
     {
@@ -100,6 +101,8 @@ std::vector<Missile> Missiles()
         const float dx = m.pos[0] - me[0], dy = m.pos[1] - me[1], dz = m.pos[2] - me[2];
         m.distance = std::sqrt(dx * dx + dy * dy + dz * dz);
         m.targetsPlayer = m.targetId == player;
+        m.velOk = ReadGuidedVelocity(o, m.vel);
+        m.left = IsClass(o, "??_7CGuided@@6B@") ? LifeLeft(o) : -1;
         const auto it = lastDist.find(m.id);
         if (it == lastDist.end())
             seen[m.id] = {m.distance, now, 0.0f};
@@ -166,62 +169,111 @@ bool ShipExtents(void* ship, float mn[3], float mx[3])
     }
 }
 
-// Shield damage factor of a munition against a shield generator, from the game's data: weapon_equip.ini [Munition]
-// weapon_type, weaponmoddb.ini [WeaponType] shield_mod = <shield_type>, <factor>, st_equip.ini [ShieldGenerator]
-// shield_type. 1 when unknown.
-static std::unordered_map<u32, float> g_energyDamage; // munition id -> energy_damage (weapon_equip.ini)
-static float g_hullDamageFactor = 0.5f;               // constants.ini [ShieldEquipConsts] HULL_DAMAGE_FACTOR
-static float ShieldMod(u32 munitionArch, u32 shieldArch)
+// The shield damage tables (round_tables.h), built once at launch on a worker thread: the game's thread never reads them
+// from disk (until 21 Nov 2026 the first round that needed them did, a 13-20 ms frame at the first enemy fire of each
+// session: audit 299_ VERIFIER). The worker reads four DATA files and hashes nicknames in-tree (flhash: no game call);
+// the game's thread takes the tables once published. Until then (the logic started in flight, a hot reload: some ms) and
+// if the load failed, a round's factor is 1, its energy damage 0 and the hull factor 0.5, the tables' own "unknown",
+// said once in the log.
+static std::atomic<const roundtables::Tables*> g_tables{nullptr};
+static std::atomic<long> g_tablesState{0}; // 0 not started, 1 loading, 2 ready, 3 failed (no worker), 4 the load faulted
+static HANDLE g_tablesThread = nullptr;
+static double g_tablesMs = 0;   // the worker's load (ms), written before the publish
+static size_t g_tablesSections = 0;
+static workerguard::Fault g_tablesFault; // (written before state 4)
+
+static void LoadTables()
 {
-    static bool loaded = false;
-    static std::unordered_map<u32, std::string> weaponType; // munition id -> weapon_type (lower case)
-    static std::unordered_map<u32, std::string> shieldType; // shield generator id -> shield_type
-    static std::unordered_map<std::string, float> mods;     // "weapon|shield" -> factor
-    const Api& a = GetApi();
-    if (!loaded && a.createId)
+    const double t0 = perf::Now();
+    const roundtables::Files f = roundtables::ReadFiles(ini::DataPath(""));
+    auto* t = new roundtables::Tables(roundtables::Build(f, flhash::CreateId));
+    g_tablesSections = f.Sections(), g_tablesMs = (perf::Now() - t0) * 1000.0;
+    g_tables.store(t, std::memory_order_release);
+    g_tablesState.store(2, std::memory_order_release);
+}
+
+// A fault in the readers ends the load only: the rounds keep the tables' "unknown" for the session (said once, below).
+static DWORD WINAPI TablesWorker(void*)
+{
+    if (!workerguard::Run("rounds", [](void*) { LoadTables(); }, nullptr, g_tablesFault))
+        g_tablesState.store(4, std::memory_order_release);
+    return 0;
+}
+
+static bool g_tablesSaid = false; // (the load's line, once per load)
+void LoadRoundTables()
+{
+    const long state = g_tablesState.load(std::memory_order_acquire);
+    if (state == 2 && !g_tablesSaid)
     {
-        loaded = true;
-        auto lower = [](std::string s)
-        {
-            std::transform(s.begin(), s.end(), s.begin(),
-                           [](unsigned char c) { return static_cast<char>(tolower(c)); });
-            return s;
-        };
-        for (const auto& s : ini::Read(ini::DataPath("EQUIPMENT\\weapon_equip.ini")))
-            if (s.type == "munition")
-                if (const auto* n = s.Get("nickname"))
-                {
-                    const u32 id = a.createId(n->c_str());
-                    if (const auto* w = s.Get("weapon_type"))
-                        weaponType[id] = lower(*w);
-                    if (const auto* e = s.Get("energy_damage"))
-                        g_energyDamage[id] = static_cast<float>(atof(e->c_str()));
-                }
-        for (const auto& s : ini::Read(ini::DataPath("constants.ini")))
-            if (s.type == "shieldequipconsts")
-                if (const auto* f = s.Get("hull_damage_factor"))
-                    g_hullDamageFactor = static_cast<float>(atof(f->c_str()));
-        for (const auto& s : ini::Read(ini::DataPath("EQUIPMENT\\st_equip.ini")))
-            if (s.type == "shieldgenerator")
-                if (const auto* n = s.Get("nickname"))
-                    if (const auto* t = s.Get("shield_type"))
-                        shieldType[a.createId(n->c_str())] = lower(*t);
-        for (const auto& s : ini::Read(ini::DataPath("EQUIPMENT\\weaponmoddb.ini")))
-            if (s.type == "weapontype")
-                if (const auto* n = s.Get("nickname"))
-                    for (const auto& m : s.All("shield_mod"))
-                    {
-                        const auto f = ini::Fields(m);
-                        if (f.size() >= 2)
-                            mods[lower(*n) + "|" + lower(f[0])] = static_cast<float>(atof(f[1].c_str()));
-                    }
+        g_tablesSaid = true;
+        if (const roundtables::Tables* t = g_tables.load(std::memory_order_acquire))
+            Log("round tables: %u munitions, %u shield generators, %u shield factors, hull factor %g (%u sections, read on a worker in %.1f ms)",
+                static_cast<unsigned>(t->weaponType.size()), static_cast<unsigned>(t->shieldType.size()),
+                static_cast<unsigned>(t->mods.size()), t->hullDamageFactor, static_cast<unsigned>(g_tablesSections), g_tablesMs);
     }
-    const auto w = weaponType.find(munitionArch);
-    const auto s = shieldType.find(shieldArch);
-    if (w == weaponType.end() || s == shieldType.end())
-        return 1;
-    const auto m = mods.find(w->second + "|" + s->second);
-    return m == mods.end() ? 1.0f : m->second;
+    if (state == 4 && !g_tablesSaid)
+    {
+        g_tablesSaid = true;
+        Log("round tables: the worker's load faulted (%s): a round's shield damage from the defaults (factor 1, energy 0, hull factor 0.5)",
+            workerguard::Text(g_tablesFault).c_str());
+    }
+    long expected = 0;
+    if (state != 0 || !g_tablesState.compare_exchange_strong(expected, 1))
+        return;
+    g_tablesSaid = false;
+    g_tablesThread = CreateThread(nullptr, 0, TablesWorker, nullptr, 0, nullptr);
+    if (!g_tablesThread)
+    {
+        g_tablesState.store(3);
+        Log("round tables: no worker thread (error %lu): a round's shield damage from the defaults (factor 1, energy 0)", GetLastError());
+    }
+}
+
+void StopRoundTables()
+{
+    if (g_tablesThread)
+    {
+        // the worker reads four files and builds maps (no game call, no lock): it ends on its own, in ms
+        WaitForSingleObject(g_tablesThread, INFINITE);
+        CloseHandle(g_tablesThread);
+        g_tablesThread = nullptr;
+    }
+    delete g_tables.exchange(nullptr);
+    g_tablesState.store(0);
+}
+
+// The published tables, or null (not loaded yet, or failed: said once).
+static const roundtables::Tables* RoundTables()
+{
+    if (const roundtables::Tables* t = g_tables.load(std::memory_order_acquire))
+        return t;
+    static bool said = false;
+    if (!said)
+        said = true, Log("round tables: not ready when a round needed them (state %ld): its shield damage from the defaults (factor 1, "
+                         "energy 0, hull factor 0.5) until they are",
+                         g_tablesState.load());
+    return nullptr;
+}
+
+std::string RoundTablesCheck()
+{
+    std::ostringstream o;
+    const roundtables::Tables* t = g_tables.load(std::memory_order_acquire);
+    o << "round tables state=" << g_tablesState.load();
+    if (!t)
+        return o.str() + " (not published)";
+    o << " munitions=" << t->weaponType.size() << " energy=" << t->energyDamage.size() << " shields=" << t->shieldType.size()
+      << " factors=" << t->mods.size() << " hull_factor=" << t->hullDamageFactor << " sections=" << g_tablesSections
+      << " worker_ms=" << g_tablesMs;
+    // the former load on this thread, with the game's own CreateID: the same tables?
+    const Api& a = GetApi();
+    if (!a.createId)
+        return o.str() + " | check: no CreateID export";
+    const double t0 = perf::Now();
+    const roundtables::Tables ref = roundtables::Build(roundtables::ReadFiles(ini::DataPath("")), a.createId);
+    o << " | check with the game's CreateID (" << (perf::Now() - t0) * 1000.0 << " ms here): equal=" << roundtables::Equal(*t, ref);
+    return o.str();
 }
 
 std::vector<Round> IncomingRounds(float horizon, float radius, u32 shieldArch)
@@ -269,15 +321,15 @@ std::vector<Round> IncomingRounds(float horizon, float radius, u32 shieldArch)
         const void* arch = nullptr;
         if (!ReadBeam(o, lastPos, velocity, owner, munition, p, v, rd.owner, arch) || rd.owner == player)
             continue;
-        if (arch && IsMunitionArch(arch))
+        if (const MunitionRead what = MunitionOf(arch); what.arch)
         {
-            float blast = 0;
-            MunitionDamage(reinterpret_cast<uintptr_t>(arch), rd.hullDamage, blast);
-            rd.munition = Mem<u32>(reinterpret_cast<uintptr_t>(arch) + 0x4); // Archetype::Root id
-            rd.shieldMod = ShieldMod(rd.munition, shieldArch); // also loads the tables (1 without a shield)
-            const auto e = g_energyDamage.find(rd.munition);
-            rd.shieldDamage =
-                (rd.hullDamage * g_hullDamageFactor + (e == g_energyDamage.end() ? 0.0f : e->second)) * rd.shieldMod;
+            rd.hullDamage = what.hull;
+            rd.munition = what.arch; // (the nickname hash the tables are keyed by)
+            static const roundtables::Tables kUnknown; // (the tables not published: their own "unknown")
+            const roundtables::Tables* tables = RoundTables();
+            const roundtables::Tables& tb = tables ? *tables : kUnknown;
+            rd.shieldMod = roundtables::ShieldMod(tb, rd.munition, shieldArch); // (1 without a shield)
+            rd.shieldDamage = roundtables::ShieldDamage(tb, rd.munition, rd.hullDamage, rd.shieldMod);
         }
         // closest approach of the relative straight path
         const float d[3] = {p[0] - me[0], p[1] - me[1], p[2] - me[2]};
@@ -305,6 +357,64 @@ std::vector<Round> IncomingRounds(float horizon, float radius, u32 shieldArch)
             out.push_back(rd);
     }
     std::sort(out.begin(), out.end(), [](const Round& x, const Round& y) { return x.tHit < y.tHit; });
+    return out;
+}
+
+// The round's own space id: CSimple::get_id, the export the host's hit report reads its HitReport::object by
+// (core\host\uihooks.cpp ReadSource), so a round here and a report there name the same id.
+static u32 ReadRoundId(const Api& a, void* o)
+{
+    __try
+    {
+        const u32* id = a.getId(o, nullptr);
+        return id ? *id : 0;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return 0;
+    }
+}
+
+std::vector<RoundRead> RoundsNear(const float me[3], float within, int* walked, bool own)
+{
+    std::vector<RoundRead> out;
+    if (walked)
+        *walked = 0;
+    const Api& a = GetApi();
+    const u32 player = InSpace() ? Mem<u32>(exe::PlayerShipId) : 0;
+    if (!a.ok || !player || !me)
+        return out;
+    static const HMODULE common = GetModuleHandleA("common.dll");
+    static const LastPosFn lastPos =
+        reinterpret_cast<LastPosFn>(GetProcAddress(common, "?get_last_pos@CBeam@@QBEABVVector@@XZ"));
+    static const VelocityFn velocity =
+        reinterpret_cast<VelocityFn>(GetProcAddress(common, "?get_velocity@CBeam@@UBE?AVVector@@XZ"));
+    static const OwnerFn owner = reinterpret_cast<OwnerFn>(GetProcAddress(common, "?get_owner@CProjectile@@QBEABIXZ"));
+    static const MunitionFn munition =
+        reinterpret_cast<MunitionFn>(GetProcAddress(common, "?munitionarch@CBeam@@QBEPBUMunition@Archetype@@XZ"));
+    if (!lastPos || !velocity || !owner || !munition)
+        return out;
+    std::vector<void*> objs;
+    Collect(a, kClassBeam, 0, objs);
+    if (walked)
+        *walked = static_cast<int>(objs.size());
+    const float within2 = within * within;
+    for (void* o : objs)
+    {
+        if (!IsClass(o, "??_7CBeam@@6B@"))
+            continue;
+        RoundRead r;
+        const void* arch = nullptr;
+        if (!ReadBeam(o, lastPos, velocity, owner, munition, r.pos, r.vel, r.owner, arch) || (r.owner == player) != own ||
+            !std::isfinite(r.pos[1]) || !std::isfinite(r.pos[2]) || !std::isfinite(r.vel[1]) || !std::isfinite(r.vel[2]))
+            continue;
+        const float dx = r.pos[0] - me[0], dy = r.pos[1] - me[1], dz = r.pos[2] - me[2];
+        if (dx * dx + dy * dy + dz * dz > within2)
+            continue;
+        r.id = ReadRoundId(a, o), r.key = reinterpret_cast<uintptr_t>(o);
+        r.left = LifeLeft(o), r.what = MunitionOf(arch);
+        out.push_back(r);
+    }
     return out;
 }
 
@@ -352,6 +462,124 @@ bool LastRoundHit(u32& munition, u32& owner, float dir[3], double& when)
     return true;
 }
 
+// TEST ONLY `rounds hits on|off|dump`: each round TrackRounds counts as a hit, with the ship that fired it and the damage its munition
+// does (hull, and the shield's while it is up: the same model as IncomingRounds), beside the player's measured shield and hull loss each
+// frame and the game's own hit reports (hostcalls::PlayerHitsSince: the damage indicator's input, with the owner). Off: nothing runs.
+namespace hits
+{
+struct Event
+{
+    double t;
+    u32 kind; // 1 a tracked round's hit (predicted damage), 2 a frame's measured loss, 3 a game hit report
+    u32 owner, munition;
+    float shield, hull; // kind 1: predicted damage; kind 2: measured loss (points)
+    bool shieldUp;
+    double wall = 0; // flclock::WallSec at the push: the clock of `hud2 threat / reticle trace`, to join them per frame
+};
+constexpr size_t kMax = 4096;
+static bool g_on = false;
+static std::vector<Event> g_ev;
+static float g_lastShield = -1, g_lastHull = -1;
+static u32 g_reportSeq = 0;
+static bool g_reportSeqKnown = false;
+static u32 g_shieldArch = 0;
+static bool g_shieldUp = false;
+
+static void Push(const Event& e)
+{
+    if (g_ev.size() < kMax)
+    {
+        g_ev.push_back(e);
+        g_ev.back().wall = flclock::WallSec();
+    }
+}
+
+// once a frame while on: the measured loss and the game's reports
+static void Frame(double now)
+{
+    ai::Self s;
+    if (!ai::ReadSelf(s))
+    {
+        g_lastShield = g_lastHull = -1;
+        return;
+    }
+    g_shieldArch = s.shieldArch;
+    const float shield = s.shield >= 0 ? s.shield * s.shieldMax : 0, hull = s.hull >= 0 ? s.hull * s.hullMax : -1;
+    g_shieldUp = s.shield > 0;
+    if (g_lastHull >= 0 && hull >= 0)
+    {
+        const float ds = g_lastShield - shield, dh = g_lastHull - hull;
+        if (ds > 0.01f || dh > 0.01f)
+            Push({now, 2, 0, 0, std::max(0.0f, ds), std::max(0.0f, dh), g_shieldUp});
+    }
+    g_lastShield = shield, g_lastHull = hull;
+    HitReport buf[32];
+    int n = 0;
+    u32 seq = 0;
+    if (hostcalls::PlayerHitsSince(g_reportSeqKnown ? g_reportSeq : 0, buf, 32, &n, &seq))
+    {
+        if (g_reportSeqKnown)
+            for (int i = 0; i < n; ++i)
+                Push({now, 3, buf[i].owner, buf[i].cls, 0, 0, g_shieldUp});
+        g_reportSeq = seq, g_reportSeqKnown = true;
+    }
+}
+
+static void Hit(double now, u32 owner, u32 munition, const void* arch)
+{
+    const float hull = MunitionOf(arch).hull;
+    static const roundtables::Tables kUnknown;
+    const roundtables::Tables* tables = RoundTables();
+    const roundtables::Tables& tb = tables ? *tables : kUnknown;
+    const float mod = roundtables::ShieldMod(tb, munition, g_shieldArch);
+    Push({now, 1, owner, munition, roundtables::ShieldDamage(tb, munition, hull, mod), hull, g_shieldUp});
+}
+} // namespace hits
+
+std::string RoundHits(const std::string& what)
+{
+    using namespace hits;
+    if (what == "on" || what == "off")
+    {
+        if (!TestSwitch())
+            return "rounds hits: the test switch is off";
+        g_on = what == "on";
+        g_ev.clear(), g_lastShield = g_lastHull = -1, g_reportSeqKnown = false;
+        return std::string("rounds hits ") + what;
+    }
+    // dump: the events since the last dump, then per owner: hits, predicted shield / hull, the game's reports
+    std::ostringstream o;
+    o.setf(std::ios::fixed);
+    o.precision(2);
+    struct Sum
+    {
+        int hits = 0, reports = 0;
+        float shield = 0, hull = 0;
+    };
+    std::unordered_map<u32, Sum> by;
+    float lossShield = 0, lossHull = 0;
+    o << "rounds hits on=" << (g_on ? 1 : 0) << " events=" << g_ev.size() << " shield_arch=" << g_shieldArch;
+    for (const Event& e : g_ev)
+    {
+        o << "\n" << e.t << " " << (e.kind == 1 ? "hit" : e.kind == 2 ? "loss" : "report") << " owner=" << e.owner << " mun=" << e.munition
+          << " shield=" << e.shield << " hull=" << e.hull << " up=" << (e.shieldUp ? 1 : 0);
+        o.precision(4);
+        o << " wall=" << e.wall;
+        o.precision(2);
+        if (e.kind == 1)
+            ++by[e.owner].hits, by[e.owner].shield += e.shield, by[e.owner].hull += e.hull;
+        else if (e.kind == 3)
+            ++by[e.owner].reports;
+        else
+            lossShield += e.shield, lossHull += e.hull;
+    }
+    for (const auto& [owner, s] : by)
+        o << "\nsum owner=" << owner << " hits=" << s.hits << " reports=" << s.reports << " pred_shield=" << s.shield << " pred_hull=" << s.hull;
+    o << "\nsum measured shield=" << lossShield << " hull=" << lossHull;
+    g_ev.clear();
+    return o.str();
+}
+
 void TrackRounds()
 {
     struct Track
@@ -360,7 +588,8 @@ void TrackRounds()
         double tHit; // absolute time of the predicted closest approach
         double seen; // last time it was in the list
         u32 munition, owner;
-        float dir[3]; // flight direction (unit)
+        float dir[3];     // flight direction (unit)
+        const void* arch; // its munition archetype (TEST ONLY `rounds hits`: its damage)
     };
     static std::unordered_map<uintptr_t, Track> live; // by CBeam pointer
     // game time (the game clock,; was QueryPerformanceCounter): the rounds' predicted times are game
@@ -373,6 +602,8 @@ void TrackRounds()
         live.clear();
         return;
     }
+    if (hits::g_on)
+        hits::Frame(now);
     // which tracked rounds still exist
     std::vector<void*> objs;
     Collect(a, kClassBeam, 0, objs);
@@ -391,6 +622,8 @@ void TrackRounds()
                 g_lastHit.any = true;
                 g_lastHit.munition = t.munition, g_lastHit.owner = t.owner, g_lastHit.when = now;
                 memcpy(g_lastHit.dir, t.dir, sizeof(t.dir));
+                if (hits::g_on)
+                    hits::Hit(now, t.owner, t.munition, t.arch);
             }
             it = live.erase(it);
         }
@@ -451,13 +684,14 @@ void TrackRounds()
         if (in)
         {
             const float vl = std::sqrt(ww);
-            const u32 mun = arch && IsMunitionArch(arch) ? Mem<u32>(reinterpret_cast<uintptr_t>(arch) + 0x4) : 0;
+            const u32 mun = arch && IsMunitionArch(arch) && a.archId ? a.archId(arch, nullptr) : 0; // Root::get_id
             live[key] = {std::sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]),
                          now + t,
                          now,
                          mun,
                          own,
-                         {v[0] / vl, v[1] / vl, v[2] / vl}};
+                         {v[0] / vl, v[1] / vl, v[2] / vl},
+                         arch};
         }
     }
 }

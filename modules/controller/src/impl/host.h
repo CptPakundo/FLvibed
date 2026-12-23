@@ -10,13 +10,6 @@ extern const HostApi* g_host;
 // Evade behaviour guard (false: Evade stays refused).
 inline bool HostGuardEvade(void** vtable) { return g_host && g_host->GuardEvade(vtable); }
 
-// Keep running out of focus.
-inline void HostSetKeepRunning(bool on)
-{
-    if (g_host)
-        g_host->SetKeepRunning(on);
-}
-
 // Jump-ins the client has reported complete; -1 unknown (not hooked).
 inline int HostJumpInCount() { return g_host ? g_host->JumpInCount() : -1; }
 inline void* HostCommPlayer() { return g_host ? g_host->CommPlayer() : nullptr; }
@@ -73,10 +66,10 @@ inline void HostSteer(bool active, float x, float y)
     if (g_host)
         g_host->SetSteer(active, x, y);
 }
-// Who provides borderless windowed ("flvibed", "game", "wrapper", "off", "unverified", "undecided"); "" before Init.
-inline const char* HostWindowMode(char* detail, int len)
+// The player's roll into the game's own (HostApi v60): only while FLvibed steers for the player; unsent for two
+// steering calls, the host lets go by itself
+inline void HostRoll(float roll)
 {
-    if (detail && len > 0)
-        detail[0] = 0;
-    return g_host && g_host->WindowMode ? g_host->WindowMode(detail, len) : "";
+    if (g_host && g_host->SetRoll)
+        g_host->SetRoll(roll);
 }

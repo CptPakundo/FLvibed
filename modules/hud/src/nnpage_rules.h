@@ -1,6 +1,6 @@
 // The NeuroNet pages' rules, pure (docs\NEURONET_PLAN.md): the game's five standings, the filter of the reputation list, a list's window, a number out of the game's text
 // (the first two, a list's window and the number are core's now, named here), the item meshes of a list window.
-// Host-free: tests\nnpage_test.cpp holds them.
+// Host-free: tests\unit\nnpage_test.cpp holds them.
 #pragma once
 #include "game/screens/prices_rules.h"
 #include "game/screens/screen_rules.h"

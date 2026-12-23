@@ -7,6 +7,8 @@
 namespace screens
 {
 // Item `arch` against the ship: `mounted` = the item sits on the ship (it compares only with the tagged one). `ok` false
-// when the item has no numbers.
-CompareBlock ReadCompare(u32 arch, bool mounted);
+// when the item has no numbers. `with` (not 0): against that item, the one on the hardpoint the player chose for it;
+// kAgainstNothing: a place with nothing on it (a free hardpoint, the hold): the numbers alone.
+constexpr u32 kAgainstNothing = 0xFFFFFFFFu;
+CompareBlock ReadCompare(u32 arch, bool mounted, u32 with = 0);
 } // namespace screens

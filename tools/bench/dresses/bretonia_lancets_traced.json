@@ -1,0 +1,36 @@
+{
+  "_about": "Bretonia, the broken row (house.BR.row; personas_r3 houses BRx, the round the maintainer chose: personas_r4\\type\\hou\\arch2.py geom 'BRx' :204-228): free-standing lancets, no stone between them - a tall light (Y -36 .. -17 + 8 pk, pk = 1 - |2u - 1|^1.45, gap 8 px of the 36.6 px pitch) and a low narrow side light (Y -31 .. -22 + 7 pk, gap 16 px) in turn; the hull: lozenge panes (|lx| 0.92 + |ly| <= 11 px about Y -51.5). In the dress's units: v = (Y + 21.5) / 11.5 on the shield band, (Y + 50.5) / 10.5 on the hull's; a = x / the pitch. The mock-up's growth on the shoulders (+15 px from 13 to 17 degrees) is drawn as a growth by the cell's index (vScaleStep, the bottom held by vMin): the side lights grow with the tall ones. The studs over the side lights are not drawn. Hold: the Houses' edge band (house.BR.hold, decided.tsv 514; as liberty_chevrons_traced.json's), kept here for when the HoloHUD arch takes it. Cells' colours and motifs: order_keystones_traced.json's (the patterns' house values, slice 2).",
+  "name": "Bretonia, lancets (BRx), motifs traced",
+  "hold": {"gate": "fire", "bandPx": 3, "alpha": 0.85, "rgb": [94, 140, 234], "edgeWhite": 0.30, "lumMin": 0.75,
+           "body": [159, 47, 111], "bodyShare": 1.0},
+  "rows": [
+    {
+      "meter": "shield",
+      "_shape": "a tall lancet (half width 0.39 of the pitch, v -1.26 .. 1.09, springing at 0.60) and a side light (0.28, v -0.83 .. 0.57, springing at 0.30) in turn",
+      "shapes": [[-0.39, -1.26, 0.39, -1.26, 0.39, 0.60, 0.25, 0.83, 0.10, 1.02, 0.0, 1.09, -0.10, 1.02, -0.25, 0.83, -0.39, 0.60],
+                 [-0.28, -0.83, 0.28, -0.83, 0.28, 0.30, 0.15, 0.46, 0.0, 0.57, -0.15, 0.46, -0.28, 0.30]],
+      "gapPx": 0, "vScale0": 1.0, "vScaleStep": 0.135, "vMin": -1.26, "vMax": 2.4,
+      "body": [94, 140, 234], "bodyAlpha": 0.95, "shadeIn": 0.62, "shadeOut": 0.95, "bodyLight": 0.06,
+      "unlit": [16, 20, 48], "unlitAlpha": 0.92, "outline": [94, 140, 234], "outlineAlpha": 0.35,
+      "rimPx": 1.6, "rimWhite": 0.30, "rimAlpha": 0.85, "glowPx": 0, "glowAlpha": 0,
+      "motifs": [
+        {"_": "every picture: traced; a compact one twice a cell (personas_r4 arch2.py pattern 'ring': two at +- 0.22 of the pitch, R 0.62 of the cell's half height)", "trace": true, "alpha": 1.0, "white": 0.45, "unlit": 0.12, "holoClear": 0.55,
+         "copies": 2, "spread": 0.22, "copySize": 1.6},
+        {"_": "D: traced as a material, drawn as today's picture", "tex": "smokecard", "trace": true, "count": 0, "pitchPx": 46, "alpha": 0.85, "white": 0.30, "gain": 1.6, "holoClear": 0.55}
+      ]
+    },
+    {
+      "meter": "hull",
+      "_shape": "a lozenge pane: half width 0.34 of the pitch, v -1.14 .. 0.95 about -0.095",
+      "shapes": [[0.0, -1.14, 0.34, -0.095, 0.0, 0.95, -0.34, -0.095]],
+      "gapPx": 0,
+      "body": [205, 68, 72], "bodyAlpha": 0.95, "shadeIn": 0.62, "shadeOut": 0.95, "bodyLight": 0.06,
+      "unlit": [30, 14, 24], "unlitAlpha": 0.92, "outline": [205, 80, 82], "outlineAlpha": 0.35,
+      "rimPx": 1.6, "rimWhite": 0.30, "rimAlpha": 0.85, "glowPx": 0, "glowAlpha": 0,
+      "motifs": [
+        {"_": "the hull's picture traced; a compact one once a cell, 1.45 long, R 0.34 of the half height (arch2.py pattern 'ring', hring)", "trace": true, "alpha": 0.75, "white": 0.30, "unlit": 0.12, "holoClear": 0.55,
+         "copies": 1, "copySize": 0.87, "stretch": 1.45}
+      ]
+    }
+  ]
+}

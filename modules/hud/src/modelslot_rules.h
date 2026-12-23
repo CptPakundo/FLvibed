@@ -1,6 +1,6 @@
 // The model slot's game-free half (modelslot.h): the table of slots and its state machine, the rectangle and clip maths, the
 // distance and the placement that fit a model in its rectangle, and the compare that tells the world changed under the slots
-// (a save load, a base or system change, a device reset, a gap in the frames). Pure: tests\modelslot_test.cpp.
+// (a save load, a base or system change, a device reset, a gap in the frames). Pure: tests\unit\modelslot_test.cpp.
 #pragma once
 #include <cmath>
 #include <cstring>
@@ -238,7 +238,7 @@ struct Table
 };
 
 // What the slots' holders depend on, read at each pass; a difference frees every holder (the holders stay valid in the engine:
-// it destroys an instance only through its owner, docs\FREELANCER_RE.md "A model drawn with no game control"; the free is
+// it destroys an instance only through its owner, docs\game\bases.md "A model drawn with no game control"; the free is
 // the slot's own rule so no holder outlives the scene it was asked in).
 struct World
 {

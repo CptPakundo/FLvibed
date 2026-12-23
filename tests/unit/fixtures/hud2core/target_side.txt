@@ -1,0 +1,9 @@
+# The target in view at the screen's right edge, its name long: its block (name, range, bars) stands whole beside that edge (target.stack).
+# over: its facts in place of the others'
+target.name = "Transport GWS San Jose"
+contacts[3].name = "TRANSPORT GWS SAN JOSE"
+aim.x = 0.5
+aim.y = 0.5
+aim.tx = 0.95
+aim.ty = 0.4
+aim.tr = 0.1

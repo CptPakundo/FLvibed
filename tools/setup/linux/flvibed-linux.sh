@@ -41,18 +41,26 @@ has_line() { tr -d '\r' < "$1" | grep -qix "[[:space:]]*$line[[:space:]]*"; }
 add_line() {
     local ini="$1" tmp
     tmp="$(mktemp)"
-    # after the last entry of [Libraries] (the plugins already listed load first), before the next section
+    # the first entry of [Libraries] and the last one, as the Windows setup lists it (setup.cpp DacomPlace): what is there already
+    # stays, a later line in the player's own place too
     awk -v add="$line" '
         { sub(/\r$/, ""); lines[NR] = $0 }
         END {
-            inlib = 0; last = 0; start = 0
+            inlib = 0; last = 0; start = 0; n = 0; first = 0; later = 0
             for (i = 1; i <= NR; i++) {
                 t = lines[i]; gsub(/^[ \t]+|[ \t]+$/, "", t)
                 if (t ~ /^\[/) { if (inlib) break; if (tolower(t) == "[libraries]") { inlib = 1; start = i; last = i } continue }
-                if (inlib && t != "" && t !~ /^;/) last = i
+                if (inlib && t != "" && t !~ /^;/) {
+                    last = i; n++
+                    if (tolower(t) == tolower(add)) { if (n == 1) first = 1; else later = 1 }
+                }
             }
             if (!start) { print "NO_LIBRARIES" > "/dev/stderr"; exit 2 }
-            for (i = 1; i <= NR; i++) { print lines[i]; if (i == last) print add }
+            for (i = 1; i <= NR; i++) {
+                print lines[i]
+                if (i == start && !first) print add
+                if (i == last && !later) print add
+            }
         }' "$ini" > "$tmp" || { rm -f "$tmp"; die "$ini has no [Libraries] section: nothing changed"; }
     put_back "$ini" "$tmp"
 }
@@ -88,9 +96,9 @@ cmd_install() {
     [ -f "$exe/FLvibed/dacom.ini.before-flvibed" ] || cp "$ini" "$exe/FLvibed/dacom.ini.before-flvibed"
     cp "$payload/FLvibed.dll" "$exe/FLvibed.dll"
     cp "$payload/FLSubtitles/"* "$exe/FLSubtitles/"
-    cp "$payload/FLvibed/"* "$exe/FLvibed/"
+    cp -R "$payload/FLvibed/." "$exe/FLvibed/"  # (with its folders: houses/, typefaces/)
     cp "$here/$(basename "${BASH_SOURCE[0]}")" "$exe/FLvibed/flvibed-linux.sh" 2>/dev/null || true
-    if has_line "$ini"; then say "dacom.ini already lists $line"; else add_line "$ini"; say "dacom.ini: $line listed"; fi
+    add_line "$ini"; say "dacom.ini: $line listed, first and last in [Libraries]"
     say "installed into $exe (your FLvibed settings, if any, stay)"
     if command -v pactl >/dev/null 2>&1 && dualsense_card >/dev/null; then cmd_haptics || true; fi
 }
@@ -105,7 +113,8 @@ cmd_uninstall() {
           "$exe/FLvibed_crash.log" "$exe/FLvibed_crash.dmp"
     rm -rf "$exe/FLSubtitles" "$exe/FLvibed"
     if [ "$keep" = 0 ]; then
-        rm -f "$exe/FLvibed.ini" "$exe/FLController.ini" "$exe/FLSubtitles.ini" "$exe"/*.before-0.2.0
+        rm -f "$exe/FLvibed.ini" "$exe/FLController.ini" "$exe/FLSubtitles.ini" "$exe"/*.before-0.2.0 "$exe"/*.before-0.5.0 \
+              "$exe"/FLvibed.ini.[0-9]*.tmp "$exe"/FLController.ini.[0-9]*.tmp "$exe"/FLSubtitles.ini.[0-9]*.tmp
         say "uninstalled from $exe (settings removed)"
     else
         say "uninstalled from $exe (settings kept)"

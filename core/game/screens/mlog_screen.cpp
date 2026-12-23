@@ -2,6 +2,8 @@
 // DrawLog and DrawDeath read as they drew) and its LogTab, moved unchanged (audit 70b F4a).
 #include "mlog_screen.h"
 
+#include "clock.h"
+
 #include "places_screen.h"
 #include "game/baseinfo.h"
 #include "game/fl.h"
@@ -11,9 +13,15 @@
 #include "game/nnwin.h"
 #include "game/room.h"
 #include "flexe.h"
+#include "hook.h"
+#include "log.h"
 #include "safemem.h"
+#include "str.h"
+#include "text.h"
 #include "ui/ui.h"
 #include "ui/winplates.h"
+
+#include <cwchar>
 
 namespace mlogscreen
 {
@@ -40,7 +48,7 @@ bool Read(Model& m, u32)
     // the current step's text as the game formats it ("" with no formatter: hudhost.h HostObjectiveText)
     wchar_t obj[256] = {};
     m.objective = hostcalls::g.ObjectiveText && hostcalls::g.ObjectiveText(obj, 256) && obj[0] ? obj : L"";
-    const u32 now = GetTickCount();
+    const u32 now = flclock::WallMs();
     if (m.placesDue != 0 && static_cast<int>(now - m.placesDue) < 0)
         return false;
     m.placesDue = (now + 2000) | 1;
@@ -81,8 +89,7 @@ void PrepareDeath(DeathModel& m, u32)
         winplates::TextOf(uiclick::Find(b[1]), d.word);
         if (d.word.empty())
             d.word = b[0][0] == 'M' ? L"MAIN MENU" : b[0][4] == 'A' ? L"LOAD AUTOSAVE" : L"LOAD GAME";
-        for (wchar_t& c : d.word)
-            c = towupper(c);
+        d.word = str::Upper(d.word);
         d.ok = true, d.x0 = it.x - it.hw, d.y0 = it.y - it.hh, d.x1 = it.x + it.hw, d.y1 = it.y + it.hh;
     }
 }
@@ -109,4 +116,294 @@ const screens::ActionDesc kActions[] = {
      nullptr, false, screens::Answer::Now, 0, nullptr, nullptr},
 };
 const int kActionCount = sizeof(kActions) / sizeof(kActions[0]);
+
+// ---- the journal with no window (mlog_screen.h JournalNow)
+namespace
+{
+struct FmtFns
+{
+    void(__thiscall* copy)(void*, const void*) = nullptr; // FmtStr::FmtStr(const FmtStr&)
+    void(__thiscall* free)(void*) = nullptr;              // FmtStr::~FmtStr
+    bool ok = false;
+};
+const FmtFns& FF()
+{
+    static FmtFns f = []
+    {
+        FmtFns r;
+        if (HMODULE c = GetModuleHandleA("common.dll"))
+        {
+            r.copy = reinterpret_cast<void(__thiscall*)(void*, const void*)>(GetProcAddress(c, "??0FmtStr@@QAE@ABU0@@Z"));
+            r.free = reinterpret_cast<void(__thiscall*)(void*)>(GetProcAddress(c, "??1FmtStr@@QAE@XZ"));
+        }
+        r.ok = r.copy && r.free;
+        return r;
+    }();
+    return f;
+}
+constexpr int kText = 0x1000; // (the window's scratch: G_NnTextScratchCapacity's wchar_ts)
+wchar_t g_a[kText], g_b[kText];
+// LogFormat into `out` (the window's call: cdecl(FmtStr*, out, max, allowM)); false a fault
+bool LogFmt(const void* fs, wchar_t* out, bool allowM)
+{
+    out[0] = 0;
+    __try
+    {
+        hk::Call<int(__cdecl*)(const void*, wchar_t*, int, bool)>(exe::LogFormat, fs, out, kText, allowM);
+        out[kText - 1] = 0;
+        return true;
+    }
+    __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
+    {
+        out[0] = 0;
+        return false;
+    }
+}
+// The highlight test for one entry (0x4BC3ED..0x4BC488): its text without %M (already in g_b) against each objective's, copied and
+// resolved as the window does. 1 equal, 0 none, -1 a fault
+int IsCurrent()
+{
+    __try
+    {
+        const int n = hk::Call<int(__cdecl*)()>(exe::RouteObjectiveCount);
+        for (int i = 0; i < n && i < 64; ++i)
+        {
+            const void* o = hk::Call<const void*(__cdecl*)(int)>(exe::ClientObjective, i);
+            if (!o)
+                continue;
+            alignas(8) u8 copy[64] = {}; // (a FmtStr: 0x18 bytes on the window's stack)
+            FF().copy(copy, o);
+            hk::Call<void(__cdecl*)(void*)>(exe::LogResolveIds, copy);
+            hk::Call<int(__cdecl*)(const void*, wchar_t*, int, bool)>(exe::LogFormat, copy, g_a, kText, false);
+            g_a[kText - 1] = 0;
+            FF().free(copy);
+            if (wcscmp(g_a, g_b) == 0)
+                return 1;
+        }
+        return 0;
+    }
+    __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
+    {
+        return -1;
+    }
+}
+}
+
+bool JournalReady()
+{
+    return FF().ok && exe::MissionLog.ok() && exe::LogFormat.ok() && exe::ClientObjective.ok() && exe::RouteObjectiveCount.ok() &&
+           exe::LogResolveIds.ok() && exe::NNManager.ok() && exe::RouteList.ok();
+}
+
+// One stop of the route into g_a (its values as the log writes them): its kind (FmtStr +0x18's low four bits), -1 none there, -2 a fault
+static int StopText(int i)
+{
+    g_a[0] = 0;
+    __try
+    {
+        const u8* const o = static_cast<const u8*>(hk::Call<const void*(__cdecl*)(int)>(exe::ClientObjective, i));
+        if (!o)
+            return -1;
+        alignas(8) u8 copy[64] = {};
+        FF().copy(copy, o);
+        hk::Call<void(__cdecl*)(void*)>(exe::LogResolveIds, copy);
+        hk::Call<int(__cdecl*)(const void*, wchar_t*, int, bool)>(exe::LogFormat, copy, g_a, kText, false);
+        g_a[kText - 1] = 0;
+        FF().free(copy);
+        return *reinterpret_cast<const u32*>(o + 0x18) & 0xF;
+    }
+    __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
+    {
+        return -2;
+    }
+}
+static int StopCount()
+{
+    __try
+    {
+        return hk::Call<int(__cdecl*)()>(exe::RouteObjectiveCount);
+    }
+    __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
+    {
+        return 0;
+    }
+}
+std::vector<Stop> MissionStops()
+{
+    std::vector<Stop> out;
+    constexpr int kNotListed = 9, kNumbered = 0xA;
+    int next = 1;
+    if (!JournalReady())
+        return out;
+    for (int i = 0, n = StopCount(); i < n && i < 64; ++i)
+    {
+        const int kind = StopText(i);
+        if (kind == -2)
+            return {};
+        const int number = kind == kNumbered ? next++ : 0;
+        if (kind != -1 && kind != kNotListed && g_a[0])
+            out.push_back({i, g_a, number});
+    }
+    return out;
+}
+
+bool DeathReady()
+{
+    return exe::NNPanelClose.ok() && exe::NavBarCloseService.ok() && exe::DeathLoadAutosave.ok() && exe::OpenNnLoadSave.ok() && exe::QuitRequested.ok() &&
+           exe::RespawnKeepPending.ok() && exe::IntroModeRequest.ok() && exe::ServerShutdown.ok() && exe::RunCommand.ok();
+}
+
+// (the window's own order, SetProperty 0x4BC110: each button closes the panel and the nav bar's service first)
+static bool DeathCalls(DeathKey b)
+{
+    __try
+    {
+        hk::Call<void(__cdecl*)()>(exe::NNPanelClose);
+        hk::Call<void(__cdecl*)(int)>(exe::NavBarCloseService, 1);
+        switch (b)
+        {
+        case kDeathAutosave:
+        {
+            alignas(16) static u8 any[0x400] = {}; // (ECX: the window; the function sets it to the login manager before any use, 0x4BC830)
+            hk::Call<void(__thiscall*)(void*)>(exe::DeathLoadAutosave, any);
+            break;
+        }
+        case kDeathLoadGame: hk::Call<void(__cdecl*)(int)>(exe::OpenNnLoadSave, 3); break;
+        case kDeathMainMenu: Mem<u8>(exe::QuitRequested) = 1; break;
+        case kDeathRespawn:
+            Mem<u8>(exe::RespawnKeepPending) = 1;
+            hk::Call<void(__cdecl*)(int)>(exe::IntroModeRequest, 4);
+            hk::Call<void(__cdecl*)(int, int)>(exe::RunCommand, 0xC5, 0);
+            break;
+        case kDeathNewPlayer:
+            hk::Call<void(__cdecl*)(int)>(exe::IntroModeRequest, 2);
+            hk::Call<void(__cdecl*)(int, int)>(exe::RunCommand, 0xC5, 0);
+            break;
+        case kDeathNewServer:
+            hk::Call<void(__cdecl*)()>(exe::ServerShutdown);
+            hk::Call<void(__cdecl*)(int)>(exe::IntroModeRequest, 3);
+            hk::Call<void(__cdecl*)(int, int)>(exe::RunCommand, 0xC5, 0);
+            break;
+        }
+        return true;
+    }
+    __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
+    {
+        return false;
+    }
+}
+
+bool DeathPress(DeathKey b)
+{
+    if (!DeathReady())
+        return Log("mlog: a death button's symbol is missing: nothing pressed"), false;
+    const bool ok = DeathCalls(b);
+    Log("mlog: the death button %d pressed, the window's own calls %s", static_cast<int>(b), ok ? "made" : "FAULTED");
+    return ok;
+}
+
+bool ForcedLog()
+{
+    const u32 mgr = exe::NNManager.ok() ? R32(static_cast<u32>(exe::NNManager.get())) : 0;
+    u8 b = 0;
+    return mgr && safemem::Read(mgr + 0x52F, &b, 1) && b != 0;
+}
+
+// (the mark goes back however the press ends: a fault in it must not leave the game's other windows free to open over a death)
+static void PressUnbusy()
+{
+    u8& busy = Mem<u8>(exe::UiBusy);
+    const u8 was = busy;
+    __try
+    {
+        busy = 0;
+        nnwin::Press(nntabs::kCmdLog);
+    }
+    __finally
+    {
+        busy = was;
+    }
+}
+
+bool OpenForced()
+{
+    if (!ForcedLog() || !exe::UiBusy.ok())
+        return false;
+    PressUnbusy();
+    return nnwin::OpenCommand() == nntabs::kCmdLog;
+}
+
+int OpeningTab()
+{
+    const u32 head = exe::RouteList.ok() ? R32(static_cast<u32>(exe::RouteList.get())) : 0;
+    const bool routeEmpty = !head || R32(head) == head;
+    return routeEmpty && !ForcedLog() && !nnwin::Multiplayer() ? kTabLog : kTabMission;
+}
+
+uint64_t JournalStamp()
+{
+    if (!exe::MissionLog.ok())
+        return 0;
+    const u32 log = static_cast<u32>(exe::MissionLog.get());
+    return static_cast<uint64_t>(R32(log + 4)) << 32 ^ R32(R32(log)) ^ (ForcedLog() ? 1ull << 63 : 0);
+}
+
+bool JournalNow(int tab, Journal& out)
+{
+    out = Journal();
+    out.tab = tab;
+    if (!JournalReady())
+        return false;
+    const u32 sentinel = R32(static_cast<u32>(exe::MissionLog.get()));
+    if (!sentinel)
+        return false;
+    if (!R32(static_cast<u32>(exe::MissionLog.get()) + 4))
+    {
+        out.empty = text::Ids(0x40F); // (RdlAppendCard(0x40F): the window's word for no entry)
+        return true;
+    }
+    const bool forced = ForcedLog();
+    bool found = false, shown = false;
+    int n = 0;
+    for (u32 node = R32(sentinel); node && node != sentinel && n < 512; node = R32(node), ++n)
+    {
+        const void* fs = reinterpret_cast<const void*>(static_cast<uintptr_t>(node) + 8);
+        if (!LogFmt(fs, g_b, true))
+        {
+            static bool said = false;
+            if (!said)
+                said = true, Log("FATAL: mlog: a log entry's LogFormat faulted: the journal is not shown");
+            return false;
+        }
+        const bool star = g_b[0] == L'*';
+        if ((tab == kTabLog) != star)
+            continue;
+        Entry e;
+        e.text = star ? g_b + 1 : g_b, e.fs = reinterpret_cast<uintptr_t>(fs);
+        const bool colon = wcschr(g_b, L':') != nullptr;
+        if (tab == kTabMission && !found)
+        {
+            if (!LogFmt(fs, g_b, false))
+                return false;
+            const int is = IsCurrent();
+            if (is < 0)
+            {
+                static bool said = false;
+                if (!said)
+                    said = true, Log("FATAL: mlog: the current objective's test faulted: the journal is not shown");
+                return false;
+            }
+            e.current = e.objective = found = is == 1;
+        }
+        u32 ids = 0;
+        safemem::Read(node + 0xC, &ids, 4);
+        if (ids == 0x723) // (a death's entry: its own style, no head)
+            e.death = e.current = true;
+        else if (!colon)
+            e.head = text::Ids(tab == kTabLog ? 0x63C : forced && !shown ? 0x3DB : 0x626);
+        out.entries.push_back(std::move(e));
+        shown = true;
+    }
+    return true;
+}
 } // namespace mlogscreen

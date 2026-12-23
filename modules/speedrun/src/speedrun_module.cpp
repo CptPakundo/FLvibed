@@ -31,7 +31,8 @@ static void Frame(float dt, const char* mode, bool)
 static void Draw()
 {
     runtimer::Draw();
-    startprompt::Draw();
+    if (!startprompt::OverHudMenu()) // (after that menu then: views.h StartView)
+        startprompt::Draw();
 }
 
 static bool Command(const std::string& op, std::istream& in, std::string& reply)
@@ -53,7 +54,7 @@ static void Fault(int phase)
     if (phase == 0)
         startprompt::Shutdown();
     else
-        livesplit::Shutdown();
+        livesplit::Shutdown(), runtimer::Shutdown();
 }
 
 static const modslots::Module kModule = {Init, Shutdown, Frame, Draw, Command, livesplit::OnNewGame, nullptr, nullptr, Fault, startprompt::OnKey};

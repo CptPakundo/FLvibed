@@ -1,0 +1,5 @@
+# The cruise disrupted, 60 % of its wait left (arch.cruise; alert.gauge), over a whole model.
+# over: its facts in place of the others'
+own.engine = 6
+own.cruise_seconds = 3
+fin.disrupt = 0.6

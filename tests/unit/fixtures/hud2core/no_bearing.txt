@@ -1,0 +1,4 @@
+# The target's bearing unread, over waypoint_target.txt: its edge arrow is not placed, so the waypoint's small arrow points at
+# it instead (h2_travel.cpp: the small arrow yields only to a placed edge arrow; no object left with no pointer).
+# over: its facts in place of the others'
+aim.ta = none

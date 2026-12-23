@@ -1,7 +1,7 @@
-// The Movies module's logic: which picture area a movie has, the fit to the screen, the native skip, and the slices of the movie
-// loop's wait. The window over the video is core's (core\game\moviescreen.h); the lines over it are the Subtitles module's.
-// Its rows (`movie_fit`, `movie_skip`) are in the subtitles' registry: read through the bus while that is on, from FLSubtitles.ini
-// without it. Which intro plays is the install's own choice (HD Edition's installer; issue 80 removed `movie_intro`).
+// The Movies module's logic: which picture area a movie has, the fit to the screen, and the slices of the movie loop's wait. The window
+// over the video is core's (core\game\moviescreen.h); the lines over it are the Subtitles module's.
+// Its row (`movie_fit`) is in the subtitles' registry: read through the bus while that is on, from FLSubtitles.ini without it. Whether
+// the startup movies play is a choice of the install (core\game\choices\rows.h startup_movies).
 #include "../api.h"
 #include "flexe.h"
 #include "game/moviescreen.h"
@@ -17,7 +17,6 @@ static const MoviesHostApi* g_host = nullptr;
 static bool g_on = false;   // this logic saw the movie start: its own teardown is owed, whatever moviescreen's state
 static std::string g_id;
 static bool g_iniFit = true;
-static int g_iniSkip = 0;
 
 static int Row(const char* key, int fallback)
 {
@@ -251,17 +250,6 @@ static void LogGraph()
     VCall<ULONG>(fg, 2);
 }
 
-// movie_skip 1: the startup movies end the way the game ends a finished one; no key input, works out of focus.
-static bool g_skipRequested = false;
-static void RequestNativeSkip()
-{
-    if (g_skipRequested)
-        return;
-    g_skipRequested = g_host->SkipMovie();
-    if (g_skipRequested)
-        Log("movie: %s skipped (movie_skip 1)", moviescreen::Current().id.c_str());
-}
-
 // Movie.dll's UpdateMovie starts with Sleep(300) (Movie.dll 0x10001730: push 12Ch; call [Sleep]): the movie loop runs
 // ~3 passes a second while the video plays on DirectShow's own thread. Its import of Sleep is chained while a movie
 // plays: the same total wait, cut into slices - one composition frame each (DwmFlush) while a transition runs, else
@@ -334,7 +322,7 @@ static void HookSleep(bool on)
 
 static void OnStart(HWND hwnd, const char* path)
 {
-    moviescreen::Begin(hwnd, path);
+    moviescreen::Begin(hwnd, path, g_host->GetMovieGraph);
     ReleaseBasicVideo();
     const moviescreen::Info& info = moviescreen::Current();
     g_on = true, g_id = info.id;
@@ -344,7 +332,7 @@ static void OnStart(HWND hwnd, const char* path)
         if (f.first == info.id && f.second.w == g_frame.w && f.second.h == g_frame.h)
             g_frame = f.second; // known picture area (bars zoomed out of view)
     Log("movie: %s picture %dx%d", info.id.c_str(), g_frame.cw, g_frame.ch);
-    g_skipRequested = false, g_graphLogged = false;
+    g_graphLogged = false;
     HookSleep(true);
 }
 
@@ -352,8 +340,6 @@ static void OnUpdate()
 {
     if (!g_on)
         return;
-    if (Row("movie_skip", g_iniSkip))
-        RequestNativeSkip(); // takes effect at the next movie loop pass
     FitVideo();
     LogGraph();
     if (!moviescreen::content.Lines)
@@ -388,16 +374,14 @@ static void OnStop()
 }
 
 // With the subtitles off their registry is gone: the rows' home is here, so the page shows them live and the file keeps them.
-static const settings::Def kRows[] = {FLV_ROW_MOVIE_FIT(&g_iniFit) FLV_ROW_MOVIE_SKIP(&g_iniSkip)};
+static const settings::Def kRows[] = {FLV_ROW_MOVIE_FIT(&g_iniFit)};
 static SettingsBusSection g_section;
 static int g_busId = 0;
 static const SettingsBus* Bus() { return g_host->GetSettingsBus ? g_host->GetSettingsBus() : nullptr; }
 
-static void RowsSave(void*)
+static bool RowsSave(void*)
 {
-    const std::string ini = std::string(g_host->dllDir) + "FLSubtitles.ini";
-    for (const settings::Def& d : kRows)
-        WritePrivateProfileStringA("Subtitles", d.name, settings::Value(d).c_str(), ini.c_str());
+    return settings::Save("Subtitles", std::string(g_host->dllDir) + "FLSubtitles.ini", kRows, sizeof(kRows) / sizeof(kRows[0]));
 }
 
 static void ImplInit(const MoviesHostApi* host)
@@ -412,7 +396,6 @@ static void ImplInit(const MoviesHostApi* host)
     }
     const std::string ini = std::string(host->dllDir) + "FLSubtitles.ini";
     g_iniFit = GetPrivateProfileIntA("Subtitles", "movie_fit", 1, ini.c_str()) != 0;
-    g_iniSkip = static_cast<int>(GetPrivateProfileIntA("Subtitles", "movie_skip", 0, ini.c_str()));
     LoadFrames(std::string(host->dllDir) + "FLSubtitles\\movie_frames.tsv");
 }
 

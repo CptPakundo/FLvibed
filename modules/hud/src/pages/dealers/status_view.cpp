@@ -17,7 +17,7 @@ using statusrules::BandWord;
 void View(const page::ViewIn& in, const void* model, page::PageState&, page::ViewOut& out)
 {
     const statusscreen::Model& m = *static_cast<const statusscreen::Model*>(model);
-    statusscreen::Focus& fo = *m.focus; // (the list's room is the view's: the rows that stand)
+    statusscreen::Focus& fo = m.focus; // (the list's room is the view's: the rows that stand)
     screens::List& list = fo.list;
     const Frame f = {in.W, in.H, in.x0, in.x1, in.top, in.bottom, in.titleY};
     const float H = f.H, W = f.W;
@@ -26,6 +26,7 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
         hole.AddRect(in.text[0], in.text[1], in.text[2], in.text[3]);
     Cover(W, H, in.textReady ? hole : Box());
     Title(f, L"PLAYER STATUS");
+    RecordTag("pilot.rows"); // (the layout sweep's owners, hud2_sweep.h: a tag's first word)
     // the pilot: three numbers large, the rest as rows
     const float x0 = f.left, x1 = 0.30f * W;
     float y = f.top + 0.03f * H;
@@ -63,6 +64,7 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
             y += rowH;
         }
     // reputation: the list in the middle, the focused faction's standing under it, its card at the right
+    RecordTag("rep.list");
     const float rx0 = 0.32f * W, rx1 = (hole.ok ? hole.x0 : f.right) - 0.03f * H;
     float ry = f.top + 0.03f * H;
     Text(rx0, ry, L"REPUTATION", 0.030f * H, Argb(kChrome, 1));
@@ -100,7 +102,7 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
         Rect(cx - half, cy - bh / 2, 2 * half, bh, Argb(kDim, 0.30f));
         const float len = half * std::max(-1.0f, std::min(1.0f, r.v));
         Rect(len < 0 ? cx + len : cx, cy - bh / 2, fabsf(len), bh, Argb(BandRgb(b), 1));
-        for (const float mk : {-0.6f, 0.0f, 0.6f})
+        for (const float mk : {-attitude::kBand, 0.0f, attitude::kBand})
             Rect(cx + half * mk - 1, cy - bh, 2, 2 * bh, Argb(kChrome, 0.7f));
         Text(rx1 - 0.012f * H, cy, BandWord(b), 0.026f * H, Argb(row == list.sel ? kInk : BandRgb(b), 1), Right);
     }
@@ -116,16 +118,18 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
         const float ly = foot + 0.017f * H;
         skinkit::Rule(rx0, rx1, foot + 0.002f * H);
         Text(rx0, ly, line, 0.026f * H, Argb(BandRgb(BandOf(r.v)), 1));
-        if (r.v > -0.6f)
-            swprintf_s(line, L"HOSTILE AT -0.60: %.2f AWAY", r.v + 0.6f);
+        if (!attitude::Hostile(r.v))
+            swprintf_s(line, L"HOSTILE AT %.2f: %.2f AWAY", -attitude::kBand, r.v + attitude::kBand);
         else
-            swprintf_s(line, L"ITS SHIPS ATTACK, ITS BASES REFUSE YOU: %.2f TO GO", -0.6f - r.v);
+            swprintf_s(line, L"ITS SHIPS ATTACK, ITS BASES REFUSE YOU: %.2f TO GO", -attitude::kBand - r.v);
         TextMarquee(rx0, ly + 0.030f * H, line, 0.024f * H, rx1 - rx0, Argb(kChrome, 1));
     }
     if (!in.pad)
     {
-        ChipAt(in, out, 0.32f * W, in.laneY, in.laneH, L"SHOW " + std::wstring(statusrules::FilterWord(statusrules::NextFilter(fo.filter))), statusscreen::kHitFilter, 0);
-        Text(f.left, in.laneMid, L"CLICK A FACTION, WHEEL SCROLLS", 0.026f * H, Argb(kChrome, 1));
+        LaneRow row; // (page_kit.h: closed up or a row up while the chat line shares the lane)
+        row.Words(LaneRow::At, f.left, L"CLICK A FACTION, WHEEL SCROLLS", 0, "lane.chips");
+        row.Chip(LaneRow::At, 0.32f * W, L"SHOW " + std::wstring(statusrules::FilterWord(statusrules::NextFilter(fo.filter))), statusscreen::kHitFilter);
+        DrawLane(in, out, row);
     }
 }
 } // namespace statuspage

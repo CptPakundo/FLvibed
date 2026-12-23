@@ -1,6 +1,7 @@
 // Advanced Autopilot - travel: the route, holds and rests, arrivals. Shared state and declarations in
 // autopilot_impl.h, the module API in autopilot.h.
 #include "autopilot_impl.h"
+#include "lane_end.h"
 
 namespace autopilot
 {
@@ -279,7 +280,8 @@ char HoldLook(const float at[3], float look[3])
 // A place outranks a companion (M04 Mactan: idling beside Juni the ship looked at her - "I'd prefer
 // it looked at Mactan"): first a station / base / solar the mission points at, then a big ship (a capital, the M01b
 // prison ship the 2020 footage framed broadside: 8000+ hit points), a small craft (a wingman) last - and with no
-// mission place, a friendly station or base within 5 km comes before a wingman too.
+// mission place, the station or base within 5 km that likes us best, the nearest of equals, comes before a wingman too;
+// where none likes us more than not at all (0), none does.
 u32 MissionSubject()
 {
     // waiting for the next step at its target (the objective mode's "pre-stage"): the nose on it, hostile or not - the
@@ -296,7 +298,7 @@ u32 MissionSubject()
         if (!c.id || c.distance > 5000 || c.health == 0 || rank >= bestRank)
             return;
         float att = 0;
-        const bool hostile = c.ship ? c.attitude <= -0.6f : (space::AttitudeToPlayer(c.id, att) && att <= -0.6f);
+        const bool hostile = c.ship ? attitude::Hostile(c.attitude) : (space::AttitudeToPlayer(c.id, att) && attitude::Hostile(att));
         if (!hostile)
             best = c.id, bestRank = rank;
     };
@@ -306,14 +308,22 @@ u32 MissionSubject()
         if (it != all.end())
             consider(*it, !it->ship ? 0 : it->maxHit >= 8000 ? 1 : 3);
     }
-    if (bestRank > 1) // no mission place: a friendly station / base close by is still the scene
+    if (bestRank > 1) // no mission place: the station / base close by that likes us best is still the scene
+    {
+        const space::Contact* home = nullptr;
+        float liking = 0; // the liking to beat: none (a ranking, no class: M04's Mactan is 1 in its battle, 0.2 around it)
         for (const space::Contact& c : all)
         {
             float att = 0;
-            if (!c.ship && c.targetable && (c.type & (space::kStation | space::kDockingRing)) && c.distance < 5000 &&
-                space::AttitudeToPlayer(c.id, att) && att > 0)
-                consider(c, 2);
+            if (c.ship || !c.targetable || c.health == 0 || !(c.type & (space::kStation | space::kDockingRing)) ||
+                c.distance >= 5000 || !space::AttitudeToPlayer(c.id, att))
+                continue;
+            if (att > liking || (home && att == liking && c.distance < home->distance))
+                home = &c, liking = att;
         }
+        if (home)
+            consider(*home, 2);
+    }
     return best;
 }
 
@@ -331,7 +341,7 @@ bool ScenicPoint(const float at[3], float out[3])
 {
     // Only in a quiet area: no hostile ship within 3 km (a rest, not a maneuver in a fight)
     for (const space::Contact& h : Contacts())
-        if (h.ship && h.attitude <= -0.6f && h.health != 0 && h.distance < 3000)
+        if (h.ship && attitude::Hostile(h.attitude) && h.health != 0 && h.distance < 3000)
             return false;
     char why = 0;
     const u32 subject = RestSubject(why);
@@ -486,7 +496,7 @@ static bool AirlockStage(float stage[3])
             if (g.time - t.lockAskAt > 1.0f)
             {
                 t.lockAskAt = g.time;
-                space::SetTarget(t.lockId);
+                SelectAs(t.lockId);
             }
             return false;
         }
@@ -1206,13 +1216,13 @@ void UpdateTravel(float dt, Out& out)
             return;
         }
         // A base that is hostile to the player refuses the dock (nnv_dock_denied_destination_hostile; Li02_06 at
-        // attitude -0.65) and its defenders shoot: do not fly there. -0.6 is Freelancer's hostile cutoff
-        // (the HUD's red); the game's own refusal is still handled when this is wrong (the attitude is in that event).
+        // attitude -0.65) and its defenders shoot: do not fly there (attitude.h: the HUD's red);
+        // the game's own refusal is still handled when this is wrong (the attitude is in that event).
         if (!t.plan.steps.empty() && t.plan.steps.back().kind == route::Kind::Dock)
         {
             float att = 0;
             // (the objective mode docks only where the mission says: M09 Tekagi's base reads hostile until the dock starts)
-            if (!ObjectiveOn() && space::AttitudeToPlayer(t.plan.steps.back().object, att) && att <= -0.6f)
+            if (!ObjectiveOn() && space::AttitudeToPlayer(t.plan.steps.back().object, att) && attitude::Hostile(att))
             {
                 char why[96];
                 sprintf_s(why, "travel: the destination is hostile (attitude %.2f)", att);
@@ -1276,7 +1286,7 @@ void UpdateTravel(float dt, Out& out)
     {
         if (FastApproach(dt, out) || g.dock.fastRequested)
             return;
-        space::SetTarget(s.object);
+        SelectAs(s.object);
         MarkSubmit();
         ai::Maneuver(ai::OpDock, false);
         g.dock.fastRequested = true;
@@ -1397,6 +1407,7 @@ void UpdateTravel(float dt, Out& out)
             if (p.lane)
             {
                 t.riding = true;
+                t.maneuverSeen = HostManeuverResult(nullptr, &t.disruptionsSeen); // results before this ride are not its end
                 float next[3];
                 memcpy(t.laneOrigin, s.pos, sizeof(t.laneOrigin));
                 if (space::ObjectPos(s.toward, next))
@@ -1493,6 +1504,16 @@ void UpdateTravel(float dt, Out& out)
             // The ride stops at the disrupted point (the Neural Net says "trade lane disrupted"): the ring where it
             // stopped stays down, so the re-plan must not enter there again - it enters beyond it or flies (sweep
             // navigation 20 Oct 2026: re-entered at that ring 2.5 km on, disrupted again, then flew 27 km direct).
+            // The game says so itself (HostManeuverResult code 1, ~1 s before the ride's end shows here: 4 of 4 early
+            // ends, audit 171_bundle6). Code 1 at any time during the ride names the reason; anything else (another code, no
+            // result, no listener) keeps the guess exactly as before: the nearest ring is closed either way. The code
+            // is only logged (the meaning of the others is not verified in game).
+            laneend::Facts end;
+            end.seqStart = t.maneuverSeen, end.disruptedStart = t.disruptionsSeen;
+            end.seqEnd = HostManeuverResult(&end.codeEnd, &end.disruptedEnd);
+            const bool gameSaysDisrupted = laneend::GameSaysDisrupted(end);
+            events::Push("autopilot travel lane-ended-early along=%.0f of %.0f game-result=%d disrupted=%d", along,
+                         s.laneLength, laneend::LoggedCode(end), gameSaysDisrupted ? 1 : 0);
             route::Lane lane;
             if (route::LaneBetween(s.object, s.endRing, lane))
             {
@@ -1514,7 +1535,7 @@ void UpdateTravel(float dt, Out& out)
                                  lane.rings[best], bestD, along, s.laneLength);
                 }
             }
-            TravelReplan("the ride ended early (disrupted?)");
+            TravelReplan(gameSaysDisrupted ? "the game: trade lane disrupted" : "the ride ended early (disrupted?)");
             return;
         }
         if (p.op != ai::OpFreeFlight)
@@ -1648,7 +1669,7 @@ static int LootNear(const float p[3], float r)
 
 bool StartShootPods(u32 depot)
 {
-    if (!depot || !space::SetTarget(depot))
+    if (!depot || !SelectAs(depot))
         return false;
     std::vector<float> pts;
     for (int i = 1; i <= 8; ++i)
@@ -1671,13 +1692,19 @@ bool StartShootObject(u32 id)
 {
     if (!id || !FindContact(id).id)
         return false;
-    space::SetTarget(id); // (the HUD shows what is shot; the guns fire where the nose points)
+    SelectAs(id); // (the HUD shows what is shot; the guns fire where the nose points)
     if (!Start(Mode::Shoot, id, nullptr))
         return false;
     g.sh = State::Shoot{};
     g.sh.obj = id;
     events::Push("autopilot shoot object=%u", id);
     return true;
+}
+
+static void AimGuns(Out& out, const float p[3])
+{
+    out.gunAim = true;
+    memcpy(out.gunAimPos, p, sizeof(out.gunAimPos));
 }
 
 // One object to destroy, followed live (a cargo pod drifts): closed to ~300 m, the nose exactly on it, fired; nothing
@@ -1705,6 +1732,7 @@ static void UpdateShootObject(Out& out)
     out.steerReverse = inRange && (speed > 15 || dist < 150);
     if (!inRange)
         ApplyAvoid(k, out, s.obj);
+    AimGuns(out, c.pos);
     out.fire = dist < 700 && cosNose > 0.9994f; // ~2 deg: a pod at 300 m
 }
 
@@ -1794,6 +1822,7 @@ void UpdateShoot(float dt, Out& out)
         s.since = g.time;
         s.lootBefore = static_cast<u32>(LootNear(p, 200));
     }
+    AimGuns(out, p);
     out.fire = inRange && cosNose > 0.9994f; // ~2 deg: a pod at 300 m
     const bool dropped = s.since >= 0 && static_cast<u32>(LootNear(p, 200)) > s.lootBefore;
     if (dropped || (s.since >= 0 && g.time - s.since > 15))

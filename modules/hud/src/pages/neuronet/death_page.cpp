@@ -1,4 +1,4 @@
-// FLvibed - the death page's description (audit 70b F4a; nnpage.cpp's death page as it was, FREELANCER_RE "The death /
+// FLvibed - the death page's description (audit 70b F4a; nnpage.cpp's death page as it was, docs\game\menus.md "The death /
 // mission-failed dialog"): it stands over the same window as LOG (NeuroNetStoryStar), told apart by its shell (the load
 // buttons stand: mlogscreen::DeathShown); the window stays on the screen, its journal through the page's hole and its three
 // buttons where the game put them, HUD 2 chips drawn on them (a click goes through to the game's own button). No action of

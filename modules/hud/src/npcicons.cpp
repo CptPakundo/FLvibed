@@ -1,16 +1,18 @@
 // HUD 2's NPC icons (npcicons.h): the ship table, the outline worker, the atlas and the kit's source, the rank words.
 #include "npcicons.h"
 
+#include "installfiles.h"
 #include "npcicons_rules.h"
 
 #include "game/flhash.h"
 #include "game/ini.h"
 #include "game/render.h"
-#include "game/utf.h"
+#include "game/shipshape.h"
 #include "log.h"
 #include "str.h"
 #include "text.h"
 #include "ui/hud2_kit.h"
+#include "workerguard.h"
 
 #include <deque>
 #include <map>
@@ -26,40 +28,67 @@ constexpr int kAtlas = 1024, kCell = 128; // the atlas: 8 x 8 cells, each baked 
 constexpr int kCells = (kAtlas / kCell) * (kAtlas / kCell);
 constexpr int kBakesPerFrame = 2; // new cells a frame may bake (the rest wait a frame: a few tenths of a millisecond each)
 
-struct ShipRow
-{
-    std::string file; // DATA\<DA_archetype>, full path
-    float floor = 0;  // the width floor by its type (npcicons_rules.h WidthFloor's rule, from the ini's word)
-};
-std::map<u32, ShipRow> g_ships; // archetype id -> its model
-bool g_shipsRead = false;
-double g_shipsMs = 0;
-
-// ---- the worker: outlines built off the game's thread (a file read and a raster: no game call)
-struct Job
-{
-    u32 arch;
-    std::string file;
-    float floor;
-};
+// ---- the worker: outlines built off the game's thread (file reads and a raster: no game call)
 struct Done
 {
-    std::unique_ptr<Mask> mask; // null: failed (no file, no mesh)
+    std::unique_ptr<Mask> mask; // null: failed (`said`: no row, no file, no mesh)
+    std::string said;
     double ms = 0;
-    size_t tris = 0;
 };
 SRWLOCK g_lock = SRWLOCK_INIT;
-std::deque<Job> g_jobs;            // under g_lock
+std::deque<u32> g_jobs;            // under g_lock: archetypes
 std::map<u32, Done> g_done;        // under g_lock: written by the worker, read by the game's thread
+size_t g_ships = 0;                // under g_lock: the table's rows and its read's time
+double g_shipsMs = 0;
 std::map<u32, bool> g_asked;       // game thread: archetypes queued once
 HANDLE g_thread = nullptr, g_wake = nullptr;
+HANDLE g_built = nullptr;          // set by the worker after each result (the sync fixture's: made by `npcicons sync on` only)
 volatile LONG g_stop = 0;
+// A fault in a job (the model file's reader, the raster) ends the worker: the class icons stay for the session, said once
+// by the game's thread (Want); no job is queued from then on.
+workerguard::Fault g_fault; // (written before g_faulted)
+volatile LONG g_faulted = 0;
+
+// What the worker keeps: the install's files, its ships' table (core\game\shipshape.h, read at its first job)
+struct Work
+{
+    InstallFiles files;
+    shipshape::Tables tables;
+};
+
+// One outline: the ship's model read and rastered, the result handed over under g_lock.
+void BuildOutline(Work& w, u32 arch)
+{
+    if (!w.tables.read[static_cast<int>(shipshape::Kind::Ship)]) // (its first job: the table's read timed apart, for the verb)
+    {
+        const double t0 = perf::Now();
+        const size_t ships = shipshape::TableOf(w.tables, w.files, shipshape::Kind::Ship).rows.size();
+        AcquireSRWLockExclusive(&g_lock);
+        g_ships = ships, g_shipsMs = (perf::Now() - t0) * 1000;
+        ReleaseSRWLockExclusive(&g_lock);
+    }
+    const double t0 = perf::Now();
+    Done d;
+    const shipshape::Model model = shipshape::ModelOf(w.tables, w.files, shipshape::Kind::Ship, arch, shipshape::Lines::None);
+    auto m = std::make_unique<Mask>();
+    if (Silhouette(TopDown(model), kMaskPx, WidthFloor(model.type), *m))
+        d.mask = std::move(m);
+    else
+        d.said = std::string(shipshape::WhyName(model.why)) + " " + model.detail;
+    d.ms = (perf::Now() - t0) * 1000;
+    AcquireSRWLockExclusive(&g_lock);
+    g_done[arch] = std::move(d);
+    ReleaseSRWLockExclusive(&g_lock);
+    if (g_built)
+        SetEvent(g_built);
+}
 
 DWORD WINAPI Worker(void*)
 {
+    auto work = std::make_unique<Work>();
     while (!g_stop)
     {
-        Job job{};
+        u32 job = 0;
         bool have = false;
         AcquireSRWLockExclusive(&g_lock);
         if (!g_jobs.empty())
@@ -70,22 +99,14 @@ DWORD WINAPI Worker(void*)
             WaitForSingleObject(g_wake, 500);
             continue;
         }
-        const double t0 = perf::Now();
-        Done d;
-        const int wn = MultiByteToWideChar(CP_ACP, 0, job.file.c_str(), -1, nullptr, 0);
-        std::wstring wfile(wn > 0 ? wn - 1 : 0, L'\0');
-        if (wn > 1)
-            MultiByteToWideChar(CP_ACP, 0, job.file.c_str(), -1, &wfile[0], wn);
-        const std::vector<utf::Leaf> leaves = utf::Leaves(wfile);
-        const std::vector<Tri2> tris = TopDown(leaves);
-        d.tris = tris.size();
-        auto m = std::make_unique<Mask>();
-        if (Silhouette(tris, kMaskPx, job.floor, *m))
-            d.mask = std::move(m);
-        d.ms = (perf::Now() - t0) * 1000;
-        AcquireSRWLockExclusive(&g_lock);
-        g_done[job.arch] = std::move(d);
-        ReleaseSRWLockExclusive(&g_lock);
+        workerguard::Fault fault;
+        if (!workerguard::Call("npcicons", [w = work.get(), job] { BuildOutline(*w, job); }, fault))
+        {
+            (void)work.release(); // (left as the fault left it)
+            g_fault = fault;
+            InterlockedExchange(&g_faulted, 1);
+            return 0;
+        }
     }
     return 0;
 }
@@ -99,43 +120,35 @@ double g_window = 0;
 u32 g_frameBakes = 0;
 struct Stats
 {
-    unsigned built = 0, failed = 0, bakes = 0, atlasResets = 0;
-    double maskMsLast = 0, maskMsMax = 0, maskMsSum = 0;
+    unsigned bakes = 0, atlasResets = 0;
     double bakeMsLast = 0, bakeMsMax = 0, bakeMsSum = 0;
-    size_t trisLast = 0;
-    std::string lastFile, lastFailed;
 } g_st;
-
-// the shiparch rows, once (every [Data] ships file the game loads: a mod's own too)
-void ReadShips()
-{
-    if (g_shipsRead)
-        return;
-    g_shipsRead = true;
-    const double t0 = perf::Now();
-    for (const std::string& f : ini::DataFiles("ships"))
-        for (const ini::Section& s : ini::Read(f))
-        {
-            if (s.type != "ship")
-                continue;
-            const std::string* nick = s.Get("nickname");
-            const std::string* da = s.Get("da_archetype");
-            if (!nick || !da || da->empty())
-                continue;
-            ShipRow r;
-            r.file = ini::DataPath(*da);
-            const std::string* type = s.Get("type");
-            const std::string t = type ? Lower(*type) : std::string();
-            r.floor = (t == "freighter" || t == "transport" || t == "cruiser" || t == "capital") ? 0.5f : 0.0f;
-            g_ships[flhash::CreateId(*nick)] = r;
-        }
-    g_shipsMs = (perf::Now() - t0) * 1000;
-    Log("npcicons: %zu ship archetypes read (%.1f ms)", g_ships.size(), g_shipsMs);
-}
 
 // ---- the test verb's fixtures (game thread; empty unless a test sets them)
 std::map<u32, std::wstring> g_nameFix; // archetype -> the name its NPC ships are shown under
 std::map<u32, bool> g_failFix;         // archetypes drawn as if their model gave no outline
+// The sync fixture (`npcicons sync on`, the silent engine's walks, audit 338_ part 2): an outline is answered in the frame that
+// first asks for it, the worker's result waited for (up to kSyncWaitMs) and every asked cell baked at once. Off (a player's
+// game), it comes when the worker and the bake limit give it: a frame or more later, as many as the real time allows, so two
+// runs of the same frames drew a new ship's outline from different frames (the target's at frame 20 in one, later in the other).
+bool g_sync = false;
+constexpr DWORD kSyncWaitMs = 5000;
+
+// (sync only) the worker's result for arch, waited for while its job is queued or running
+void WaitBuilt(u32 arch)
+{
+    const double until = perf::Now() + kSyncWaitMs / 1000.0; // (the cost clock: a bound on a wait, real by design)
+    while (!g_faulted && g_built)
+    {
+        AcquireSRWLockShared(&g_lock);
+        const bool done = g_done.count(arch) != 0;
+        ReleaseSRWLockShared(&g_lock);
+        const double left = until - perf::Now();
+        if (done || left <= 0)
+            return;
+        WaitForSingleObject(g_built, static_cast<DWORD>(left * 1000) + 1);
+    }
+}
 
 // The kit's source: the cell of (arch, px), baked now when its outline is ready.
 bool Uv(u32 arch, int px, void** texture, float uv[4])
@@ -155,6 +168,8 @@ bool Uv(u32 arch, int px, void** texture, float uv[4])
     if (it == g_cell.end())
     {
         Want(arch);
+        if (g_sync)
+            WaitBuilt(arch);
         const Mask* mask = nullptr;
         AcquireSRWLockShared(&g_lock);
         const auto d = g_done.find(arch);
@@ -166,7 +181,7 @@ bool Uv(u32 arch, int px, void** texture, float uv[4])
         const double now = perf::Now(); // (a window of 5 ms stands for the frame: the kit keeps no frame number for a source)
         if (now - g_window > 0.005)
             g_window = now, g_frameBakes = 0;
-        if (g_frameBakes >= kBakesPerFrame)
+        if (g_frameBakes >= kBakesPerFrame && !g_sync)
             return false;
         perf::Scope pb("hud.npcicons.bake");
         const double t0 = perf::Now();
@@ -259,19 +274,22 @@ int Rank(const std::wstring& name, int* wordLen)
 
 void Want(u32 arch)
 {
-    if (!arch || g_asked.count(arch))
+    if (!arch)
         return;
-    hud2kit::SetShipSource(&Uv);
-    ReadShips();
-    g_asked[arch] = true;
-    const auto it = g_ships.find(arch);
-    if (it == g_ships.end())
+    if (g_faulted) // (asked every frame by a cell not baked: said at the first frame after the fault)
     {
-        ++g_st.failed, g_st.lastFailed = "arch " + std::to_string(arch) + ": not in shiparch";
+        static bool said = false;
+        if (!said)
+            said = true, Log("npcicons: the worker faulted (%s): the class icons stay this session", workerguard::Text(g_fault).c_str());
         return;
     }
+    if (g_asked.count(arch))
+        return;
+    hud2kit::SetShipSource(&Uv);
+    g_asked[arch] = true;
     if (!g_thread)
     {
+        flhash::CreateId(""); // (its table is built on the first call: here, on the game's thread, before the worker hashes)
         g_stop = 0;
         g_wake = CreateEventA(nullptr, FALSE, FALSE, nullptr);
         g_thread = g_wake ? CreateThread(nullptr, 0, Worker, nullptr, 0, nullptr) : nullptr;
@@ -279,7 +297,7 @@ void Want(u32 arch)
             return; // (no worker: the class icons stay)
     }
     AcquireSRWLockExclusive(&g_lock);
-    g_jobs.push_back({arch, it->second.file, it->second.floor});
+    g_jobs.push_back(arch);
     ReleaseSRWLockExclusive(&g_lock);
     SetEvent(g_wake);
 }
@@ -312,6 +330,8 @@ void Shutdown()
     }
     if (g_wake)
         CloseHandle(g_wake), g_wake = nullptr;
+    if (g_built)
+        CloseHandle(g_built), g_built = nullptr;
     render::FreeImage(g_atlas);
     g_cell.clear(), g_used = 0;
     AcquireSRWLockExclusive(&g_lock);
@@ -326,8 +346,19 @@ std::string Command(std::istream& in)
     in >> op;
     if (op == "clear")
     {
-        g_nameFix.clear(), g_failFix.clear();
+        g_nameFix.clear(), g_failFix.clear(), g_sync = false;
         return "npcicons: fixtures cleared";
+    }
+    if (op == "sync")
+    {
+        std::string v;
+        in >> v;
+        if (v != "on" && v != "off")
+            return "usage: npcicons sync on|off";
+        g_sync = v == "on";
+        if (g_sync && !g_built) // (made here, never in a player's game: the worker sets it after each result while it exists)
+            g_built = CreateEventA(nullptr, FALSE, FALSE, nullptr);
+        return std::string("npcicons: sync ") + (g_sync ? "on (an outline in the frame that asks for it)" : "off");
     }
     if (op == "name" || op == "fail")
     {
@@ -361,24 +392,25 @@ std::string Command(std::istream& in)
         (d.mask ? built : failed) += 1;
         sum += d.ms, mx = std::max(mx, d.ms);
         if (!d.mask)
-            fails << " " << arch;
+            fails << " " << arch << " (" << d.said << ")";
     }
-    const size_t queued = g_jobs.size();
+    const size_t queued = g_jobs.size(), ships = g_ships;
+    const double shipsMs = g_shipsMs;
     ReleaseSRWLockShared(&g_lock);
     std::ostringstream o;
     o.setf(std::ios::fixed);
     o.precision(2);
-    o << "npcicons: ships=" << g_ships.size() << " ships_ms=" << g_shipsMs << " asked=" << g_asked.size()
+    o << "npcicons: ships=" << ships << " ships_ms=" << shipsMs <<" asked=" << g_asked.size()
       << " queued=" << queued << " outlines=" << built << " outline_failed=" << failed
       << " outline_ms_avg=" << (built + failed ? sum / (built + failed) : 0) << " outline_ms_max=" << mx
       << " bakes=" << g_st.bakes << " bake_ms_last=" << g_st.bakeMsLast << " bake_ms_max=" << g_st.bakeMsMax
       << " bake_ms_avg=" << (g_st.bakes ? g_st.bakeMsSum / g_st.bakes : 0) << " cells=" << g_used << "/" << kCells
       << " atlas_resets=" << g_st.atlasResets << " ranks=" << g_ranks.Size() << " ranks_ambiguous=" << g_ranks.Ambiguous()
-      << " no_row=" << g_st.failed << " name_fixtures=" << g_nameFix.size() << " fail_fixtures=" << g_failFix.size();
+      << " name_fixtures=" << g_nameFix.size() << " fail_fixtures=" << g_failFix.size() << " sync=" << (g_sync ? 1 : 0);
     if (failed)
         o << " failed_archs=" << fails.str();
-    if (!g_st.lastFailed.empty())
-        o << " last_no_row=" << g_st.lastFailed;
+    if (g_faulted)
+        o << " worker_faulted=" << workerguard::Text(g_fault);
     return o.str();
 }
 } // namespace npcicons

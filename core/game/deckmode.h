@@ -1,5 +1,5 @@
 // FLvibed - the Large size's margins and text: a handheld held in the hands crops nothing, so the safe margins that televisions
-// need go, and the text is larger. modules\hud\docs\UI_HUD2.md 5.35; who turns it on: `hud_size`, core\game\hudsize.h.
+// need go, and the text is larger. docs\design\hud2_flight.md 5.4; who turns it on: `hud_size`, core\game\hudsize.h.
 // Pure: g_on is set once a frame by hudsize::Apply and read by the layouts, so the tests set it too.
 #pragma once
 
@@ -7,7 +7,7 @@ namespace deckmode
 {
 inline bool g_on = false;
 
-// text_size at Large, the owner's pick from the frames at 100 / 120 / 135. A size the player chose stays theirs.
+// text_size at Large, the maintainer's pick from the frames at 100 / 120 / 135. A size the player chose stays theirs.
 constexpr int kTextSize = 120, kTextSizeDefault = 100;
 inline int TextSize(bool deck, int chosen) { return deck && chosen == kTextSizeDefault ? kTextSize : chosen; }
 

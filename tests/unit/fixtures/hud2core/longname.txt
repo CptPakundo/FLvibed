@@ -1,0 +1,9 @@
+# A contact whose name is wider than LEINENBACH and NORDLANDER (the list's floor of a name), the held one, over fight.txt: the list
+# widens to hold it whole where the room beside the arch allows (h2_panels_list.cpp ListWidth; OW 1157 "Cut only when the panel
+# would otherwise overrun the arch").
+# over: its facts in place of the others'
+target.name = "Dustin Leinenbach"
+contacts[0].name = "HALE"
+contacts[1].name = "KRESS"
+contacts[2].name = "NORDLANDER"
+contacts[3].name = "Dustin Leinenbach"

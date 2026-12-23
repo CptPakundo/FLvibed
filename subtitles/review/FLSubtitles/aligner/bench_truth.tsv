@@ -1,5 +1,5 @@
-# The owner's hand-placed word timings kept as the ground truth of bench_words.py after they stopped shipping (1 Nov 2026:
-# the owner switched these lines to the aligner's timings). Same columns as data/word_overrides.tsv; never shipped.
+# The maintainer's hand-placed word timings kept as the ground truth of bench_words.py after they stopped shipping (1 Nov 2026:
+# the maintainer switched these lines to the aligner's timings). Same columns as data/word_overrides.tsv; never shipped.
 id	voice	text_fnv	starts_ms	ends_ms	end_ms	by	when	text	realign
 mix_s002xe	mix	05152b77	29800,30740	30740,30957	30957	user	2026-11-01 00:48	One, inside.	
 mix_s002xe	mix	1ba33571	57180,57370,57690,57770,58620,58920,59030,59270,59713	57370,57690,57770,58620,58920,59030,59270,59713,60040	60040	user	2026-11-01 00:49	Make sure he lives. He owes me some credits.	

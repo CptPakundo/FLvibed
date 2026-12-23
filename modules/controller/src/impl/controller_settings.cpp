@@ -23,7 +23,7 @@
 #include "device.h"
 #include "gamepad.h"
 #include "ui/glyphs.h"
-#include "haptics.h" // the pad's vibration: events -> effect table -> mixer -> the two motors (IDEAS U30)
+#include "haptics.h" // the pad's vibration: events -> effect table -> mixer -> the two motors (docs\design\controller_haptics.md)
 // phase D flight modals (the D-FLIGHT track): the goal panel is the Autopilot module's (core\ui\views.h),
 #include "picker.h" // the target picker,
 #include "wheel.h"  // the action wheel
@@ -53,6 +53,7 @@
 #include "ui/hud_rows.h"
 #include "ui/shared_rows.h"
 #include "ui/views.h"
+#include "wholefile.h"
 
 #include <deque>
 #include <map>
@@ -64,8 +65,8 @@ namespace ctl
 {
 // ---------------------------------------------------------------- options table / FLController.ini
 // Every tunable lives here once (the registry type core\settings.h; the autopilot's rows are autopilot_settings.cpp
-// kDefs): `set <name> <value>` (live, not saved), `config save` (writes all current values to FLController.ini next to
-// the DLL, a help line per setting), `config reload`, `config settings` (every setting of both sections with its help).
+// kDefs): `set <name> <value>` (live, not saved), `config save` (the current values into FLController.ini next to
+// the DLL; what else is in it stays), `config reload`, `config settings` (every setting of both sections with its help).
 // The file is created with defaults and comments the first time.
 static const settings::Def kOptions[] = {
     {"aim_mode", settings::Int, &g_opt.aimMode, 0, 1,
@@ -86,12 +87,15 @@ static const settings::Def kOptions[] = {
     {"stick_deadzone", settings::Float, &g_pad.stickDeadzone, 0, 0.9f, "radial stick deadzone (0..1)"},
     {"trigger_threshold", settings::Float, &g_pad.triggerThreshold, 0, 0.9f, "trigger deadzone (0..1)"},
     {"pad_backend", settings::Int, &g_pad.padBackend, 0, 1,
-     "how the controller is read: 0 XInput (default; Xbox pads and pads that act as one), with a PlayStation or Switch pad "
-     "read natively through SDL3 beside it (`pad_sdl_fallback`); 1 SDL3 always, the button prompts from the pad's type "
+     "how the controller is read: 0 XInput (default; Xbox pads and pads that act as one), with a PlayStation, Switch or (`pad_steam_direct`) Steam pad "
+     "read natively through SDL3 beside it; 1 SDL3 always, the button prompts from the pad's type "
      "(it starts on its own thread in a few milliseconds, XInput reads the pad meanwhile and if SDL cannot start)"},
     {"pad_sdl_fallback", settings::Bool, &g_pad.sdlFallback, 0, 1,
-     "read a PlayStation or Switch pad natively, through SDL3, with Steam Input's or another mapper's output for that pad dropped; off hands the pad to "
-     "Steam Input or the mapper: FLvibed then reads XInput alone. Steam Deck and Steam Controller are not touched: Steam Input is their native route"},
+     "read a PlayStation or Switch pad natively, through SDL3, dropping a mapper's output for it; off leaves it to Steam Input or the mapper (XInput alone). "
+     "The Steam Deck is left to Steam Input"},
+    {"pad_steam_direct", settings::Bool, &g_pad.steamDirect, 0, 1,
+     "read a Steam Controller (2026) through SDL3 itself: back buttons, grips, stick touch and gyro become bindable; Steam Input's layout should then be off for it (not tried on a real one yet); "
+     "none found: XInput reads Steam's pad as before"},
     {"pad_mapper_mouse", settings::Bool, &g_pad.mapperMouse, 0, 1,
      "with a pad read natively, also drop a mapper's mouse input for that pad (a low-level mouse hook); off by default: nothing needs the hook unless a "
      "mapper also sends mouse input for the pad. The mapper's keys are dropped either way"},
@@ -111,12 +115,16 @@ static const settings::Def kOptions[] = {
      "ignore the controller while the game is in the background, in flight and menus alike (a button held when the "
      "game comes back is ignored until it is released)"},
     FLV_ROW_MANEUVER_WATCHDOG(g_opt)
-    FLV_ROW_RUN_IN_BACKGROUND
     FLV_ROW_MOUSE_RAW
+    FLV_ROW_FOV
+    FLV_ROW_CHASE_CAMERA
+    FLV_ROW_HUD_FONT_SOURCE
+    FLV_ROW_HUD_HOUSE
+    FLV_ROW_DOCK_CAMERA
     FLV_ROW_NPC_STALL_LOG
     FLV_HUD_ROWS_CUES
     FLV_ROW_AUTOPILOT_CANCEL(g_opt)
-    // The UI build's rows (docs\UI_SPEC.json; the page shows them with their words, core\ui_meta.h)
+    // The UI build's rows (docs\data\UI_SPEC.json; the page shows them with their words, core\ui_meta.h)
     {"input_mode", settings::Int, &g_opt.inputMode, 0, 2,
      "input device: 0 automatic (the last device used wins, the UI follows in one frame), 1 controller, 2 keyboard "
      "and mouse"},
@@ -130,10 +138,10 @@ static const settings::Def kOptions[] = {
      "which face button accepts in menus: 0 the bottom one (A / cross / B), 1 the right one (Nintendo)"},
     {"pause_on_disconnect", settings::Bool, &g_opt.pauseOnDisconnect, 0, 1,
      "a pad that drops out mid-flight pauses the game; in menus the UI switches to the keyboard"},
-    {"pad_preset", settings::Int, &g_opt.padPreset, 0, 3,
+    {"pad_preset", settings::Int, &g_opt.padPreset, 0, 5,
      "the flight layout: 0 Freelancer (targets and weapons on the fingers, consumables on the D-pad), 1 Ace (arcade "
-     "flight: the left stick steers, the triggers are the throttle), 2 Assisted (the autopilot flies, you aim and "
-     "decide), 3 Custom"},
+     "flight: the left stick steers, the triggers are the throttle), 3 to 5 your own (EXE\\FLBindings1.ini to 3.ini; "
+     "Freelancer's while that file is missing or does not read)"},
     {"weapon_groups", settings::Int, &g_opt.weaponGroups, 0, 2,
      "0 simple: RT fires the active group, Y is cruise; 1 cycle: Y tap flips to the next group, Y held is cruise; 2 two "
      "groups: RT fires group 1 and LT group 2 (afterburner moves to the LS click), Y is cruise. Launchers fire only on "
@@ -142,7 +150,8 @@ static const settings::Def kOptions[] = {
      "the Freelancer layout with weapon_groups 1: Y tap is cruise and Y held flips to the next group, instead of the "
      "other way round"},
     {"holds_as_toggles", settings::Bool, &g_opt.holdsAsToggles, 0, 1,
-     "afterburner, reverse, drift and rear view become press-once / press-again instead of held buttons"},
+     "afterburner, reverse and rear view become press-once / press-again instead of held buttons (a layout of your own has "
+     "a switch for each in its file)"},
     {"rumble", settings::Int, &g_opt.rumble, 0, 100,
      "vibration strength in percent (0 = off), last in the mix: the ship, weapons, hits and warnings, set pieces, the "
      "autopilot's hand-back pulse and the game's boxes that wait for your answer; only while the controller is in use "
@@ -166,17 +175,20 @@ static const settings::Def kOptions[] = {
     {"haptics_device", settings::Int, &g_opt.hapticsDevice, 0, 1,
      "0: nothing beyond a stop reaches a real pad, debug `haptics record` alone sees the output (a background game is always 0)"},
     {"pad_cursor", settings::Int, &g_opt.padCursor, 0, 2,
-     "a cursor on the left stick where pointing is natural: 0 off, 1 rooms and maps, 2 everywhere; it slows over "
-     "targets, the D-pad hides it"},
+     "a cursor on the left stick where pointing is natural: 0 off, 1 rooms and maps (the bar's cards, no page over "
+     "a room), 2 everywhere; it slows over targets, the D-pad hides it"},
     {"cursor_magnet", settings::Int, &g_opt.cursorMagnet, 0, 100,
      "how strongly the pad cursor slows over and pulls toward a clickable element, percent"},
     {"map_touchpad", settings::Bool, &g_opt.mapTouchpad, 0, 1,
      "the touchpad on the nav map: one finger drags the map, two slide to zoom; off leaves RS and the triggers, which do the same"},
+    {"gyro_roll", settings::Int, &g_opt.gyroJob[2], 0, 6, "a pad's gyro turned like a wheel: 0 nothing, 1 pitch, 2 yaw, 3 roll, 4-6 those flipped (only while you steer)"},
+    {"gyro_pitch", settings::Int, &g_opt.gyroJob[0], 0, 6, "the gyro's far edge tilted: as gyro_roll"},
+    {"gyro_yaw", settings::Int, &g_opt.gyroJob[1], 0, 6, "the gyro turned flat: as gyro_roll"},
+    {"gyro_sensitivity", settings::Int, &g_opt.gyroSensitivity, 25, 400, "percent; 100: full at 120 deg/s"},
     {"prompt_bar", settings::Int, &g_opt.promptBar, 0, 2,
      "the bottom-right row of button prompts on controller screens: 0 contextual (every window, menu and modal while it is open; a base room when new or a decision is pending), "
-     "1 always, 2 off"},
+     "1 always, 2 none of it (only here in the file; BUTTON HINTS off in HUD parts takes only the flight's hints)"},
     FLV_ROW_FLUF_WINDOWS
-    FLV_ROW_BORDERLESS(g_opt)
     {"world_prompts", settings::Int, &g_opt.worldPrompts, 0, 1,
      "a prompt by the target when something unusual is possible now (dock in range, loot in reach): 0 contextual, 1 "
      "off"},
@@ -197,7 +209,7 @@ static const settings::Def kOptions[] = {
     FLV_ROW_LIVESPLIT_PORT(g_opt)
     FLV_ROW_LIVESPLIT_GAMETIME(g_opt)
     FLV_ROW_AUTOPILOT_KEY(g_opt)
-    // HUD 2 (modules\hud\docs\UI_HUD2.md 5.3; the options page's CONTROLLER tab, section HUD)
+    // HUD 2 (modules\hud\docs\UI_HUD2.md 7; the options page's CONTROLLER tab, section HUD)
     FLV_HUD_ROWS_HUD
     FLV_ROW_MANEUVER_BUTTON(g_opt)
     FLV_HUD_ROWS_STYLE
@@ -211,9 +223,9 @@ static_assert(sizeof(kOptions) / sizeof(kOptions[0]) <= kSettingsBusMaxRows, "th
 // loads (impl.cpp ImplInit: RegisterBus, then Init -> LoadConfig), so the bus's default snapshot = the struct
 // initialisers; the options page lists, changes, resets and saves them through it. Unregistered at Shutdown (the
 // pointers die with the logic DLL). Without the bus (an older host) nothing changes: `set` / `ap set` and the ini stay.
-static void SaveConfig();
+static bool SaveConfig();
 static int g_busController = 0, g_busAutopilot = 0;
-static void BusSave(void*) { SaveConfig(); }
+static bool BusSave(void*) { return SaveConfig(); }
 static void BusAppliedController(void*, const settings::Def*) { hudrows::Settle(); } // (hud_style 1, retired, becomes 2 at once)
 static void BusAppliedAutopilot(void*, const settings::Def* d)
 {
@@ -256,7 +268,10 @@ void UnregisterBus()
 
 bool SetAndSave(const char* key, const char* value)
 {
-    return g_bus && g_bus->Set("Controller", key, value) && g_bus->Save("Controller");
+    if (!g_bus || !g_bus->Set("Controller", key, value))
+        return false;
+    g_bus->Save("Controller"); // (one the file does not take is owed: core\settings_owed.h)
+    return true;
 }
 
 static std::string ConfigPath()
@@ -264,32 +279,47 @@ static std::string ConfigPath()
     return std::string(g_host && g_host->dllDir ? g_host->dllDir : "") + "FLController.ini";
 }
 
-static void SaveConfig()
+// The file's first time: whole, both sections, each setting with its comment.
+static bool MakeConfig()
 {
-    // Rewrite the whole file (keeps the comments and the option order), both sections.
-    std::vector<char> keptAutopilot(65536, 0);
-    if (!views::autopilot.WriteCommented)
-        GetPrivateProfileSectionA("Autopilot", keptAutopilot.data(), static_cast<DWORD>(keptAutopilot.size()), ConfigPath().c_str());
-    FILE* f = nullptr;
-    if (fopen_s(&f, ConfigPath().c_str(), "w") != 0 || !f)
+    wholefile::Draft draft(ConfigPath(), wholefile::kText);
+    if (FILE* const f = draft.f)
     {
-        Log("config: cannot write %s", ConfigPath().c_str());
-        return;
+        fprintf(f, "; FLController - native gamepad support for Freelancer.\n");
+        fprintf(f, "; Edit while the game is closed (or use the debug command \"config reload\").\n\n");
+        settings::WriteCommented(f, "Controller", kOptions, kOptionCount);
+        // (still [Controller]: the defaults this file was written under, core\ui\shared_rows.h kCarry)
+        fprintf(f, "; not a setting: the defaults this file was written under\n%s = %d\n\n", settings::kRevKey, sharedrows::kRev);
+        fprintf(f, "; Advanced Autopilot (modules\\autopilot\\docs\\AUTOPILOT.md; `ap settings` lists these in the game).\n");
+        if (views::autopilot.WriteCommented)
+            views::autopilot.WriteCommented(f);
+        else // (its module is off)
+            fprintf(f, "[Autopilot]\n");
     }
-    fprintf(f, "; FLController - native gamepad support for Freelancer.\n");
-    fprintf(f, "; Edit while the game is closed (or use the debug command \"config reload\").\n\n");
-    settings::WriteCommented(f, "Controller", kOptions, kOptionCount);
-    fprintf(f, "; Advanced Autopilot (modules\\autopilot\\docs\\AUTOPILOT.md; `ap settings` lists these in the game).\n");
-    if (views::autopilot.WriteCommented)
-        views::autopilot.WriteCommented(f);
-    else // its module is off: its rows stay as the player left them
-    {
-        fprintf(f, "[Autopilot]\n");
-        for (const char* row = keptAutopilot.data(); *row; row += strlen(row) + 1)
-            fprintf(f, "%s\n", row);
-    }
-    fclose(f);
-    Log("config: saved %s", ConfigPath().c_str());
+    std::string why;
+    static bool said = false;
+    const bool ok = draft.Place(wholefile::kNoWait, why);
+    if (wholefile::Tell(ok, said))
+        Log("config: %s; the old file stands", why.c_str());
+    if (ok)
+        Log("config: made %s", ConfigPath().c_str());
+    return ok;
+}
+
+// Both sections into the file that is there: what changed and nothing else, so the player's comments, unknown keys and other sections
+// stay. The Autopilot module off: its rows stay as the player left them.
+static bool SaveConfig()
+{
+    if (GetFileAttributesA(ConfigPath().c_str()) == INVALID_FILE_ATTRIBUTES)
+        return MakeConfig();
+    iniwrite::Edit edit(ConfigPath());
+    settings::PutAll(edit, "Controller", kOptions, kOptionCount, sharedrows::kRev); // (its revision: core\ui\shared_rows.h kCarry)
+    if (views::autopilot.Put)
+        views::autopilot.Put(edit);
+    const bool ok = settings::Commit(edit);
+    if (ok)
+        Log("config: saved %s", ConfigPath().c_str());
+    return ok;
 }
 
 void LoadConfig()
@@ -300,7 +330,7 @@ void LoadConfig()
         SaveConfig(); // first run: write the defaults with comments
         return;
     }
-    settings::Load("Controller", path, kOptions, kOptionCount);
+    settings::Load("Controller", path, kOptions, kOptionCount, sharedrows::kCarry, sharedrows::kCarryCount);
     hudrows::Settle(); // (an older release's hud_style 1 reads as 2)
     if (views::autopilot.Load)
         views::autopilot.Load(path);
@@ -338,7 +368,7 @@ std::string ConfigCommand(std::istream& in)
     if (what == "save")
         SaveConfig();
     else if (what == "reload")
-        LoadConfig();
+        LoadConfig(), LoadSlots();
     else if (what == "settings") // every setting of both sections with its value and help (the registry)
         return "[Controller]\n" + settings::Reference(kOptions, kOptionCount) + "\n[Autopilot]\n" +
                (views::autopilot.SettingsReference ? views::autopilot.SettingsReference() : std::string());

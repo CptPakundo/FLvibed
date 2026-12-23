@@ -7,6 +7,7 @@
 #ifdef FLV_STATIC
 extern "C" const LogicApi* flv_logic_api();
 #endif
+extern "C" int __cdecl flclock_HostVirtual(unsigned long long* ms64, double* sec); // core\host\clockhost.cpp
 
 namespace
 {
@@ -101,6 +102,10 @@ bool Load()
         return false;
     }
     g_api = api;
+    // the virtual clock's reader into the logic's copy of core\clock.h's pointer (it answers "real" until the bench starts it;
+    // the release build: the logic's copy is the host's own)
+    if (api->clock)
+        *api->clock = flclock_HostVirtual;
     return true;
 }
 

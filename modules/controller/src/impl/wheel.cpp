@@ -1,12 +1,14 @@
 // The action wheel: LB-held wheel of rare, contextual actions, picked with the right stick; owns its items and drawing.
 #include "wheel.h"
 
-#include "controller.h" // SetAndSave: the HUD mode, the options page's row
+#include "gamepad.h"
+#include "lbpad.h" // the actions' facts
+#include "settings.h"
+#include "controller_internal.h" // the live table: which button the wheel hangs on
 #include "game/events.h"
 #include "ui/flightmodal.h"
 #include "game/room.h" // uiclick: the HUD's own filter buttons, clicked natively
 #include "ui/views.h"
-#include "wgroups.h"
 #include "ui/hud2_kit.h" // the wheel's HUD 2 look (0.2.1)
 #include "log.h"
 #include "text.h"
@@ -20,22 +22,10 @@ namespace wheel
 {
 using namespace flightmodal;
 
-enum class Slot
-{
-    Scan,
-    WeaponGroup,
-    EditGroups,
-    CruiseDisruptor,
-    Formation,
-    Comms,
-    Filter,
-    Goals,
-    HudMode,
-    EngineKill,
-};
+using presets::Action;
 struct Item
 {
-    Slot slot;
+    Action action;
     const wchar_t* label;
     bool enabled;
 };
@@ -51,23 +41,32 @@ constexpr float kDeadZone = 0.5f;
 static const char* kFilterButtons[] = {"ImportantFilterButton", "ShipsFilterButton", "SolarFilterButton",
                                        "LootFilterButton", "AllFilterButton"};
 
+// The wheel's actions are the LB layer's rows (lbmod.h: their words, what each needs to be offered and to do anything), but the autopilot's order
+// and, of the target's parts, all but the step on, which goes round them. Engine kill has a slot only while no button of the layout flown has
+// it (two fire groups: the afterburner took L3). A row that could do nothing now keeps its slot, greyed: no slot moves with the target.
+// (no REAR VIEW: the right stick's click held is the rear view in every layout - GitHub issue 65, the maintainer 11 Nov 2026)
+static bool OnWheel(const lbmod::ActRow& r)
+{
+    glyphs::Id btn;
+    int slot;
+    switch (r.act)
+    {
+    case lbmod::Act::Order:
+    case lbmod::Act::PrevPart:
+    case lbmod::Act::WholeShip: return false;
+    case lbmod::Act::EngineKill: return !presets::Find(ctl::PadLayout().binds[bindings::Flight].table, r.action, btn, slot);
+    default: return true;
+    }
+}
 static void Build()
 {
     g_items.clear();
-    g_items.push_back({Slot::Scan, L"SCAN CARGO", true});
-    g_items.push_back({Slot::WeaponGroup, L"WEAPON GROUP", true});
-    g_items.push_back({Slot::EditGroups, L"EDIT GROUPS", true});
-    g_items.push_back({Slot::CruiseDisruptor, L"CRUISE DISRUPTOR", true});
-    g_items.push_back({Slot::Formation, L"FORMATION", true});
-    g_items.push_back({Slot::Comms, L"COMMS", true}); // USER_RADIO: "RADIO - Hails the targeted ship." (ids 1971 / 3239)
-    g_items.push_back({Slot::Filter, L"CONTACT FILTER", true});
-    if (views::ApPresent())
-        g_items.push_back({Slot::Goals, L"AUTOPILOT GOALS", true});
-    // (no REAR VIEW: the right stick's click held is the rear view in every layout - GitHub issue 65, the owner 11 Nov 2026)
-    if (views::HudActive()) // hud_fade, HUD 2's row: the plate says the setting as the options page does (the owner, 6 Nov 2026)
-        g_items.push_back({Slot::HudMode, uiopt::Get().hudFade == 0 ? L"HUD ALWAYS" : L"HUD FADES", true});
-    if (uiopt::Get().weaponGroups == 2) // the triggers fire the groups: the afterburner took L3, engine kill lives here
-        g_items.push_back({Slot::EngineKill, L"ENGINE KILL", true});
+    const lbmod::Facts& f = lbpad::FactsNow();
+    int n;
+    const lbmod::ActRow* rows = lbmod::Rows(n);
+    for (int i = 0; i < n; ++i)
+        if (const lbmod::ActRow& r = rows[i]; OnWheel(r) && lbmod::Offered(r, f))
+            g_items.push_back({r.action, r.act == lbmod::Act::HudMode ? lbmod::HudModeWord(f) : r.word, lbmod::Ready(r, f)});
 }
 
 void Open()
@@ -92,14 +91,9 @@ void Cancel()
 
 bool IsOpen() { return g_open; }
 
-bool OwnsButton(glyphs::Id b)
-{
-    return g_open && (b == glyphs::DU || b == glyphs::DD || b == glyphs::DL || b == glyphs::DR);
-}
-
 // The HUD's contact filter: the next of its five filter buttons, clicked natively (uiclick on the game's own control);
 // with the list collapsed (no filter button visible) the expander is clicked first.
-static void CycleFilter()
+void CycleFilter()
 {
     std::wstring now; // HUD 2 hides the game's filter buttons: its own contact list instead (hud2.h)
     if (views::HudCycleListFilter(now))
@@ -145,31 +139,10 @@ presets::Action Commit()
     }
     const Item& it = g_items[g_sel];
     events::Push("wheel do %ls%s", it.label, it.enabled ? "" : " (not available)");
-    if (!it.enabled)
-        return presets::Action::None;
-    switch (it.slot)
-    {
-    case Slot::Scan: return presets::Action::Scan;
-    case Slot::WeaponGroup: return presets::Action::WeaponGroup;
-    case Slot::Formation: return presets::Action::Formation;
-    case Slot::EngineKill: return presets::Action::EngineKill;
-    case Slot::CruiseDisruptor: Tap(fl::USER_LAUNCH_CRUISE_DISRUPTORS); break;
-    case Slot::Filter: CycleFilter(); break;
-    case Slot::Goals: views::PanelToggle(); break;
-    case Slot::EditGroups: wgroups::Open(); break;
-    case Slot::Comms: Tap(fl::USER_RADIO); break; // the game's hail (keymap P): what it does in single player is the game's
-    case Slot::HudMode:
-    {
-        const char* v = uiopt::Get().hudFade == 0 ? "1" : "0";
-        const bool ok = ctl::SetAndSave("hud_fade", v);
-        events::Push("wheel hud_fade %s%s", v, ok ? "" : " (refused)");
-        break;
-    }
-    }
-    return presets::Action::None;
+    return it.enabled ? it.action : presets::Action::None;
 }
 
-// The wheel's compact form (0.2.1 round 3, the owner: "multi-word commands split onto two lines ... a smaller wheel radius
+// The wheel's compact form (0.2.1 round 3, the maintainer: "multi-word commands split onto two lines ... a smaller wheel radius
 // with plates that clear the ring and each other"): a label of two or more words on two lines (promptfit::SplitLabel, the
 // prompts' two-line rule: the split whose wider half is narrowest), one word on one.
 struct Lines
@@ -221,7 +194,7 @@ static void Step(int dir)
     g_sel = g_sel < 0 ? (dir > 0 ? 0 : n - 1) : ((g_sel + dir) % n + n) % n;
 }
 
-void Update(float dt, const bool down[glyphs::COUNT], float rx, float ry)
+void Update(float dt, const bool down[glyphs::kAllCount], float rx, float ry)
 {
     if (!g_open)
         return;
@@ -233,7 +206,7 @@ void Update(float dt, const bool down[glyphs::COUNT], float rx, float ry)
     g_edges.Update(dt, down);
     g_rx = rx;
     g_ry = ry;
-    // the right stick past the dead zone: the slot in its direction (slot 0 at the top, clockwise). The stick let go back inside it: no slot (the owner, 7 Nov
+    // the right stick past the dead zone: the slot in its direction (slot 0 at the top, clockwise). The stick let go back inside it: no slot (the maintainer, 7 Nov
     // 2026: "When release the right stick, I want action wheel choices to reset, so it allows for a safe retreat from the menu") - LB released then does
     // nothing. Was: the last highlight stayed. A slot the D-pad stepped to stays (the stick never left the middle)
     static bool stickPicked = false;
@@ -265,7 +238,10 @@ void Render(void* device)
         return;
     const float H = s.H, W = s.W, ts = s.ts;
     const uikit::Fonts& f = *s.f;
-    std::vector<Prompt> prompts = {{GlyphToken(glyphs::RS) + L" PICK"}, {GlyphToken(glyphs::LB) + L" RELEASE = DO"}};
+    glyphs::Id opener = glyphs::LB;
+    int slot = 0;
+    presets::Find(ctl::g_table, Action::ActionWheel, opener, slot);
+    std::vector<Prompt> prompts = {{GlyphToken(glyphs::RS) + L" SELECT"}, {GlyphToken(opener) + L" RELEASE TO CONFIRM"}};
     PromptBar(s, prompts, "flight.wheel");
     // the wheel round the screen centre (the reticle stays visible inside it); its radius the smallest at which the
     // two-line plates clear the reticle ring and each other (CompactRadius), at most the old 0.2 H
@@ -273,7 +249,7 @@ void Render(void* device)
     const float Rmax = std::min(H * 0.2f * ts, W * 0.3f);
     const int n = static_cast<int>(g_items.size());
     const float mag = sqrtf(g_rx * g_rx + g_ry * g_ry);
-    // HUD 2 (0.2.1, the owner: "nice and on brand"): each command on a HUD 2 plate (glass, chamfer, hairline rim, the
+    // HUD 2 (0.2.1, the maintainer: "nice and on brand"): each command on a HUD 2 plate (glass, chamfer, hairline rim, the
     // selected one's yellow rim and accent edge), outlined text in HUD 2's font, over a clearly more transparent HUD 2
     // disc (the scene shows through) - drawn by HUD 2's own kit in its own pass
     if (views::HudActive())
@@ -281,7 +257,7 @@ void Render(void* device)
         render::End(false);
         namespace hk = hud2kit;
         const uiopt::UiOptions& o = uiopt::Get();
-        const float k = std::min(1.3f, std::max(0.8f, o.hudScale / 100.0f)) * std::min(1.5f, std::max(0.8f, o.textSize / 100.0f));
+        const float k = std::min(1.5f, std::max(0.8f, o.textSize / 100.0f));
         if (!hk::Begin(device, static_cast<int>(W), static_cast<int>(H), std::max(8, static_cast<int>(0.026f * H * k + 0.5f))))
             return;
         hk::SetAlpha(1), hk::SetOffset(0, 0);
@@ -297,8 +273,8 @@ void Render(void* device)
             hh[i] = (lines[i].b.empty() ? 0.022f : 0.033f) * H * k;
         }
         // clear of the ring's arcs and their chevrons / numbers (0.035 H x k beyond the ring) and 0.010 H x k apart
-        const float R = CompactRadius(hw, hh, views::HudRingRadius() + 0.035f * H * k, 0.010f * H * k,
-                                      views::HudRingRadius() * 0.8f, std::max(Rmax, views::HudRingRadius() * 3.0f), 0.002f * H);
+        const float ring = views::HudRingRadius();
+        const float R = CompactRadius(hw, hh, ring + 0.035f * H * k, 0.010f * H * k, ring * 0.8f, std::max(Rmax, ring * 3.0f), 0.002f * H);
         float reach = 0; // the disc reaches past the plates' outer corners
         for (int i = 0; i < n; ++i)
         {
@@ -308,7 +284,7 @@ void Render(void* device)
         const float Rd = reach + 0.012f * H * k;
         hk::Disc(cx, cy, Rd, hk::Argb(hk::kGlass, 0.22f));
         hk::Ring(cx, cy, Rd, std::max(1.0f, 0.0018f * H), hk::Argb(hk::kChrome, 0.30f));
-        const float sr = views::HudRingRadius() * 0.55f; // the stick's path inside the reticle ring
+        const float sr = ring * 0.55f; // the stick's path inside the reticle ring
         hk::Ring(cx, cy, sr, std::max(1.0f, 0.0014f * H), hk::Argb(hk::kChrome, 0.18f));
         for (int i = 0; i < n; ++i)
         {
@@ -356,8 +332,9 @@ void Render(void* device)
         const float a = i * (6.2831853f / std::max(1, n));
         reach = std::max(reach, sqrtf(powf(fabsf(R * sinf(a)) + hw[i], 2) + powf(fabsf(R * cosf(a)) + hh[i], 2)));
     }
+    Stands(cx - reach, cy - reach, cx + reach, cy + reach);
     uidraw::Dot(cx, cy, reach + H * 0.01f, 0x26101830); // (0xAARRGGBB: ~15 % navy - the scene shows through)
-    const double now = GetTickCount() / 1000.0;
+    const double now = flclock::WallMs() / 1000.0;
     for (int i = 0; i < n; ++i)
     {
         const Item& it = g_items[i];

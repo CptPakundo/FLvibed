@@ -5,6 +5,7 @@
 #include "log.h"
 #include "controller.h"
 #include "game/debugverbs.h"
+#include "game/screens/board_screen.h"
 #include "device_view.h"
 #include "game/coreframe.h"
 #include "game/hostcalls.h"
@@ -37,7 +38,6 @@ static void ImplInit(const HostApi* host)
     calls.SetUiButton = host->SetUiButton;
     calls.RealMouseWheel = host->RealMouseWheel;
     calls.SetHudHitSuppression = host->SetHudHitSuppression;
-    calls.WindowMode = host->WindowMode;
     calls.ModuleOn = host->ModuleOn;
     calls.ObjectiveText = host->ObjectiveText;
     calls.ObjectiveNow = host->ObjectiveNow;
@@ -64,17 +64,17 @@ static void ImplInit(const HostApi* host)
     calls.DockReply = host->DockReply;
     calls.JumpInCount = host->JumpInCount;
     calls.PlayerHit = host->PlayerHit;
+    calls.PlayerHitsSince = host->PlayerHitsSince;
     calls.CommHeardAt = host->CommHeardAt;
     calls.SpawnedShips = host->SpawnedShips;
     calls.GuardEvade = host->GuardEvade;
-    calls.SetGunAim = host->SetGunAim;
+    calls.SetGunPoints = host->SetGunPoints;
     calls.SetHudHotspots = host->SetHudHotspots;
     calls.HudHotspotHovered = host->HudHotspotHovered;
     calls.GameLoads = host->GameLoads;
     calls.ObjectiveReread = host->ObjectiveReread;
     calls.UiGeneration = host->UiGeneration;
     calls.GetRoomCharacters = host->GetRoomCharacters;
-    calls.SetKeepRunning = host->SetKeepRunning;
     calls.SetCursorHidden = host->SetCursorHidden;
     calls.FixedDt = host->FixedDt;
     calls.CommPlayer = host->CommPlayer;
@@ -94,6 +94,13 @@ static void ImplInit(const HostApi* host)
     calls.SetQuietZones = host->SetQuietZones;
     calls.MapZoneEdges = host->MapZoneEdges;
     calls.MapZoneIds = host->MapZoneIds;
+    calls.ManeuverResult = host->ManeuverResult;
+    calls.ObjectiveSince = host->ObjectiveSince;
+    calls.SetDoor = host->SetDoor;
+    calls.InstallWorldPass = host->InstallWorldPass;
+    calls.PlayerStats = host->PlayerStats;
+    calls.FlightCameras = host->FlightCameras;
+    calls.CommLinesSince = host->CommLinesSince;
     hostcalls::g = calls;
     device_view::Publish();
     ctl::PublishPadFlight();
@@ -112,6 +119,9 @@ static void ImplInit(const HostApi* host)
 static void ImplShutdown()
 {
     debug::StopWatch(); // its exception handler is code of this DLL
+    debug::StopNnProbe(); // and `nnprobe`'s detour and table slots
+    boardscreen::Stop();  // and HUD 2's job board's acceptance receive entry
+    debug::StopDepthProbe(); // and `depthprobe`'s world pass detour and Clear tap
     uiclick::SetDeferral(nullptr);
     options_page::Shutdown();
     views::BarShutdown(); // the glyph texture belongs to this DLL
@@ -155,10 +165,11 @@ static void ImplOnUiButton(int id)
 static bool ImplOnRawKey(int vk, bool down, bool textField) { return coreframe::OnRawKey(vk, down, textField); }
 static void ImplOnKeyCmd(int cmd, bool down) { coreframe::OnKeyCmd(cmd, down); }
 static void ImplOnFault() { coreframe::OnFault(); }
+static void ImplOnWorldDone(void* camera, int third) { coreframe::OnWorldDone(camera, third != 0); }
 
 static const ImplApi g_api = {kImplApiVersion,  ImplInit,          ImplShutdown,         ImplOnFrame,
                               ImplCommand,      ImplOnRenderOverlay, ImplOnDeviceLost,   ImplOnDeviceReset,
-                              ImplOnRenderUnderHud, ImplOnUiButton, ImplOnRawKey, ImplOnKeyCmd, ImplOnFault};
+                              ImplOnRenderUnderHud, ImplOnUiButton, ImplOnRawKey, ImplOnKeyCmd, ImplOnFault, ImplOnWorldDone};
 
 // The module's table for the logic's entry (core\logic\entry.cpp).
 extern "C" const void* flv_controller_impl_api() { return &g_api; }

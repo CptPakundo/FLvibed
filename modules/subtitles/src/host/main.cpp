@@ -61,6 +61,7 @@ static bool StartLogic(const void* table)
     }
     g_impl = api;
     g_faulted = false;
+    const double t0 = perf::Now();
     __try
     {
         g_impl->Init(&g_host);
@@ -70,6 +71,7 @@ static bool StartLogic(const void* table)
         Fault("init", GetExceptionCode());
         return false;
     }
+    startclock::Add("subtitles logic", perf::Now() - t0);
     Log("FLvibed " FLV_VERSION ": logic started (%s)", flv_logic_loader()->Name());
     return true;
 }
@@ -315,6 +317,33 @@ static u8 __cdecl PlayArchHook(const u8* arch, void* a2, void* a3, int a4)
     hk::NoteCaller(_ReturnAddress()); // FLUF wrapped this after FLvibed: the hook moves to its handler next frame
     if (r)
         GuardedSoundStart(arch, reinterpret_cast<u32>(_ReturnAddress()));
+    return r;
+}
+
+// ------------------------------------------------------------------ a scene skipped (0x456840)
+// bool __thiscall(the game's scene manager, int event) ret 4: event 0xF (the skip key) marks every running scene that may be
+// skipped; true when it marked one. The logic is told at once: by the next frame the game has freed what it skipped (scenes.h).
+typedef u8(__fastcall* SceneKeyFn)(void* self, void*, int event);
+static SceneKeyFn g_origSceneKey = nullptr;
+
+static void GuardedSceneSkip()
+{
+    __try
+    {
+        if (ImplOk() && g_impl->OnSceneSkip)
+            g_impl->OnSceneSkip();
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        Fault("scene skip", GetExceptionCode());
+    }
+}
+
+static u8 __fastcall SceneKeyHook(void* self, void*, int event)
+{
+    const u8 r = g_origSceneKey(self, nullptr, event);
+    if (r && event == 0xF)
+        GuardedSceneSkip();
     return r;
 }
 
@@ -570,6 +599,7 @@ void Start(HMODULE)
     g_host.SetIntroOverride = nullptr;              // v7: the Movies module's since P6
     g_host.GetHudBus = flv_hud_bus;                 // v8: core\hud_bus.cpp
     g_host.GameLoads = router::ContentLoads;        // v9
+    g_host.CinemaRefit = router::CinemaRefit;       // (a new field: the cutscene bars' hand-back, bars.cpp)
 
     // FindVoice: push ecx; mov eax,[esp+8] (5 bytes)
     g_origFindVoice = static_cast<FindVoiceFn>(hk::Detour(exe::FindVoice, FindVoiceHook, 5, "scene and bar subtitles"));
@@ -578,6 +608,8 @@ void Start(HMODULE)
         exe::HudDrawPart, reinterpret_cast<void*>(HudDrawPartEntry), 8, "off-screen arrows kept clear of the HUD"));
     // PlayArch: push ebx; mov ebx,[esp+8] (5 bytes)
     g_origPlayArch = static_cast<PlayArchFn>(hk::Detour(exe::PlayArch, PlayArchHook, 5, "voice line subtitles"));
+    // SceneKey: cmp dword ptr [esp+4],0Fh (5 bytes)
+    g_origSceneKey = reinterpret_cast<SceneKeyFn>(hk::Detour(exe::SceneKey, reinterpret_cast<void*>(&SceneKeyHook), 5, "a skipped scene takes its subtitle"));
     Log("Game hooks: findvoice=%p", g_origFindVoice);
 
     moviehooks::Install();

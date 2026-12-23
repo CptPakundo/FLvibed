@@ -1,0 +1,24 @@
+# A cargo demand running out, over fight+edges+demand: the time left in words and as a line, 20 s (the game closes the box then). flbench core
+# --timeline <this> --at <s>. tools\bench\h2timeline.h's lines.
+clip	20	30
+0	windows[0].facts[0].share = 1 -> 0 in 20
+0	windows[0].facts[0].value.s = "20 SECONDS"
+1	windows[0].facts[0].value.s = "19 SECONDS"
+2	windows[0].facts[0].value.s = "18 SECONDS"
+3	windows[0].facts[0].value.s = "17 SECONDS"
+4	windows[0].facts[0].value.s = "16 SECONDS"
+5	windows[0].facts[0].value.s = "15 SECONDS"
+6	windows[0].facts[0].value.s = "14 SECONDS"
+7	windows[0].facts[0].value.s = "13 SECONDS"
+8	windows[0].facts[0].value.s = "12 SECONDS"
+9	windows[0].facts[0].value.s = "11 SECONDS"
+10	windows[0].facts[0].value.s = "10 SECONDS"
+11	windows[0].facts[0].value.s = "9 SECONDS"
+12	windows[0].facts[0].value.s = "8 SECONDS"
+13	windows[0].facts[0].value.s = "7 SECONDS"
+14	windows[0].facts[0].value.s = "6 SECONDS"
+15	windows[0].facts[0].value.s = "5 SECONDS"
+16	windows[0].facts[0].value.s = "4 SECONDS"
+17	windows[0].facts[0].value.s = "3 SECONDS"
+18	windows[0].facts[0].value.s = "2 SECONDS"
+19	windows[0].facts[0].value.s = "1 SECOND"

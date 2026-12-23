@@ -1,17 +1,20 @@
 """The scene mixes' lines in the review tool (data/mixes.tsv, drafted by mix_align.py): list, show, edit, re-align.
 
-The owner (29 Oct 2026): "the subtitles tool [should] properly support a full review and edit of these mixes, complete
+The maintainer (29 Oct 2026): "the subtitles tool [should] properly support a full review and edit of these mixes, complete
 with alignment support". A mix line has no clip of its own: it is a window (start / end, seconds on the mix's clock) of
 the mix's clip, so the page plays the mix from the line's start and stops at its end. Item numbers: MIX_BASE - k = row k
 of mixes.tsv (dialogue lines are >= 0, the story order's movie lines -1 and below, far above MIX_BASE).
 
 Edits (POST /api/mix): save (text, speaker, window; marks the line reviewed: column `reviewed` = who + date), split
-before a word, insert an empty line after, delete, fit the window to the aligned words. Every edit rewrites mixes.tsv
+before a word (in the pause between the halves), insert an empty line after, delete, fit the window to the aligned
+words. A save or fit whose window overlaps a neighbour moves the neighbour's edge (a rolling edit: MixLines.roll). Every edit rewrites mixes.tsv
 atomically under the tool's lock and asks for an alignment: the aligner (aligner/align_words.py --movies-only, its own
 environment) runs in the background, one run at a time, again when edits came in during a run; it re-aligns only lines
 whose text or window changed (incremental), and the page refreshes the word strip when it is done (GET /api/align).
 Only the project's own data/mixes.tsv is aligned (a scratch copy, the unit tests: never).
 """
+import base64
+import math
 import subprocess
 import sys
 import threading
@@ -26,6 +29,47 @@ MIX_BASE = -1_000_000
 HEADER = ["mix", "start", "end", "speaker", "text", "note", "reviewed"]
 PROJECT_MIXES = HERE.parent / "data" / "mixes.tsv"
 ALIGNER = HERE.parent / "aligner"
+# neighbouring lines of one mix stay this far apart, and no line gets shorter than MIN_LEN (the window drag's minimum):
+# a save, fit or split that would overlap a neighbour moves the neighbour's edge (a rolling edit; maintainer, 1 Nov 2026)
+GAP, MIN_LEN = 0.1, 0.1
+
+
+def pause_in(words: list, at: int, env=None):
+    """The pause before word `at` (the timing() view's words, ms): (start s, end s), or None. The word ends first (the
+    aligner's ends_ms / the hand-placed ends cut a word where a measured pause begins); where they leave no gap, the
+    quietest run of the clip's envelope (review_server.peaks: {"rate", "levels"}) between the two words' starts."""
+    a, b = words[at - 1], words[at]
+    if a["ms"] < 0 or b["ms"] < 0 or b["ms"] <= a["ms"]:
+        return None
+    if 0 <= a["end"] < b["ms"] and a["end"] > a["ms"]:
+        return a["end"] / 1000, b["ms"] / 1000
+    if not env or not env.get("levels"):
+        return None
+    rate, lv = env["rate"], env["levels"]
+    # from 0.1 s into the word before (a quiet start - an aligner start before the onset - is not the pause after it)
+    i0 = int((a["ms"] + 100) / 1000 * rate) + 1
+    i1 = min(len(lv), int(b["ms"] / 1000 * rate))
+    if i1 - i0 < 3:
+        return None
+    # smoothed over 30 ms: a scene mix's music / room floor flickers, and the pause is where it is the floor only
+    raw = lv[max(0, i0 - 3):min(len(lv), i1 + 3)]
+    sm = [sum(raw[j:j + 6]) / len(raw[j:j + 6]) for j in range(len(raw))]
+    seg = sm[i0 - max(0, i0 - 3):][:i1 - i0]
+    lo, hi = min(seg), max(seg)
+    if hi - lo < 16:  # flat: no pause to see
+        return None
+    thr = lo + (hi - lo) * 0.25
+    best, run = (0, 0), None
+    for i, v in enumerate(seg + [256]):
+        if v <= thr:
+            run = i if run is None else run
+        elif run is not None:
+            if i - run > best[1] - best[0]:
+                best = (run, i)
+            run = None
+    if best[1] - best[0] < 6:  # under 30 ms: a dip between syllables, not a pause
+        return None
+    return (i0 + best[0]) / rate, (i0 + best[1]) / rate
 
 
 def fnv1a(s: str) -> str:
@@ -118,11 +162,13 @@ def timing(words: list, starts: list, ends: list, end_ms: int, state: str, reali
 
 
 class MixLines:
-    def __init__(self, path: Path, out: Path, clips: dict, lock, overrides=None, on_aligned=None):
+    def __init__(self, path: Path, out: Path, clips: dict, lock, overrides=None, on_aligned=None, envelope=None):
         """path = data/mixes.tsv; out = the pipeline's out/ (word time cache); clips = {mix id lower: the mix clip's
         line (review_server's line dict)}; lock = the tool's write lock; overrides = word_overrides.Overrides (the
-        hand-placed timings, shared with the tool's dialogue lines); on_aligned = called after each aligner run."""
+        hand-placed timings, shared with the tool's dialogue lines); on_aligned = called after each aligner run;
+        envelope = clip line -> review_server.peaks' dict (the loudness envelope; Split looks for the pause in it)."""
         self.path, self.out, self.clips, self.lock, self.overrides = path, out, clips, lock, overrides
+        self.envelope = envelope
 
         def done():
             self.load_words()
@@ -269,6 +315,46 @@ class MixLines:
                 "align": self.aligner.status(), "story": story}
 
     # ------------------------------------------------------------ edits
+    def levels(self, clip):
+        """The clip's envelope as {"rate", "levels": [0-255 per frame]}, or None (no clip, ffmpeg missing: Split then
+        uses the word ends alone)."""
+        if not clip or not self.envelope:
+            return None
+        try:
+            p = self.envelope(clip)
+            return {"rate": p["rate"], "levels": list(base64.b64decode(p["peaks"]))}
+        except Exception:  # noqa: BLE001 - fails closed: no envelope
+            return None
+
+    def roll(self, k: int, s: float, e: float):
+        """A rolling edit before row k takes the window s..e: a neighbour (same mix, by start) the window overlaps gets
+        its near edge moved to GAP from it; where that would leave the neighbour shorter than MIN_LEN, the window's
+        edge stops there instead (order kept). Lines that only touch or sit close are left as they are. Returns
+        (s, e, [what moved]) or an error string."""
+        r = self.rows[k]
+        lines = [kk for kk, _ in self.of_mix(r["mix"])]
+        at = lines.index(k)
+        prev = self.rows[lines[at - 1]] if at > 0 else None
+        nxt = self.rows[lines[at + 1]] if at + 1 < len(lines) else None
+        notes, s, e = [], round(s, 2), round(e, 2)
+        if prev and secs(prev["end"]) > s + 1e-6:
+            ps = secs(prev["start"])
+            if s - GAP < ps + MIN_LEN - 1e-6:
+                s = round(ps + MIN_LEN + GAP, 2)
+                notes.append(f"start held at {s:.2f} (the line before keeps {MIN_LEN:.1f} s)")
+            prev["end"] = f"{s - GAP:.2f}"
+            notes.append(f"the line before now ends at {prev['end']}")
+        if nxt and secs(nxt["start"]) < e - 1e-6:
+            ne = secs(nxt["end"])
+            if e + GAP > ne - MIN_LEN + 1e-6:
+                e = round(ne - MIN_LEN - GAP, 2)
+                notes.append(f"end held at {e:.2f} (the line after keeps {MIN_LEN:.1f} s)")
+            nxt["start"] = f"{e + GAP:.2f}"
+            notes.append(f"the line after now starts at {nxt['start']}")
+        if e - s < MIN_LEN - 1e-6:
+            return "no room between the neighbouring lines: move one of them first"
+        return s, e, notes
+
     def edit(self, n: int, body: dict, who: str):
         """One edit; returns {"ok", "n" (the line to show next)} or {"error"}."""
         with self.lock:
@@ -281,7 +367,7 @@ class MixLines:
             clip = self.clips.get(r["mix"].lower())
             dur = clip["sec"] if clip and clip["sec"] else 1e9
             stamp = f"{who} {time.strftime('%Y-%m-%d')}"
-            show = n
+            show, notes = n, []
             if act == "save":
                 text = " ".join(str(body.get("text", r["text"])).split())
                 s, e = secs(body.get("start", r["start"])), secs(body.get("end", r["end"]))
@@ -292,6 +378,11 @@ class MixLines:
                 e = min(e, dur)
                 if not (0 <= s < e):
                     return {"error": f"the window must run forwards inside the mix (0 - {dur:.2f} s)"}
+                rolled = self.roll(k, s, e)  # an overlapped neighbour's edge moves with the window
+                if isinstance(rolled, str):
+                    self.load()
+                    return {"error": rolled}
+                s, e, notes = rolled
                 if self.overrides and text != r["text"]:  # hand-placed timings follow the edit (word_overrides.carry)
                     self.overrides.retext(r["mix"], "mix", r["text"], text, who)
                 r.update({"text": text, "speaker": " ".join(str(body.get("speaker", r["speaker"])).split()),
@@ -306,7 +397,12 @@ class MixLines:
                 e = -(-int(w["end_ms"] + 200) // 50) * 50 / 1000
                 if nxt:
                     e = min(e, nxt[0])
-                r.update({"start": f"{s:.2f}", "end": f"{min(e, dur):.2f}"})
+                rolled = self.roll(k, s, min(e, dur))  # the fitted start may overlap the line before
+                if isinstance(rolled, str):
+                    self.load()
+                    return {"error": rolled}
+                s, e, notes = rolled
+                r.update({"start": f"{s:.2f}", "end": f"{e:.2f}"})
             elif act == "split":
                 words = r["text"].split()
                 at = int(body.get("at", 0))
@@ -316,10 +412,29 @@ class MixLines:
                     return {"error": "split before a word inside the line (not its first word)"}
                 w = self.words(r)
                 s, e = secs(r["start"]), secs(r["end"])
-                # the cut at the word's start (aligned or placed by hand), else an even share of the window
-                ms = w["words"][at]["ms"] if w["state"] in ("current", "manual") else -1
-                cut = ms / 1000 if s < ms / 1000 < e else s + (e - s) * at / len(words)
-                second = dict(r, text=" ".join(words[at:]), start=f"{cut:.2f}", reviewed="")
+                # the two halves part in the pause between the words (maintainer, 1 Nov 2026: "newly split lines need to be
+                # properly separated by default"): the second starts on its first word as before (aligned or placed
+                # by hand; the even share of the window without timings), the first ends where the pause before that
+                # word starts - at least GAP before the second (a pause shorter than GAP: GAP before the word)
+                timed = w["state"] in ("current", "manual")
+                ms = w["words"][at]["ms"] if timed else -1
+                # integer ms (the word's own time, rounded window edges): a float test `cut * 1000 == ms` lost the
+                # pause for ~1.3 % of the ms values (e.g. 1001)
+                from_word = timed and round(s * 1000) < ms < round(e * 1000)
+                cut = ms / 1000 if from_word else s + (e - s) * at / len(words)
+                gap = pause_in(w["words"], at, self.levels(clip)) if from_word else None
+                if gap and not s < gap[0]:
+                    gap = None
+                second_start = round(cut, 2)
+                first_end = min(math.floor(gap[0] * 100 + 1e-6) / 100 if gap else 1e9, round(second_start - GAP, 2))
+                no_room = first_end - s < MIN_LEN - 1e-6 or e - second_start < MIN_LEN - 1e-6
+                if no_room:
+                    first_end = second_start = round(cut, 2)  # no room for a gap: the cut as before (touching)
+                notes = [f"split at {second_start:.2f} s (no room for a gap: a half would be under {MIN_LEN} s)"
+                         if no_room else
+                         f"split in the pause {first_end:.2f}-{second_start:.2f} s" if gap else
+                         f"split at {second_start:.2f} s (no pause found)"]
+                second = dict(r, text=" ".join(words[at:]), start=f"{second_start:.2f}", reviewed="")
                 o = self.overrides.get(r["mix"], "mix", r["text"]) if self.overrides else None
                 if o:  # each half keeps its words' hand-placed timings
                     for half, part in ((" ".join(words[:at]), slice(0, at)), (second["text"], slice(at, None))):
@@ -327,9 +442,9 @@ class MixLines:
                             self.overrides.put(r["mix"], "mix", half, o["starts"][part], o["ends"][part], who,
                                                check=False)
                     self.overrides.drop(r["mix"], "mix", r["text"])
-                r.update({"text": " ".join(words[:at]), "end": f"{cut:.2f}", "reviewed": ""})
+                r.update({"text": " ".join(words[:at]), "end": f"{first_end:.2f}", "reviewed": ""})
                 self.rows.insert(k + 1, second)
-                show = self.n_of(k + 1)  # the new line opens: its window starts on its first word (owner, 1 Nov 2026)
+                show = self.n_of(k + 1)  # the new line opens: its window starts on its first word (maintainer, 1 Nov 2026)
             elif act == "insert":
                 lines = self.of_mix(r["mix"])
                 nxt = [secs(x["start"]) for _, x in lines if secs(x["start"]) > secs(r["start"])]
@@ -351,4 +466,5 @@ class MixLines:
                 return {"error": f"unknown action {act}"}
             self.write()
         self.aligner.request()
-        return {"ok": True, "n": show, "structure": act in ("split", "insert", "delete")}
+        # notes: what the edit did beyond what was asked (the pause a split found, a neighbour's edge it moved)
+        return {"ok": True, "n": show, "structure": act in ("split", "insert", "delete"), "notes": notes}

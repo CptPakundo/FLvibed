@@ -1,6 +1,7 @@
 // The pad in bases and NeuroNet windows: room rings, characters, dealers and window buttons through the game's own logic.
 #include "padbases.h"
 
+#include "arrow_rules.h"
 #include "dealer_rules.h"
 #include "room_ring.h"
 
@@ -31,6 +32,10 @@
 #include "ui/uiopt.h"
 #include "ui/views.h"
 #include "game/nntabs.h"
+#include "game/screens/board_screen.h"
+#include "game/screens/market_screen.h"
+#include "game/screens/offer_model.h"
+#include "game/screens/shiptrade_screen.h"
 #include "ui/winplates.h"
 
 #include <algorithm>
@@ -42,7 +47,7 @@ namespace padbases
 using glyphs::Id;
 
 // ---------------------------------------------------------------- the screens (by the game's visible windows)
-// Control names verified in game 25 Oct 2026 (HDE 0.7.1, Manhattan; docs\FREELANCER_RE.md "Base windows").
+// Control names verified in game 25 Oct 2026 (HDE 0.7.1, Manhattan; docs\game\windows.md "Base windows").
 enum class Screen
 {
     None,
@@ -100,6 +105,7 @@ static u32 g_owned = 0;          // XINPUT masks consumed this frame
 static bool g_pageStick = false; // a HUD 2 page took the right stick this frame (PageOwnsStick)
 static bool g_cursorShown = false; // the stick showed the cursor last (a D-pad / bumper press hides it)
 static bool g_cursorBefore = false; // ... as it was before this frame's buttons
+static bool g_pageStands = false, g_pageCursor = false; // a HUD 2 page stood in the last pad frame (not the offer's); the cursor is at home on it (UpdatePage)
 static float g_dt = 0;
 static float g_release = 0; // a cursor snap in flight: release the drive after this
 static u32 g_lastHovered = 0;
@@ -111,7 +117,7 @@ static bool g_modal = false;       // a modal window is over the base: this code
 static bool g_wantHidden = false;
 static bool g_menuScreen = false; // padmenus has one of its screens up this frame
 static bool g_baseFrame = false;  // this pad frame ran Update (a base screen, a window over the flight: its rule decided the arrow)
-static int g_overlaysIdle = 99;
+static int g_overlaysIdle = arrowrule::kIdleCap;
 
 static void ApplyCursorHidden(bool hidden)
 {
@@ -120,7 +126,7 @@ static void ApplyCursorHidden(bool hidden)
     g_arrowHidden = hidden;
     HostSetCursorHidden(hidden);
 }
-// The pad cursor rule (UI_PLAN 6.2): the arrow hides while the pad cursor is hidden - a direct button hid it, or
+// The pad cursor rule (controller.md 6.2): the arrow hides while the pad cursor is hidden - a direct button hid it, or
 // pad_cursor 0 allows no free cursor at all; the stick shows it again.
 static bool ArrowRule();
 
@@ -151,7 +157,7 @@ struct Char
     std::string offer; // talk_story ...
     int rank;          // the offer's rank (0 = the story star)
     float sx;          // the box's centre x on screen (pixels), -1 unknown
-    bool player;       // the player's own room character (Trent): talk_blowoff, a one-line name card (no faction)
+    bool player;       // the player's own room character (Trent): baseinfo::CharacterIsPlayer
 };
 static std::vector<Char> g_chars;
 static std::vector<void*> g_charObjs; // the host's live list as last read (a change = another room / cast: re-read)
@@ -232,7 +238,7 @@ static u32 Focused()
 {
     return static_cast<u32>(ui::HitTest(static_cast<float>(fl::MouseX()), static_cast<float>(fl::MouseY())));
 }
-// A room character's hovered flag (+0x2F8: set by its hover-enter, FREELANCER_RE "Base rooms / characters").
+// A room character's hovered flag (+0x2F8: set by its hover-enter, docs\game\bases.md "Base rooms / characters").
 static int HoverFlag(void* obj)
 {
     __try
@@ -287,7 +293,7 @@ static bool OnTrade(const char* n) { return IsRow(n) || Starts(n, "BuySell") || 
 // page, the OSK and the New Game prompt. While one is up this code stands down: it owns no button, draws nothing and
 // hides no cursor (release acceptance 25 Oct 2026: with the pause menu open in a bar the character strip drew under
 // the menu and A talked to the focused character while the game was paused). The offer dialog is this code's own
-// screen (Screen::Offer), not a modal. The game's windows by their verified control names (FREELANCER_RE "Main menu,
+// screen (Screen::Offer), not a modal. The game's windows by their verified control names (docs\game\menus.md "Main menu,
 // load screens, pause menu"; padmenus.cpp Detect uses the same), looked up with the screen refresh (10 Hz).
 static bool ModalOpen()
 {
@@ -354,7 +360,7 @@ static const wchar_t* OfferWord(int rank)
     switch (rank)
     {
     case 1: return L"JOB";
-    case 2: return L"RUMOUR";
+    case 2: return L"RUMOR";
     case 3: return L"BRIBE";
     case 4: return L"INFO";
     default: return nullptr;
@@ -374,13 +380,13 @@ static void RefreshRoom()
     {
         if (roomring::IsRoomButton(h.behaviour) && h.ctl)
             g_ring.push_back({h.label, h.control, h.ctl, TrailingNumber(h.control)});
-        else if (h.label == "IDS_HOTSPOT_LAUNCH" && h.ctl)
+        else if (h.type == room::kLaunch && h.ctl)
             g_launch = h;
         else if (h.behaviour == 2 && h.ctl)
             g_news = h, derived = "Bar";
         else if (h.behaviour == 3 && h.ctl)
             g_jobs = h, derived = "Bar";
-        else if (h.behaviour == 12 && h.ctl) // IDS_NN_REPAIR_YOUR_SHIP (it names no room: the Deck and the equipment room both have it)
+        else if (h.type == room::kRepair && h.ctl) // IDS_NN_REPAIR_YOUR_SHIP (it names no room: the Deck and the equipment room both have it)
             g_repair = h;
         else if (h.behaviour == 9 && h.ctl) // IDS_EQUIPMENT_ROOM_RIGHT: the equipment room's CHANGE VIEW
             g_view = h;
@@ -432,7 +438,7 @@ static void StepRoom(int dir)
     if (from < 0)
         return;
     const Ring& to = g_ring[(from + dir + static_cast<int>(g_ring.size())) % g_ring.size()];
-    // the bumpers pick, the pause goes (the owner, 7 Nov 2026: spam to highlight, open when the presses stop): the step is queued, its underline shown at
+    // the bumpers pick, the pause goes (the maintainer, 7 Nov 2026: spam to highlight, open when the presses stop): the step is queued, its underline shown at
     // once (winplates::PickRoom), and sent once no step came for nntabs::kSettleSeconds and the NavBar is ready (it swallows clicks while busy)
     if (g_busy.empty() && g_current >= 0 && _stricmp(g_ring[g_current].label.c_str(), to.label.c_str()) == 0)
     {
@@ -494,15 +500,8 @@ static void SortChars()
 
 // Reads the cast with its offers (room::List hover-enters and leaves each: our hover is redone by HoverFocus) - on a new
 // room / cast and after a conversation (an offer can change: a job taken). The focus stays on its character; on a new
-// cast it starts on the player's own character (Trent: the owner, 25 Oct 2026 - he stays in the walk and is the default
+// cast it starts on the player's own character (Trent: the maintainer, 25 Oct 2026 - he stays in the walk and is the default
 // focus), else on the story character (the star) if there is one, else on the leftmost.
-// The player's own character: the game's name card holds his name alone (no faction / role line, FREELANCER_RE "Room
-// characters' name card") and he offers only the blowoff - no name compare (every language).
-static bool IsPlayerChar(void* obj, const std::string& offer)
-{
-    baseinfo::Card card;
-    return offer == "talk_blowoff" && baseinfo::CharacterCard(obj, card) && card.faction.empty() && !card.name.empty();
-}
 static void RefreshChars()
 {
     const std::vector<room::Character> list = room::List();
@@ -513,7 +512,7 @@ static void RefreshChars()
         const float sx = ScreenX(c.obj);
         if (sx == -2)
             continue; // off the screen: the player cannot see (or point at) it either
-        g_chars.push_back({c.obj, c.offer, RankOf(c.offer), sx, IsPlayerChar(c.obj, c.offer)});
+        g_chars.push_back({c.obj, c.offer, RankOf(c.offer), sx, baseinfo::CharacterIsPlayer(c.obj)});
     }
     g_charFocus = -1; // (SortChars keeps a focus only when it is set)
     SortChars();
@@ -585,7 +584,7 @@ static void HoverFocus()
 }
 
 // The pad's focus and the game's own picking agree: the game hovers whatever the cursor stands on every frame, so a hidden cursor resting on a hotspot or
-// another character (the stick's cursor, the mouse, a window) took the highlight from the D-pad's character (the owner, 7 Nov 2026: "always be able to snap
+// another character (the stick's cursor, the mouse, a window) took the highlight from the D-pad's character (the maintainer, 7 Nov 2026: "always be able to snap
 // to the room's participants"). While the pad leads, the hidden cursor stands on the focused character's pick box; the stick's cursor or the mouse take it back.
 static bool g_parked = false, g_roomFrame = false, g_wasRoomFrame = false;
 static float g_parkX = -1, g_parkY = -1;
@@ -650,7 +649,7 @@ static u32 MountToggle(const char* rowName)
     return Vis(tname);
 }
 
-// The ship dealer's final stage: NN_Dealer in its ship mode (FREELANCER_RE "The ship dealer's final stage"). BackToShipDealer stands there; BUY SHIP (ContinueButton) goes
+// The ship dealer's final stage: NN_Dealer in its ship mode (docs\game\windows.md "The ship dealer's final stage"). BackToShipDealer stands there; BUY SHIP (ContinueButton) goes
 // while the player cannot pay, and is alone when the player has no ship to go back from.
 static bool ShipFinal()
 {
@@ -676,7 +675,12 @@ static bool PanelFocus(const char* focusName)
 // table goes.
 
 // A page stands this frame (the one place the pad asks HUD 2).
-static bool PageOn() { return views::HudPageOn(); }
+bool PageOn() { return views::HudPageOn(); }
+bool PageHasLane()
+{
+    views::PagePrompt none[1];
+    return views::HudPagePrompts(none, 1) < 0;
+}
 // ... and the pad gives it the frame: not while the jettison panel stands over INVENTORY (the pad works the panel: UpdateWindow).
 static bool PageStands() { return PageOn() && !(g_screen == Screen::NnInventory && JettisonOpen()); }
 
@@ -686,12 +690,18 @@ struct PageBinds
     bool stickScrolls;    // the right stick scrolls the game's text bar under the page (not the job board's or the news' page: it
                           // steps its list or scrolls its text by the stick itself, by side: issue 45)
     const char* triggers; // the slider the triggers set (a dealer's quantity), null none
+    // the page has no rows (the bar's offer dialog: its buttons and text are the game's): the D-pad, the cursor and the room's
+    // characters stay as on the dialog without a page (the game's own focus walk, the cursor as it was, the characters let go)
+    bool gameNav;
+    bool decision; // the prompt bar marks a decision (the offer while ACCEPT stands: offer_model.h Decision)
 };
 static PageBinds PageBindsNow()
 {
     PageBinds b = {};
-    b.stickScrolls = g_screen != Screen::Jobs && g_screen != Screen::News;
+    b.stickScrolls = g_screen != Screen::Jobs && g_screen != Screen::News && g_screen != Screen::Room && g_screen != Screen::None; // (Room, None: a page with no window of the game's under it - None: in flight, FlightPage)
     b.triggers = g_screen == Screen::Commodity || g_screen == Screen::Equipment ? "QuantitySlider" : nullptr;
+    b.gameNav = g_screen == Screen::Offer;
+    b.decision = g_screen == Screen::Offer && offerscreen::Decision(Vis(offerscreen::kAcceptButton) != 0);
     return b;
 }
 // The D-pad's walk through the game's text bar under a page: a step a press, and on while held, 0.3 s, then a step each
@@ -711,10 +721,14 @@ static void Prompts(const Gamepad& pad)
     };
     bool decision = false;
     const float aProgress = dealerrules::Progress(g_aHeld, g_aFired);
+    if (PageStands() && g_screen == Screen::Room) // (a dealer's page with no window under it draws its own lane)
+        return;
     if (PageStands()) // (the page says what a press does now)
     {
         views::PagePrompt page[8];
         const int m = views::HudPagePrompts(page, 7); // (7: B CLOSE keeps the eighth place when the page has none)
+        if (m < 0) // (the page draws its own lane: hud2_entry.cpp PagePrompts)
+            return;
         bool back = false;
         for (int i = 0; i < m; ++i)
             back |= page[i].id == Id::B;
@@ -722,7 +736,7 @@ static void Prompts(const Gamepad& pad)
             add(static_cast<Id>(page[i].id), page[i].word, page[i].hold, page[i].id2 < 0 ? Id::COUNT : static_cast<Id>(page[i].id2), page[i].progress);
         if (!back)
             add(Id::B, L"CLOSE");
-        promptbar::Set(ScreenName(g_screen), p, n, false);
+        promptbar::Set(ScreenName(g_screen), p, n, PageBindsNow().decision);
         return;
     }
     switch (g_screen)
@@ -732,7 +746,7 @@ static void Prompts(const Gamepad& pad)
             break; // a conversation: no room prompts (they come back when it ends)
         if (!g_chars.empty())
         {
-            add(Id::DL, L"CHARACTER", false, Id::DR);
+            add(Id::DL, L"NAVIGATE", false, Id::DR); // (the D-pad's word on every docked page, OW 2232)
             // (the player's own character, Trent: the game's click on him starts nothing - no conversation, no line;
             // verified 25 Oct 2026, critique 4 - so no A pill while he holds the focus)
             const bool onPlayer = !g_cursorShown && g_charFocus >= 0 && g_charFocus < static_cast<int>(g_chars.size()) &&
@@ -745,11 +759,11 @@ static void Prompts(const Gamepad& pad)
                 add(Id::Y, YWord());
             if (XSpot().ctl)
                 add(Id::X, XWord());
-            add(Id::LB, L"ROOM", false, Id::RB);
+            add(Id::LB, L"CHANGE ROOM", false, Id::RB); // (his words, 18 Dec 2026: "Room" to "Change room", everywhere)
         }
         else
         {
-            add(Id::LB, L"ROOM", false, Id::RB);
+            add(Id::LB, L"CHANGE ROOM", false, Id::RB);
             if (YSpot().ctl)
                 add(Id::Y, YWord());
             if (XSpot().ctl)
@@ -758,27 +772,26 @@ static void Prompts(const Gamepad& pad)
             if (CursorAllowed())
                 add(Id::LS, L"CURSOR");
         }
+        add(Id::VIEW, L"MAP"); // (View opens the map from the room: DockedView; the maintainer, OW 2456)
         break;
     case Screen::Offer:
-        if (!Vis("OfferDialogAcceptButton"))
-        {
-            // a rumour / info: nothing to decide - A and B both close it (every menu shows A and B: modules\hud\docs\UI_HUD2_EXTENDED.md 13)
-            add(Id::A, L"OK");
-            add(Id::B, L"CLOSE");
-            break;
-        }
-        add(Id::A, L"ACCEPT");
-        add(Id::B, L"DECLINE");
-        decision = true;
+    {
+        // ACCEPT shown: A accepts, B declines; a rumour / an info's answer: nothing to decide - A and B both close it (every menu
+        // shows A and B: docs\design\hud2_skin.md 5 rule 7). The rule: core\game\screens\offer_model.h
+        const bool accept = Vis(offerscreen::kAcceptButton) != 0;
+        add(Id::A, offerscreen::PressA(accept).word);
+        add(Id::B, offerscreen::PressB(accept).word);
+        decision = offerscreen::Decision(accept);
         break;
+    }
     case Screen::Jobs:
-        add(Id::DU, L"JOB", false, Id::DD);
+        add(Id::DU, L"NAVIGATE", false, Id::DD); // (the D-pad's one word on every docked window, the maintainer 18 Dec 2026)
         add(Id::A, L"ACCEPT", true, Id::COUNT, aProgress);
         add(Id::RS, L"SCROLL");
         add(Id::B, L"CLOSE");
         break;
     case Screen::News:
-        add(Id::DU, L"STORY", false, Id::DD);
+        add(Id::DU, L"NAVIGATE", false, Id::DD);
         add(Id::A, L"SELECT"); // (the generic A: the game's click on the focused control)
         add(Id::RS, L"SCROLL");
         add(Id::B, L"CLOSE");
@@ -789,15 +802,16 @@ static void Prompts(const Gamepad& pad)
         const bool eq = g_screen == Screen::Equipment;
         const bool buy = Vis("BuySellTradeButton") != 0;
         const bool qty = Vis("QuantitySlider") != 0;
-        const bool mount = MountToggle(ui::ControlName(Focused())) != 0;
+        const wchar_t* const mountWord = MountToggle(ui::ControlName(Focused())) ? marketscreen::MountWord() : nullptr;
+        const bool mount = mountWord != nullptr;
         const bool shipFinal = ShipFinal();
         const bool buyShip = shipFinal && Vis("ContinueButton");
         const bool onBuyShip = buyShip && IsBuyShip(ui::ControlName(Focused()));
-        // The bar takes five (the D-pad's ITEM, the obvious one, is left out), so the middle follows the selected item:
+        // The bar takes five (the D-pad's NAVIGATE, the obvious one, is left out), so the middle follows the selected item:
         // QUANTITY and MAX with a slider (GitHub issue 17: the equipment dealer never named the triggers), MOUNT on an
         // item of the player's with a box, FILTER when nothing needs its place.
         // (the list side: short, so HUD 2's pills fit the column right of the description at 16:9 - promptbar rule 4; off the final stage's BUY SHIP it says the way back)
-        add(Id::DL, buyShip && !onBuyShip ? L"SIDE / BUY SHIP" : L"SIDE", false, Id::DR); // (the D-pad: left = your list, right = the dealer's; LB / RB too)
+        add(Id::DL, buyShip && !onBuyShip ? L"SIDE / BUY SHIP" : L"SWITCH LIST", false, Id::DR); // (the D-pad: left = your list, right = the dealer's; LB / RB too)
         if (qty)
             add(Id::LT, L"QUANTITY", false, Id::RT);
         else if (eq)
@@ -816,7 +830,7 @@ static void Prompts(const Gamepad& pad)
                 p[n - 1].enabled = buy; // (greyed, not gone: the panel's button leaves for a few frames on a purchase)
         }
         if (mount)
-            add(Id::L3, L"MOUNT");
+            add(Id::L3, mountWord);
         else if (qty)
             add(Id::Y, L"MAX");
         if (n < 4) // (it takes the fifth place only: the rest name the choices)
@@ -826,23 +840,23 @@ static void Prompts(const Gamepad& pad)
         break;
     }
     case Screen::ShipDealer:
-        add(Id::DU, L"SHIP", false, Id::DD);
+        add(Id::DU, L"NAVIGATE", false, Id::DD);
         add(Id::RS, L"STATS");
         add(Id::A, L"BUY", true, Id::COUNT, aProgress);
+        decision = p[n - 1].enabled = shiptradescreen::CanBuyNow(); // (else greyed: the window's middle says why)
         add(Id::B, L"CLOSE");
-        decision = Vis("ShipTraderBuyButton") != 0;
         break;
     case Screen::NnLog:
         if (views::HudNNStrip()) // (the bumpers are the strip's)
-            add(Id::DL, L"MISSION / LOG", false, Id::DR);
+            add(Id::DL, L"SWITCH TAB", false, Id::DR);
         else
-            add(Id::LB, L"MISSION / LOG", false, Id::RB);
+            add(Id::LB, L"SWITCH TAB", false, Id::RB);
         add(Id::A, L"SELECT");
         add(Id::RS, L"SCROLL");
         add(Id::B, L"CLOSE");
         break;
     case Screen::NnPlayer:
-        add(Id::DU, L"FACTION", false, Id::DD);
+        add(Id::DU, L"NAVIGATE", false, Id::DD);
         add(Id::A, L"SELECT");
         add(Id::RS, L"SCROLL");
         add(Id::B, L"CLOSE");
@@ -855,13 +869,13 @@ static void Prompts(const Gamepad& pad)
     case Screen::NnInventory:
         if (JettisonOpen())
         {
-            add(Id::LT, L"HOW MANY", false, Id::RT);
+            add(Id::LT, L"QUANTITY", false, Id::RT); // (his words: "Amount" to "Quantity", everywhere)
             add(Id::Y, L"ALL");
             add(Id::A, L"JETTISON");
             add(Id::B, L"CANCEL");
             break;
         }
-        add(Id::DU, L"ITEM", false, Id::DD);
+        add(Id::DU, L"NAVIGATE", false, Id::DD);
         if (Vis("JettisonButton"))
             add(Id::Y, L"JETTISON");
         if (Vis("Filter_Weapons"))
@@ -877,12 +891,11 @@ static void Prompts(const Gamepad& pad)
         const bool ok = Vis("RepairOkButton") != 0;
         add(Id::A, strcmp(f, "RepairOkButton") == 0       ? L"REPAIR"
                    : strcmp(f, "RepairCancelButton") == 0 ? L"CANCEL"
-                   : Starts(f, "RepairCheckBox") || strcmp(f, "RepairToggleChecks") == 0 ? L"TICK"
-                                                                                         : L"SELECT");
+                                                          : L"SELECT"); // (a check box too: the standard word, OW 18 Dec 2026)
         if (ok)
             add(Id::Y, L"REPAIR");
-        add(Id::X, L"TICK ALL");
-        add(Id::DU, L"ITEM", false, Id::DD);
+        add(Id::X, L"SELECT ALL");
+        add(Id::DU, L"NAVIGATE", false, Id::DD);
         add(Id::B, L"CANCEL");
         decision = ok;
         break;
@@ -968,7 +981,7 @@ static void TriggerQuantity(const Gamepad& pad, const char* name)
     }
 }
 
-// The NeuroNet inventory's jettison (in space; Shockwave via the owner, 7 Nov 2026: "no way to jettison cargo ... with a controller, nor ... the triggers to set
+// The NeuroNet inventory's jettison (in space; Shockwave via the maintainer, 7 Nov 2026: "no way to jettison cargo ... with a controller, nor ... the triggers to set
 // a quantity"): the game's own JettisonButton (the bin by the credits, shown while the selected item can go) opens its "Jettison How Many?" panel:
 // JettisonQuantitySlider (a scroll bar, as the dealers' QuantitySlider), JettisonAcceptButton / JettisonCancelButton
 static bool JettisonOpen() { return g_screen == Screen::NnInventory && Vis("JettisonAcceptButton") != 0; }
@@ -990,8 +1003,8 @@ static u32 OnSide(const char* name, int side)
     return at < 0 ? 0 : ctls[at];
 }
 
-// The first row of a side's list (ItemView01 of the dealer's window / of the player's), 0 when that list has no rows.
-static u32 FirstRow(int side) { return OnSide("ItemView01", side); }
+// The row a side's list opens on, 0 when that list has no rows.
+static u32 EntryRow(int side) { return marketscreen::EntryCtl(side == 2 ? marketscreen::kYours : marketscreen::kTheirs); }
 
 // A dealer's list bar for the control under the focus, by the same side the rows use; 0 while that list fits (each window has its own Inventory_Scroll, hidden then).
 static u32 ListBar(u32 focus)
@@ -1008,7 +1021,7 @@ static void SwitchSide(int dir)
     const u32 buyShip = ShipFinal() ? Vis("ContinueButton") : 0;
     const Stop from = buyShip && IsBuyShip(ui::ControlName(Focused())) ? Stop::BuyShip : g_side == 2 ? Stop::Yours : Stop::Dealers;
     const bool onRow = IsRow(ui::ControlName(Focused()));
-    const u32 yours = FirstRow(2), dealers = FirstRow(1);
+    const u32 yours = EntryRow(2), dealers = EntryRow(1);
     const Stop to = dealerrules::NextStop(from, dir, yours != 0, dealers != 0, buyShip != 0);
     if (to != from && Snap(to == Stop::BuyShip ? buyShip : to == Stop::Yours ? yours : dealers))
     {
@@ -1038,9 +1051,9 @@ static u32 ShipFinalEntry()
 {
     if (const u32 buyShip = Vis("ContinueButton"))
         return buyShip;
-    if (const u32 yours = FirstRow(2))
+    if (const u32 yours = EntryRow(2))
         return yours;
-    if (const u32 dealers = FirstRow(1))
+    if (const u32 dealers = EntryRow(1))
         return dealers;
     return Vis("Filter_Weapons");
 }
@@ -1324,7 +1337,7 @@ static u32 StickBar(bool listOnly = false, bool* byFocus = nullptr)
     {
         if (s.screen != g_screen)
             continue;
-        // the focus decides first (Shockwave via the owner, 7 Nov 2026: "the right-stick winds up scrolling all of them, instead of whatever the left-stick
+        // the focus decides first (Shockwave via the maintainer, 7 Nov 2026: "the right-stick winds up scrolling all of them, instead of whatever the left-stick
         // cursor and/or D-Pad are focused on"): the list whose row the D-pad or the cursor is on, or the text it is on; the order below only with neither
         if (!listOnly)
             if (const u32 f = Focused())
@@ -1419,7 +1432,7 @@ static void StickScroll(const PadState& s)
         if (!moved && !byFocus)
             if (const u32 list = StickBar(true); list && list != bar)
                 uiclick::Scroll(list, static_cast<float>(-rows), false, nullptr, nullptr);
-        // the list at its end with a row in focus: the stick goes on through the items, one row at a time, as the D-pad does (the owner, 7 Nov 2026: "scrolling
+        // the list at its end with a row in focus: the stick goes on through the items, one row at a time, as the D-pad does (the maintainer, 7 Nov 2026: "scrolling
         // through the ITEMS" - the view stopped at the end with the focus on its 2nd row, so the last items were never reached)
         if (!moved && byFocus)
             StickStepRow(rows > 0 ? -1 : +1);
@@ -1429,6 +1442,16 @@ static void StickScroll(const PadState& s)
 // A page HUD 2 draws (the hand-off above; docs\NEURONET_PLAN.md): the presses are the page's, the stick and the D-pad scroll the game's text in it, B closes what the page left open.
 static void UpdatePage(const Gamepad& pad)
 {
+    // (the people's page stands over the room in UpdateRoom's place: whether someone talks, and what keeps the room's buttons busy, is read here
+    // then, or the walk in's scene held for the whole visit and VIEW opened nothing - 20 Dec 2026)
+    if (g_screen == Screen::Room && (g_charRefresh -= g_dt) <= 0)
+    {
+        g_charRefresh = 0.25f, g_busy = room::NavBusy();
+        const bool was = g_conversation;
+        g_conversation = Talking();
+        if (was && !g_conversation)
+            Log("pad room: conversation ends"), g_charObjs.clear(); // (UpdateRoom reads the cast and its offers anew)
+    }
     const PageBinds binds = PageBindsNow();
     if (binds.stickScrolls)
         StickScroll(pad.Cur());
@@ -1438,13 +1461,20 @@ static void UpdatePage(const Gamepad& pad)
         pressed |= pad.Pressed(b) ? b : 0;
         held |= pad.Cur().buttons & b;
     }
-    if (device::Pad())
-        g_cursorShown = false; // (the page goes by its rows: the pad's arrow has nothing to point at)
+    if (binds.gameNav)
+        LeaveChars(); // (the dialog's buttons are the game's: the cursor and the D-pad's focus walk stay as without a page)
     g_lastHovered = Focused(); // (the jettison panel hands the frame back to UpdateWindow: a row "newly focused" there would be clicked, and a row's click closes the panel)
     for (const u32 b : {XINPUT_GAMEPAD_LEFT_SHOULDER, XINPUT_GAMEPAD_RIGHT_SHOULDER, XINPUT_GAMEPAD_LEFT_THUMB, XINPUT_GAMEPAD_RIGHT_THUMB}) // (RS's click: the dealer's compare tag)
     {
         pressed |= pad.Pressed(b) ? b : 0;
         held |= pad.Cur().buttons & b;
+    }
+    // View closes a page standing in a Neural Net window's place, docked as in flight, as it closes the window: the page's own B (none in a death's log,
+    // which has no CLOSE); the press is the page's either way
+    if (nnwin::pageWindow && nnwin::pageWindow())
+    {
+        pressed |= pad.Pressed(XINPUT_GAMEPAD_BACK) ? XINPUT_GAMEPAD_B : 0u;
+        g_owned |= XINPUT_GAMEPAD_BACK;
     }
     if (pad.Cur().ry > 0.3f)
         held |= views::kPagePadRsUp;
@@ -1452,12 +1482,23 @@ static void UpdatePage(const Gamepad& pad)
         held |= views::kPagePadRsDown;
     if (binds.triggers)
         TriggerQuantity(pad, binds.triggers);
-    const u32 took = views::HudPagePad(pressed, held, g_dt);
+    held |= (pad.Down(PAD_LT) ? views::kPagePadLt : 0u) | (pad.Down(PAD_RT) ? views::kPagePadRt : 0u);
+    const u32 says = views::HudPagePad(pressed, held | (g_cursorShown ? views::kPagePadCursor : 0u), g_dt);
+    const u32 took = says & ~(views::kPagePadCursor | views::kPagePadStick | views::kPagePadRoom);
+    // the cursor on a page: where the page has things for it and the setting gives it one, as on the game's own windows; else hidden (a page that goes
+    // by its rows alone, the left stick the page's own, pad_cursor 0, or 1 on a page that covers the room)
+    const int setting = uiopt::Get().padCursor;
+    g_pageCursor = (says & views::kPagePadCursor) && !(says & views::kPagePadStick) && (setting >= 2 || (setting == 1 && (says & views::kPagePadRoom)));
+    views::pageCursor = g_pageCursor, g_pageStands = !binds.gameNav;
+    if (g_pageStands && !g_pageCursor && device::Pad())
+        g_cursorShown = false;
+    g_wantHidden = ArrowRule();
     // the stick is the page's (its card, the game's bars above): the wheel it would also send reached the ship dealer's 3D view, which zoomed as the
     // description scrolled (Shockwave, issue 41); the page turns and zooms it itself (basepage ShipTurn / ShipZoom). (A flag of its own: the page's stick bits are PAD_LT / PAD_RT's)
-    g_pageStick = true;
-    g_owned |= took | XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_DOWN;
+    g_pageStick = !binds.gameNav; // (the offer's text: the stick's wheel stays as it was there)
+    g_owned |= took | (binds.gameNav ? 0u : XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_DOWN);
     // the digital way through a text: a few lines a press, and on while held (kTextBarDelay / kTextBarStep: a held D-pad gave one step, LOG and INFO sluggish, issue 68)
+    if (!binds.gameNav)
     {
         static float textHeld = 0;
         const u32 walk = XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_DOWN;
@@ -1515,7 +1556,7 @@ static void UpdateWindow(const Gamepad& pad)
     if (hovered != g_lastHovered)
     {
         g_lastHovered = hovered;
-        reselect = !g_cursorShown && IsRow(hname);
+        reselect = !g_cursorShown && IsRow(hname) && g_enterSnap <= 0; // (the entry's row is on its way: what the pointer happens to lie on is no choice)
     }
     // The list windows whose scroll bar the generic navigation does not see (MissionVendorSummaryScroll is not in its
     // item set; the dealers' Inventory_Scroll is, and UpdateUiNav scrolls it itself): up / down on the list's edge row
@@ -1580,7 +1621,7 @@ static void UpdateWindow(const Gamepad& pad)
     if (reselect && g_closeHeld <= 0 && uiclick::Click(hovered))
         events::Push("pad %s: selected %s", ScreenName(g_screen), hname);
 
-    // B = back (UI_PLAN: "B back"): in a dealer with the focus on the transfer panel (its buy / sell button, the quantity
+    // B = back (controller.md 6.4: "B back"): in a dealer with the focus on the transfer panel (its buy / sell button, the quantity
     // slider: the selected row's panel, which has no close of its own), back to that row - the window stays; anywhere
     // else the window's close button, natively (the panel is up whenever a row is selected, so a B on a row closes)
     const char* close = CloseName();
@@ -1598,7 +1639,7 @@ static void UpdateWindow(const Gamepad& pad)
         else if (panelBack && Snap(g_lastRow))
             events::Push("pad %s: back from the transfer panel to %s", ScreenName(g_screen), ui::ControlName(g_lastRow));
         else if (g_screen == Screen::Offer)
-            ClickName(Vis("OfferDialogAcceptButton") ? "OfferDialogDeclineButton" : "OfferDialogClose2Button", "offer");
+            ClickName(offerscreen::PressB(Vis(offerscreen::kAcceptButton) != 0).button, "offer");
         else if (haveClose && room::NNWindowBusy())
         {
             // the window is still sliding in (or out): the game's close would do nothing now - B is held and clicked the
@@ -1629,7 +1670,7 @@ static void UpdateWindow(const Gamepad& pad)
     {
     case Screen::Offer:
         if (pad.Pressed(XINPUT_GAMEPAD_A))
-            ClickName(Vis("OfferDialogAcceptButton") ? "OfferDialogAcceptButton" : "OfferDialogClose2Button", "offer");
+            ClickName(offerscreen::PressA(Vis(offerscreen::kAcceptButton) != 0).button, "offer");
         break;
     case Screen::Jobs:
     case Screen::ShipDealer:
@@ -1816,6 +1857,20 @@ static void UpdatePageGap(const Gamepad& pad, const char* screen)
     promptbar::Set(screen, close, 1, false);
 }
 
+// The cursor, one rule everywhere: the stick shows it where it may (CursorAllowed), a direct button hides it. Then this frame's page is asked afresh (UpdatePage)
+static void CursorRule(const Gamepad& pad)
+{
+    const PadState& s = pad.Cur();
+    g_cursorBefore = g_cursorShown;
+    if ((s.lx != 0 || s.ly != 0) && CursorAllowed())
+        g_cursorShown = true;
+    if (pad.Pressed(XINPUT_GAMEPAD_DPAD_UP) || pad.Pressed(XINPUT_GAMEPAD_DPAD_DOWN) ||
+        pad.Pressed(XINPUT_GAMEPAD_DPAD_LEFT) || pad.Pressed(XINPUT_GAMEPAD_DPAD_RIGHT) ||
+        pad.Pressed(XINPUT_GAMEPAD_LEFT_SHOULDER) || pad.Pressed(XINPUT_GAMEPAD_RIGHT_SHOULDER))
+        g_cursorShown = false;
+    g_pageStands = g_pageCursor = false;
+}
+
 void Update(float dt, const Gamepad& pad, Where where)
 {
     g_owned = 0;
@@ -1836,15 +1891,8 @@ void Update(float dt, const Gamepad& pad, Where where)
     }
     g_overlaysIdle = 0; // a pad frame ran (Overlay applies the decision below)
     // the cursor: the stick shows it, a direct button hides it (the menus' screens too)
-    const PadState& s = pad.Cur();
-    g_cursorBefore = g_cursorShown;
-    if ((s.lx != 0 || s.ly != 0) && CursorAllowed())
-        g_cursorShown = true;
-    if (pad.Pressed(XINPUT_GAMEPAD_DPAD_UP) || pad.Pressed(XINPUT_GAMEPAD_DPAD_DOWN) ||
-        pad.Pressed(XINPUT_GAMEPAD_DPAD_LEFT) || pad.Pressed(XINPUT_GAMEPAD_DPAD_RIGHT) ||
-        pad.Pressed(XINPUT_GAMEPAD_LEFT_SHOULDER) || pad.Pressed(XINPUT_GAMEPAD_RIGHT_SHOULDER))
-        g_cursorShown = false;
-    if (padmap::IsOpen()) // (the map's cursor is the map's own, and the D-pad's walk moves it: hidden, the walk looked dead on the owner's pad, 7 Nov 2026)
+    CursorRule(pad);
+    if (padmap::IsOpen() && !padmap::HandInPanel()) // (the map's cursor is the map's own, and the D-pad's walk moves it: hidden, the walk looked dead on the maintainer's pad, 7 Nov 2026)
         g_cursorShown = true;
     if (where == Where::Menu || !device::Pad())
     {
@@ -1856,7 +1904,7 @@ void Update(float dt, const Gamepad& pad, Where where)
         padmap::Update(dt, pad, false);
         return;
     }
-    // the arrow itself (UI_PLAN 6.2: hidden in pad mode while the pad cursor is hidden - a direct button hid it, or
+    // the arrow itself (controller.md 6.2: hidden in pad mode while the pad cursor is hidden - a direct button hid it, or
     // pad_cursor 0): the host skips the game's cursor draw (HostApi v20, applied by Overlay); the hit test and the
     // focus work on
     g_wantHidden = ArrowRule();
@@ -1904,7 +1952,8 @@ void Update(float dt, const Gamepad& pad, Where where)
             // filter button), as a window with its own root gets it
             if (s2 == Screen::Commodity || s2 == Screen::Equipment)
                 g_side = 1, g_enterSnap = 1.0f;
-            if (s2 == Screen::Repair) // (the first damaged item's box, else the tick-all box)
+            // (the first damaged item's box, else the tick-all box; a list, the row EntryRow names: the generic auto-focus took the one nearest the screen's middle)
+            if (s2 == Screen::Repair || s2 == Screen::Jobs || s2 == Screen::News || s2 == Screen::ShipDealer)
                 g_enterSnap = 1.0f;
         }
         g_screenRefresh = 0.1f;
@@ -1912,7 +1961,8 @@ void Update(float dt, const Gamepad& pad, Where where)
     // (no entry focus while a held B waits to close the window: the snap's row select would open the transfer panel's
     // BUY under a close the player already asked for)
     if (g_enterSnap > 0 && g_closeHeld <= 0 &&
-        (g_screen == Screen::Commodity || g_screen == Screen::Equipment || g_screen == Screen::Repair))
+        (g_screen == Screen::Commodity || g_screen == Screen::Equipment || g_screen == Screen::Repair || g_screen == Screen::Jobs || g_screen == Screen::News ||
+         g_screen == Screen::ShipDealer))
     {
         // (retried for a second: right as the window appears its controls have no hit-testable place yet)
         // (tried at most every 0.1 s: the cached probe refreshes at its own pace)
@@ -1932,9 +1982,13 @@ void Update(float dt, const Gamepad& pad, Where where)
                 const std::vector<u32> ring = RepairRing();
                 first = ring.empty() ? 0 : ring.front();
             }
+            else if (g_screen == Screen::Jobs || g_screen == Screen::News)
+                first = boardscreen::EntryCtl(g_screen == Screen::Jobs ? boardscreen::kJobs : boardscreen::kNews);
+            else if (g_screen == Screen::ShipDealer)
+                first = shiptradescreen::EntryCtl();
             else if (ShipFinal())
                 first = ShipFinalEntry();
-            else if (!(first = FirstRow(1)))
+            else if (!(first = EntryRow(1)))
                 first = Vis("Filter_Weapons");
             if (first && Snap(first))
                 g_enterSnap = 0, g_lastHovered = 0, tryIn = 0, g_entryHold = kEntryHoldSec;
@@ -1954,12 +2008,26 @@ void Update(float dt, const Gamepad& pad, Where where)
         UpdatePageGap(pad, gap);
         return;
     }
-    if (g_screen == Screen::Room && !tabs) // (multiplayer's chat over a room: the bumpers are the strip's)
+    if (g_screen == Screen::Room && !tabs && PageStands()) // (a dealer's page stands over the room: nobody is talked to under it)
+        LeaveChars(), UpdatePage(pad);
+    else if (g_screen == Screen::Room && !tabs) // (multiplayer's chat over a room: the bumpers are the strip's)
         UpdateRoom(pad);
     else if (g_screen != Screen::None && g_screen != Screen::NavMap) // (the map's first 100 ms: padmap opens it)
         UpdateWindow(pad);
     if (g_screen != Screen::None)
         Prompts(pad);
+}
+
+bool FlightPage(float dt, const Gamepad& pad)
+{
+    if (!PageOn())
+        return false;
+    if (g_screen != Screen::None) // (no window of the game's stands: the last one's screen is left, as on a modal)
+        Log("pad screen %s -> none (a page in flight)", ScreenName(g_screen)), LeaveChars(), g_screen = Screen::None;
+    g_owned = 0, g_pageStick = false, g_dt = dt, g_closeHeld = 0;
+    CursorRule(pad);
+    UpdatePage(pad);
+    return true;
 }
 
 bool Owns(u32 mask) { return ((g_owned | padmap::Owned()) & mask) != 0; }
@@ -1992,10 +2060,11 @@ void DockedView()
 }
 bool PageOwnsStick() { return g_pageStick; }
 
-bool CursorAllowed() { return uiopt::Get().padCursor != 0; }
+bool CursorAllowed() { return uiopt::Get().padCursor != 0 && (!g_pageStands || g_pageCursor); }
+bool PageCursor() { return g_pageStands && g_pageCursor; }
 
 static bool ArrowRule() { return !g_cursorShown || !CursorAllowed(); }
-bool NoHoverHelp() { return device::Pad() && g_arrowHidden && g_screen != Screen::None && g_screen != Screen::Room; }
+bool NoHoverHelp() { return device::Pad() && (padmap::HandInPanel() || (g_arrowHidden && g_screen != Screen::None && g_screen != Screen::Room)); }
 
 void NoteFrame(bool menuScreen)
 {
@@ -2014,9 +2083,8 @@ void Overlay()
     // is not running - keyboard and mouse, the controller off, the autopilot flying, the options page - so nothing of
     // it may stay: the arrow back, the character the pad hovered released (inventory 3.5: the name card
     // stayed after the switch to the mouse)
-    if (g_overlaysIdle < 99)
-        ++g_overlaysIdle;
-    const bool running = g_overlaysIdle <= 2 && device::Pad();
+    g_overlaysIdle = arrowrule::Tick(g_overlaysIdle);
+    const bool running = arrowrule::Running(g_overlaysIdle, [] { return device::Pad(); });
     if (!running)
     {
         if (g_hovered)
@@ -2031,8 +2099,10 @@ void Overlay()
     // flight for its 3-frame debounce, so no Update decides yet - the arrow stood at the screen's centre for those frames of every page's opening and tab
     // switch. Decided here, in the cursor pass right before the game draws it, from the window itself: hidden from its first frame; Update's rule from then on.
     // (the map's too: its cursor is the arrow, which Update shows once padmap has the map - before, it blinked in its first frame, then hid until then)
-    const bool flightWindow = !g_baseFrame && fl::PlayerIObj() && !fl::PlayerBase() && (nnwin::OpenTab() >= 0 || nnwin::Held() != 0);
-    ApplyCursorHidden(g_wantHidden || flightWindow);
+    // (arrow_rules.h Hidden)
+    ApplyCursorHidden(arrowrule::Hidden(
+        g_wantHidden, g_baseFrame, [] { return fl::PlayerIObj() && !fl::PlayerBase(); },
+        [] { return nnwin::OpenTab() >= 0 || nnwin::Held() != 0; }));
 }
 
 // ---------------------------------------------------------------- the pad cursor's magnetism
@@ -2042,10 +2112,27 @@ static float g_magnetRefresh = 0;
 void ShapeCursor(float& dx, float& dy)
 {
     const float m = uiopt::Get().cursorMagnet / 100.0f;
-    if (m <= 0 || g_where == Where::Menu || (dx == 0 && dy == 0))
+    // (a page covers what is under it: its own boxes as it drew them last - HUD 2's lane on no tree of the game's)
+    const bool page = g_pageStands && g_pageCursor;
+    if (m <= 0 || (!page && g_where == Where::Menu) || (dx == 0 && dy == 0))
         return;
     g_magnetRefresh -= g_dt;
-    if (g_magnetRefresh <= 0)
+    if (page)
+    {
+        g_magnetItems.clear(), g_magnetRefresh = 0;
+        const float mx = static_cast<float>(fl::MouseX()), my = static_cast<float>(fl::MouseY());
+        for (const views::HudRect& r : views::pageSpots)
+        {
+            ui::Item it = {};
+            it.hw = (r.x1 - r.x0) / 2, it.hh = (r.y1 - r.y0) / 2;
+            // (a row is as wide as its list: pulled to the part of it nearest the cursor, never along it to its middle)
+            const float in = std::min(it.hw, it.hh);
+            it.x = Clampf(mx, r.x0 + in, r.x1 - in), it.y = Clampf(my, r.y0 + in, r.y1 - in);
+            it.hw = it.hh = in;
+            g_magnetItems.push_back(it);
+        }
+    }
+    else if (g_magnetRefresh <= 0)
     {
         g_magnetItems = ui::CollectAllCached(); // (the shared probe result: a fresh CollectAll cost ~7 ms on a dealer)
         g_magnetRefresh = 0.1f;

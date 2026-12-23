@@ -1,8 +1,9 @@
-// The keyboard-and-mouse form's clickable parts as they draw (modules\hud\docs\UI_HUD2.md 5.4): the maneuver row under the
+// The keyboard-and-mouse form's clickable parts as they draw (docs\design\hud2_flight.md 9): the maneuver row under the
 // nav's chips, the threat / contact list under the card (both forms draw the threat list here) and the target card's
 // close / next-enemy icons. Each records its clickable rectangles (HotRect) and brightens the one under the cursor
 // (HotHovered) through the frame's host (hud2_frame.h FrameHost); the clicks themselves are the game's side, hud2_click.cpp.
 // Part of HUD 2's game-free core (hud2_frame.h).
+#include "h2/h2_buttonnames.h" // (the maneuver row's names)
 #include "hud2_impl.h"
 #include "hud2_layout.h"
 
@@ -19,7 +20,8 @@ float DrawManeuverRow(const Model& m, const Layout& L, float x, float y, float a
     // words where the row had pictures (R4): the running maneuver alone, one lit chip with its key; the whole row in words on a peek, or while the mouse is on
     // it, so every click keeps its place (the 0.4.0 HUD 2 build record Q3, private)
     const float H = L.H, k = L.k, T = 0.024f * H * k, kh = 0.024f * H * k, gap = 0.016f * H * k, hh = 0.021f * H * k;
-    static const wchar_t* const kWords[5] = {L"FREE FLIGHT", L"GOTO", L"DOCK", L"FORMATION", L"AUTOPILOT"};
+    static const wchar_t* const kWords[5] = {h2::ButtonWord(h2::kBnFreeFlight), h2::ButtonWord(h2::kBnGoto), h2::ButtonWord(h2::kBnDock),
+                                             h2::ButtonWord(h2::kBnFormation), h2::ButtonWord(h2::kBnAutopilot)}; // (h2\h2_buttonnames.h)
     const int run = m.ap ? 4 : m.manRun >= 0 && m.manRun < 4 ? m.manRun : 0;
     const int hover = HotHovered();
     const bool whole = m.peek || (hover >= kHotMan && hover < kHotMan + 5);
@@ -93,6 +95,14 @@ float CardIconsContentWidth(const Model& m, const Layout& L)
     return CardColumn(m, L) + 0.03f * H * k + w + 0.018f * H * k;
 }
 
+// The list's rows drawn: the model's, no more than fit above the loadout and its cross on this frame's places (hud2_layout.h
+// ListRowsFit: the rule the layout placed the list's bottom by, from the same places) - a model holding more (a debug
+// fill; a frame whose scale or loadout changed since the 10 Hz fill) drew its last rows under them, text on text
+static int RowsShown(const Model& m, const Layout& L)
+{
+    return hud2layout::ListRowsFit(ListRoomOf(L), m.nThreats, m.list && m.listTotal > m.nThreats); // (Frame::listMore)
+}
+
 // The list's width (DrawList): its header (the filter words, or TARGETS / NEXT and the filter) and its rows
 float ListContentWidth(const Model& m, const Layout& L)
 {
@@ -113,7 +123,7 @@ float ListContentWidth(const Model& m, const Layout& L)
         head += 0.012f * H * k + TextWidth(m.filter, T, 0.08f);
     }
     float rows = 0;
-    for (int i = 0; i < m.nThreats && i < 10; ++i)
+    for (int i = 0, n = RowsShown(m, L); i < n; ++i)
         rows = std::max(rows, 0.05f * H * k + (m.threats[i].rank ? 0.028f * H * k : 0.0f) + // (the rank mark: DrawList)
                                   TextWidth(m.threats[i].name, m.target ? 0.026f * H * k : T) + 0.02f * H * k +
                                   TextWidth(m.threats[i].dist, m.target ? 0.026f * H * k : T));
@@ -180,7 +190,8 @@ void DrawList(const Model& m, const Layout& L, float a)
         Text(right, yy, m.filter, T, Argb(kDim, 1), Right, 0.08f);
     }
     yy += std::max(0.044f * H * k, 0.0455f * H); // (the header's keycap stands at the floor: 0.01 H to the first row)
-    for (int i = 0; i < m.nThreats && i < 10; ++i)
+    const int shown = RowsShown(m, L);
+    for (int i = 0; i < shown; ++i)
     {
         const bool hov = m.kbm && HotHovered() == kHotRow + i, tgt = m.threats[i].id && m.threats[i].id == m.targetId;
         Plate(x0, yy - 0.019f * H * k, x1, yy + 0.019f * H * k, 0, 0, hov ? 0.75f : 120 / 255.0f, kChrome, hov ? 0.6f : 0);
@@ -207,10 +218,10 @@ void DrawList(const Model& m, const Layout& L, float a)
         HotRect(kHotRow + i, x0, yy - 0.019f * H * k, x1, yy + 0.019f * H * k);
         yy += 0.042f * H * k;
     }
-    if (m.list && m.listTotal > m.nThreats) // where the wheel has scrolled to
+    if (m.list && m.listTotal > shown) // where the wheel has scrolled to
     {
         wchar_t b[48];
-        swprintf_s(b, L"%d-%d OF %d", m.listFirst + 1, m.listFirst + m.nThreats, m.listTotal);
+        swprintf_s(b, L"%d-%d OF %d", m.listFirst + 1, m.listFirst + shown, m.listTotal);
         Text(right, yy - 0.008f * H * k, b, T, Argb(kDim, 1), Right, 0.06f);
     }
     else if (m.list && m.listTotal == 0)

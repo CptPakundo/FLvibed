@@ -1,5 +1,5 @@
 // The nav map's zoom and pan, pure (docs\MAP_PLAN.md "P2's design"): the game's own transform in its own units, what one frame of input does to it, the touchpad's gestures. The
-// transform is read from 0x496600 and 0x492410 (docs\FREELANCER_RE.md "The nav map's zoom and pan"). tests\navview_test.cpp holds it. No game, no system header.
+// transform is read from 0x496600 and 0x492410 (docs\game\windows.md "The nav map's zoom and pan"). tests\unit\navview_test.cpp holds it. No game, no system header.
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -7,6 +7,10 @@
 
 namespace navview
 {
+// A waypoint of the player's list stands in another system than the ship: its place means nothing here, however near its numbers are.
+// A system not known (0) says nothing.
+inline bool Elsewhere(unsigned waypointSystem, unsigned playerSystem) { return waypointSystem && playerSystem && waypointSystem != playerSystem; }
+
 // A lane's name as the game builds it, "Fort Bush->Norfolk Shipyard": its two ends. False: no such name.
 inline bool SplitLane(const std::wstring& lane, std::wstring& from, std::wstring& to)
 {
@@ -21,6 +25,32 @@ inline bool SplitLane(const std::wstring& lane, std::wstring& from, std::wstring
 inline bool EndNames(const std::wstring& end, const std::wstring& place)
 {
     return !end.empty() && place.compare(0, end.size(), end) == 0 && (place.size() == end.size() || place[end.size()] == L' ');
+}
+
+// The map lies flat to its camera, so what puts it on the screen is known whole by three points: where its middle, and `step` along each of its two axes,
+// stand in pixels (`o`, `u`, `v`). The map point (its x and z) that stands at the pixel `at`. False: the axes lie on one line.
+inline bool FlatPoint(const float o[2], const float u[2], const float v[2], float step, const float at[2], float out[2])
+{
+    const double ux = u[0] - o[0], uy = u[1] - o[1], vx = v[0] - o[0], vy = v[1] - o[1], x = at[0] - o[0], y = at[1] - o[1], det = ux * vy - uy * vx;
+    if (!(std::fabs(det) > 1e-6))
+        return false;
+    out[0] = static_cast<float>((x * vy - y * vx) / det * step), out[1] = static_cast<float>((ux * y - uy * x) / det * step);
+    return true;
+}
+
+// The game's own tests for its popup's waypoint buttons (0x49EA50; asked by space.h MaySetWaypoint, MayRemoveWaypoint). Set Waypoint and Best Path: the
+// highest number in the player's list is under 99, and no mission's route stands (`objectives` entries, `mission` its words are a mission's)
+constexpr int kLastWaypoint = 0x63;
+inline bool SetOffered(int highest, int objectives, bool mission) { return highest < kLastWaypoint && !(objectives > 0 && mission); }
+// Clear Waypoint: on the list's first and last alone, whatever else stands
+inline bool RemoveOffered(int index, int count) { return index >= 0 && index < count && (index == 0 || index == count - 1); }
+// How far from a system's or an object's middle its own click still takes it (0x496D40; in the units of `size`): x 1.05, half as much again with the
+// flag 4 of its +4 (a sun's). The hover tag names the first one that has the point, and so does SELECT, so a selection asks this before the nearest mark
+inline float ClickReach(float size, unsigned flags) { return size * (flags & 4 ? 1.5f : 1.0f) * 1.05f; }
+inline bool ClickTakes(float dx, float dz, float size, unsigned flags)
+{
+    const float r = ClickReach(size, flags);
+    return dx * dx + dz * dz <= r * r;
 }
 
 constexpr float kMinZoom = 1.0f;       // the whole system (view 1)

@@ -21,12 +21,12 @@ inline bool Read(uintptr_t addr, void* out, size_t len)
         return false;
     }
 }
-// One byte into `addr`; false when the memory cannot be written.
-inline bool Write(uintptr_t addr, u8 value)
+// One byte, or one word, into `addr`; false when the memory cannot be written.
+template <class T> inline bool WriteAs(uintptr_t addr, T value)
 {
     __try
     {
-        *reinterpret_cast<volatile u8*>(addr) = value;
+        *reinterpret_cast<volatile T*>(addr) = value;
         return true;
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
@@ -34,4 +34,5 @@ inline bool Write(uintptr_t addr, u8 value)
         return false;
     }
 }
+inline bool Write(uintptr_t addr, u8 value) { return WriteAs<u8>(addr, value); }
 } // namespace safemem

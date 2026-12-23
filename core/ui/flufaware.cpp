@@ -4,6 +4,7 @@
 #include "fluf_rules.h"
 #include "game/hostcalls.h"
 #include "log.h"
+#include "ui/ease.h"
 
 #include <sstream>
 
@@ -26,6 +27,13 @@ struct DimState
     u32 frame = 0;
 };
 DimState g_dims[SlotCount];
+// TEST ONLY (`fluf stage`, default off): one window laid beside FLUF's own, so what yields to FLUF's windows is seen without FLUF
+HudFlufWindow g_stage = {};
+void Staged()
+{
+    if (g_stage.rect.x1 > g_stage.rect.x0 && g_state.count < kHudFlufMax)
+        g_state.win[g_state.count++] = g_stage, g_state.kinds |= 1u << g_stage.kind;
+}
 
 const HudBus* Bus()
 {
@@ -68,7 +76,7 @@ void Update(float dt, int policy)
     {
         g_state = {};
         g_haveExtra = false;
-        return;
+        return Staged();
     }
     bus->SetFlufPolicy(policy);
     HudFluf f = {};
@@ -102,6 +110,24 @@ void Update(float dt, int policy)
         Log("fluf: open %s%s", Kinds(f.kinds).c_str(), f.textInput ? " (text input)" : "");
         g_lastKinds = f.kinds;
     }
+    Staged();
+}
+
+std::string Command(std::istream& in)
+{
+    std::string verb, off;
+    if (!(in >> verb))
+        return Describe();
+    HudFlufWindow w = {};
+    w.kind = FlufWindow, w.mouse = 1;
+    const bool rect = verb == "stage" && (in >> w.rect.x0 >> w.rect.y0 >> w.rect.x1 >> w.rect.y1) && w.rect.x1 > w.rect.x0 && w.rect.y1 > w.rect.y0;
+    if (!rect && (in.clear(), verb != "stage" || !(in >> off) || off != "off"))
+        return "usage: fluf | fluf stage <x0> <y0> <x1> <y1> [toast] (TEST ONLY: a window there, shares of the screen; toast: one that "
+               "takes no mouse) | fluf stage off\n";
+    if (std::string kind; rect && in >> kind && kind == "toast")
+        w.kind = FlufToast, w.mouse = 0;
+    g_stage = rect ? w : HudFlufWindow{};
+    return rect ? "fluf: a staged window from the next frame on (TEST ONLY)\n" : "fluf: no staged window\n";
 }
 
 const HudFluf& State() { return g_state; }
@@ -166,9 +192,7 @@ float Dim(Slot slot, float x0, float y0, float x1, float y1, float W, float H)
     if (d.frame != g_frame) // once per frame per slot
     {
         d.frame = g_frame;
-        const float target = Meets(x0, y0, x1, y1, W, H) ? 0.15f : 1.0f;
-        const float step = Clampf(g_dt / 0.15f, 0, 1) * 0.85f;
-        d.value = d.value < target ? std::min(target, d.value + step) : std::max(target, d.value - step);
+        d.value = uiease::Under(d.value, Meets(x0, y0, x1, y1, W, H), g_dt);
     }
     return d.value;
 }

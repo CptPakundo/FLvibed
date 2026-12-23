@@ -1,0 +1,2 @@
+# the rounds' shield damage tables, built at launch on a worker (audit 299_ FIX after verifier; tests\unit\round_tables_test.cpp)
+core\game\round_tables.cpp

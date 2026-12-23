@@ -1,4 +1,4 @@
-// The weapon groups' pure rule (tests\wgroups_test.cpp): which group the pad's group switch goes to next. The game has
+// The weapon groups' pure rule (tests\unit\wgroups_test.cpp): which group the pad's group switch goes to next. The game has
 // six groups; the pad and the HUD work with the first three.
 #pragma once
 

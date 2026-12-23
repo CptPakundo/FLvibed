@@ -1,0 +1,10 @@
+core\settings_bus.cpp
+core\game\utf.cpp
+core\game\avoid.cpp
+core\game\navway.cpp
+core\game\route.cpp
+core\game\flight.cpp
+core\game\jobs.cpp
+core\hook.cpp
+core\log.cpp
+core\fluf.cpp

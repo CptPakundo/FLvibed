@@ -9,6 +9,8 @@
 #include "settings.h"
 #include "game/fl.h"
 #include "game/ai.h"
+#include "game/contextact.h"
+#include "game/maneuverbar.h"
 #include "game/deckmode.h"
 #include "game/flight.h"
 #include "game/gameclock.h"
@@ -16,6 +18,8 @@
 #include "game/mission.h" // ForgetGame at a game load (host v34)
 #include "game/render.h" // OnDeviceLost: the shared renderer's state block before a Reset
 #include "game/room.h"
+#include "game/screens/trade_screen.h"
+#include "ui/winplates.h"
 #include "game/space.h"
 #include "game/spawn.h"
 #include "log.h"
@@ -23,11 +27,13 @@
 #include "device.h"
 #include "gamepad.h"
 #include "ui/glyphs.h"
-#include "haptics.h" // the pad's vibration: events -> effect table -> mixer -> the two motors (IDEAS U30)
+#include "haptics.h" // the pad's vibration: events -> effect table -> mixer -> the two motors (docs\design\controller_haptics.md)
 // phase D flight modals (the D-FLIGHT track): the goal panel is the Autopilot module's (core\ui\views.h),
 #include "picker.h" // the target picker,
 #include "wheel.h"  // the action wheel
+#include "lbpad.h"  // the LB modifier (plan_050 unit 11; HUD 2's flight HUD's)
 #include "host.h"
+#include "../pad_backend.h" // GyroRoll
 #include "padhud.h"
 #include "enabled_gate.h"
 #include "game/coreframe.h"
@@ -45,7 +51,8 @@
 #include "game/hudinfo.h"
 #include "game/modslots.h" // the cut modules' slots
 #include "promptbar.h" // the shared prompt bar (D-MENUS)
-#include "ui/presets.h"
+#include "ui/bindings.h"
+#include "ui/panelpad.h" // whose a button is under an open panel
 #include "press_gate.h" // press ownership between the pad's consumers (the attended run's B leak)
 #include "ui/options_page.h"
 #include "ui/ui.h"
@@ -293,7 +300,8 @@ static void UpdateBot(float dt)
 
     // Steer like a mouse player: aim cursor on the lead cross, ship turns towards the cursor (Pursue).
     const PursuitOut po = Pursue(t, dt, g_bot.pursuit);
-    float sx = po.sx, sy = po.sy, ax = po.ax, ay = po.ay;
+    float sx = po.sx, sy = po.sy, ax = t.onScreen ? t.screenX : w * 0.5f, ay = t.onScreen ? t.screenY : h * 0.5f;
+    aim::ClampToSafeArea(ax, ay);
     bool aligned = po.aligned;
     if (g_bot.sloppy)
     {
@@ -490,7 +498,7 @@ static void UpdateFireTarget(float dt, bool firing)
 // as aim_mode 1), else rests at the screen centre.
 static void GimbalAim(float& x, float& y) { aim::Gimbal(g_opt.aimCone, x, y); }
 
-// The torpedo hold fires what the torpedo hardpoint carries (UI_PLAN 6: "hold torpedo or cruise disruptor"; GitHub issue
+// The torpedo hold fires what the torpedo hardpoint carries (controller.md 6.4: "hold torpedo or cruise disruptor"; GitHub issue
 // 7). The game launches the two by different commands: USER_LAUNCH_TORPEDOS passes over a disruptor (0x4DD4E0), so a
 // ship with a disruptor and no torpedo gets the disruptor's command. A torpedo wins, as on HUD 2's row.
 static bool DisruptorOnly()
@@ -515,8 +523,16 @@ static void HoldFireGroups()
 
 static void HoldTorpedoSlot()
 {
-    const bool slot = g_dispatch.Held(presets::Action::Torpedo);
-    const bool disruptor = slot && DisruptorOnly();
+    // the layer's shoulders (lbpad.h, his design 9 Dec; off: as ever below): the partner held the cruise disruptor, the
+    // torpedoes when none is mounted; with the modifier the torpedoes; a torpedo on any other button is one
+    if (const glyphs::Id partner = lbpad::Partner(); partner != glyphs::COUNT)
+    {
+        const bool own = g_dispatch.HeldBy(presets::Action::Torpedo, partner), cd = own && lbpad::DisruptorMounted();
+        Hold(fl::USER_LAUNCH_TORPEDOS, (own && !cd) || g_dispatch.Held(presets::Action::Torpedo, partner) || lbpad::Together());
+        Hold(fl::USER_LAUNCH_CRUISE_DISRUPTORS, cd || g_dispatch.Held(presets::Action::CruiseDisruptor));
+        return;
+    }
+    const bool slot = g_dispatch.Held(presets::Action::Torpedo), disruptor = slot && DisruptorOnly();
     Hold(fl::USER_LAUNCH_TORPEDOS, slot && !disruptor);
     Hold(fl::USER_LAUNCH_CRUISE_DISRUPTORS, disruptor || g_dispatch.Held(presets::Action::CruiseDisruptor));
 }
@@ -526,15 +542,32 @@ static void HoldTorpedoSlot()
 // count here and the two cancel as they do in flight (GitHub issue 6: turret view ignored Invert Y).
 static float LookY(float y) { return g_opt.invertY != fl::GameInvertY() ? -y : y; }
 
-// Turret view's look, the same whether the player or the autopilot flies: the reticle stays at
-// the screen centre - gimbal mode's lock-on there as in flight (aim_mode 1: onto a hostile's lead cross inside the cone)
-// - and the right stick turns the camera itself through the game's own look commands (USER_LOOK_ROTATE_CAMERA_*, held =
+// The reticle with no stick on it: the screen centre, or gimbal mode's lock-on (aim_mode 1: onto a hostile's lead cross inside the cone).
+static void RestReticle()
+{
+    float x = fl::ScreenWidth() * 0.5f, y = fl::ScreenHeight() * 0.5f;
+    if (g_opt.aimMode == 1)
+        GimbalAim(x, y);
+    dimouse::MoveTo(x, y);
+}
+
+// The reticle a stick moves on its own (the ship is not steered by it): its deflection from the screen's centre.
+static void StickReticle(float sx, float sy)
+{
+    float x = fl::ScreenWidth() * 0.5f + sx * fl::ScreenWidth() * 0.5f;
+    float y = fl::ScreenHeight() * 0.5f - LookY(sy) * fl::ScreenHeight() * 0.5f;
+    aim::ClampToSafeArea(x, y);
+    dimouse::MoveTo(x, y);
+}
+
+// Turret view's look, the same whether the player or the autopilot flies: the pad's reticle rests (a mouse keeps its own)
+// and a stick (LookStick) turns the camera itself through the game's own look commands (USER_LOOK_ROTATE_CAMERA_*, held =
 // the turret camera turns at its rate; 0x51A7D0 turns it by the cursor only while mouse flight is engaged, else by
 // these - 0x51AC20 sets its yaw / pitch input). The commands are on / off: the stick's deflection is the share of frames
 // they are held (an accumulator per axis), the camera's own smoothing (0x51AA47) evens it out. Out of turret view the
-// look commands are let go (no-ops when not held). True = turret view (the cursor is placed). The steering is the
+// look commands are let go (no-ops when not held). True = turret view. The steering is the
 // caller's (the player's flight lets it go, the autopilot keeps steering).
-static bool TurretLook(const PadState& p)
+static bool TurretLook(float x, float y)
 {
     static const int kLook[] = {fl::USER_LOOK_ROTATE_CAMERA_LEFT, fl::USER_LOOK_ROTATE_CAMERA_RIGHT,
                                 fl::USER_LOOK_ROTATE_CAMERA_UP, fl::USER_LOOK_ROTATE_CAMERA_DOWN};
@@ -552,50 +585,33 @@ static bool TurretLook(const PadState& p)
         acc -= 1;
         return true;
     };
-    const bool onX = pulse(g_turretAimX, p.rx), onY = pulse(g_turretAimY, p.ry);
-    if (p.rx == 0)
+    const bool onX = pulse(g_turretAimX, x), onY = pulse(g_turretAimY, y);
+    if (x == 0)
         g_turretAimX = 0;
-    if (p.ry == 0)
+    if (y == 0)
         g_turretAimY = 0;
-    Hold(fl::USER_LOOK_ROTATE_CAMERA_LEFT, onX && p.rx < 0);
-    Hold(fl::USER_LOOK_ROTATE_CAMERA_RIGHT, onX && p.rx > 0);
-    const float lookY = LookY(p.ry);
+    Hold(fl::USER_LOOK_ROTATE_CAMERA_LEFT, onX && x < 0);
+    Hold(fl::USER_LOOK_ROTATE_CAMERA_RIGHT, onX && x > 0);
+    const float lookY = LookY(y);
     Hold(fl::USER_LOOK_ROTATE_CAMERA_UP, onY && lookY > 0);
     Hold(fl::USER_LOOK_ROTATE_CAMERA_DOWN, onY && lookY < 0);
-    float x = fl::ScreenWidth() * 0.5f, y = fl::ScreenHeight() * 0.5f;
-    if (g_opt.aimMode == 1)
-        GimbalAim(x, y);
-    dimouse::MoveTo(x, y);
+    if (device::Pad())
+        RestReticle();
     return true;
 }
 
 // ---------------------------------------------------------------- pad flight: the preset runner
 // The pad's buttons in glyphs::Id order, as the dispatcher wants them. The triggers count as buttons past the pad's
 // trigger threshold (PAD_LT / PAD_RT); the sticks are axes, never buttons.
-static void PadButtons(bool down[glyphs::COUNT])
+static void PadButtons(bool down[glyphs::kAllCount])
 {
-    memset(down, 0, glyphs::COUNT);
-    down[glyphs::A] = g_pad.Down(XINPUT_GAMEPAD_A);
-    down[glyphs::B] = g_pad.Down(XINPUT_GAMEPAD_B);
-    down[glyphs::X] = g_pad.Down(XINPUT_GAMEPAD_X);
-    down[glyphs::Y] = g_pad.Down(XINPUT_GAMEPAD_Y);
-    down[glyphs::LB] = g_pad.Down(XINPUT_GAMEPAD_LEFT_SHOULDER);
-    down[glyphs::RB] = g_pad.Down(XINPUT_GAMEPAD_RIGHT_SHOULDER);
-    down[glyphs::LT] = g_pad.Down(PAD_LT);
-    down[glyphs::RT] = g_pad.Down(PAD_RT);
-    down[glyphs::L3] = g_pad.Down(XINPUT_GAMEPAD_LEFT_THUMB);
-    down[glyphs::R3] = g_pad.Down(XINPUT_GAMEPAD_RIGHT_THUMB);
-    down[glyphs::DU] = g_pad.Down(XINPUT_GAMEPAD_DPAD_UP);
-    down[glyphs::DD] = g_pad.Down(XINPUT_GAMEPAD_DPAD_DOWN);
-    down[glyphs::DL] = g_pad.Down(XINPUT_GAMEPAD_DPAD_LEFT);
-    down[glyphs::DR] = g_pad.Down(XINPUT_GAMEPAD_DPAD_RIGHT);
-    down[glyphs::VIEW] = g_pad.Down(XINPUT_GAMEPAD_BACK);
-    down[glyphs::MENU] = g_pad.Down(XINPUT_GAMEPAD_START);
+    for (int b = 0; b < glyphs::kAllCount; ++b)
+        down[b] = g_pad.Down(kButtonBit[b]);
 }
 
 // The press gates' inputs: the buttons, and the sticks as "down" while deflected (gamepad.cpp's dead zone gives 0).
 // `pad`: g_pad (positional: flight), or g_menuPad (the menus' view: A / B as accept / back).
-void PadInputs(bool in[glyphs::COUNT], const Gamepad& pad)
+void PadInputs(bool in[glyphs::kAllCount], const Gamepad& pad)
 {
     PadButtons(in);
     in[glyphs::A] = pad.Down(XINPUT_GAMEPAD_A);
@@ -605,15 +621,19 @@ void PadInputs(bool in[glyphs::COUNT], const Gamepad& pad)
     in[glyphs::RS] = p.rx != 0 || p.ry != 0;
 }
 
-// The stick an axis action sits on: +1 right stick, -1 left stick, 0 unbound.
-static int AxisStick(const presets::Table& t, presets::Action a)
+// An axis action's value: of the sticks it is bound to, the one further out
+struct Stick
 {
-    if (t.b[glyphs::RS].tap == a)
-        return 1;
-    if (t.b[glyphs::LS].tap == a)
-        return -1;
-    return 0;
+    float x = 0, y = 0;
+};
+static Stick AxisOf(presets::Action a, const PadState& p)
+{
+    const Stick l = g_table.b[glyphs::LS].tap == a ? Stick{p.lx, p.ly} : Stick(), r = g_table.b[glyphs::RS].tap == a ? Stick{p.rx, p.ry} : Stick();
+    return l.x * l.x + l.y * l.y > r.x * r.x + r.y * r.y ? l : r;
 }
+static bool HasAxis(presets::Action a) { return g_table.b[glyphs::LS].tap == a || g_table.b[glyphs::RS].tap == a; }
+// Turret view's stick: the right one, the left where the right is the throttle's
+static Stick LookStick(const PadState& p) { return g_table.b[glyphs::RS].tap == presets::Action::Throttle ? Stick{p.lx, p.ly} : Stick{p.rx, p.ry}; }
 
 // The phase D flight modals closed (a mode change, the device switching away, shutdown): the picker keeps the target it
 // previewed (the game's own selection stands; nothing is restored behind the player's back).
@@ -621,6 +641,7 @@ void CloseModals()
 {
     picker::Close(true);
     wheel::Cancel();
+    lbpad::Cancel();
     views::PanelClose();
     wgroups::Close();
 }
@@ -647,8 +668,8 @@ static void ViewSticks(inputrules::Sticks& s)
         p.lx = p.ly = 0;
     if (g_gateFlight.Hidden(glyphs::RS) || g_rsWheel) // (the action wheel's stick, until it is let go: never the autopilot's aim or take-back)
         p.rx = p.ry = 0;
-    // the right stick where it is the aim: turret view, ASSISTED (UI_PLAN 6.4)
-    s = {p.lx, p.ly, p.rx, p.ry, g_turret || uiopt::Get().padPreset == presets::ASSISTED};
+    const presets::Table& ap = PadLayout().binds[bindings::FlightAp].table; // (the hand-back is a bind of each stick there)
+    s = {p.lx, p.ly, p.rx, p.ry, ap.b[glyphs::LS].tap == presets::Action::Handback, ap.b[glyphs::RS].tap == presets::Action::Handback};
 }
 
 static bool ViewHeld(inputrules::Channel c)
@@ -665,11 +686,14 @@ static bool ViewHeld(inputrules::Channel c)
     }
 }
 
-static bool ViewTurretLook(float rx, float ry)
+static void ViewReticle(float rx, float ry, bool aims)
 {
-    PadState p = {};
-    p.rx = rx, p.ry = ry;
-    return TurretLook(p);
+    if (TurretLook(rx, ry) || !device::Pad())
+        return;
+    if (aims && (rx != 0 || ry != 0))
+        StickReticle(rx, ry);
+    else
+        RestReticle();
 }
 
 static void ViewRaw(float out[6], u32* buttons)
@@ -679,7 +703,7 @@ static void ViewRaw(float out[6], u32* buttons)
     *buttons = p.buttons;
 }
 
-void PublishPadFlight() { views::padflight = {ViewSticks, ViewHeld, HoldTorpedoSlot, HoldFireGroups, ViewTurretLook, MarkAutopilotUsed, ViewRaw, device::LastPadTick, device::LastKbmTick}; }
+void PublishPadFlight() { views::padflight = {ViewSticks, ViewHeld, HoldTorpedoSlot, HoldFireGroups, ViewReticle, MarkAutopilotUsed, ViewRaw, device::LastPadTick, device::LastKbmTick}; }
 void WithdrawPadFlight() { views::padflight = {}; }
 
 float StickDeadzone() { return g_pad.stickDeadzone; }
@@ -688,25 +712,36 @@ void PadForceCandidate(int answer) { g_pad.ForceCandidate(answer); }
 void PadTestRumble() { g_pad.Rumble(0.5f, 0.5f, 0.2f); }
 bool FocusOnly() { return g_opt.focusOnly; }
 
+// The cancel button (B) while the ship is the player's: one press, one thing. Their own maneuver and cruise end (the game's free flight alone
+// leaves the cruise engine engaged - verified 25 Oct 2026); with neither running, the autopilot that works the guns alone stops.
+// `dropCruise` false: the maneuver alone.
+static void CancelFlight(bool dropCruise)
+{
+    space::Pilot p;
+    flight::Model fm;
+    const bool flies = space::ReadPilot(p) && p.op != ai::OpFreeFlight && p.op != ai::OpIdle && p.op != ai::OpNone;
+    const bool cruise = flight::ReadModel(fm) && fm.cruiseEngaged;
+    if (!flies && !cruise && views::ApActive() && !views::ApSteers())
+        return views::ApStop("pad");
+    coreframe::LockAnswer("free flight");
+    Tap(fl::USER_MANEUVER_FREE_FLIGHT);
+    if (cruise && dropCruise)
+        Tap(fl::USER_CRUISE);
+}
+
 // `context` (A): whatever applies to the target - dock / lane / jump when it is dockable (the game's dock maneuver,
 // a toggle: a second press cancels a running dock), tractor ONE item when it is loot in the tractor's reach, with no
 // target the nearest loot in reach (targeted, then tractored: the game's "Tractor Beam (Selected)"), else fly to it
-// (goto; loot out of reach too). X tractors everything in reach (USER_COLLECT_LOOT). The HUDs name the item and its
+// (goto; loot out of reach too) where the game takes that (core\game\contextact.h, the HUDs' one answer too). X tractors everything in reach (USER_COLLECT_LOOT). The HUDs name the item and its
 // range ("Prompting should clarify which prompt does what (tractor specific, tractor all, etc)";
-// until then A and X both tractored everything). The ASSISTED preset hands the whole thing to the autopilot.
+// until then A and X both tractored everything).
 static void ContextAction()
 {
-    if (uiopt::Get().padPreset == presets::ASSISTED)
-    {
-        if (!views::ApActive())
-            ToggleAutopilot("pad");
-        return;
-    }
     const u32 tid = fl::TargetId();
     ai::Self self;
     const bool haveSelf = ai::ReadSelf(self);
     const float reach = haveSelf ? self.tractorRange : 0;
-    bool targetLoot = false, targetInReach = false, dockable = false;
+    bool targetInReach = false, dockable = false;
     u32 nearestLoot = 0;
     float nearestD = 0;
     for (const space::Contact& c : space::Contacts())
@@ -716,46 +751,50 @@ static void ContextAction()
         if (c.id == tid && tid)
         {
             dockable = c.dock || (c.type & (space::kTradelaneRing | space::kJumpGate | space::kJumpHole)) != 0;
-            targetLoot = loot, targetInReach = inReach;
+            targetInReach = inReach;
         }
         if (inReach && (!nearestLoot || c.distance < nearestD))
             nearestLoot = c.id, nearestD = c.distance;
     }
-    if (tid && dockable)
+    using contextact::Does;
+    switch (contextact::Of({tid != 0, dockable, targetInReach, nearestLoot != 0}, [] { return maneuverbar::Takes(ai::OpGoto); }))
     {
+    case Does::Dock:
         coreframe::LockAnswer("dock");
         Tap(fl::USER_MANEUVER_DOCK);
-    }
-    else if (targetLoot && targetInReach)
-        Tap(fl::USER_TRACTOR_BEAM);
-    else if (!tid && nearestLoot)
+        break;
+    case Does::Tractor: Tap(fl::USER_TRACTOR_BEAM); break;
+    case Does::TractorNearest:
     {
         const bool set = space::SetTarget(nearestLoot);
         Tap(set ? fl::USER_TRACTOR_BEAM : fl::USER_COLLECT_LOOT);
         events::Push("pad context: tractor the nearest loot %u (%.0f m)%s", nearestLoot, nearestD,
                      set ? "" : ": target refused, all loot instead");
+        break;
     }
-    else if (tid)
-    {
-        coreframe::LockAnswer("goto");
+    case Does::Goto:
+        coreframe::LockAnswer("goto"); // (locked while one runs, or the game's answer not read: the press is refused, and says why)
         Tap(fl::USER_MANEUVER_GOTO);
+        break;
+    case Does::Nothing:
+        if (!tid || !coreframe::LockAnswer("goto")) // (a mission's lock says so; else as the bar's grey button: nothing, without a word)
+            events::Push("pad context: nothing applies (%s)", tid ? "the game refuses a goto to this target now" : "no target, no loot in reach");
+        break;
     }
-    else
-        events::Push("pad context: nothing applies (no target, no loot in reach)");
 }
 
 // `target_smart` (RS tap). Since 7 Nov 2026 a cold tap takes what the reticle is on first (RingPick, below); then, 4 Nov 2026: enemies ("right stick should default to target nearest enemy
 // for a first press, and only consecutive presses should be 'next target'") - with a hostile ship within
 // tcycle::kReach, a cold press takes the nearest, presses in a run the next ones (target_cycle.h), set natively
 // (space::SetTarget, filter-independent: the game's NEXT / CLOSEST ENEMY walk the contact list under its filter). With
-// no enemy near, "TARGET AHEAD": the object nearest the screen centre inside HUD 2's reticle ring (the cone, the owner,
+// no enemy near, "TARGET AHEAD": the object nearest the screen centre inside HUD 2's reticle ring (the cone, the maintainer,
 // 26 Oct 2026) - ships, loot, bases, rings, anything targetable; again = the next one ahead (the current target is
 // skipped). Nothing in the ring: the game's nearest / next enemy. The double tap (clear) is the preset's.
 // (Was: the game's click selection when the cursor's shape named an object exactly under the reticle - in calm flight
-// that almost never held and the fallback found no enemy: "target ahead just doesn't work at all", the owner, 26 Oct
+// that almost never held and the fallback found no enemy: "target ahead just doesn't work at all", the maintainer, 26 Oct
 // 2026; then 26 Oct - 4 Nov the ring first, enemies only when the ring was empty.)
 
-// Reticle first (the owner, 7 Nov 2026, over 4 Nov's enemies first: with an enemy near, a tap never took what the player looked at):
+// Reticle first (the maintainer, 7 Nov 2026, over 4 Nov's enemies first: with an enemy near, a tap never took what the player looked at):
 // a cold tap takes the object nearest the screen centre inside the ring; the taps that follow it in a run walk the enemies as above.
 static u32 RingPick(u32 cur, float& dist, float& r)
 {
@@ -782,7 +821,7 @@ static void SmartTarget()
 {
     static tcycle::Chain chain;
     const u32 cur = fl::TargetId();
-    const float now = static_cast<float>(GetTickCount()) * 0.001f;
+    const float now = static_cast<float>(flclock::WallMs()) * 0.001f;
     if (chain.Cold(now, cur))
     {
         float d = 0, r = 0;
@@ -837,32 +876,30 @@ static void Apply(const presets::Event& e)
     const bool start = e.phase == Phase::Tap || e.phase == Phase::Dbl || e.phase == Phase::HoldStart;
     // hud_prompts (0.2.1): the context lanes show after a player action (core\game\promptshow.h)
     if (start)
+    {
+        unsigned wake = 0; // (any other action: only what a shown prompt names, REVERSE and TURRET)
         switch (e.action)
         {
         case Action::Context: case Action::FreeFlight: case Action::Formation: case Action::Goto:
-        case Action::Autopilot: case Action::Handback: views::HudNoteAction(hudwake::Maneuver); break;
-        case Action::EngineKill: case Action::Cruise: views::HudNoteAction(hudwake::Cruise); break;
+        case Action::Autopilot: case Action::Handback: wake = hudwake::Maneuver; break;
+        case Action::EngineKill: case Action::Cruise: wake = hudwake::Cruise; break;
         case Action::TargetSmart: case Action::TargetNearest: case Action::NextEnemy: case Action::ClearTarget:
-            views::HudNoteAction(hudwake::TargetChg);
+            wake = hudwake::TargetChg;
             break;
-        case Action::Tractor: views::HudNoteAction(hudwake::Fire); break;
+        case Action::Tractor: wake = hudwake::Fire; break;
         default: break;
         }
+        views::HudNoteAction(wake, static_cast<int>(e.action));
+    }
     switch (e.action)
     {
     case Action::Context:
         if (start)
             ContextAction();
         break;
-    case Action::FreeFlight: // the cancel button: free flight, and the cruise dropped (the game's free flight alone
-        if (start)           // leaves the cruise engine engaged - verified 25 Oct 2026)
-        {
-            coreframe::LockAnswer("free flight");
-            Tap(fl::USER_MANEUVER_FREE_FLIGHT);
-            flight::Model fm;
-            if (flight::ReadModel(fm) && fm.cruiseEngaged)
-                Tap(fl::USER_CRUISE);
-        }
+    case Action::FreeFlight:
+        if (start)
+            CancelFlight(true);
         break;
     case Action::Tractor:
         if (start)
@@ -921,13 +958,10 @@ static void Apply(const presets::Event& e)
     case Action::Handback:
         if (start)
         {
-            if (views::ApActive())
+            if (views::ApSteers())
                 views::ApStop("pad");
             else
-            {
-                coreframe::LockAnswer("free flight");
-                Tap(fl::USER_MANEUVER_FREE_FLIGHT); // nothing to hand back: the cancel button's own meaning
-            }
+                CancelFlight(views::ApActive()); // no ship to hand back; with the autopilot off, the game's free flight alone
         }
         break;
     case Action::Hub:
@@ -971,7 +1005,7 @@ static void Apply(const presets::Event& e)
         }
         break;
     case Action::Turret: // the game's turret view (USER_AUTO_TURRET, H): each hold toggles it, it stays after the release
-        if (e.phase == Phase::HoldStart) // (was on at the hold, off at the release: the owner, 26 Oct 2026, wants it to stay)
+        if (e.phase == Phase::HoldStart) // (was on at the hold, off at the release: the maintainer, 26 Oct 2026, wants it to stay)
         {
             // the game's camera says whether it is on (OnFrame's sync, exe::CamTurret); without the symbol: our own flag
             if (!exe::CamTurret.ok())
@@ -989,13 +1023,15 @@ static void Apply(const presets::Event& e)
         }
         break;
     // phase D modals (picker.*, wheel.*, goals.*): LB tap the target picker, LB held the action wheel (its release does
-    // the picked action; what needs this file's state - the weapon group - comes back as an action to apply), the goal
+    // the picked action, here like any press of it), the goal
     // panel from the wheel's AUTOPILOT GOALS (GoalPanel: no default binding since GitHub issue 65)
     case Action::TargetPicker:
         if (start)
             picker::Open();
         break;
     case Action::ActionWheel:
+        if (lbpad::On()) // (the button is the layer's: no wheel, lbpad.h)
+            break;
         if (e.phase == Phase::HoldStart)
             wheel::Open();
         else if (e.phase == Phase::HoldEnd)
@@ -1015,22 +1051,69 @@ static void Apply(const presets::Event& e)
         if (start)
             views::PanelToggle();
         break;
+    case Action::Cockpit: // the game's cockpit / chase toggle (USER_COCKPIT_CAMERA_MODE): one tap; the camera's state is the
+        if (start)        // game's alone, so the player's own key and this press toggle the same view (OW 2561-2562, 2564)
+            Tap(fl::USER_COCKPIT_CAMERA_MODE);
+        break;
+    case Action::NextPart: // the installed game's own steps through the target's parts (core\game\subtarget.h)
+    case Action::PrevPart:
+        if (start)
+            Tap(e.action == Action::NextPart ? fl::USER_NEXT_SUBTARGET : fl::USER_PREV_SUBTARGET);
+        break;
+    case Action::WholeShip: // (the game has no key for it: the same target chosen again, with no part, as its own list does)
+        if (const u32 target = fl::TargetId(); start && target)
+            events::Push("pad whole ship %u%s", target, space::SetTarget(target) ? "" : ": refused");
+        break;
+    case Action::Hail: // the game's hail (USER_RADIO, keymap P): what it does in single player is the game's
+        if (start)
+            Tap(fl::USER_RADIO);
+        break;
+    case Action::ContactFilter:
+        if (start)
+            wheel::CycleFilter();
+        break;
+    case Action::EditGroups:
+        if (start)
+            wgroups::Open();
+        break;
+    case Action::Order: // the ORDER / CLEAR verb on the selection
+        if (start)
+            views::ApOrderToggle(0, "pad");
+        break;
+    case Action::HudMode: // hud_fade, the options page's row
+        if (start)
+        {
+            const char* v = uiopt::Get().hudFade == 0 ? "1" : "0";
+            const bool ok = SetAndSave("hud_fade", v);
+            events::Push("wheel hud_fade %s%s", v, ok ? "" : " (refused)");
+        }
+        break;
+    case Action::CruiseDisruptor: // one launch from the wheel's plate; a button holds it (Held, below)
+        if (e.phase == Phase::Tap)
+            Tap(fl::USER_LAUNCH_CRUISE_DISRUPTORS);
+        break;
     case Action::Accept:
         if (start)
             events::Push("ui accept (phase D: no suggestion to accept yet)");
         break;
-    default: break; // held-kind actions (fire, missile, torpedo, afterburner, reverse, rear, cruise disruptor, groups)
+    default: // held-kind actions (fire, missile, torpedo, afterburner, reverse, rear, groups), and the install's key commands
+        if (start && bindings::IsKeyCommand(e.action))
+        {
+            const std::string name = bindings::Name(e.action);
+            const int cmd = fl::CmdFromName(name.c_str() + name.find('.') + 1);
+            if (cmd >= 0)
+                Tap(cmd);
+            else
+                events::Push("pad %s: the game has no such command", name.c_str());
+        }
+        break;
     }
 }
 
 // The frame's flight, around the autopilot's slot: the pad is read first, whoever flies (a pad stick hands back a keyboard start, and the
 // modals and Apply run in the autopilot's flight too); the slot; then the player's flight when the slot did not fly. Who gets here:
-// input_rules.h WhoHasTheFrame.
-struct PadFrame
-{
-    PadState p;              // the sticks and triggers as the press gate leaves them
-    bool aceBurn = false, aceReverse = false; // ACE's triggers at full pull
-};
+// input_rules.h WhoHasTheFrame. Between the two go the sticks and triggers as the press gate leaves them (a PadState).
+
 
 // The latches follow the game (presets::LatchEnded). Reverse needs none: the game keeps it through engine kill, a refused cruise and the
 // hand-back (measured); drift is the game's own toggle. Whoever flies: a latched boost under the autopilot runs out the same way.
@@ -1054,7 +1137,80 @@ static void FollowTheGame(float dt)
     }
 }
 
-static void ReadPadFrame(float dt, PadFrame& f)
+// The held actions that are one command of the game, held as long: FlyPlayer holds them, EndToggles lets them go. Not here: the torpedo
+// and the cruise disruptor (HoldTorpedoSlot), which no layout may make toggles. `group`: held through HoldFireGroups
+static constexpr struct
+{
+    presets::Action action;
+    int cmd;
+    bool group;
+} kHeldKeys[] = {{presets::Action::Fire, fl::USER_FIRE_WEAPONS, false},
+                 {presets::Action::FireGroup1, fl::USER_FIRE_WEAPON_GROUP1, true},
+                 {presets::Action::FireGroup2, fl::USER_FIRE_WEAPON_GROUP2, true},
+                 {presets::Action::Missile, fl::USER_LAUNCH_MISSILES, false},
+                 {presets::Action::Afterburner, fl::USER_AFTERBURN, false},
+                 {presets::Action::Reverse, fl::USER_MANEUVER_BRAKE_REVERSE, false},
+                 {presets::Action::Rear, fl::USER_REARVIEW_CAMERA_MODE, false}};
+
+// Every toggle ends where the ship is not the player's to fly on: the game asks no one whether the guns should still fire. Besides these
+// the mode's change and the device's end all holds (controller.cpp PadModeChange, PadDeviceRow). The keys go up at once.
+void EndToggles(const char* why)
+{
+    for (const auto& k : kHeldKeys)
+        if (g_dispatch.Latched(k.action))
+            Hold(k.cmd, false);
+    if (g_dispatch.EndToggles())
+        events::Push("pad latch: all ended (%s)", why);
+}
+
+static void EndTogglesWithTheShip(bool apFlying)
+{
+    static bool ap = false;
+    static int excluded = 0;
+    const int now = space::PlayerControlExclusion(); // (a dock, lane, jump or launch has the ship: above 0)
+    if (ap != apFlying)
+        EndToggles(apFlying ? "the autopilot takes the ship" : "the autopilot hands it back");
+    else if (now > 0 && excluded <= 0)
+        EndToggles("the game takes the ship");
+    ap = apFlying, excluded = now;
+}
+
+// The game's menu stays in reach whatever the player bound (ours; what may be bound: OW 2107-2110): while no button gives PAUSE, Menu held this long opens it
+constexpr float kMenuGuardSec = 2;
+static void MenuGuard()
+{
+    static bool given = false;
+    const bool held = g_dispatch.HeldFor(glyphs::MENU) >= kMenuGuardSec;
+    if (held && !given && !bindings::Reachable(presets::Action::Pause, g_table, lbpad::Table(), lbpad::On()))
+    {
+        events::Push("pad MENU held: no button gives pause");
+        Tap(fl::USER_PAUSE);
+    }
+    given = held;
+}
+
+// The triggers as the throttle lever (ACE): RT up, LT down, what else they have at full pull (`down`). One with a bind in the
+// layer, pulled while that is held, is a plain button to its release; pulled before, it is nobody's while the layer is held.
+static void LeverPulls(const presets::Input& in, bool down[glyphs::kAllCount], const PadState& p, float dt)
+{
+    static bool was[2] = {}, theLayers[2] = {};
+    float pull[2] = {p.lt, p.rt};
+    for (int i = 0; i < 2; ++i)
+    {
+        bool& d = down[i ? glyphs::RT : glyphs::LT];
+        const bool bound = in.layer && presets::Bound(in.layer->b[i ? glyphs::RT : glyphs::LT]);
+        theLayers[i] = d && (was[i] ? theLayers[i] : bound);
+        was[i] = d;
+        if (theLayers[i] || bound)
+            pull[i] = 0;
+        if (!theLayers[i])
+            d = pull[i] > 0.95f;
+    }
+    if (pull[0] > 0 || pull[1] > 0)
+        fl::SetThrottle(Clampf(fl::GetThrottle() + (pull[1] - pull[0]) * g_opt.throttleRate * dt, 0.0f, 1.0f));
+}
+
+static void ReadPadFrame(float dt, PadState& p)
 {
     // the keyboard or mouse took the device while the autopilot flies: no device row runs then, and a modal nothing can close would stay
     if (device::Switched() && device::KbMouse())
@@ -1063,23 +1219,21 @@ static void ReadPadFrame(float dt, PadFrame& f)
         wheel::Cancel();
         wgroups::Close();
     }
-    const uiopt::UiOptions& o = uiopt::Get();
-    const int preset = o.padPreset == presets::CUSTOM ? presets::FREELANCER : o.padPreset;
-    g_dispatch.toggles = o.holdsAsToggles;
+    const bindings::Layout& layout = PadLayout();
     FollowTheGame(dt);
-    // The situation's table: the preset's flight table, or the shared flight_ap one while the autopilot flies.
-    const bool apFlying = views::ApActive();
-    g_table = apFlying ? presets::EffectiveAp(preset, o.weaponGroups) : presets::Effective(preset, o.weaponGroups, o.swapY);
+    // The situation's table: the layout's flight table, or its flight_ap one while the autopilot flies.
+    const bool apFlying = views::ApSteers();
+    EndTogglesWithTheShip(apFlying);
+    g_table = layout.binds[apFlying ? bindings::FlightAp : bindings::Flight].table;
     // Press ownership: what another consumer had when it went down (the B that closed FLUF's window, the A that closed a
     // popup, the stick that moved FLUF's cursor) stays hidden from the flight dispatch until released; a hold of the
     // dispatcher's own interrupted by another consumer is cancelled (no tap on its release).
-    bool down[glyphs::COUNT], fresh[glyphs::COUNT];
+    bool down[glyphs::kAllCount], fresh[glyphs::kAllCount];
     PadInputs(down);
     g_gateFlight.Take(down, fresh);
-    for (int i = 0; i < glyphs::COUNT; ++i)
+    for (int i = 0; i < glyphs::kAllCount; ++i)
         if (fresh[i])
             g_dispatch.Cancel(static_cast<glyphs::Id>(i));
-    PadState& p = f.p;
     p = g_pad.Cur();
     if (g_gateFlight.Hidden(glyphs::LS))
         p.lx = p.ly = 0;
@@ -1090,20 +1244,35 @@ static void ReadPadFrame(float dt, PadFrame& f)
     if (g_gateFlight.Hidden(glyphs::RT))
         p.rt = 0;
     down[glyphs::LS] = down[glyphs::RS] = false; // the sticks are axes, not the dispatcher's buttons
-    // The phase D modals (picker / wheel / goal panel) read the buttons they own this frame; those are then hidden from
-    // the flight dispatch until released (a B that closed the picker is not also free flight). The sticks and the
-    // triggers stay live: the left stick flies, RT fires, the wheel owns the right stick (its steering is zeroed below).
+    // The phase D modals (picker / wheel / goal panel / the groups' editor) read the buttons they own this frame (panelpad.h: one rule for
+    // all of them); those are then hidden from the flight dispatch until released (a B that closed the picker is not also free flight).
+    // The sticks stay live, but the wheel has the right one (its steering is zeroed below).
+    presets::Input in{g_table, down, layout};
+    static bool swallow[glyphs::kAllCount] = {};
     {
-        static bool swallow[glyphs::COUNT] = {};
-        bool owned[glyphs::COUNT];
-        for (int i = 0; i < glyphs::COUNT; ++i)
+        // the layer first (lbpad.h): it runs under no modal, and its shoulders keep a button back
+        lbpad::Update(dt, down, layout);
+        if (lbpad::Held(in.modifier))
+            in.layer = &lbpad::Table();
+        if (lbpad::Spent())
+            g_dispatch.Cancel(in.modifier);
+        bool owned[glyphs::kAllCount];
+        // (HUD 2's window over the flight reads the pad itself; under a caught one the modifier's layer stays the ship's)
+        const bool trades = tradescreen::OverFlight() || (winplates::Caught() && !lbpad::Held(in.modifier));
+        const bool fights = picker::IsOpen() || wheel::IsOpen() || views::PanelOpen(), edits = wgroups::IsOpen(), stops = edits || trades;
+        for (int i = 0; i < glyphs::kAllCount; ++i)
         {
             const glyphs::Id id = static_cast<glyphs::Id>(i);
-            owned[i] = picker::OwnsButton(id) || wheel::OwnsButton(id) || views::PanelOwnsButton(id) || wgroups::OwnsButton(id);
+            owned[i] = ((fights && panelpad::Owns(id, g_table, panelpad::Under::Fighting)) || (stops && panelpad::Owns(id, g_table, panelpad::Under::Flying))) &&
+                       !g_dispatch.HeldBy(presets::Action::ActionWheel, id); // (the button that holds the wheel open: letting go of it picks)
         }
+        static bool stopped = false;
+        if (stops && !stopped)
+            EndToggles("a panel that stops the guns opened"); // (a latched trigger would fire on under it)
+        stopped = stops;
         // the modals are menus: A / B as accept / back (confirm_button; both are owned alike, so the swallow below
         // stays positional and right)
-        bool menu[glyphs::COUNT];
+        bool menu[glyphs::kAllCount];
         memcpy(menu, down, sizeof(menu));
         menu[glyphs::A] = down[glyphs::Menu(glyphs::A)], menu[glyphs::B] = down[glyphs::Menu(glyphs::B)];
         picker::Update(dt, menu);
@@ -1119,7 +1288,7 @@ static void ReadPadFrame(float dt, PadFrame& f)
             p.rx = p.ry = 0;
         views::PanelUpdate(dt, menu);
         wgroups::Update(dt, menu);
-        for (int i = 0; i < glyphs::COUNT; ++i)
+        for (int i = 0; i < glyphs::kAllCount; ++i)
         {
             if (down[i] && owned[i])
                 swallow[i] = true;
@@ -1129,100 +1298,89 @@ static void ReadPadFrame(float dt, PadFrame& f)
                 down[i] = false;
         }
     }
-    // ACE: the triggers are the throttle lever (RT up, afterburner at full pull; LT down, reverse at full pull): axes,
-    // not buttons
-    const bool aceTriggers = g_table.b[glyphs::RT].tap == presets::Action::Throttle;
-    if (aceTriggers)
-    {
-        down[glyphs::RT] = down[glyphs::LT] = false;
-        if (p.rt > 0 || p.lt > 0)
-            fl::SetThrottle(Clampf(fl::GetThrottle() + (p.rt - p.lt) * g_opt.throttleRate * dt, 0.0f, 1.0f));
-        f.aceBurn = p.rt > 0.95f;
-        f.aceReverse = p.lt > 0.95f;
-    }
+    in.can = lbpad::CanAct;
+    in.lever = presets::Lever(g_table);
+    if (in.lever)
+        LeverPulls(in, down, p, dt);
+    for (const glyphs::Id t : {glyphs::LT, glyphs::RT}) // (its full pull says down anew: under a panel that has it, the pull is the throttle's alone)
+        down[t] = down[t] && !swallow[t];
     static std::vector<presets::Event> events;
     events.clear();
-    g_dispatch.Update(dt, g_table, down, events);
+    g_dispatch.Update(dt, in, events);
     for (const presets::Event& e : events)
     {
-        if (e.action != presets::Action::Fire && e.action != presets::Action::Missile)
-            Log("pad %s %s %s", glyphs::Name(e.btn), presets::ActionName(e.action),
+        if (e.layer && e.phase != presets::Phase::HoldEnd)
+        {
+            if (!lbpad::Begins(e.action))
+            {
+                g_dispatch.Cancel(e.btn);
+                continue;
+            }
+        }
+        else if (e.action != presets::Action::Fire && e.action != presets::Action::Missile)
+            Log("pad %s %s %s", glyphs::Name(e.btn), bindings::Name(e.action).c_str(),
                 e.phase == presets::Phase::Tap         ? "tap"
                 : e.phase == presets::Phase::Dbl       ? "dbl"
                 : e.phase == presets::Phase::HoldStart ? "hold"
                                                        : "release");
         Apply(e);
     }
+    MenuGuard();
 }
 
-static void FlyPlayer(float dt, const PadFrame& f)
+static void FlyPlayer(float dt, const PadState& p)
 {
-    const PadState& p = f.p;
     UpdateAutoTarget(dt);
-    // Steering: the stick the preset steers with (RS in FREELANCER, LS in ACE; none in ASSISTED). In turret view the
-    // right stick aims the camera's reticle instead (the ship flies straight on).
-    const int steerStick = AxisStick(g_table, presets::Action::Steer);
-    const int aimStick = AxisStick(g_table, presets::Action::Aim);
-    const bool rsOwned = wheel::IsOpen(); // the open action wheel owns the right stick (it picks the slot)
-    const float srx = steerStick > 0 ? (rsOwned ? 0.0f : p.rx) : steerStick < 0 ? p.lx : 0.0f;
-    const float sry = steerStick > 0 ? (rsOwned ? 0.0f : p.ry) : steerStick < 0 ? p.ly : 0.0f;
-    if (TurretLook(p)) // turret view: the camera turns, the reticle stays centred, the ship flies straight on
+    // Steering: the stick the table steers with (RS in FREELANCER, LS in ACE; none in the autopilot's table)
+    const Stick look = LookStick(p);
+    if (TurretLook(look.x, look.y)) // turret view: the camera turns, the reticle stays centred, the ship flies straight on
     {
         ReleaseSteer();
         g_lastSteerX = g_lastSteerY = 0;
     }
-    else if (steerStick == 0)
+    else if (!HasAxis(presets::Action::Steer))
     {
         ReleaseSteer();
-        const float ax = aimStick < 0 ? p.lx : (aimStick > 0 || g_turret) ? p.rx : 0.0f;
-        const float ay = aimStick < 0 ? p.ly : (aimStick > 0 || g_turret) ? p.ry : 0.0f;
-        float x = fl::ScreenWidth() * 0.5f + ax * fl::ScreenWidth() * 0.5f;
-        float y = fl::ScreenHeight() * 0.5f - LookY(ay) * fl::ScreenHeight() * 0.5f;
-        aim::ClampToSafeArea(x, y);
-        dimouse::MoveTo(x, y);
+        StickReticle(0, 0);
         g_lastSteerX = g_lastSteerY = 0;
     }
     else
     {
-        const PadAimResult a = PadAim(srx, sry, dt);
+        // the gyro (`gyro_*`): only here, the player's own steering; the turret view and a table with no steering above send
+        // none, and the host lets go of the roll by itself when this stops (input.cpp RollNow). Its pitch / yaw add to the stick.
+        SdlPadMotion motion;
+        const padbackend::GyroOut gyro =
+            g_pad.Motion(motion) ? padbackend::GyroMix(motion.g, g_opt.gyroJob, g_opt.gyroSensitivity)
+                                 : padbackend::GyroOut{};
+        Stick steer = AxisOf(presets::Action::Steer, p);
+        steer.x = Clampf(steer.x + gyro.x, -1.0f, 1.0f), steer.y = Clampf(steer.y + gyro.y, -1.0f, 1.0f);
+        const PadAimResult a = PadAim(steer.x, steer.y, dt);
         SetSteer(a.sx, a.sy);
         g_lastSteerX = a.sx;
         g_lastSteerY = a.sy;
         dimouse::MoveTo(a.aimX, a.aimY);
+        const int held = g_dispatch.Held(presets::Action::RollRight) - g_dispatch.Held(presets::Action::RollLeft);
+        HostRoll(Clampf(gyro.roll + static_cast<float>(held), -1.0f, 1.0f));
     }
 
-    // The throttle lever on a stick's vertical axis (FREELANCER: LS), its horizontal axis the strafe.
-    const int throttleStick = AxisStick(g_table, presets::Action::Throttle);
-    const int strafeStick = AxisStick(g_table, presets::Action::StrafeUd);
-    float strafeX = 0, strafeY = 0;
-    if (throttleStick != 0)
-    {
-        const float ty = throttleStick > 0 ? p.ry : p.ly;
-        if (ty != 0)
-            fl::SetThrottle(Clampf(fl::GetThrottle() + ty * g_opt.throttleRate * dt, 0.0f, 1.0f));
-        strafeX = throttleStick > 0 ? p.rx : p.lx;
-    }
-    if (strafeStick != 0)
-    {
-        strafeX = strafeStick > 0 ? p.rx : p.lx;
-        strafeY = strafeStick > 0 ? p.ry : p.ly;
-    }
-    Hold(fl::USER_MANEUVER_SLIDE_EVADE_LEFT, strafeX < -0.6f);
-    Hold(fl::USER_MANEUVER_SLIDE_EVADE_RIGHT, strafeX > 0.6f);
-    Hold(fl::USER_MANEUVER_SLIDE_EVADE_UP, strafeY > 0.6f);
-    Hold(fl::USER_MANEUVER_SLIDE_EVADE_DOWN, strafeY < -0.6f);
+    // The throttle on a stick's vertical axis (FREELANCER: LS), its horizontal axis the strafe where no stick has that.
+    const Stick throttle = AxisOf(presets::Action::Throttle, p);
+    if (throttle.y != 0)
+        fl::SetThrottle(Clampf(fl::GetThrottle() + throttle.y * g_opt.throttleRate * dt, 0.0f, 1.0f));
+    const Stick strafe = HasAxis(presets::Action::StrafeUd) ? AxisOf(presets::Action::StrafeUd, p) : Stick{throttle.x, 0};
+    Hold(fl::USER_MANEUVER_SLIDE_EVADE_LEFT, strafe.x < -0.6f);
+    Hold(fl::USER_MANEUVER_SLIDE_EVADE_RIGHT, strafe.x > 0.6f);
+    Hold(fl::USER_MANEUVER_SLIDE_EVADE_UP, strafe.y > 0.6f);
+    Hold(fl::USER_MANEUVER_SLIDE_EVADE_DOWN, strafe.y < -0.6f);
 
     // Held-kind actions as commands held
-    const bool fire = g_dispatch.Held(presets::Action::Fire);
-    Hold(fl::USER_FIRE_WEAPONS, fire);
-    UpdateFireTarget(dt, fire || g_dispatch.Held(presets::Action::FireGroup1) ||
-                             g_dispatch.Held(presets::Action::FireGroup2));
+    for (const auto& k : kHeldKeys)
+        if (!k.group)
+            Hold(k.cmd, g_dispatch.Held(k.action));
     HoldFireGroups();
-    Hold(fl::USER_LAUNCH_MISSILES, g_dispatch.Held(presets::Action::Missile));
     HoldTorpedoSlot();
-    Hold(fl::USER_AFTERBURN, g_dispatch.Held(presets::Action::Afterburner) || f.aceBurn);
-    Hold(fl::USER_MANEUVER_BRAKE_REVERSE, g_dispatch.Held(presets::Action::Reverse) || f.aceReverse);
-    Hold(fl::USER_REARVIEW_CAMERA_MODE, g_dispatch.Held(presets::Action::Rear));
+    UpdateFireTarget(dt, g_dispatch.Held(presets::Action::Fire) || g_dispatch.Held(presets::Action::FireGroup1) ||
+                             g_dispatch.Held(presets::Action::FireGroup2));
 }
 
 void UpdateSpace(float dt)
@@ -1232,10 +1390,10 @@ void UpdateSpace(float dt)
         UpdateBot(dt);
         return;
     }
-    PadFrame f;
-    ReadPadFrame(dt, f);
-    if (views::ApFly(dt))
+    PadState p;
+    ReadPadFrame(dt, p);
+    if (views::ApFly(dt) || !device::Pad()) // (the frame it hands a mouse player's ship back: theirs already)
         return;
-    FlyPlayer(dt, f);
+    FlyPlayer(dt, p);
 }
 } // namespace ctl

@@ -1,9 +1,9 @@
-// The random missions' (jobs') objective texts (IDEAS A40, the A37 plan's S1, private): DATA\RANDOMMISSIONS\vignetteparams.ini's
+// The random missions' (jobs') objective texts (the A37 plan's S1, private): DATA\RANDOMMISSIONS\vignetteparams.ini's
 // `objective_text = <kind>, <text id>[, <arg> ...]` rows in its [DataNode]s (HDE 0.7.1: 33 rows). A job's objective
 // step names its kind by the text id the game shows, so a step's kind comes from the game's own data instead of the
 // objective mode's English keywords - when the id belongs to one kind only: an id several kinds share (327757 "RM
 // bad_strid!", the default node's placeholder) is ambiguous and the caller falls back to the words.
-// Pure over ini sections (tests\jobs_test.cpp); Install() reads the install's file once.
+// Pure over ini sections (tests\unit\jobs_test.cpp); Install() reads the install's file once.
 #pragma once
 #include "common.h"
 #include "ini.h"

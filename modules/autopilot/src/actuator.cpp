@@ -1,9 +1,8 @@
 // The autopilot's actuator: applies what autopilot.cpp decides. Each frame it flies, in the frame's slot (core\ui\views.h Fly): the steering, the
-// cursor, the throttle, the held commands and the taps, all through core\game\flightio.h, merged with the pad by core\game\input_rules.h. The
+// guns' aim, the throttle, the held commands and the taps, all through core\game\flightio.h, merged with the pad by core\game\input_rules.h. The
 // pad is a view here: without the Controller module nothing merges and no stick hands back.
 #include "autopilot.h"
 
-#include "dimouse.h"
 #include "game/aim.h"
 #include "game/fl.h"
 #include "game/modslots.h"
@@ -15,12 +14,12 @@
 #include "game/pursuit.h"
 #include "game/events.h"
 #include "game/space.h"
+#include "log.h"
 #include "ui/views.h"
 
 namespace autopilot
 {
 using flightio::Claim;
-using flightio::Hold;
 using flightio::ReleaseAll;
 using flightio::ReleaseSteer;
 using flightio::SetSteer;
@@ -30,11 +29,118 @@ using leadchase::Pursue;
 using leadchase::Pursuit;
 using leadchase::PursuitOut;
 
-// The cursor is the guns' aim and the mouse flight's centre; under a window it is the player's (the guns then take a world point, below).
-static void AimCursor(float x, float y)
+// The trigger's clocks: s since the burst at the first target began and since the others' did; under 0 none.
+static float g_burst[2] = {-1, -1};
+
+void ReleaseGuns()
 {
-    if (!flightio::UnderWindow())
-        dimouse::MoveTo(x, y);
+    if (hostcalls::g.SetGunPoints)
+        hostcalls::g.SetGunPoints(nullptr);
+    g_burst[0] = g_burst[1] = -1;
+}
+
+// The guns while they are the autopilot's, aimed and fired: each powered gun with no seeker and no ammunition to spend has its point - what the
+// run aims at (else a point ahead of the nose), or another target's if it shoots that (gunshare.h) - and fires at it by the game's own call, one
+// per point, so a server hears of one shot per target. The game would aim them along the cursor's ray through the current camera, and both
+// are the player's, whatever view they look through. `commands`: the launch commands (missiles) aim at the first point too: while the autopilot
+// flies, and in the frame a gunner launches; else where the player aims.
+// Staggered fire (the player's trick, user 17 Oct 2026), for any loadout: in a burst gun k of N starts at k*r/N, r the slowest refire - the guns
+// stay out of phase for the whole burst, a steady stream of shots instead of volleys.
+static void WorkGuns(const Out& o, bool fire, bool commands, float dt)
+{
+    GunPoints p;
+    if (o.gunAim)
+        memcpy(p.command, o.gunAimPos, sizeof(p.command));
+    else
+    {
+        fl::Kinematics k = {};
+        if (!fl::PlayerKinematics(k))
+            return ReleaseGuns();
+        float fwd[3];
+        geom::Forward(fwd, k.rot);
+        for (int i = 0; i < 3; ++i)
+            p.command[i] = k.pos[i] + fwd[i] * 1000.0f;
+    }
+    p.commands = commands;
+    p.ownOnly = o.firstIsPlayers;
+    p.ship = space::PlayerCShip();
+    int target[GunPoints::kMost] = {}; // 0 the first, else 1 + its place in otherAt
+    float refire = 0;
+    for (const space::Weapon& w : space::PlayerWeapons())
+    {
+        if (!w.active || w.homing || w.ammo >= 0 || w.refire <= 0 || p.n >= GunPoints::kMost)
+            continue;
+        for (int i = 0; i < o.otherGuns; ++i)
+            if (o.otherGun[i] == w.subObj)
+                target[p.n] = 1 + o.otherPoint[i];
+        if (o.firstIsPlayers && !target[p.n]) // (not in the table: the game aims it as ever)
+            continue;
+        memcpy(p.at[p.n], target[p.n] ? o.otherAt[target[p.n] - 1] : p.command, sizeof(p.at[0]));
+        p.gun[p.n++] = w.subObj;
+        refire = std::max(refire, w.refire);
+    }
+    if (!hostcalls::g.SetGunPoints || !hostcalls::g.SetGunPoints(&p))
+    {
+        // No gun stands at a point of its own: shots at another target would be wasted (the host's log says what is missing)
+        static bool logged[2] = {};
+        if (!logged[p.ownOnly])
+            Log("autopilot: the guns cannot be given their points: %s",
+                p.ownOnly ? "no turret helper, all are the player's" : "they shoot at the first target only");
+        logged[p.ownOnly] = true;
+        std::fill(std::begin(target), std::end(target), 0);
+    }
+
+    const bool on[2] = {fire, o.otherGuns > 0};
+    for (int b = 0; b < 2; ++b)
+        g_burst[b] = on[b] ? std::max(g_burst[b], 0.0f) + dt : -1.0f;
+    const float step = o.stagger && p.n > 1 ? refire / p.n : 0.0f;
+    for (int t = 0; t <= static_cast<int>(std::size(o.otherAt)); ++t)
+    {
+        const float since = g_burst[t ? 1 : 0];
+        u16 ids[GunPoints::kMost];
+        int n = 0;
+        for (int i = 0; i < p.n; ++i)
+            if (target[i] == t && since >= i * step)
+                ids[n++] = p.gun[i];
+        space::FireAt(ids, n, t ? o.otherAt[t - 1] : p.command);
+    }
+}
+
+static void TapLaunches(const Out& o)
+{
+    if (o.missile)
+        Tap(fl::USER_LAUNCH_MISSILES);
+    if (o.torpedo)
+        Tap(fl::USER_LAUNCH_TORPEDOS);
+    if (o.mine)
+        Tap(fl::USER_LAUNCH_MINES);
+}
+
+// Every frame in flight whose guns its flight (Fly) does not work (docs\design\autopilot.md 8.5): the gunner's, the guns' aim and trigger, the
+// countermeasures and what it launches, nothing else pressed; or, the guns the player's, the turret helper's. With nothing to shoot at the guns are on the player's
+// cursor. Core calls it once, before Fly and whoever has the frame.
+void Guns(float dt)
+{
+    const inputrules::Duties own = OwnDuties();
+    if (Active() && own.steers && own.guns)
+        return;
+    modslots::FaultPoint(modslots::kAutopilot, 1);
+    Out o;
+    if (!Active() || own.steers)
+        HelpGuns(dt, o);
+    else
+    {
+        Update(dt, o);
+        if (!Active()) // (it stopped: StopImpl gave the guns back)
+            return;
+    }
+    if (o.gunAim || o.otherGuns)
+        WorkGuns(o, o.fire, o.missile || o.torpedo, dt);
+    else
+        ReleaseGuns();
+    TapLaunches(o); // (the command acts at once: the aim above is this launch's)
+    if (o.cm)
+        Tap(fl::USER_LAUNCH_COUNTERMEASURES);
 }
 
 bool Fly(float dt)
@@ -42,29 +148,28 @@ bool Fly(float dt)
     modslots::FaultPoint(modslots::kAutopilot, 1);
     // When it stops, everything it held goes back first (was: pad flight re-holds only its own commands, so a slide
     // up / down or a missile hold of the last autopilot frame stayed held).
-    static bool flew = false, wasFiring = false;
+    static bool flew = false;
+    const inputrules::Duties own = OwnDuties();
     const auto handBack = [&]
     {
         if (flew)
         {
             ReleaseAll(); // (the hand-back pulse: haptics.cpp, on the autopilot's end in flight)
-            if (hostcalls::g.SetGunAim)
-                hostcalls::g.SetGunAim(false, nullptr); // the guns back to the player's cursor
+            if (own.guns)      // (also where the run goes on: a frame it flies nothing; else Guns had them this frame)
+                ReleaseGuns();
         }
-        flew = wasFiring = false;
-        return false;
+        return flew = false;
     };
-    if (!Active())
+    if (!Active() || !own.steers)
     {
         TracePlayer(dt); // (the player's own flight in the same trace: the reference runs)
         return handBack();
     }
     inputrules::Sticks p;
     views::PadSticks(p); // as the press gate leaves them; none without the pad
-    // The player's own steering takes the ship back at once (never re-issued by the autopilot): any stick past
-    // autopilot_cancel - except the right stick in turret view or the ASSISTED preset, where it is the aim (UI_PLAN 6.4).
-    const bool rightAims = p.rightAims;
-    if (inputrules::TakesBack(p, flightio::Get().autopilotCancel))
+    // The player's own steering takes the ship back at once (never re-issued by the autopilot).
+    const bool rightAims = inputrules::RightStickDoes(own, fl::TurretView()) == inputrules::RightStick::Aims;
+    if (inputrules::TakesBack(p, own, fl::TurretView(), flightio::Get().autopilotCancel))
     {
         Stop("player input");
         return handBack();
@@ -73,6 +178,10 @@ bool Fly(float dt)
     Update(dt, o);
     if (!o.active)
         return handBack();
+    if (!own.guns) // (whatever a run planned: nothing of the player's is pressed for them)
+        o.fire = o.missile = o.torpedo = o.mine = false;
+    if (!own.countermeasures)
+        o.cm = false;
     flew = true;
     static Pursuit pursuit;
     static float fireHold = 0; // keeps the guns going through a one-frame loss of alignment
@@ -89,16 +198,14 @@ bool Fly(float dt)
         if (o.steerLevel)
             aim::LevelSteer(sx, sy, nullptr, o.steerLevel == 2 && fl::FlightScreenAxes(cam) ? cam : nullptr);
         SetSteer(sx, sy);
-        AimCursor(fl::ScreenWidth() * 0.5f, fl::ScreenHeight() * 0.5f);
         o.afterburn = false, o.slide = 0, o.dodgeSlide = 0, o.cruise = -1;
     }
     else if (o.pursue)
     {
-        // Lead pursuit (the bot's flight): the nose and the reticle on the lead cross; the guns fire on it. In the ship's
-        // own frame (aim::Current(true)): the same flight whatever camera the player looks through.
+        // Lead pursuit (the bot's flight): the nose on the lead cross; the guns fire on it. On the screen the ship is flown
+        // by (aim::Current(true)): the same flight whatever camera the player looks through.
         const aim::Target t = aim::Current(true);
-        // the head-on pass's predictive turn: the nose at the point ahead of the target (the guns keep the lead
-        // through the autopilot's gunAim / SetGunAim)
+        // the head-on pass's predictive turn: the nose at the point ahead of the target (the guns keep the lead)
         aim::Target ts = t;
         float sp[3];
         if (o.steerAhead && fl::WorldToFlightScreen(o.steerAheadPos, sp))
@@ -144,7 +251,6 @@ bool Fly(float dt)
         SetSteer(po.sx, po.sy);
         flightio::LastSteerX() = po.sx;
         flightio::LastSteerY() = po.sy;
-        AimCursor(po.ax, po.ay);
         fireHold = po.aligned && t.inRange ? 0.15f : fireHold - dt;
         fire = fire && fireHold > 0;
         reverse = po.reverse;
@@ -193,7 +299,6 @@ bool Fly(float dt)
         if (o.steerLevel) // (the ship's frame restated into the game's turn frame)
             aim::LevelSteer(sx, sy, nullptr, o.steerLevel == 2 && fl::FlightScreenAxes(cam) ? cam : nullptr);
         SetSteer(sx, sy);
-        AimCursor(fl::ScreenWidth() * 0.5f, fl::ScreenHeight() * 0.5f);
         fl::SetThrottle(o.steerThrottle);
         reverse = o.steerReverse;
     }
@@ -203,7 +308,6 @@ bool Fly(float dt)
         pursuit = Pursuit();
         fireHold = 0;
         SetSteer(0, 0);
-        AimCursor(fl::ScreenWidth() * 0.5f, fl::ScreenHeight() * 0.5f);
         fl::SetThrottle(0.0f);
         fl::Kinematics k = {};
         if (fl::PlayerKinematics(k))
@@ -214,125 +318,17 @@ bool Fly(float dt)
         pursuit = Pursuit();
         fireHold = 0;
         ReleaseSteer(); // the game's behaviour steers
-        float ax, ay;
-        aim::Gimbal(flightio::Get().aimCone, ax, ay);
-        AimCursor(ax, ay);
     }
-    // Turret view while the autopilot flies: the right stick turns the camera and the reticle stays centred, as in the
-    // player's own flight (was: the cursor followed the stick - the turret block sat after this function's early
-    // return, so the camera never turned and a look command held at the start stayed held). ASSISTED: the right stick
-    // is the player's aim (the reticle follows the stick from the screen centre; the autopilot's gimbal aim yields
-    // while the stick is deflected).
-    const bool turret = views::PadTurretLook(p.rx, p.ry);
-    // The guns in turret view (the player may look around while the autopilot keeps full
-    // control): the game aims every gun along the cursor's ray through the current camera, which is now the player's -
-    // so the autopilot hands the guns its own world point instead (host v28): the target's lead cross (aim::Current: the
-    // game's lead when in range), else straight ahead of the nose. Out of turret view the game's own aim, by the cursor.
-    if (hostcalls::g.SetGunAim)
-    {
-        if (turret || flightio::UnderWindow())
-        {
-            const aim::Target t = aim::Current(true);
-            fl::Kinematics k = {};
-            float ahead[3];
-            const float* world = nullptr;
-            if (!turret && o.gunAim && fire) // (`fire_covering`, as out of a window)
-                world = o.gunAimPos;
-            else if (t.valid && t.inRange)
-                world = t.world;
-            else if (fl::PlayerKinematics(k))
-            {
-                for (int i = 0; i < 3; ++i)
-                    ahead[i] = k.pos[i] - k.rot[i * 3 + 2] * 1000.0f; // -z = forward (the rot's third column)
-                world = ahead;
-            }
-            hostcalls::g.SetGunAim(world != nullptr, world);
-        }
-        else if (o.gunAim && fire) // the autopilot fires off the nose at a point some gun can reach (`fire_covering`)
-            hostcalls::g.SetGunAim(true, o.gunAimPos);
-        else
-            hostcalls::g.SetGunAim(false, nullptr);
-    }
-    if (!turret && rightAims && (p.rx != 0 || p.ry != 0))
-    {
-        float ax = fl::ScreenWidth() * 0.5f + p.rx * fl::ScreenWidth() * 0.5f;
-        float ay = fl::ScreenHeight() * 0.5f - aim::LookY(p.ry) * fl::ScreenHeight() * 0.5f;
-        aim::ClampToSafeArea(ax, ay);
-        AimCursor(ax, ay);
-    }
-    // Staggered fire (the player's trick, user 17 Oct 2026), for any loadout: a burst starts with the guns one by one,
-    // evenly over the refire cycle (N active non-homing guns, the slowest refire r: gun k alone at k*r/N, by its
-    // FIRE_WEAPON slot = its place in the ship's weapon list), then fire-all - the guns stay out of phase for the
-    // whole burst, a steady stream of shots instead of volleys.
-    static float staggerTime = 0, staggerStep = 0;
-    static int staggerNext = 0, staggerCount = 0;
-    static int staggerSlots[10];
-    bool fireAll = fire;
-    if (o.stagger && fire)
-    {
-        if (!wasFiring)
-        {
-            staggerTime = 0;
-            staggerNext = 0;
-            staggerCount = 0;
-            float r = 0;
-            const std::vector<space::Weapon> ws = space::PlayerWeapons();
-            // By the game's fire slot (the HUD weapon list), never the list index: the index tapped the Javelin's slot
-            // at every burst start (M02 jailbreak stray, traced 18 Oct 2026). A gun without a known slot is not staggered.
-            for (size_t i = 0; i < ws.size() && staggerCount < 10; ++i)
-                if (ws[i].active && !ws[i].homing && ws[i].refire > 0 && ws[i].fireSlot >= 1 && ws[i].fireSlot <= 10)
-                {
-                    staggerSlots[staggerCount++] = ws[i].fireSlot - 1;
-                    r = std::max(r, ws[i].refire);
-                }
-            staggerStep = staggerCount > 1 ? r / staggerCount : 0.0f;
-        }
-        staggerTime += dt;
-        if (staggerStep > 0 && staggerNext < staggerCount - 1)
-        {
-            while (staggerNext < staggerCount - 1 && staggerTime >= staggerNext * staggerStep)
-                Tap(static_cast<fl::Cmd>(fl::USER_FIRE_WEAPON1 + staggerSlots[staggerNext++]));
-            fireAll = false;
-        }
-        else
-            fireAll = staggerTime >= (staggerCount - 1) * staggerStep;
-    }
-    wasFiring = fire;
-    // The autopilot's "fire all" holds each gun's own fire slot, never the game's fire-all: that fires every weapon of
-    // the active group, missile launchers included (measured 18 Oct 2026: 3 s of USER_FIRE_WEAPONS launched a Javelin -
-    // the strays of M02's jailbreak fight). Only when a gun's slot is unknown does it fall back to fire-all.
-    static unsigned heldSlots = 0;
-    unsigned wantSlots = 0;
-    bool slotsKnown = false;
-    if (fireAll && !o.fireAllCmd)
-    {
-        slotsKnown = true;
-        for (const space::Weapon& w : space::PlayerWeapons())
-            if (!w.homing && w.ammo < 0 && w.refire > 0)
-            {
-                if (w.fireSlot < 1 || w.fireSlot > 10)
-                    slotsKnown = false;
-                else
-                    wantSlots |= 1u << (w.fireSlot - 1);
-            }
-        if (!slotsKnown)
-            wantSlots = 0;
-    }
-    for (int s = 0; s < 10; ++s)
-        if ((heldSlots | wantSlots) & (1u << s))
-            Hold(static_cast<fl::Cmd>(fl::USER_FIRE_WEAPON1 + s), (wantSlots & (1u << s)) != 0, inputrules::OwnerAutopilot);
-    heldSlots = wantSlots;
+    // The cursor is the player's: the pad's reticle and the turret camera by the right stick, a mouse untouched.
+    views::PadReticle(p.rx, p.ry, rightAims);
+    if (own.guns)
+        WorkGuns(o, fire, true, dt);
     // Manual weapons stay available: the player's fire and missile buttons (the flight_ap bindings) as always.
-    Claim(Channel::Fire, fl::USER_FIRE_WEAPONS, fireAll && !slotsKnown, views::PadHeld(Channel::Fire));
+    Claim(Channel::Fire, fl::USER_FIRE_WEAPONS, false, views::PadHeld(Channel::Fire));
     Claim(Channel::Missile, fl::USER_LAUNCH_MISSILES, false, views::PadHeld(Channel::Missile));
     views::PadTorpedoSlot();
     views::PadFireGroups();
-    if (o.missile)
-        Tap(fl::USER_LAUNCH_MISSILES);
-    if (o.torpedo)
-        Tap(fl::USER_LAUNCH_TORPEDOS);
-    if (o.mine)
-        Tap(fl::USER_LAUNCH_MINES);
+    TapLaunches(o);
     if (o.engineKill)
         Tap(fl::USER_MANEUVER_ENGINEKILL);
     if (o.cm)

@@ -1,0 +1,6 @@
+# A shield battery used at 1.0 s (tools\bench\h2timeline.h's lines): the count aboard falls, the shield jumps, the arch's supercharge runs.
+clip	4	60
+0	own.shield = 0.3
+0	own.batteries = 5
+1.0	own.batteries = 4
+1.0	own.shield = 0.85

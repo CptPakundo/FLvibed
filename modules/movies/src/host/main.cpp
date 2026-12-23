@@ -44,6 +44,7 @@ static bool StartLogic(const void* table)
     }
     g_impl = api;
     g_faulted = false;
+    const double t0 = perf::Now();
     __try
     {
         g_impl->Init(&g_host);
@@ -53,6 +54,7 @@ static bool StartLogic(const void* table)
         Fault("init", GetExceptionCode());
         return false;
     }
+    startclock::Add("movies logic", perf::Now() - t0);
     return true;
 }
 
@@ -86,7 +88,6 @@ void Start()
     g_host.LogWrite = HostLogWrite;
     g_host.GetSettingsBus = flv_settings_bus;
     g_host.GetMovieGraph = moviehooks::Graph;
-    g_host.SkipMovie = moviehooks::Skip;
     static const LogicClient client = {StopLogic, StartLogic, HostLogWrite};
     flv_logic_loader()->Register(kLogicMovies, &client);
     static router::Client events = {};

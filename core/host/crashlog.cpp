@@ -7,6 +7,8 @@
 
 #include "crashlog.h"
 #include "crashlog_rules.h"
+#include "memstat.h"
+#include "version.h"
 
 namespace crashlog
 {
@@ -32,10 +34,29 @@ static ThreadInfoFn g_threadInfo = nullptr;
 static MiniDumpFn g_miniDump = nullptr; // test starts only
 static DWORD g_mainThread = 0;          // the thread that loaded FLvibed: the game's main thread
 static uintptr_t g_selfBase = 0;        // FLvibed.dll's base, to read its offsets against the build's map
+static uint32_t g_selfStamp = 0;        // its link time stamp (crashrules::ImageStamp), the map's "Timestamp is"
 static wchar_t g_logPath[MAX_PATH];
 static wchar_t g_dumpPath[MAX_PATH];
-static char g_block[16384]; // static: a stack overflow leaves the faulting thread almost no stack
+static char g_block[24576]; // static: a stack overflow leaves the faulting thread almost no stack
 static DumpExceptionInfo g_dumpInfo;
+
+// Test starts only: the last kSeen distinct first-chance exceptions (code + address; a repeat only counts), each with the
+// thread's handler chain (fs:[0]) and the return addresses above its esp at that moment, printed under the block. A crash
+// that begins as an exception some handler mishandles shows its first fault there, not only the last one (3 Dec 2026, lane
+// dgvcrash: under dgVoodoo a frame handler's abort loop overflowed the stack, and the block held only the overflow).
+static const int kSeen = 8, kSeenSeh = 6, kSeenRet = 12;
+struct FirstChance
+{
+    DWORD code, tid, count, seq; // seq: its number among every first chance counted (repeats included); no clock read here
+    uintptr_t addr, info0, info1, esp;
+    uintptr_t seh[kSeenSeh][2]; // registration node, its handler
+    uintptr_t ret[kSeenRet];
+};
+static FirstChance g_seen[kSeen];
+static volatile LONG g_seenTotal = 0; // distinct exceptions so far (g_seen holds the last kSeen)
+static DWORD g_seenAll = 0;           // every first chance remembered or counted (under g_seenBusy)
+static volatile LONG g_seenBusy = 0;  // a try-lock: a fault inside, or a second thread meanwhile, is not remembered
+static bool g_seenOn = false;
 
 static const char* CodeName(DWORD code)
 {
@@ -118,6 +139,105 @@ static bool IsReturnAddress(uintptr_t v)
     return crashrules::LooksLikeReturn(before, 7);
 }
 
+// The vectored handler's note of one first-chance exception (test starts only; see g_seen).
+static void Remember(const EXCEPTION_POINTERS* ep)
+{
+    if (InterlockedCompareExchange(&g_seenBusy, 1, 0) != 0)
+        return;
+    const EXCEPTION_RECORD* er = ep->ExceptionRecord;
+    const uintptr_t addr = reinterpret_cast<uintptr_t>(er->ExceptionAddress);
+    const LONG total = g_seenTotal;
+    ++g_seenAll;
+    for (LONG i = total - 1; i >= 0 && i >= total - kSeen; --i)
+    {
+        FirstChance& s = g_seen[i % kSeen];
+        if (s.code == er->ExceptionCode && s.addr == addr)
+        {
+            ++s.count;
+            InterlockedExchange(&g_seenBusy, 0);
+            return;
+        }
+    }
+    FirstChance& f = g_seen[total % kSeen];
+    f = FirstChance{};
+    f.code = er->ExceptionCode;
+    f.addr = addr;
+    f.tid = GetCurrentThreadId();
+    f.count = 1;
+    f.seq = g_seenAll;
+    f.esp = ep->ContextRecord->Esp;
+    if (er->NumberParameters >= 2)
+        f.info0 = er->ExceptionInformation[0], f.info1 = er->ExceptionInformation[1];
+    __try
+    {
+        const uintptr_t* node = reinterpret_cast<const uintptr_t*>(__readfsdword(0));
+        for (int i = 0; i < kSeenSeh && node && reinterpret_cast<uintptr_t>(node) != 0xFFFFFFFFu; ++i)
+        {
+            f.seh[i][0] = reinterpret_cast<uintptr_t>(node);
+            f.seh[i][1] = node[1];
+            node = reinterpret_cast<const uintptr_t*>(node[0]);
+        }
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+    }
+    const NT_TIB* tib = reinterpret_cast<const NT_TIB*>(NtCurrentTeb());
+    const uintptr_t lo = reinterpret_cast<uintptr_t>(tib->StackLimit), hi = reinterpret_cast<uintptr_t>(tib->StackBase);
+    const uintptr_t from = f.esp >= lo && f.esp < hi ? (f.esp & ~uintptr_t(3)) : 0;
+    int found = 0;
+    for (uintptr_t p = from; from && p + 4 <= hi && p < from + 0x2000 && found < kSeenRet; p += 4)
+    {
+        uintptr_t v = 0;
+        __try
+        {
+            v = *reinterpret_cast<const uintptr_t*>(p);
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+            break;
+        }
+        if (IsReturnAddress(v))
+            f.ret[found++] = v;
+    }
+    g_seenTotal = total + 1;
+    InterlockedExchange(&g_seenBusy, 0);
+}
+
+// The remembered first chances, oldest first, under the block.
+static void PutSeen(Text& t)
+{
+    const LONG total = g_seenTotal;
+    if (!g_seenOn || !total)
+        return;
+    t.Put("\r\nfirst-chance exceptions before this (test start; distinct code + address, the last ").Dec(kSeen).Put(" of ");
+    t.Dec(static_cast<uint32_t>(total)).Put(", oldest first):");
+    for (LONG i = total > kSeen ? total - kSeen : 0; i < total; ++i)
+    {
+        const FirstChance& f = g_seen[i % kSeen];
+        t.Put("\r\n  code ").Hex(f.code).Put(" (").Put(CodeName(f.code)).Put(") at ");
+        Where(t, f.addr);
+        if (f.code == EXCEPTION_ACCESS_VIOLATION)
+        {
+            t.Put(", ").Put(crashrules::AccessKind(static_cast<uint32_t>(f.info0))).Put(" of ");
+            Where(t, f.info1);
+        }
+        t.Put("; x").Dec(f.count).Put(", first as #").Dec(f.seq).Put(" of ").Dec(g_seenAll).Put(", thread ").Dec(f.tid);
+        t.Put(f.tid == g_mainThread ? " (main)" : "").Put(", esp ").Hex(static_cast<uint32_t>(f.esp));
+        t.Put("\r\n    handlers (fs:[0] on):");
+        for (int k = 0; k < kSeenSeh && f.seh[k][0]; ++k)
+        {
+            t.Put(" [").Hex(static_cast<uint32_t>(f.seh[k][0])).Put("] ");
+            Where(t, f.seh[k][1]);
+        }
+        t.Put("\r\n    returns (esp up):");
+        for (int k = 0; k < kSeenRet && f.ret[k]; ++k)
+        {
+            t.Put(" ");
+            Where(t, f.ret[k]);
+        }
+    }
+}
+
 static void WriteOut(const char* text, size_t len)
 {
     HANDLE f = CreateFileW(g_logPath, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS,
@@ -145,6 +265,8 @@ static void Record(EXCEPTION_POINTERS* ep, const char* kind)
 #else
     t.Put(" (dev)");
 #endif
+    // the version and the link stamp: tools\build\crashsym.ps1 picks the filed symbols (research\game\symbols\<version>) by them
+    t.Put(", FLvibed ").Put(FLV_VERSION).Put(" image stamp ").Hex(g_selfStamp);
     t.Put(", FLvibed.dll at ").Hex(static_cast<uint32_t>(g_selfBase));
     t.Put("\r\ncode ").Hex(er->ExceptionCode).Put(" (").Put(CodeName(er->ExceptionCode)).Put(") at ");
     Where(t, reinterpret_cast<uintptr_t>(er->ExceptionAddress));
@@ -162,6 +284,11 @@ static void Record(EXCEPTION_POINTERS* ep, const char* kind)
         t.Put(", started at ");
         Where(t, start);
     }
+    // the memory at the crash (core\memstat.h): an out-of-memory crash is told from a bug at a glance
+    memstat::Facts mem;
+    memstat::Read(mem);
+    t.Put("\r\n");
+    memstat::Put(t, mem);
     t.Put("\r\nregisters eip ").Hex(c->Eip).Put(" esp ").Hex(c->Esp).Put(" ebp ").Hex(c->Ebp).Put(" eax ").Hex(c->Eax);
     t.Put(" ebx ").Hex(c->Ebx).Put(" ecx ").Hex(c->Ecx).Put(" edx ").Hex(c->Edx).Put(" esi ").Hex(c->Esi).Put(" edi ").Hex(c->Edi);
 
@@ -209,6 +336,7 @@ static void Record(EXCEPTION_POINTERS* ep, const char* kind)
         t.Put("\r\n  [esp+").Hex(static_cast<uint32_t>(p - from), 4).Put("] ");
         Where(t, v);
     }
+    PutSeen(t);
     t.Put(g_miniDump ? "\r\nminidump: " : "\r\n");
     WriteOut(t.buf, t.len); // first: the block survives whatever the dump does
 }
@@ -271,6 +399,8 @@ static LONG WINAPI Filter(EXCEPTION_POINTERS* ep)
 static LONG CALLBACK Vectored(EXCEPTION_POINTERS* ep)
 {
     const DWORD code = ep && ep->ExceptionRecord ? ep->ExceptionRecord->ExceptionCode : 0;
+    if (g_seenOn && ep && ep->ContextRecord && !crashrules::FatalFirstChance(code) && !g_taken)
+        Remember(ep);
     if (ep && ep->ContextRecord && crashrules::FatalFirstChance(code) && InterlockedExchange(&g_taken, 1) == 0)
     {
         __try
@@ -341,12 +471,15 @@ void Install()
         return;
     g_installed = true;
     g_mainThread = GetCurrentThreadId();
+    memstat::Init(); // the block's memory line reads through it (resolved here: never inside a crash)
     g_mappedName = reinterpret_cast<MappedNameFn>(GetProcAddress(GetModuleHandleA("kernel32.dll"), "K32GetMappedFileNameW"));
     g_threadInfo = reinterpret_cast<ThreadInfoFn>(GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtQueryInformationThread"));
     // beside FLvibed.dll (the game's EXE folder, where its other logs are), in UTF-16: any install path
     MEMORY_BASIC_INFORMATION self = {};
     VirtualQuery(reinterpret_cast<const void*>(&Filter), &self, sizeof(self));
     g_selfBase = reinterpret_cast<uintptr_t>(self.AllocationBase);
+    if (g_selfBase && self.Type == MEM_IMAGE) // the headers' page of the mapped DLL (it is never unmapped while code runs)
+        g_selfStamp = crashrules::ImageStamp(reinterpret_cast<const uint8_t*>(g_selfBase), 0x1000);
     wchar_t dir[MAX_PATH] = {};
     const DWORD n = GetModuleFileNameW(static_cast<HMODULE>(self.AllocationBase), dir, MAX_PATH);
     wchar_t* slash = n && n < MAX_PATH ? wcsrchr(dir, L'\\') : nullptr;
@@ -363,6 +496,7 @@ void Install()
     // the dump only on a test start: dbghelp loaded here, never inside a crash (the loader lock may be held then)
     if (TestSwitch())
     {
+        g_seenOn = true;
         wchar_t sys[MAX_PATH];
         const UINT len = GetSystemDirectoryW(sys, MAX_PATH);
         if (len && len + 14 < MAX_PATH)

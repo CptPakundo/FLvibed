@@ -1,0 +1,25 @@
+# The pad's LB layer's looks (modules\hud\src\h2\h2_lb.h; plan_050 unit 11; read by h2_lookfile.h: cells by TAB).
+# look <key> [<from-key>|-] [<note>]   a new look (from: a copy of a look before it)
+# set <key> <field> <value>            one of its numbers (h2_lb.cpp kSets: sizes in u, rows, switches 0 / 1)
+# THE LOOK IS A (the file's first), in place (the maintainer, 9 Dec 04:07: each chord in its owner's key place), the hold mark the
+# word HOLD before the button (05:33). The sizes [P].
+# SHIPPED: the game reads EXE\FLvibed\looks\lb.tsv once, when HUD 2 goes on (modules\hud\src\h2_game.cpp
+# Looks; deploy.ps1, package.ps1 and the Setup copy modules\hud\data\looks\). Missing or refused: that part is off, its
+# game piece stays, and `hud2 core status` says why.
+look	A	-	A, in place: each chord in its owner's key place; the card's in the card's own drawer (OW 2576); EDIT GROUPS on the box's top edge; the autopilot chip on the top centre's ladder; ENEMIES NEARBY bare lines
+set	A	hide_not_ready	1
+set	A	item_h	34
+set	A	item_gap	14
+set	A	item_pad	12
+set	A	chip_gap	5
+set	A	ap_w	250
+set	A	ap_top	14
+set	A	nearest_px	20
+set	A	enemy_in	14
+set	A	enemy_line	26
+set	A	pick_rows	8
+set	A	pick_w	262
+set	A	pick_head_px	17
+set	A	goal_w	460
+set	A	goal_rows	7
+set	A	goal_rows_small	5

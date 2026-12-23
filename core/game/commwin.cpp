@@ -1,8 +1,12 @@
-// The comm window's live place: commwin.h. Facts: docs\FREELANCER_RE.md "The comm window live". What it shows is the game's decision (decomp hud_comm.cpp): a comm to the player with a
+// The comm window's live place: commwin.h. Facts: docs\game\hud.md "The comm window live". What it shows is the game's decision (decomp hud_comm.cpp): a comm to the player with a
 // costume opens the window with the live head, or the generic icon when no body can be built; a comm without a costume, someone else's chatter or a letterboxed scene opens none.
 #include "game/commwin.h"
 
+#include "clock.h"
+
 #include "flexe.h"
+#include "log.h"
+#include "ui/ui.h"
 
 #include <algorithm>
 
@@ -47,6 +51,123 @@ bool IsOpen(u32 recv)
         return false;
     }
 }
+
+// (0x4CC880: each channel's speaker by its watcher, the object's inspect + 8; the object 0x9C before it, its id at +0xB0)
+static const u32 kSpeaker[2] = {0xB4, 0x284};
+static const u32 kWatcherId = 0xB0 - 0x9C;
+bool Speaks(u32 id)
+{
+    const u32 recv = Receiver();
+    if (!recv || !id)
+        return false;
+    __try
+    {
+        for (const u32 at : kSpeaker)
+            if (const u32 w = *reinterpret_cast<const u32*>(recv + at); w && *reinterpret_cast<const u32*>(w + kWatcherId) == id)
+                return true;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+    }
+    return false;
+}
+
+// (decomp hud_comm.cpp Draw, its call of DrawPortrait read in 0x4CD920..0x4CD93C)
+static const u32 kRecvChannel = 0xB4, kRecvBody = kRecvChannel + 0x170, kRecvBackdrop = 0x474, kRecvCamera = 0x4B8, kRecvLight = 0x5B0,
+                 kWinStatic = 0x4E, kCamRect = 0xAC;
+static const int kCharacterDetail = 5; // PerfOptions' slot
+static bool UnderWindow() { return exe::FindControl.ok() && (ui::FindControl("NeuroNetNavMap") || ui::FindControl("NN_Trade")); }
+bool HeadStands(u32 recv)
+{
+    if (!IsOpen(recv) || !exe::PerfOptionSlot.ok() || !(hk::Call<float(__cdecl*)(int)>(exe::PerfOptionSlot, kCharacterDetail) > 0))
+        return false;
+    // (Draw's first three tests: a cutscene, the nav map 0x4A2C50, a trade between players)
+    if (!exe::IsPlayerInCutscene.ok() || hk::Call<bool(__cdecl*)()>(exe::IsPlayerInCutscene) || !exe::FindControl.ok() || UnderWindow())
+        return false;
+    __try
+    {
+        const u32 body = *reinterpret_cast<const u32*>(recv + kRecvBody);
+        return body && *reinterpret_cast<const u32*>(body) != 0;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return false;
+    }
+}
+
+bool HeadKeptOff(u32 recv)
+{
+    if (!IsOpen(recv) || !UnderWindow())
+        return false;
+    __try
+    {
+        const u32 icon = *reinterpret_cast<const u32*>(recv + kRecvIcon);
+        return !icon || !(*reinterpret_cast<const u8*>(icon + 0x6C) & 2); // (its shown bit)
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return false;
+    }
+}
+
+u32 Face(u32 recv)
+{
+    __try
+    {
+        return recv ? *reinterpret_cast<const u32*>(recv + kRecvBody) : 0;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return 0;
+    }
+}
+
+static unsigned g_headFaults = 0;
+bool DrawHead(u32 recv, int w, int h, int sw, int sh)
+{
+    if (!HeadStands(recv) || !exe::CommPortrait.ok() || !exe::CommStatic.ok() || !exe::TexRefHandle.ok() || !exe::CamSetRect.ok() ||
+        !exe::RenderZRestore.ok() || !exe::LightsClear.ok())
+        return false;
+    using SetRect = void(__thiscall*)(u32, const int*, int);
+    const u32 cam = recv + kRecvCamera;
+    int was[4];
+    bool moved = false; // the camera carries our rectangle
+    unsigned long code = 0;
+    __try
+    {
+        memcpy(was, reinterpret_cast<const void*>(cam + kCamRect), sizeof(was));
+        const int rect[4] = {0, 0, w - 1, h - 1};
+        moved = true;
+        reinterpret_cast<SetRect>(exe::CamSetRect.get())(cam, rect, 1);
+        hk::Call<void(__cdecl*)(int)>(exe::RenderZRestore, 0xB44 /*GL_CULL_FACE*/); // (the caller puts it back: modelslot::ViewBack)
+        hk::Call<void(__cdecl*)()>(exe::LightsClear);
+        const int plate = reinterpret_cast<int(__thiscall*)(u32, int)>(exe::TexRefHandle.get())(recv + kRecvBackdrop, 0);
+        reinterpret_cast<void(__thiscall*)(u32, u32, u32, int)>(exe::CommPortrait.get())(recv + kRecvChannel, cam,
+                                                                                        *reinterpret_cast<const u32*>(recv + kRecvLight), plate);
+        if (*reinterpret_cast<const u8*>(recv + kRecvWindow + kWinStatic)) // (its pixels are the screen's: the whole of it is our target)
+        {
+            const int all[4] = {0, 0, sw, sh};
+            hk::Call<void(__cdecl*)(const int*)>(exe::CommStatic, all);
+        }
+    }
+    __except (code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER)
+    {
+        if (!g_headFaults++)
+            Log("comm head: the game's draw of it FAULTED (%08lX), not drawn (logged once; the count: `hud2 core status`)", code);
+    }
+    if (moved) // (after a fault too)
+        __try
+        {
+            reinterpret_cast<SetRect>(exe::CamSetRect.get())(cam, was, 1);
+        }
+        __except (code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER)
+        {
+            if (!g_headFaults++)
+                Log("comm head: the game's camera did not take its rectangle back (%08lX; logged once)", code);
+        }
+    return !code;
+}
+unsigned HeadFaults() { return g_headFaults; }
 
 static void ReadNatives(u32 recv, Natives& out)
 {
@@ -199,7 +320,7 @@ bool Put(Who who, const Slot& s, Placed& out)
     Placed p = g_h.placed;
     if (!Place(recv, g_h.native, s, p))
         return false;
-    g_h.who = who, g_h.placed = p, g_h.at = GetTickCount64();
+    g_h.who = who, g_h.placed = p, g_h.at = flclock::WallMs64();
     out = p;
     return true;
 }
@@ -213,5 +334,39 @@ void Let(Who who)
     g_h.who = Who::None, g_h.placed = {};
 }
 
-bool HeldBy(Who who) { return Current() && g_h.who == who && GetTickCount64() - g_h.at < 120; }
+bool HeldBy(Who who) { return Current() && g_h.who == who && flclock::WallMs64() - g_h.at < 120; }
+
+bool WindowRect(float out[4])
+{
+    const u32 recv = Receiver();
+    if (!IsOpen(recv) || !exe::UiCamera.ok())
+        return false;
+    __try
+    {
+        float pos[3], size[2];
+        memcpy(pos, reinterpret_cast<const float*>(recv + kRecvWindow + kWinPos), sizeof(pos));
+        memcpy(size, reinterpret_cast<const float*>(recv + kRecvWindow + kWinSize), sizeof(size));
+        return ScreenRect(pos, size, Mem<float>(exe::UiCamera, 0x68), Mem<float>(exe::UiCamera, 0x6C), Mem<float>(exe::UiCamera, 0x78),
+                          Mem<float>(exe::UiCamera, 0x7C), out);
+    }
+    __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) // (a bad pointer only)
+    {
+        return false;
+    }
+}
+
+u32 Caption()
+{
+    const u32 recv = Receiver();
+    if (!IsOpen(recv))
+        return 0;
+    __try
+    {
+        return *reinterpret_cast<const u32*>(recv + kRecvCaption);
+    }
+    __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) // (a bad pointer only)
+    {
+        return 0;
+    }
+}
 } // namespace commwin

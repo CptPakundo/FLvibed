@@ -1,0 +1,62 @@
+# The docked pages', the menus' and the pop-ups' look (modules\hud\src\h2\h2_winlook.h; plan_050 unit 13; read by h2_lookfile.h:
+# cells by TAB).
+# look <key> [<from-key>|-] [<note>]   a new look (from: a copy of a look before it)
+# set <key> <field> <value>            one of its numbers (h2_winlook.cpp kSets: sizes in u, shares; px: of a screen 1080 high)
+# THE LOOK IS side (the file's first): "Side by side", "The room, dimmed", "Larger rows" (the maintainer, 9 Dec 23:16), "own cells" (17 Dec 15:43).
+# Every entry of every list on a plate of its own at every size (OW 2348): cell_gap, cell_edge, cell_pad, cell_side, cell_bar, its colours
+# cell_line, cell_ground, the edge of the one in hand hand_line (its ground is its neighbours': OW 2823).
+# Everything pressed wears today's plate with the one plate's accents over it: plate 1 (OW 2526, 2538; h2\h2_plate.h).
+# The side not in hand dims: rest_veil, rest_words; its cells keep a darker ground of their own, and only their words and pictures dim, rest_dim ("2 Cells keep ground", 18 Dec 07:12); the list in hand grows: hand_grow, hand_ms ("10 percent", 17 Dec 19:44;
+# h2_winlook.h says what each does). How wide and high a pane stands is in no row here: its words and its rows say it (h2_window.h WinPaneBy).
+# The lit side in hand (hand_lit) was drawn and not chosen (dimming and growing were): gone, 18 Dec.
+# SHIPPED: the game reads EXE\FLvibed\looks\windows.tsv once (modules\hud\src\h2_game.cpp Looks; deploy.ps1, package.ps1 and
+# the Setup copy modules\hud\data\looks\). Missing or refused: HUD 2 draws no window, the game's page stays, and
+# `hud2 core status` says why.
+look	side	-	side by side: your ship left, the item in the middle, the dealer right; the room dimmed; rows of two lines
+set	side	name	27
+set	side	label	27
+set	side	tab	20.5
+set	side	title	30
+set	side	card_name	42
+set	side	read_most	35
+set	side	line	1.3
+set	side	big_pic	69
+set	side	cell_gap	4
+set	side	cell_edge	1.3
+set	side	cell_pad	6
+set	side	cell_side	10
+set	side	cell_bar	4
+set	side	inset	14
+set	side	between	9
+set	side	under	33
+set	side	foot	73
+set	side	bar_lane	16
+set	side	card_pic	10
+set	side	card_head	6
+set	side	card_rule	4
+set	side	card_under	8
+set	side	card_said	5
+set	side	card_stat	2.5
+set	side	card_col	12
+set	side	card_change	0.16
+set	side	pop_inset	20
+set	side	pop_dim	0.66
+set	side	pop_body	0.97
+set	side	cell_line	0.72
+set	side	cell_ground	0.23
+set	side	hand_line	0.95
+set	side	cell_bed	0.12
+set	side	card_band	0.13
+set	side	card_purse	1
+set	side	compare_mark	1
+set	side	rest_veil	0.45
+set	side	rest_words	0.1
+set	side	rest_dim	0.5
+set	side	hand_grow	0.1
+set	side	hand_ms	180
+set	side	dim	0.45
+set	side	quiet	0.72
+set	side	row	0.86
+set	side	rest	0.8
+set	side	rest_head	0.85
+set	side	plate	1

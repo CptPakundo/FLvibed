@@ -1,36 +1,21 @@
 // HUD 2 map's influence cells (influence.h): the hex grid, the list signatures, one simulation per signature.
 #include "influence.h"
 
+#include "game/attitude.h"
 #include "game/flhash.h"
+#include "workerguard.h"
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <map>
+#include <thread>
 
 namespace influence
 {
 namespace
 {
-// A zone's bounding radius about its centre (a trade lane's too: spawnsim::PickRadius gives those 0 for the L1 pick).
-double BoundRadius(const spawnsim::Zone& z)
-{
-    const double* s = z.size;
-    switch (z.shape)
-    {
-    case spawnsim::Shape::Box:
-        return 0.5 * std::sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]);
-    case spawnsim::Shape::Cylinder:
-        return std::sqrt(s[0] * s[0] + s[1] * s[1] / 4);
-    case spawnsim::Shape::Ellipsoid:
-        return std::max(s[0], std::max(s[1], s[2]));
-    case spawnsim::Shape::Ring:
-        return std::sqrt(s[0] * s[0] + s[2] * s[2] / 4);
-    default:
-        return s[0];
-    }
-}
-
 double Dist2(const spawnsim::Vec3& a, double x, double z)
 {
     const double dx = a.x - x, dz = a.z - z;
@@ -60,7 +45,11 @@ spawnsim::Vec3 Nearest(const spawnsim::Zone& z, const spawnsim::Vec3& p)
 }
 } // namespace
 
-int RelationOf(double standing) { return standing <= -0.6 ? kHostile : standing >= 0.6 ? kFriendly : kNeutral; }
+int RelationOf(double standing)
+{
+    const float s = static_cast<float>(standing);
+    return attitude::Hostile(s) ? kHostile : attitude::Friendly(s) ? kFriendly : kNeutral;
+}
 
 std::vector<int> Relations(const spawnsim::World& w)
 {
@@ -70,8 +59,21 @@ std::vector<int> Relations(const spawnsim::World& w)
     return out;
 }
 
-Field Compute(const spawnsim::World& w, const Options& o, const std::atomic<bool>* cancel)
+int StandingClass(const spawnsim::Faction& f, double standing) { return RelationOf(standing) + (spawnsim::ScanCandidate(f, standing, spawnsim::Engine()) ? 3 : 0); }
+
+std::vector<int> StandingClasses(const spawnsim::World& w)
 {
+    std::vector<int> out;
+    for (const auto& f : w.factions)
+        out.push_back(StandingClass(f, f.standing));
+    return out;
+}
+
+Field Compute(const spawnsim::World& w, const Options& o, const std::atomic<bool>* cancel, Profile* prof)
+{
+    using Clock = std::chrono::steady_clock;
+    auto msSince = [](Clock::time_point t) { return std::chrono::duration<double, std::milli>(Clock::now() - t).count(); };
+    const Clock::time_point tGrid = Clock::now();
     Field out;
     const spawnsim::Engine e;
     const int nz = static_cast<int>(w.zones.size());
@@ -81,7 +83,7 @@ Field Compute(const spawnsim::World& w, const Options& o, const std::atomic<bool
     for (int i = 0; i < nz; ++i)
     {
         const spawnsim::Zone& z = w.zones[i];
-        reach[i] = BoundRadius(z);
+        reach[i] = spawnsim::BoundRadius(z); // (a trade lane's too: spawnsim::PickRadius gives those 0 for the L1 pick)
         ids[i] = flhash::CreateId(z.nick);
         if (!z.populated)
             continue;
@@ -106,6 +108,8 @@ Field Compute(const spawnsim::World& w, const Options& o, const std::atomic<bool
     std::vector<Cell> cells;
     std::vector<std::vector<int>> cellSigs;
     auto signature = [&](const spawnsim::Vec3& p, Cell* c) -> int {
+        if (prof)
+            ++prof->signatureCalls;
         std::vector<int> paths, l2, l3;
         int smallest = -1;
         double best = 1e300;
@@ -161,6 +165,8 @@ Field Compute(const spawnsim::World& w, const Options& o, const std::atomic<bool
             const spawnsim::Vec3 p{cx, 0, cz};
             Cell c;
             c.x = static_cast<float>(cx), c.z = static_cast<float>(cz), c.col = col, c.row = row;
+            if (prof)
+                ++prof->gridPoints;
             std::vector<int> sigs;
             const int s = signature(p, &c);
             if (s >= 0)
@@ -176,6 +182,8 @@ Field Compute(const spawnsim::World& w, const Options& o, const std::atomic<bool
                 const spawnsim::Vec3 q = Nearest(z, p);
                 if (Dist2(q, cx, cz) > cellR * cellR)
                     continue;
+                if (prof)
+                    ++prof->laneSamples;
                 const int t = signature(q, nullptr);
                 if (t >= 0 && std::find(sigs.begin(), sigs.end(), t) == sigs.end())
                     sigs.push_back(t);
@@ -188,13 +196,26 @@ Field Compute(const spawnsim::World& w, const Options& o, const std::atomic<bool
     }
 
     // pass 2: one simulation per signature, at the member point nearest the members' centre
+    Clock::time_point tPass = Clock::now();
+    if (prof)
+    {
+        prof->gridMs = msSince(tGrid);
+        for (const auto& m : members)
+            prof->members.push_back(static_cast<int>(m.size()));
+    }
     const spawnsim::Prepared prep = spawnsim::Prepare(w);
+    if (prof)
+        prof->prepareMs = msSince(tPass), tPass = Clock::now();
     const std::vector<int> rel = Relations(w);
     std::vector<std::array<float, 3>> strength(members.size());
-    for (size_t s = 0; s < members.size(); ++s)
+    if (prof)
+        prof->simMs.assign(members.size(), 0);
+    // (GitHub 95: the signatures share nothing but the read-only world, so up to o.threads threads take them by index, each written to its own slot
+    // with its own seed: the field is the same whatever the thread count and the order)
+    std::atomic<size_t> next{0};
+    std::atomic<bool> stopped{false};
+    auto simulateOne = [&](size_t s)
     {
-        if (cancel && cancel->load())
-            return out.cancelled = true, out;
         double mx = 0, mz = 0;
         for (const auto& m : members[s])
             mx += m.first, mz += m.second;
@@ -210,7 +231,10 @@ Field Compute(const spawnsim::World& w, const Options& o, const std::atomic<bool
         spawnsim::Query q;
         q.player = {at.first, 0, at.second};
         q.runs = o.runs, q.seconds = o.seconds, q.seed = 61 + static_cast<uint32_t>(s);
+        const Clock::time_point tSim = Clock::now();
         const spawnsim::Result r = spawnsim::Simulate(w, prep, q, e);
+        if (prof)
+            prof->simMs[s] = static_cast<float>(msSince(tSim));
         // the mix from the first sightings (the measure the censuses scored the lead relation on: 86 % held out), the size from the time-mean count
         // (the measure they scored the count on): an attacker that closes and stays would otherwise outweigh a lane's traders passing in seconds
         std::array<double, 3> seen = {0, 0, 0};
@@ -222,8 +246,60 @@ Field Compute(const spawnsim::World& w, const Options& o, const std::atomic<bool
         for (int k = 0; k < 3 && total > 0; ++k)
             sum[k] = static_cast<float>(count * seen[k] / total);
         strength[s] = sum;
+    };
+    auto work = [&]
+    {
+        for (size_t s; !stopped.load() && (s = next.fetch_add(1)) < members.size();)
+        {
+            if (cancel && cancel->load())
+                stopped = true;
+            else
+                simulateOne(s);
+        }
+    };
+    // A fault in a simulation stops every thread's share and ends the field as faulted (no cells), on each thread: a helper has
+    // no frame above it to catch one, and the caller's own share must not leave this frame while the helpers still read it.
+    std::atomic<bool> faulted{false};
+    workerguard::Fault fault; // (the first thread's to fault writes it; read after the joins)
+    auto guardedWork = [&]
+    {
+        workerguard::Fault f;
+        if (!workerguard::Call("influence", work, f))
+        {
+            if (!faulted.exchange(true))
+                fault = f;
+            stopped = true;
+        }
+    };
+    std::vector<std::thread> helpers;
+    for (int t = 1; t < o.threads && static_cast<size_t>(t) < members.size(); ++t)
+    {
+        try
+        {
+            helpers.emplace_back([&] {
+                if (o.onThread)
+                    o.onThread();
+                guardedWork();
+            });
+        }
+        catch (...) // (no thread: the others, this one at least, take its share)
+        {
+            break;
+        }
     }
+    guardedWork();
+    for (std::thread& h : helpers)
+        h.join();
+    if (faulted.load())
+    {
+        out.faulted = true, out.faultCode = fault.code, out.faultAt = fault.at;
+        return out.cancelled = true, out;
+    }
+    if (stopped.load())
+        return out.cancelled = true, out;
     out.signatures = static_cast<int>(members.size());
+    if (prof)
+        prof->simulateMs = msSince(tPass), tPass = Clock::now();
 
     // pass 3: a cell takes its strongest sample (by its leading relation's ships)
     for (size_t i = 0; i < cells.size(); ++i)
@@ -242,6 +318,8 @@ Field Compute(const spawnsim::World& w, const Options& o, const std::atomic<bool
                 c.second = k;
         out.cells.push_back(c);
     }
+    if (prof)
+        prof->pickMs = msSince(tPass);
     return out;
 }
 } // namespace influence

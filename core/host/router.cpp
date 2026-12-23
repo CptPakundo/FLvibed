@@ -1,12 +1,20 @@
 // FLvibed - the event router and the hooks the modules share (router.h).
 #include "all.h"
+#include "early.h"
 #include "modules_rules.h"
+#include "envblock.h"
+#include "memstat.h"
+#include "settings_bus.h"
+#include "version.h"
+
+extern "C" const SettingsBus* flv_settings_bus();
 
 namespace router
 {
 static const Client* g_clients[kModules] = {};
 static bool g_on[kModules] = {};
 static int g_logChannels[kModules] = {-1, -1, -1};
+static void LogSettingsCheck(); // (below: the first frame's check of the settings files)
 static bool g_mouseHere = false; // a background test start without the controller: the virtual mouse is served from here
 
 // ------------------------------------------------------------------ the table
@@ -113,6 +121,7 @@ static void __cdecl FrameUpdateHook(double dt)
     });
     if (g_mouseHere)
         GuardedMouseUpdate();
+    input::SoundFrame();
     g_origFrameUpdate(input::TakeCommandFrame() ? 0.0 : dt); // (a command under the NeuroNet pause: its answer on a frame with no time, input.cpp)
     Each(kAfterGameOrder, [&](const Client& c) {
         if (c.afterGame)
@@ -124,10 +133,22 @@ static void __cdecl FrameUpdateHook(double dt)
     if (!adopted || hk::AdoptPending())
     {
         if (!adopted)
+        {
             crashlog::FirstFrame();
+            char line[512];
+            if (startclock::Line(line, sizeof(line), perf::Now()) > 0)
+                Log("%s", line);
+            if (memstat::Line(line, sizeof(line), "the first frame"))
+                Log("%s", line);
+            LogSettingsCheck();
+        }
+        const bool first = !adopted;
         adopted = true;
         hk::AdoptRestoreStyle("host");
+        if (first)
+            fixes::AllLoaded();
     }
+    chosen::Frame();
 }
 
 // ------------------------------------------------------------------ the cursor pass
@@ -198,30 +219,75 @@ static void __cdecl UiRenderHook()
         if (const Client* c = g_clients[kController])
             if (c->underHud)
                 c->underHud();
+    engine::UiPass(true); // the silent engine's tap: the draw calls from here to the end are the interface's
+    faultwatch::UiPass(); // (TEST ONLY: a frame with an interface pass is not a load's)
     g_origUiRender();
+    engine::UiPass(false);
+}
+
+// ------------------------------------------------------------------ the world pass's return (exe::WorldPass)
+// The space cameras draw the world, then (the chase / turret / rear ones, while the game's HUD is on) clear the depth before
+// their HUD camera's draw (docs\game\input.md "The world's depth buffer"): what is drawn depth-tested in the world goes on the
+// pass's return. The game's pass runs first and whole; the module's event after it. Installed by the first that draws there
+// (InstallWorldPass), never at the start.
+typedef void(__fastcall* WorldPassFn)(void* camera, void* edx, int a, int b);
+static WorldPassFn g_origWorldPass = nullptr;
+
+static void __fastcall WorldPassHook(void* camera, void* edx, int a, int b)
+{
+    g_origWorldPass(camera, edx, a, b);
+    if (const Client* c = g_clients[kController])
+        if (c->worldDone)
+            c->worldDone(camera, exe::WorldPassThirdCall.ok() && reinterpret_cast<uintptr_t>(_ReturnAddress()) == exe::WorldPassThirdCall.get() + 5);
+}
+
+bool InstallWorldPass()
+{
+    static bool asked = false; // (a refusal is logged once and stands for the session)
+    if (!asked)
+    {
+        asked = true;
+        hk::Owner own(CoreOwner());
+        // WorldPass: mov eax,2020h (5 bytes)
+        g_origWorldPass = reinterpret_cast<WorldPassFn>(hk::Detour(exe::WorldPass, reinterpret_cast<void*>(&WorldPassHook), 5, "drawing in the world (depth-tested)"));
+    }
+    return g_origWorldPass != nullptr;
 }
 
 // ------------------------------------------------------------------ the load's frame (exe::UiBatchClose at exe::LoadBracketCall)
 // A load skips the UI pass, so nothing above runs in it. The game's frame 0x578F70 closes its batch with the scene still open: the one place that sees every
 // load frame, called on every path. The thunk runs for every UI batch too, so only the load's call site counts. The game never waits: the drawing is the
-// logic's, one guarded call, and a fault gives the native screen back for good.
+// logic's, one guarded call, and a fault gives the native screen back for good. `before`: the same frame's start (exe::LoadFrame), before the game queues its
+// own word: at the bracket that word is on its way to the screen already, so a load's first frame showed both (the maintainer's test, 21 Dec 2026).
 typedef void(__cdecl* BatchCloseFn)();
 static BatchCloseFn g_origBatchClose = nullptr;
+typedef void(__fastcall* LoadFrameFn)(void* self, void* edx, float dt);
+static LoadFrameFn g_origLoadFrame = nullptr;
 static void (*g_loadDraw)() = nullptr;
+static void (*g_loadBefore)() = nullptr;
 
-void SetLoadDraw(void (*draw)()) { g_loadDraw = draw; }
+static bool (*g_loadOver)() = nullptr;
 
-static void GuardedLoadDraw()
+void SetLoadDraw(void (*draw)(), void (*before)(), bool (*over)()) { g_loadDraw = draw, g_loadBefore = draw ? before : nullptr, g_loadOver = draw ? over : nullptr; }
+
+static void GuardedLoad(void (*call)())
 {
     __try
     {
-        g_loadDraw();
+        call();
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
     {
-        g_loadDraw = nullptr;
+        g_loadDraw = g_loadBefore = nullptr, g_loadOver = nullptr;
         Log("FATAL: exception 0x%08X in the load's frame; the game's own loading screen from now on", GetExceptionCode());
     }
+}
+
+static void __fastcall LoadFrameHook(void* self, void* edx, float dt)
+{
+    if (g_loadBefore)
+        GuardedLoad(g_loadBefore);
+    g_origLoadFrame(self, edx, dt);
 }
 
 static void __cdecl BatchCloseHook()
@@ -229,7 +295,30 @@ static void __cdecl BatchCloseHook()
     const uintptr_t from = reinterpret_cast<uintptr_t>(_ReturnAddress());
     g_origBatchClose();
     if (g_loadDraw && exe::LoadBracketCall.ok() && from == exe::LoadBracketCall.get() + 5)
-        GuardedLoadDraw();
+        GuardedLoad(g_loadDraw);
+}
+
+// The game's fade goes over the whole frame, the UI's too. `over`: a load's screen of ours stands on this frame (the menu drawn once more after
+// a load is asked, its fade whole), so no black frame comes before or between the bright LOADING ones.
+typedef void(__cdecl* DrawFadeFn)(void* viewport);
+static DrawFadeFn g_origDrawFade = nullptr;
+static bool LoadOver()
+{
+    __try
+    {
+        return g_loadOver && g_loadOver();
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        g_loadOver = nullptr;
+        Log("FATAL: exception 0x%08X asking for the load's screen; the game's fade is drawn as ever", GetExceptionCode());
+        return false;
+    }
+}
+static void __cdecl DrawFadeHook(void* viewport)
+{
+    if (!LoadOver())
+        g_origDrawFade(viewport);
 }
 
 void InstallHud2Hooks()
@@ -240,8 +329,15 @@ void InstallHud2Hooks()
     // UiBatchClose: mov eax, [abs] (5 bytes)
     if (!g_origBatchClose && exe::UiBatchClose.ok() && exe::LoadBracketCall.ok())
         g_origBatchClose = static_cast<BatchCloseFn>(hk::Detour(exe::UiBatchClose, BatchCloseHook, 5, "the loading screen"));
+    // LoadFrame: push ecx; push esi; mov esi, ecx; mov al, [esi+23h] (7 bytes)
+    if (!g_origLoadFrame && g_origBatchClose && exe::LoadFrame.ok())
+        g_origLoadFrame = static_cast<LoadFrameFn>(hk::Detour(exe::LoadFrame, LoadFrameHook, 7, "the loading screen's start"));
+    // DrawFade: sub esp, 14h; fld [abs] (9 bytes)
+    if (!g_origDrawFade && g_origBatchClose && exe::DrawFade.ok())
+        g_origDrawFade = static_cast<DrawFadeFn>(hk::Detour(exe::DrawFade, DrawFadeHook, 9, "the fade over a load's screen"));
     uihooks::InstallTargetMute();
     uihooks::InstallMapZones();
+    uihooks::InstallDoors();
 }
 
 bool RawKeysWanted() { return g_clients[kController] && g_clients[kController]->rawKey; }
@@ -259,12 +355,47 @@ void ButtonClicked(int id)
 typedef void(__fastcall* CommFn)(void* self, void* edx, u32 a1, const u8* rec);
 static CommFn g_origComm = nullptr;
 
+// The lines received, the last kCommLines (the game thread's alone). The record: +0 from, +4 to, +44 line ids, +84 their count
+// (docs\game\multiplayer.md "Comms").
+static constexpr u32 kCommLines = 64;
+static CommLine g_commLines[kCommLines];
+static u32 g_commSeq = 0;
+static void KeepComm(const u8* rec)
+{
+    __try
+    {
+        const u32 from = *reinterpret_cast<const u32*>(rec), to = *reinterpret_cast<const u32*>(rec + 0x04);
+        const int n = *reinterpret_cast<const int*>(rec + 0x84);
+        for (int i = 0; i < n && i < 16; ++i)
+        {
+            const u32 line = *reinterpret_cast<const u32*>(rec + 0x44 + 4 * i);
+            const u32 seq = g_commSeq + 1;
+            g_commLines[seq % kCommLines] = {seq, from, to, line};
+            g_commSeq = seq;
+        }
+    }
+    __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
+    {
+    }
+}
+u32 CommLinesSince(u32 after, CommLine* out, int max, int* count)
+{
+    int n = 0;
+    const u32 oldest = g_commSeq > kCommLines ? g_commSeq - kCommLines + 1 : 1;
+    for (u32 s = after + 1 > oldest ? after + 1 : oldest; s <= g_commSeq && n < max; ++s)
+        out[n++] = g_commLines[s % kCommLines];
+    if (count)
+        *count = n;
+    return g_commSeq;
+}
+
 static void __fastcall CommHook(void* self, void* edx, u32 a1, const u8* rec)
 {
     Each(kCommOrder, [&](const Client& c) {
         if (c.comm)
             c.comm(self, rec);
     });
+    KeepComm(rec);
     g_origComm(self, edx, a1, rec);
 }
 
@@ -378,7 +509,7 @@ static HRESULT WINAPI ResetHook(void* dev, void* pp)
     return hr;
 }
 
-// `d3dreset` (the Alt+Enter freeze of the owner's run): a background test start only (never the player's
+// `d3dreset` (the Alt+Enter freeze of the maintainer's run): a background test start only (never the player's
 // game) resets the device in place with its own last parameters, through the device's vtable - every Reset hook in the
 // chain runs (this one, FLUF's) as for the game's own Reset (a resolution change). D3D_OK = no D3DPOOL_DEFAULT resource or
 // state block of anyone stood in the way; D3DERR_INVALIDCALL = something was not released. The reply names
@@ -415,6 +546,104 @@ void D3dResetReply(char* reply, size_t len)
     sprintf_s(reply, len, "d3dreset: cooperative 0x%08X, Reset 0x%08X, cooperative after 0x%08X", before, hr, after);
 }
 
+// HD Edition's dxwrapper 1.3.7700.25: its d3d8to9 device's Release (dxwrapper+0x12CE60) and the count of live state
+// blocks that Release compares (+0xD4 of the device), their tokens from the list it walks to delete them (+0xD0: the
+// list's head node; a node {next, prev, token}). -1 on any other Direct3D 8 (the layout is that build's only).
+static int Dxwrapper8StateBlocks(void* device, u32* tokens, int maxTokens)
+{
+    const HMODULE dxw = GetModuleHandleW(L"dxwrapper.dll");
+    if (!dxw)
+        return -1;
+    __try
+    {
+        void** vt = *static_cast<void***>(device);
+        if (reinterpret_cast<uintptr_t>(vt[2]) != reinterpret_cast<uintptr_t>(dxw) + 0x12CE60)
+            return -1;
+        const char* d = static_cast<const char*>(device);
+        const int n = *reinterpret_cast<const int*>(d + 0xD4);
+        const u32* head = *reinterpret_cast<u32* const*>(d + 0xD0);
+        const u32* node = reinterpret_cast<const u32*>(static_cast<uintptr_t>(head[0]));
+        for (int i = 0; i < n && i < maxTokens && node != head; ++i)
+            tokens[i] = node[2], node = reinterpret_cast<const u32*>(static_cast<uintptr_t>(node[0]));
+        return n;
+    }
+    __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
+    {
+        return -1;
+    }
+}
+
+// `d3dref poison`: a state block the Release deleted, its memory written as a reuse of the heap would write it (the
+// wrapper's proxy pointer at +8, which its Capture reads first, dxwrapper+0x13AE6, zeroed). Freed memory: test only.
+// False when the page is gone (nothing written).
+static bool PoisonFreed(u32 token)
+{
+    __try
+    {
+        *reinterpret_cast<u32*>(static_cast<uintptr_t>(token) + 8) = 0;
+        return true;
+    }
+    __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
+    {
+        return false;
+    }
+}
+
+// `d3dref` (audit 340_): a background test start only. The device asked for itself (QueryInterface IID_IDirect3DDevice8)
+// and released at once: the balanced reference another plugin, an overlay or a capture tool takes. dxwrapper 1.3.7700.25
+// counts that Release as the game's last when the device's count is one above its state blocks and shaders, and deletes
+// them all (its Release, dxwrapper+0x12CE60): whoever holds a state block between frames holds freed memory after it.
+// The reply names the QueryInterface's result, Release's count and the live state blocks before / after (-1: not that
+// dxwrapper). `poison`: then the state blocks that Release deleted are written as the heap's reuse would write them, so
+// whoever still holds one faults on its next use (dxwrapper.dll+0x13AE9) instead of only when the heap happens to reuse
+// it (335_: about 1 s later, not in every run).
+void D3dRefReply(bool poison, char* reply, size_t len)
+{
+    if (!focus::Forced())
+    {
+        strcpy_s(reply, len, "d3dref: background test starts only");
+        return;
+    }
+    if (!g_device)
+    {
+        strcpy_s(reply, len, "d3dref: no device yet");
+        return;
+    }
+    static const GUID kIidDevice8 = {0x7385E5DF, 0x8FE8, 0x41D5, {0x86, 0xB6, 0xD7, 0xB4, 0x85, 0x47, 0xB6, 0xCF}};
+    typedef HRESULT(WINAPI * QiFn)(void*, const GUID*, void**);
+    typedef ULONG(WINAPI * ReleaseFn)(void*);
+    void** vt = *static_cast<void***>(g_device);
+    u32 held[16] = {}, left[16] = {};
+    const int before = Dxwrapper8StateBlocks(g_device, held, 16);
+    void* same = nullptr;
+    const HRESULT hr = reinterpret_cast<QiFn>(vt[0])(g_device, &kIidDevice8, &same);
+    const ULONG count = SUCCEEDED(hr) && same ? reinterpret_cast<ReleaseFn>(vt[2])(same) : 0;
+    const int after = Dxwrapper8StateBlocks(g_device, left, 16);
+    int poisoned = 0;
+    if (poison && before > 0 && after == 0) // (all of them deleted: none of the tokens is a live block)
+        for (int i = 0; i < before && i < 16; ++i)
+            if (held[i] && PoisonFreed(held[i]))
+                ++poisoned;
+    // where the device's Release lives (module + offset): names the Direct3D 8 the reply's counts were read from
+    char where[MAX_PATH] = "?";
+    HMODULE owner = nullptr;
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           static_cast<const char*>(vt[2]), &owner) &&
+        owner)
+    {
+        char path[MAX_PATH] = {};
+        GetModuleFileNameA(owner, path, MAX_PATH);
+        const char* name = strrchr(path, '\\');
+        sprintf_s(where, "%s+0x%X", name ? name + 1 : path,
+                  static_cast<unsigned>(reinterpret_cast<uintptr_t>(vt[2]) - reinterpret_cast<uintptr_t>(owner)));
+    }
+    Log("d3dref: QueryInterface 0x%08X, Release -> %lu, state blocks %d -> %d (Release at %s), deleted ones poisoned %d", hr,
+        count, before, after, where, poisoned);
+    sprintf_s(reply, len,
+              "d3dref: QueryInterface 0x%08X, Release %lu, state blocks %d -> %d (Release at %s), deleted ones poisoned %d", hr,
+              count, before, after, where, poisoned);
+}
+
 static void LostFor(int module)
 {
     if (const Client* c = g_clients[module])
@@ -425,8 +654,17 @@ static void LostFor(int module)
 static HRESULT WINAPI CreateDeviceHook(void* d3d, UINT adapter, DWORD type, HWND wnd, DWORD flags, void* pp,
                                        void** outDevice)
 {
-    HRESULT hr = g_origCreateDevice(d3d, adapter, type, wnd, flags, pp, outDevice);
-    SayAll("D3D8 CreateDevice -> 0x%08X device=%p", hr, outDevice ? *outDevice : nullptr);
+    // route 1's world started with its null device (TEST ONLY, engine::NullDevice: FLVIBED_ENGINE_NULLDEV=1, render off): the device
+    // is core\host\nulldev.cpp's, no GPU work; everything below wraps it as it wraps a real one
+    // never a pure device (D3DCREATE_PUREDEVICE, dacom.ini [RenderPipeline] puredevice; off as both games ship): it answers no read of its
+    // states, and every pass of ours reads them to put them back (core\game\render_state.h). The game draws on it as on any other
+    constexpr DWORD kPure = 0x10;
+    if (flags & kPure)
+        SayAll("D3D8 CreateDevice: asked pure, made without it (its states must read)");
+    flags &= ~kPure;
+    HRESULT hr = engine::NullDevice() ? nulldev::Create(d3d, adapter, type, wnd, flags, pp, outDevice)
+                                      : g_origCreateDevice(d3d, adapter, type, wnd, flags, pp, outDevice);
+    SayAll("D3D8 CreateDevice -> 0x%08X device=%p%s", hr, outDevice ? *outDevice : nullptr, engine::NullDevice() ? " (the null device)" : "");
     if (SUCCEEDED(hr) && outDevice && *outDevice)
     {
         const bool replaced = g_device != nullptr;
@@ -443,6 +681,9 @@ static HRESULT WINAPI CreateDeviceHook(void* d3d, UINT adapter, DWORD type, HWND
             if (void* o = hk::PatchVtable(vt, d3d8idx::Dev_Reset, ResetHook))
                 g_origReset = static_cast<ResetFn>(o);
         }
+        // the silent engine's draw-call tap (TEST ONLY; nothing in a player's game), before the modules' own patches: its Present
+        // is then the inner one, so with the world's render off the subtitles' present pass still runs and only the device's skips
+        engine::DeviceCreated(vt);
         if (const Client* c = g_clients[kSubtitles])
             if (c->deviceCreated)
                 c->deviceCreated(vt);
@@ -471,7 +712,7 @@ static void* WINAPI Direct3DCreate8Hook(UINT sdk)
 
 // ------------------------------------------------------------------ game loads
 // Every game load loads a fresh Content.dll: its loader notification (ntdll LdrRegisterDllNotification) counts one. The
-// first game after the start reuses the Content.dll loaded at the start (docs\FREELANCER_RE.md).
+// first game after the start reuses the Content.dll loaded at the start (docs\game\README.md).
 struct LdrUStr
 {
     USHORT length, maxLength;
@@ -574,24 +815,26 @@ static void InstallShared()
 }
 
 static const bool* g_moduleRows = nullptr;
+void SetModuleRows(const bool* rows) { g_moduleRows = rows; }
 bool ModuleOn(int row) { return g_moduleRows && row >= 0 && row < modules::kRows && g_moduleRows[row]; }
 
 static const ApHost* g_apHost = nullptr;
 void SetApHost(const ApHost* host) { g_apHost = host; }
 int ApJumpInCount() { return g_apHost ? g_apHost->JumpInCount() : -1; }
 bool ApGuardEvade(void** vtable) { return g_apHost && g_apHost->GuardEvade(vtable); }
-bool ApSetGunAim(bool on, const float* world) { return g_apHost && g_apHost->SetGunAim(on, world); }
+bool ApSetGunPoints(const GunPoints* points) { return g_apHost && g_apHost->SetGunPoints(points); }
 
-static const char* (*g_windowMode)(char* detail, int len) = nullptr;
-void SetWindowMode(const char* (*reader)(char* detail, int len)) { g_windowMode = reader; }
-const char* WindowMode(char* detail, int len)
+static fovrules::Cams (*g_flightCameras)(float* own) = nullptr;
+void SetFlightCameras(fovrules::Cams (*reader)(float* own)) { g_flightCameras = reader; }
+fovrules::Cams FlightCameras(float* own)
 {
-    if (g_windowMode)
-        return g_windowMode(detail, len);
-    if (detail && len > 0)
-        detail[0] = 0;
-    return "off";
+    *own = 0.0f;
+    return g_flightCameras ? g_flightCameras(own) : fovrules::Cams::Off;
 }
+
+static bool (*g_cinemaRefit)() = nullptr;
+void SetCinemaRefit(bool (*refit)()) { g_cinemaRefit = refit; }
+bool CinemaRefit() { return g_cinemaRefit && g_cinemaRefit(); }
 
 // The first thing to read in a player's log from an older Windows: which one, and whether VxKex runs the game (it rewrites imports and
 // can change what the look-ups find).
@@ -605,6 +848,167 @@ static void LogWindows()
         Log("windows %lu.%lu build %lu%s", v.dwMajorVersion, v.dwMinorVersion, v.dwBuildNumber, GetModuleHandleA("KexDll.dll") ? ", VxKex" : "");
 }
 
+// The other plugins of this game, for a bug report: every [Libraries] entry DACOM was given in its order, by file name and size
+// (choices::LibraryFile), and the exe's size. Names only: no folder of the player's PC reaches the log.
+static long long FileSize(const char* dir, const char* name)
+{
+    char p[MAX_PATH];
+    if (_snprintf_s(p, sizeof(p), _TRUNCATE, "%s%s", dir, name) < 0)
+        return -1;
+    WIN32_FILE_ATTRIBUTE_DATA a;
+    if (!GetFileAttributesExA(p, GetFileExInfoStandard, &a) || (a.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+        return -1;
+    return (static_cast<long long>(a.nFileSizeHigh) << 32) | a.nFileSizeLow;
+}
+
+static void LogPlugins()
+{
+    char dir[MAX_PATH];
+    const DWORD n = GetModuleFileNameA(nullptr, dir, MAX_PATH);
+    if (!n || n >= MAX_PATH)
+        return;
+    char* slash = strrchr(dir, '\\');
+    if (!slash)
+        return;
+    const char* exeName = slash + 1;
+    Log("exe: %s, %lld bytes", exeName, FileSize(dir, ""));
+    slash[1] = '\0';
+    std::vector<std::string> lines = early::Given(); // (with the options' choices in it; else the file's)
+    if (lines.empty())
+    {
+        char ini[MAX_PATH];
+        if (_snprintf_s(ini, sizeof(ini), _TRUNCATE, "%sdacom.ini", dir) < 0)
+            return;
+        static char section[16384];
+        const DWORD got = GetPrivateProfileSectionA("Libraries", section, sizeof(section), ini);
+        for (const char* e = section; got && *e; e += strlen(e) + 1)
+            lines.push_back(e);
+    }
+    int count = 0;
+    for (const std::string& line : lines)
+    {
+        const std::string file = choices::LibraryFile(line);
+        const char* const name = file.c_str();
+        if (file.empty())
+            continue;
+        ++count;
+        if (name[0] == '@')
+            Log("plugin %d: %s", count, name);
+        else
+        {
+            const long long size = FileSize(dir, name);
+            if (size < 0)
+                Log("plugin %d: %s (not in EXE)", count, name);
+            else if (const HMODULE m = GetModuleHandleA(name))
+                Log("plugin %d: %s, %lld bytes, at %p", count, name, size, m);
+            else
+                Log("plugin %d: %s, %lld bytes, not loaded", count, name, size);
+        }
+    }
+    if (!count)
+        Log("plugins: none read from dacom.ini [Libraries]");
+}
+
+// The log's ENVIRONMENT lines, start part (core\envblock.h): version, exe, Windows or Wine, changed settings (the dacom
+// plugins: LogPlugins above, once). No path, no user or machine name (envblock prints file names and plain values only).
+static void LogEnvironment()
+{
+    envblock::StartFacts f;
+    f.version = FLV_VERSION;
+    char exe[MAX_PATH] = {};
+    GetModuleFileNameA(nullptr, exe, MAX_PATH);
+    f.exe = envblock::BaseName(exe);
+    const auto* base = reinterpret_cast<const BYTE*>(GetModuleHandleA(nullptr));
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    if (base && dos->e_magic == IMAGE_DOS_SIGNATURE)
+        f.exeStamp = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew)->FileHeader.TimeDateStamp;
+    const HMODULE ntdll = GetModuleHandleA("ntdll.dll");
+    typedef const char*(__cdecl * WineVersionFn)();
+    typedef void(__cdecl * WineHostFn)(const char** sysname, const char** release);
+    if (const auto wineVersion = ntdll ? reinterpret_cast<WineVersionFn>(GetProcAddress(ntdll, "wine_get_version")) : nullptr)
+    {
+        const char* v = wineVersion();
+        f.wine = v && *v ? v : "unknown";
+        if (const auto wineHost = reinterpret_cast<WineHostFn>(GetProcAddress(ntdll, "wine_get_host_version")))
+        {
+            const char *sys = nullptr, *rel = nullptr;
+            wineHost(&sys, &rel);
+            f.wineHost = sys ? sys : "";
+        }
+    }
+    f.steam = GetEnvironmentVariableA("SteamAppId", nullptr, 0) != 0;
+    const std::string dir = DllDir();
+    f.changed = envblock::ChangedSettings([&](const char* section, const char* key) {
+        const std::string file = dir + (strcmp(section, "Modules") == 0     ? "FLvibed.ini"
+                                        : strcmp(section, "Subtitles") == 0 ? "FLSubtitles.ini"
+                                                                            : "FLController.ini");
+        char v[256] = {};
+        GetPrivateProfileStringA(section, key, "", v, sizeof(v), file.c_str());
+        std::string s = v;
+        const size_t semi = s.find(';'); // (a hand-edited "; note" after the value)
+        if (semi != std::string::npos)
+            s.resize(semi);
+        while (!s.empty() && (s.back() == ' ' || s.back() == '\t'))
+            s.pop_back();
+        return s;
+    });
+    for (const std::string& line : envblock::StartLines(f))
+        Log("%s", line.c_str());
+}
+
+// A hand-edited settings file's lines that were not read as written (core\envblock.h ConfigLines), at the first frame:
+// every module's logic has registered its rows on the settings bus by then. A section is checked for unknown keys only
+// while the module that owns all its rows is on (`whole`; [Autopilot]: any owner holds all of them).
+static void LogSettingsCheck()
+{
+    const SettingsBus* bus = flv_settings_bus();
+    if (!bus || !bus->Count || !bus->Section || !bus->Find)
+        return;
+    static const struct
+    {
+        const char* file;
+        const char* section;
+        const char* whole; // the owner that registers every row; null = any owner
+    } kFiles[] = {{"FLvibed.ini", "Modules", "core"},
+                  {"FLController.ini", "Controller", "controller"},
+                  {"FLController.ini", "Autopilot", nullptr},
+                  {"FLSubtitles.ini", "Subtitles", "subtitles"}};
+    const std::string dir = DllDir();
+    std::vector<std::string> problems;
+    std::vector<char> buf(65536);
+    for (const auto& f : kFiles)
+    {
+        bool owned = false, complete = false;
+        for (int i = 0; i < bus->Count(); ++i)
+            if (const SettingsBusSection* s = bus->Section(i))
+                if (s->section && _stricmp(s->section, f.section) == 0)
+                    owned = true, complete = complete || !f.whole || (s->module && strcmp(s->module, f.whole) == 0);
+        if (!owned)
+            continue; // its module is off: nothing reads the section
+        std::fill(buf.begin(), buf.end(), '\0');
+        const DWORD got = GetPrivateProfileSectionA(f.section, buf.data(), static_cast<DWORD>(buf.size()), (dir + f.file).c_str());
+        std::vector<std::string> lines;
+        for (const char* p = buf.data(); got && *p; p += strlen(p) + 1)
+            lines.push_back(p);
+        envblock::ConfigLines(f.file, f.section, lines, [&](const std::string& key) { return bus->Find(f.section, key.c_str()); },
+                              complete, problems);
+    }
+    for (const std::string& line : envblock::ConfigLog(problems))
+        Log("%s", line.c_str());
+    // the settings with no options-page row that differ from their default (envblock FileOnlyChanged)
+    std::vector<envblock::RowValue> rows;
+    for (int i = 0; i < bus->Count(); ++i)
+        if (const SettingsBusSection* s = bus->Section(i))
+            for (size_t r = 0; s->section && s->defs && r < s->count; ++r)
+            {
+                const settings::Def& d = s->defs[r];
+                char def[96] = {};
+                if (d.name && bus->Default && bus->Default(s->section, d.name, def, sizeof(def)))
+                    rows.push_back({s->section, d.name, settings::Value(d), def});
+            }
+    Log("%s", envblock::FileOnlyLine(envblock::FileOnlyChanged(rows)).c_str());
+}
+
 void Start(HINSTANCE self, bool subtitles, bool controller, const char* rows, const bool* moduleRows)
 {
     g_moduleRows = moduleRows;
@@ -616,6 +1020,8 @@ void Start(HINSTANCE self, bool subtitles, bool controller, const char* rows, co
         g_logChannels[kController] = LogOpen(self, "FLController.log");
     Log("modules: %s", rows);
     LogWindows();
+    LogEnvironment();
+    LogPlugins();
     crashlog::Install(); // before any hook: a crash from here on names its place
     win7sim::Install(self);
 
@@ -627,10 +1033,11 @@ void Start(HINSTANCE self, bool subtitles, bool controller, const char* rows, co
     InstallShared();
     hk::Owner own(CoreOwner());
     input::InstallKeys();
-    uibtn::Install(); // FLvibed's native buttons: the Options screen, the pause menu
+    uibtn::Install(); // FLvibed's native button in the Options screen
     // UiRender: mov eax,1008h (5 bytes)
     g_origUiRender = static_cast<UiRenderFn>(hk::Detour(exe::UiRender, UiRenderHook, 5, "drawing under the HUD"));
-    // (the loading screen's hook is HUD 2's alone: installed at its first selection, InstallHud2Hooks)
+    // (the loading screen's hook is HUD 2's alone: installed at its first selection, InstallHud2Hooks; the world pass's by its
+    // first user, InstallWorldPass)
     focus::Start(ModuleOn(modules::kDisplay));
     fixes::Install();
     chatlines::Install(); // the server's word on the autopilot; its tag line stays out of the chat, whichever modules run

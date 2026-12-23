@@ -2,7 +2,7 @@
 // SMBIOS model table (a Deck under Proton reads its name from any launcher, because Wine builds the table from the machine's own), the
 // Windows device form with a small integrated panel, a small panel alone, Steam's variable under Wine, then exactly 1280x800.
 // Rejected on purpose: the chassis type, tablet flags, a maker alone (`handhelds.inc` says which names need the maker).
-// Pure: handheld.cpp reads the machine into Facts; ParseSmbios and Decide run the same in tests\handheld_test.cpp. No game call.
+// Pure: handheld.cpp reads the machine into Facts; ParseSmbios and Decide run the same in tests\unit\handheld_test.cpp. No game call.
 #pragma once
 #include "game/hudsize.h"
 

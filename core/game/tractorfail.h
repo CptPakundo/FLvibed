@@ -1,6 +1,6 @@
 // FLvibed - why the tractor refused an item (GitHub issue 33): the rules, pure. The game knows the reason and drops it: CETractor::VerifyTarget returns a
 // TractorFailureCode, and the client's handler (exe::TractorNotify) turns every code from 3 to 6 into the same "Tractor Failure" voice line. core\host\tractorhook.*
-// keeps the code the game queued that line for; HUD 2's card and the subtitles' Neural Net line show the game's own text for it (docs\FREELANCER_RE.md "Tractor failure codes").
+// keeps the code the game queued that line for; HUD 2's card and the subtitles' Neural Net line show the game's own text for it (docs\game\hud.md "Tractor failure codes").
 #pragma once
 #include "common.h"
 #include "str.h"

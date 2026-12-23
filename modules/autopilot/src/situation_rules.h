@@ -1,4 +1,4 @@
-// The arbiter's rules (IDEAS A37, the A37 plan's slices S3-S5, private): pure functions Situation + Queue ->
+// The arbiter's rules (docs\design\autopilot.md A37, the A37 plan's slices S3-S5, private): pure functions Situation + Queue ->
 // a Proposal (what to start: the sub-mode, its target, the objective mode's action), each a port of one branch of
 // autopilot_objective.cpp ObjectiveDecide with the same conditions and the same mode / target / action. S3 ports the
 // branches before the pre-stage (the hold, the leash, marked loot to destroy, the tractor's exit run, a jump, a granted
@@ -129,7 +129,7 @@ std::optional<Proposal> Rule_ShipTarget(const Situation& sit, const Queue& q);
 // A Dock step at a lane ring: closed both ways -> wait beside it (a trip there beyond 1.5 km); else the ride - a trip
 // first beyond 3 km (unless arrived), then the dock toward the open neighbour.
 std::optional<Proposal> Rule_Lane(const Situation& sit, const Queue& q);
-// A trip objective with the leader the mission named, alive and friendly: in its formation.
+// A trip objective with the leader the mission named, alive and not hostile: in its formation.
 std::optional<Proposal> Rule_MissionForm(const Situation& sit, const Queue& q);
 // A race ring (a satellite-class solar, no lane / dock, 30-300 m) as the step's target, no verb (or Survive): through it
 // (the running travel through it kept).

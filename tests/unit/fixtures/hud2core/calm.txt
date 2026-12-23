@@ -1,0 +1,60 @@
+# HUD 2's model, calm flight: no target, no contacts, the arch and the weapons box (format: modules\hud\src\h2\h2_text.h).
+given.scene = 1
+given.w = 1920
+given.h = 1080
+given.t = 1
+
+own.hull = 1
+own.shield = 1
+own.shield_state = 0
+own.speed = 80
+own.speed_unit = "m/s"
+own.throttle = 0.6
+own.engine = 0
+own.boost = 1
+own.power = 1
+own.batteries = 15
+own.nanobots = 13
+
+target.id = none
+hostiles = 0
+
+weapons.guns[0].name = "Scrambler I"
+weapons.guns[0].group = 1
+weapons.guns[0].ready = true
+weapons.guns[1].name = "Sunfury I"
+weapons.guns[1].group = 1
+weapons.guns[1].ready = true
+weapons.active = 1
+weapons.launchers[0].kind = 0
+weapons.launchers[0].munition = "Slingshot Missile"
+weapons.launchers[0].rounds = 39
+weapons.launchers[0].ready = true
+weapons.launchers[0].reload = 1
+weapons.reach = 600
+
+supplies.nano = 13
+supplies.batt = 15
+supplies.cm = 3
+supplies.mines = 35
+
+input.device = 0
+input.fire.glyph = 7
+input.launch.glyph = 5
+input.targets.glyph = 4
+input.slots[0].glyph = 12
+input.slots[1].glyph = 13
+input.slots[2].glyph = 14
+input.slots[3].glyph = 15
+input.dpad[0].action = 28
+input.dpad[0].word = "Nanobot"
+input.dpad[1].action = 31
+input.dpad[1].word = "Mine"
+input.dpad[2].action = 29
+input.dpad[2].word = "Battery"
+input.dpad[3].action = 30
+input.dpad[3].word = "Countermeasure"
+
+situation.combat = false
+situation.autopilot = false
+situation.tail = false

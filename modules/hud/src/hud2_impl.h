@@ -11,6 +11,7 @@
 #include "hud2_layout.h"
 #include "hud2_notice.h"
 #include "hud2_preset.h"
+#include "h2/h2_model.h" // (kFilterWords: the list's filters' words, one list)
 
 #include <istream>
 #include <string>
@@ -18,6 +19,8 @@
 
 namespace hud2
 {
+// the info row's words while the tractor works (hud2_data.cpp Slow, the sim: where they end, Model::infoTractor)
+inline constexpr wchar_t kTractorActive[] = L"TRACTOR ACTIVE";
 enum class State
 {
     Calm,
@@ -33,11 +36,11 @@ const char* StateName(State s);
 struct Prompt
 {
     glyphs::Id btn = glyphs::COUNT;
-    bool hold = false;
+    bool hold = false, twice = false; // held; pressed twice (presets.h PressMark)
     std::wstring key; // the K&M form's key name ("" = none bound: the prompt is dropped)
     std::wstring label;
     int side = 0; // a context prompt's lane: 0 bottom-left (your ship's movement), 1 bottom-right (what you fire / use /
-                  // target) - hud2.cpp CtxSide (the owner's decision 4)
+                  // target) - hud2.cpp CtxSide (the maintainer's decision 4)
 };
 
 // One alert card as DrawCard draws it (the model's current alert, or one it holds).
@@ -62,7 +65,7 @@ struct BarFx
     float cruiseFill = 0; // the cruise arc as drawn, 0..1
     float beat = 0; // the alert cards' glow, on the worst bar's beat
     float shieldDown = 0; // the shield failed and rebuilds (the hull takes every hit): its arc's pulse 0.3..1, 0 while up
-    float downMix = 0;    // SHIELDS DOWN's colour then: 0 the shield's blue .. 1 red, at 2.9 Hz (the flash limit's edge)
+    float downMix = 0;    // SHIELDS DOWN's colour then: 0 the shield's blue .. 1 red, at 2.9 Hz
 };
 
 struct Model
@@ -75,7 +78,7 @@ struct Model
     int presetDrawn = hud2preset::Standard; // the layout that draws (hud2preset::Drawn)
     const uimeta::hud2p::Preset* presetData = &uimeta::hud2p::kPresets[0]; // the asked-for preset's zones, budgets,
                                                                             // prompt caps (its value ids' homes: Home())
-    hud2preset::Adapt adapt; // the controller setup it adapts to (PRESETS 4): the read only, nothing acts on it yet
+    hud2preset::Adapt adapt; // the controller setup it adapts to (hud2_presets.md 4): the read only, nothing acts on it yet
     // ---- the ring (per frame)
     float hull = -1, shield = -1, power = -1;
     float speed = 0;
@@ -94,7 +97,7 @@ struct Model
     bool man = false;   // a maneuver chip
     std::wstring manName, manDest;
     // the target card names the maneuver's object (0..1, the card's fade; Render): the chip hands its object over
-    // (the lint's value.twice, UI_HUD2_PRESETS.md 1.7 "one value, one place at a time")
+    // (the lint's value.twice, hud2_presets.md 1.6 "one value, one place at a time")
     float destOnCard = 0;
     flicons::Icon manIcon = flicons::Goto;
     u32 manCol = hud2kit::kChrome;
@@ -106,7 +109,8 @@ struct Model
     std::wstring wait;   // the autopilot's wait reason
     bool turret = false;
     std::wstring info;  // contextual information (mission timer, formation, tractor)
-    std::wstring timer; // the mission timer alone ("TIME 1:42"; also in info): Focus's headline field (PRESETS 2.2, 1.4)
+    int infoTractor = 0; // ... its characters up to kTractorActive's last; 0: not among them
+    std::wstring timer; // the mission timer alone ("TIME 1:42"; also in info): Focus's headline field (hud2_presets.md 2.2, 1.3)
     std::wstring event; // the dock / lane / jump answer ("DOCKING GRANTED", "DOCK QUEUE 2 - BAY 3"), before info
     bool comm = false;  // the comm surface (the subtitles' dialogue panel) shows a line: the event stays there (one place)
     bool cine = false;  // the game's letterbox is up: the nav keeps only the maneuver chip
@@ -118,7 +122,7 @@ struct Model
     bool lag = false;       // the game's LagAlert (multiplayer): one small word in the same block
     bool news = false;  // the NeuroNet has news (the game's own flash state), the dot beside the chip
     Prompt neuro;       // the NeuroNet chip's button
-    Prompt tractorBtn; // the tractor's glyph for Focus's band LOOT n (Standard: the right lane's TRACTOR n, 5.23)
+    Prompt tractorBtn; // the tractor's glyph for Focus's band LOOT n (Standard: the right lane's TRACTOR n, hud2_flight.md 6.7)
     Prompt pickerBtn, wheelBtn;   // ...and in calm flight on the pad the target picker (tap) and the action wheel (hold)    // ---- target
     bool target = false;
     u32 targetId = 0;
@@ -130,12 +134,26 @@ struct Model
     flicons::Icon tIcon = flicons::Station;
     u32 tArch = 0;              // a ship target's archetype: its outline (as Threat::arch)
     int tRank = 0, tRankLen = 0; // its pilot's rank tier and rank word (as Threat::rank, rankLen)
-    bool tWaypoint = false; // the target is also a waypoint (the game's record says so): a small diamond round the caret
+    bool tWaypoint = false; // the target is also a waypoint (a wMarks record stands on it): h2::Target::waypoint
     struct
     {
         bool onScreen = false;
         float x = 0, y = 0, r = 0; // its centre and on-screen radius, pixels, this frame
+        // off the screen (behind the camera too): its screen bearing from the camera's axis, degrees (0 = right, clockwise,
+        // as tailAng), read when angOk (indicators::Bearing; not read on the screen, nor on the view axis). For HUD 2's own
+        // off-screen arrow (the game's: 0x4F0900, docs\game\hud.md "Target indicators and off-screen arrows"); nothing draws it yet
+        float ang = 0;
+        bool angOk = false;
     } tMark;
+    // The two places the player is sent to (indicators::ReadWay: 0 the player's first waypoint, 1 the objective's place),
+    // projected by the same camera as tMark, from their world positions, at the draw (hud2_data.cpp ProjectWaypoints):
+    // `on` the record stands this frame; on the screen its place, off it its bearing (as tMark's). For HUD 2's waypoint marks.
+    struct WayMark
+    {
+        bool on = false, onScreen = false, angOk = false;
+        float x = 0, y = 0, ang = 0;
+        u32 id = 0; // the object it stands on (on a point: the HUD's waypoint object made for it, else 0)
+    } wMarks[2];
     struct Mark
     {
         float x = 0, y = 0, hull = -1;
@@ -158,13 +176,13 @@ struct Model
     float boost = -1; // the boost left, 0..1 (hudinfo::ThrustGauge), under 0 unknown
     float cruiseWait = 0; // what is left of a disruption's wait, 1..0 (hudinfo::CruiseDisruptLeft)
     bool tViewOk = false; // the target has a body for the game's 3D view (a ship, station, planet, gate), else the flat icon
-    bool tMission = false; // the target is an object the current objective names (Focus's lane rule, PRESETS 2.2)
+    bool tMission = false; // the target is an object the current objective names (Focus's lane rule, hud2_presets.md 2.2)
     bool tView = false, shipView = false; // the game's 3D views drawn in the card's / the ship panel's window (hudvis)
     // ---- the threat list (combat) / the contact list mode (keyboard and mouse: hud2_click.cpp)
     struct Threat
     {
         std::wstring name, dist;
-        u32 col;
+        u32 col = 0;
         u32 id = 0;
         flicons::Icon icon = flicons::Enemy; // a ship's: the class icon, drawn while its outline is not baked (GitHub 85)
         u32 arch = 0;    // a ship's archetype: its own top-down outline (hud2kit::ShipIcon), 0 none
@@ -177,7 +195,7 @@ struct Model
     bool list = false;              // the contact list mode (its header clicked)
     int listFilter = 0;             // 0 important, 1 ships, 2 stations, 3 loot, 4 all
     int listFirst = 0, listTotal = 0; // the first row shown (the wheel scrolls), the rows the filter has
-    int listMax = 10;               // the rows that fit above the loadout (3..10; from the last layout)
+    int listMax = 10;               // the rows that fit above the loadout (3..10; from the last layout; 10 with the new flight HUD: ListPage)
     // ---- keyboard and mouse: the maneuver row (free flight, goto, dock, formation, the autopilot) and the card's icons
     Prompt manBtn[5];
     int manRun = -1;                // the running maneuver's slot in that row (0..3), -1 none
@@ -186,7 +204,7 @@ struct Model
     struct Escort
     {
         std::wstring name;
-        float hull;
+        float hull = 0;
     } escorts[3];
     u32 escortIds[3] = {};
     int nEscorts = 0;
@@ -214,6 +232,10 @@ struct Model
     // ---- context line
     Prompt ctx[3];
     int nCtx = 0;
+    // HUD 2's context prompts by lane (Prompt::side, CtxSide): three a lane (the maintainer, 18 Dec 22:48, OW 2215 "Split by
+    // kind"); the line above stays the first three made, whatever their lanes (the old flight HUD's)
+    Prompt lanes[6];
+    int nLanes = 0;
     int loot = 0; // loot in the tractor's reach
     // the tractor's prompts name what they pull: the nearest loot in reach, as the game names it,
     // and its range; the targeted loot is in reach (A tractors it, else A flies to it)
@@ -255,11 +277,11 @@ struct FocusVis
     float shield = 1, hull = 1, power = 1; // the arcs' alphas
     float band = 1, speed = 1;             // the band's, the speed's (and its throttle tick)
     bool fight = false;                    // the fight's opacity rule (the band's MSL count)
-    bool readout = false;                  // the lever rests partial and the setup needs its reading (ACE, K&M: PRESETS 4)
+    bool readout = false;                  // the lever rests partial and the setup needs its reading (ACE, K&M: hud2_presets.md 4)
 };
 
-// The nav's form: Standard's (default) or Focus's lean one (headline 1 line + its timer field, the chip lines; PRESETS 2.2
-// "Nav: headline 1 line + timer"), `full` = the peek's held-back lines too.
+// The nav's form: Standard's (default) or Focus's lean one (headline 1 line + its timer field, the chip lines),
+// `full` = the peek's held-back lines too.
 struct NavStyle
 {
     bool lean = false;
@@ -292,7 +314,7 @@ struct Layout
     // above its glyph rises over the plates)
     promptfit::HoldPlan ctxPlan;
     float ctxW[3];
-    float ctxX[3] = {}, ctxPY[3] = {}; // each prompt's left edge and centre line (the lanes: the owner's decision 4)
+    float ctxX[3] = {}, ctxPY[3] = {}; // each prompt's left edge and centre line (the lanes: the maintainer's decision 4)
     bool ctxWrap[3] = {};              // squeezed: its label wraps onto two lines (0.2.1: prompts never marquee)
     float ctxTall = 0;                 // ... and its plate grows upward by this
     float ctxTop;
@@ -303,29 +325,28 @@ struct Layout
     // Focus (hud2_layout.h Out; Standard leaves them 0 / false)
     bool listInCard = false; // the pad's threat rows thrY0..thrY1 inside the card
     float form = 0;          // the card's fight form 0..1
-    float bandY = 0, holdY = 0; // the band's line (inside the arcs since 5.23), the bottom-left's last escort row's (0.93)
-    float clearY0 = 0;          // the lower centre's clear zone's top (hud2_layout.h Out::clearY0; UI_HUD2.md 5.23)
+    float bandY = 0, holdY = 0; // the band's line (inside the arcs since 31 Oct 2026), the bottom-left's last escort row's (0.93)
+    float clearY0 = 0;          // the lower centre's clear zone's top (hud2_layout.h Out::clearY0; hud2_flight.md 1.5)
     float ntX0 = 0, ntY0 = 0, ntX1 = 0, ntY1 = 0; // the flight notice's place (hud2_layout.h PlaceNotice), as placed
     bool ntShow = false;                          // ... it has one this frame
     float ntWrapW = 0;                            // ... in its wrapped form: the width its lines wrap to (0: one line each)
     hud2layout::Reserved res;   // the reserved areas (hud2_layout.h Reserved): what the targeting display keeps off, the lint's part.over
 };
-
-// hud2.cpp: the current frame's model, layout and context (read-only, for hud2_lint_live.cpp)
-const Model& CurModel();
-const Layout& CurLayout();
-const Context& CurContext();
-
-// ---- hud2_lint_live.cpp: the layout lint over the live HUD (debug `hud2 lint`; the pure checker is hud2_lint.h)
-// Render's pass start / end: while the lint is armed, the kit records the pass's items (hud2kit::Record).
-void LintPassBegin();
-void LintPassEnd();
-// hud2 lint: arms the recorder at the first call, then lints the last drawn pass; hud2 lint off: stops it.
-std::string LintCommand(std::istream& in);
+// The list's room from a frame's Layout (hud2_layout.h ListRowsFit's inputs, as ListRoomOf takes them from the layout's Out:
+// hud2_frame.cpp ComputeLayout copies them over)
+inline hud2layout::ListRoom ListRoomOf(const Layout& L)
+{
+    hud2layout::ListRoom r;
+    r.top = L.thrY0, r.colX0 = L.tgtX0, r.colX1 = L.tgtX1, r.loadout = {L.loX0, L.loY0, L.loX1, L.loY1};
+    r.cross = {L.consX0, L.consY0, L.consX1, L.consY1}, r.H = L.H, r.k = L.k;
+    return r;
+}
 
 // hud2_parts.cpp
 // `dim` = the calm fade of the arcs and their numbers (the speed and the charge stay at `a`).
-void DrawRing(const Model& m, const Layout& L, float a, float dim);
+// `arch`: the arch carries the shield, the hull, the meters and the speed (hud_arch 1, drawn this frame): the ring keeps
+// only what belongs at the aim point.
+void DrawRing(const Model& m, const Layout& L, float a, float dim, bool arch = false);
 // The tail's mark at its bearing, on the hit flash's circle, steady while the game's warning lasts; no slot in the alert stacks.
 void DrawTailMark(const Model& m, const Layout& L, float a);
 // Returns the right edge of what it drew (the HUD bus publishes the nav rectangle from it); `bottom` = its last line's.
@@ -333,25 +354,25 @@ float DrawNav(const Model& m, const Layout& L, float a, const NavStyle& ns = Nav
 void DrawTarget(const Model& m, const Layout& L, float a);
 // The card's left column, pixels: the wireframe's where the target has one, the flat icon's where it has none (the HUD 2 size audit 3.2, private).
 float CardColumn(const Model& m, const Layout& L);
-// `textH` = the hints' text size (H x k): Standard 0.024, Focus 0.026 (PRESETS 2.2 Calm).
+// `textH` = the hints' text size (H x k): Standard 0.024, Focus 0.026 (UI_SPEC.json "hud2_presets" Focus calm hints).
 void DrawCalmHints(const Model& m, const Layout& L, float a, float textH = 0.024f);
 // hud2_target.cpp: the targeting display, stepped once a frame with skin_motion, drawn while hudvis::TargetFormOn.
 std::string TargetFormState();
 void StepTargetForm(const Model& m, const Layout& L, float dt, int motion, bool ringUp);
-void DrawTargetForm(const Model& m, const Layout& L, float a, int motion);
+void DrawTargetForm(const Model& m, const Layout& L, float a);
 // hud2_cue.cpp: the weapon group cue above the ring.
 void DrawCue(const Model& m, const Layout& L, float a, int motion);
 // hud2_parts.cpp: the failing bars, stepped once a frame into m.fx.
 void StepBars(Model& m, float dt, int motion);
-// The enemies cue under the hints (no target, hostiles near, the pad): ENEMIES NEARBY n, [RS] TARGET NEAREST; its
+// The enemies cue under the hints (no target, hostiles near, the pad): ENEMIES NEARBY n, [RS] and what it does; its
 // bottom in H x k below the card's top (the HUD bus's keep-out)
 constexpr float kEnemyCueBottom = 0.135f;
 void DrawEnemyCue(const Model& m, const Layout& L, float a);
 void DrawShip(const Model& m, const Layout& L, float a);
 void DrawLoadout(const Model& m, const Layout& L, float a);
-// ---- Focus's parts (PRESETS 2.2; what Standard's parts cannot draw): the split arcs and the under-arc band; the compact
+// ---- Focus's parts (hud2_presets.md 2.2; what Standard's parts cannot draw): the split arcs and the under-arc band; the compact
 // card (the pad's 2 threat rows inside it from the fight form's 80 %: rowsA); the bottom-left free text (the escort rows;
-// no hold strip since the owner's B9); the fire strip (`countHere`: the launcher's count in the strip - in
+// no hold strip since the maintainer's B9); the fire strip (`countHere`: the launcher's count in the strip - in
 // combat it is the band's MSL n).
 void DrawSplitArcs(const Model& m, const Layout& L, float a, const FocusVis& v);
 void DrawTargetCompact(const Model& m, const Layout& L, float a, float rowsA, bool fight);
@@ -368,16 +389,16 @@ void ContextLabelMins(const Model& m, const Layout& L, float* out);
 float ContextGap(const Layout& L);
 float ContextWordSize(const Layout& L);
 // The keyboard form: the widest of the 4 consumables' keycaps (tight) as the cross draws them (Standard 0.026 H x k,
-// Focus's 0.024), 0 on the pad - the stacked cross's width (hud2_layout.h Measures::slotKeyW; the owner's decision 3).
+// Focus's 0.024), 0 on the pad - the stacked cross's width (hud2_layout.h Measures::slotKeyW; the maintainer's decision 3).
 float SlotKeyWidth(const Model& m, const Layout& L, bool focus);
-// The panels sized to their content (0.2.1 round 3, the owner: "they only need to be as big as the content they
+// The panels sized to their content (0.2.1 round 3, the maintainer: "they only need to be as big as the content they
 // display"): the width (pixels) Standard's target card, ship panel and loadout base panel need for this frame's texts,
 // icons and paddings as DrawTarget / DrawShip / DrawLoadout lay them out (hud2.cpp eases them; hud2_layout.h caps them
 // at the spec's widths). 0 = nothing to measure.
 float CardContentWidth(const Model& m, const Layout& L);
 float ShipContentWidth(const Model& m, const Layout& L);
 float LoadoutContentWidth(const Model& m, const Layout& L);
-float CardContentHeight(const Model& m, const Layout& L);    // (the owner, 6 Nov 2026: equal air, none wasted; 0 = no target)
+float CardContentHeight(const Model& m, const Layout& L);    // (the maintainer, 6 Nov 2026: equal air, none wasted; 0 = no target)
 // The card's foot row (the pad's clear prompt, the keyboard's keys): its centre above the plate's bottom edge.
 float CardFootUp(const Layout& L);
 float ShipContentHeight(const Model& m, const Layout& L);    // (0.2.1 round 6: the heights to content)
@@ -395,7 +416,7 @@ float DrawCard(const AlertCard& c, float x0, float y0, const Layout& L, float a,
 // (hud2kit::Keycap; a glyph is unchanged).
 float DrawPrompt(const Prompt& p, float cx, float cy, float h, u32 argb, bool measure = false, bool tight = false);
 
-// ---- the keyboard-and-mouse form's clicks (HostApi v22 hotspots; modules\hud\docs\UI_HUD2.md 5.4): drawn in
+// ---- the keyboard-and-mouse form's clicks (HostApi v22 hotspots; docs\design\hud2_flight.md 9): drawn in
 // hud2_click_draw.cpp, run by the game's side hud2_click.h
 // The hotspot slots (api.h kUiBtnHud2 + slot).
 enum Hot : int
@@ -409,10 +430,24 @@ enum Hot : int
     kHotGroup = 26,   // 3: the weapon groups
     kHotClear = 29,   // the target card: clear the target
     kHotNextEnemy = 30, // the target card: the next enemy
-    kHotCount = 31
+    kHotNn = 31,      // 5: the Neural Net's windows in the new HUD's panel
+    kHotNnCount = 5,
+    kHotAsk = kHotNn + kHotNnCount, // 4: a question box's answers, the first at the left (h2_ask.h)
+    kHotAskCount = 4,
+    kHotArrow =kHotAsk + kHotAskCount, // 10: the arrows at the screen's edge (a click targets what one points at)
+    kHotArrowCount = 10,
+    kHotPanel = kHotArrow + kHotArrowCount, // 4: the title rows of the panels that close to them
+    kHotPanelCount = 4,
+    kHotWindow = kHotPanel + kHotPanelCount, // 8: the panels of a window over the flight (h2_menus.h Panels); what a press there does it reads itself
+    kHotWindowCount = 8,
+    kHotCount = kHotWindow + kHotWindowCount
 };
-// The contact list's filters' words, by m.listFilter (important, ships, stations, loot, all).
-constexpr const wchar_t* kListFilters[5] = {L"IMPORTANT", L"SHIPS", L"STATIONS", L"LOOT", L"ALL"};
+// The contact list's filters' words, by m.listFilter (important, ships, stations, loot, all): the new HUD's one list
+// (h2\h2_model.h kFilterWords, its tabs' names)
+constexpr const wchar_t* const* kListFilters = h2::kFilterWords;
+// The threat list's header word (Model::filter), one rule for Slow, the contact list mode's fill (hud2_data.cpp Slow,
+// hud2_click.cpp FillList) and the made set (tools\bench\madeset.h): the mode's filter while the mode is on, else HOSTILES.
+inline const wchar_t* ListHeadWord(const Model& m) { return m.list ? kListFilters[std::clamp(m.listFilter, 0, 4)] : L"HOSTILES"; }
 // Inside the draw pass: the parts record where their clickable things are (pixels, without the transition's slide),
 // to the bound host (hud2_frame.h FrameHost hotRect; the set emptied at each pass's start).
 void HotRect(int slot, float x0, float y0, float x1, float y1);
@@ -421,6 +456,11 @@ int HotHovered();
 // The keyboard form's extra parts: the maneuver row under the nav's chips (returns the height it took), the threat /
 // contact list (from DrawTarget), the card's close / next-enemy icons.
 float DrawManeuverRow(const Model& m, const Layout& L, float x, float y, float a, float& right);
+// The row's slot (Model::manRun) the game's own bar lights for a pilot op: its four buttons are hud.ini [Maneuvers]
+// FreeFlight 19, Goto 2, Dock 7, Formation 10 (ai.h OpType) and ManeuverLayout (0x4D8A3F) lights the one whose op is
+// the behaviour's (+0xC0); -1 none of them (the game's bar then lights none). A lane ride is the dock maneuver, op 7
+// through the ride (docs\game\flight.md "Player maneuvers are AI directives"): DOCK, the game's 993.
+inline int ManeuverSlot(int op) { return op == 19 ? 0 : op == 2 ? 1 : op == 7 ? 2 : op == 10 ? 3 : -1; }
 void DrawList(const Model& m, const Layout& L, float a);
 // `compact` = Focus's card: its 0.040 click row, tight keycaps (hud2_click_draw.cpp).
 void DrawCardIcons(const Model& m, const Layout& L, float a, bool compact = false);

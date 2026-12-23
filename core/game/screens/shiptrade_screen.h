@@ -20,6 +20,9 @@ void ReadFrame(Model& m, u32 root);
 
 // Asked as the page's prompts and pad decide, at that moment (the old page asked the game the same way).
 bool CanBuy(const Model& m); // a ship is chosen, the game's BUY stands and nothing refuses that ship
+// ... the same asked of the game's window as it stands, where no page reads it (the pad on the classic HUD); and the row its focus opens on (its control)
+bool CanBuyNow();
+u32 EntryCtl();
 bool Zoomable();             // the 3D view zooms (HDE's flplusplus answers its wheel): the triggers' ZOOM
 // The 3D view's control (ShipTrader3DShip, exe::VtShipView), 0 none; for the `basepage` verb.
 u32 ViewCtl();
@@ -29,6 +32,17 @@ u32 ViewCtl();
 // it and the triggers zoom it (the page's pad: the view's own fields, no handler of the game's); the wheel kept from the game
 // while the mouse is not over it (it zoomed as the card scrolled: issue 41).
 void ViewBack();
+// Where the page leaves room for it (x0 y0 x1 y1, px): ViewBack makes that box the view's own viewport, which cuts the ship at its edge, and
+// lights it so that its colours read over a dark ground; null: the older page's place (kShipHole*), its size and light as they were.
+// HoleSaid: where it stands, for the test surface
+void SetHole(const float* rect);
+std::string HoleSaid();
+// The ship in that room framed by its own size, each frame: `pts` the extreme points of its model in its own frame, `key` another one for
+// another ship, `turn` and `place` where the engine has its instance (ViewShip; by rows). As it first stands its picture's larger side takes
+// kShipShare of the room's smaller one, whatever its size; `zoom` is the player's, times that distance. False: no view or no room
+constexpr float kShipShare = 0.75f;
+int ViewShip(); // (-1: none)
+bool FrameShip(u32 key, const float (*pts)[3], int n, const float turn[9], const float place[3], float zoom);
 void Turn(float rx, float ry, float dt);
 void Zoom(float lt, float rt, float dt);
 bool OverShip(); // the mouse stands over the ship's hole (the wheel is the view's there)

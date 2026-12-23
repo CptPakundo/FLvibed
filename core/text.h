@@ -59,6 +59,14 @@ inline std::wstring InfoCardText(const std::wstring& xml)
         out.pop_back();
     return out;
 }
+// A price as the new look prints it, the game's "$ 2,050" as "$2,050" (the maintainer, 20 Dec 2026). Pure.
+inline std::wstring Prices(std::wstring s)
+{
+    for (size_t i = s.find(L"$ "); i != std::wstring::npos; i = s.find(L"$ ", i + 1))
+        if (i + 2 < s.size() && s[i + 2] >= L'0' && s[i + 2] <= L'9')
+            s.erase(i + 1, 1);
+    return s;
+}
 // UTF-16 -> UTF-8.
 std::string Utf8(const std::wstring& w);
 } // namespace text

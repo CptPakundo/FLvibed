@@ -13,7 +13,7 @@
 // vectors "x,y,z", strings percent-encoded (space, '%', '=', ',' and bytes outside 0x21..0x7E). Lines starting with
 // '#' are comments (Save-FLSituation keeps the in-game hash as "#game-hash 0x........"). Parsing fails closed: an
 // unknown record, a field out of order, a missing or extra field, a bad value, a single record missing or repeated,
-// no "end" -> false with the reason. Header-only; tests\situation_io_test.cpp round-trips it.
+// no "end" -> false with the reason. Header-only; tests\unit\situation_io_test.cpp round-trips it.
 #pragma once
 #include "situation.h"
 

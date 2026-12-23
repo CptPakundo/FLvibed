@@ -1,0 +1,26 @@
+# Three allies at the contact list's foot (h2_allies.h), over a fight. Made-up numbers.
+# over: its facts in place of the others'
+allies[0].id = 301
+allies[0].name = "King"
+allies[0].attitude = 2
+allies[0].kind = 0
+allies[0].arch = 3074863431
+allies[0].shield = 0.4
+allies[0].hull = 0.82
+allies[0].foe = "KRESS"
+allies[1].id = 302
+allies[1].name = "Juni"
+allies[1].attitude = 2
+allies[1].kind = 0
+allies[1].arch = 3074863431
+allies[1].shield = 0
+allies[1].hull = 0.2
+allies[1].foe = "HALE"
+allies[2].id = 303
+allies[2].name = "Liberty Navy Patriot"
+allies[2].attitude = 2
+allies[2].kind = 0
+allies[2].arch = 3074863431
+allies[2].shield = 1
+allies[2].hull = 1
+allies[2].foe = "MERCER"

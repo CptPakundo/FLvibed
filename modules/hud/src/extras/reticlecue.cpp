@@ -27,7 +27,7 @@ static struct
     int pulses = 0;
 } g;
 
-static const float kLife = 0.55f; // s: one pulse (< 3 Hz even back to back)
+static const float kLife = 0.55f; // s: one pulse
 
 void Pulse(Kind k)
 {

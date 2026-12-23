@@ -1,8 +1,13 @@
 // Mode detection (gamemode.h).
 #include "gamemode.h"
 
+#include "clock.h"
+
 #include "fl.h"
+#include "modeflow.h"
 #include "room.h"
+#include "safemem.h"
+#include "ui/winplates.h"
 
 namespace gamemode
 {
@@ -23,41 +28,47 @@ bool SpaceWindowOpen()
 {
     static ULONGLONG at = 0;
     static bool open = false;
-    const ULONGLONG now = GetTickCount64();
+    const ULONGLONG now = flclock::WallMs64();
     if (now - at >= 100)
     {
         at = now;
         open = false;
-        // (NN_CommodityByBase: INVENTORY's BEST PRICES hides NN_Inventory; without it the mode read flight under the paused world and every button but View
-        // was dead there - Shockwave, 7 Nov 2026)
-        for (const char* n : {"NeuroNetNavMap", "NN_Inventory", "NeuroNetStoryStar", "NN_PlayerInfo", "NN_Help", "NN_CommodityByBase"})
+        for (const char* n : {"NeuroNetNavMap", "NN_Inventory", "NeuroNetStoryStar", "NN_PlayerInfo", "NN_Help"})
             if (uiclick::FindVisible(n))
             {
                 open = true;
                 break;
             }
     }
-    return open;
+    // (any other window of the game's that HUD 2 does not draw - the cargo scan, INVENTORY's BEST PRICES, which hides NN_Inventory: without it the mode read
+    // flight under the paused world and every button but View was dead there. Asked each time: held presses are let go when the mode leaves the flight)
+    return open || winplates::CaughtLeft();
 }
+
+// The game's facts for modeflow::DetectFrom, each read only when it asks.
+namespace
+{
+struct GameFacts
+{
+    bool (*flightViewOnly)();
+    bool (*spaceWindowOpen)();
+    bool Docked() const { return fl::PlayerBase() != 0; }
+    bool InFlight() const { return fl::PlayerIObj() != nullptr; }
+    bool CutsceneCamera() const
+    {
+        const u32 cam = fl::CurrentCamera();
+        return exe::CamCutscene.is(cam) || exe::CamDocking.is(cam);
+    }
+    // Freelancer switches to the arrow cursor while a NeuroNet window takes the mouse - and also while the cursor rests on the HUD, or
+    // while a box over the flight stands (the cargo demand), which are still flight.
+    bool ArrowCursor() const { return _stricmp(fl::CursorName(), "arrow") == 0; }
+    bool FlightViewOnly() const { return flightViewOnly && flightViewOnly(); }
+    bool WindowOpen() const { return spaceWindowOpen && spaceWindowOpen(); }
+};
+} // namespace
 
 Mode Detect(bool (*flightViewOnly)(), bool (*spaceWindowOpen)())
 {
-    if (fl::PlayerBase())
-        return Mode::Docked;
-    if (fl::PlayerIObj())
-    {
-        const u32 cam = fl::CurrentCamera();
-        if (exe::CamCutscene.is(cam) || exe::CamDocking.is(cam))
-            return Mode::Cutscene;
-        // Freelancer switches to the arrow cursor while a NeuroNet window takes the mouse - and also while the cursor
-        // rests on the HUD, or while a box over the flight stands (the cargo demand), which are still flight.
-        if (_stricmp(fl::CursorName(), "arrow") == 0 && !(flightViewOnly && flightViewOnly()))
-            return Mode::SpaceUi;
-        // (D-BASES) the NeuroNet windows hang under the HUD's own NeuroNet root: known by their root controls
-        if (spaceWindowOpen && spaceWindowOpen())
-            return Mode::SpaceUi;
-        return Mode::Space;
-    }
-    return Mode::Menu;
+    return modeflow::DetectFrom(GameFacts{flightViewOnly, spaceWindowOpen});
 }
 } // namespace gamemode

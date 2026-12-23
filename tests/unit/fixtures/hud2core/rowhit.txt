@@ -1,0 +1,3 @@
+# What the ship that hits us in fight.txt took of our shield and hull this frame: its row in the list flashes red by it
+# (OW 877, 901, 1678; h2_panels_list.cpp RowFlash)
+contacts[1].loss = 0.1

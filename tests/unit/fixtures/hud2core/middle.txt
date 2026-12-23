@@ -1,0 +1,29 @@
+# The middle of the screen's facts over fight.txt (h2_model.h Aim; --model fight.txt+middle.txt): the cursor a little below
+# and right of the middle, the game's lead list of the fight (the target's lead, two other ships', an asteroid's), the
+# target's mark; no snap (the rest form). Shares of the screen.
+aim.x = 0.5
+aim.y = 0.5
+aim.fire_now = false
+aim.tx = 0.62
+aim.ty = 0.36
+aim.tr = 0.035
+aim.leads[0].id = 4
+aim.leads[0].x = 0.595
+aim.leads[0].y = 0.385
+aim.leads[0].target = true
+aim.leads[0].cls = 1
+aim.leads[1].id = 105
+aim.leads[1].x = 0.38
+aim.leads[1].y = 0.42
+aim.leads[1].target = false
+aim.leads[1].cls = 1
+aim.leads[2].id = 101
+aim.leads[2].x = 0.66
+aim.leads[2].y = 0.58
+aim.leads[2].target = false
+aim.leads[2].cls = 1
+aim.leads[3].id = 0
+aim.leads[3].x = 0.45
+aim.leads[3].y = 0.62
+aim.leads[3].target = false
+aim.leads[3].cls = 2

@@ -48,6 +48,22 @@ std::wstring Name(u32 shipArch)
     std::wstring t = ids ? text::Ids(ids) : std::wstring();
     while (!t.empty() && iswspace(t.back()))
         t.pop_back();
-    return cache[shipArch] = t;
+    if (!t.empty()) // (none yet: asked again - a saved game's ship can be asked for before the game has loaded its ships)
+        cache[shipArch] = t;
+    return t;
+}
+
+bool Installed(u32 shipArch)
+{
+    const HMODULE c = GetModuleHandleA("common.dll");
+    const auto getShip = c ? reinterpret_cast<GetShipFn>(GetProcAddress(c, "?GetShip@Archetype@@YAPAUShip@1@I@Z")) : nullptr;
+    __try
+    {
+        return !getShip || getShip(shipArch) != nullptr;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return true;
+    }
 }
 } // namespace shipname

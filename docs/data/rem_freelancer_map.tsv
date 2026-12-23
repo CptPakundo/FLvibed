@@ -1,0 +1,420 @@
+# REM 64-bit Freelancer.exe: where each core\flexe.h symbol of Freelancer 1.1 is, found statically (no game run).
+# Builds: rem_0521 = REM patch 0.5.2.1 (22 Nov 2026, CRC32 eedf6c88), rem_git = REM-Mod new-rem-client 3bf3bfe (23 Nov 2026).
+# RVAs from the image base 0x140000000. confidence: certain = RTTI class vtable by name; likely = string / import / constant
+# anchors shared with 1.1 (2 of 2 spot-checked right); weak = call-graph vote only (1 of 2 spot-checked WRONG); empty = not found;
+# read = a twin pair (tools\build\sigtool\remresolve.py pair) confirmed by reading both decompiled functions (23 Nov 2026).
+# A "containing function" row gives the REM function the 1.1 address lies in, not the instruction;
+# for a Data symbol (a global) it is the REM function holding the 1.1 reading instruction: the global itself is not mapped.
+# Vtables: every vftable of the class (multiple inheritance gives several; which one FLvibed patches needs reading).
+# decomp_cite: research\repos\Freelancer-Decomp\src (70a0981) file:line citing the 1.1 address. Method: docs\research\rem_freelancer.md.
+symbol	kind	v11_address	decomp_cite	decomp_function	anchor	rem_0521_rva	rem_git_rva	method	confidence
+FrameUpdate	Code	0x5B2890	freelancer/Client/main.cpp:810	FClientCommandLine::Parse		0x3E6B50	0x3E6C90	twin pair call1, read 23 Nov (was weak 0x54FAB0 / 0x551470: wrong)	read
+CursorUpdate	Code	0x41F150	freelancer/Client/nn_error.cpp:300	NnError::OnEvent		0x4EC890	0x4EE2A0	graph 2.0/0.0 it0	weak
+UiRender	Code	0x59E300	freelancer/Client/nn_error.cpp:251	NnError::OnEvent					
+DmgIndSource	Code	0x4D6F10	freelancer/Client/hud_damage_indicator.cpp:436	HUD_DamageIndicator::FlashTowards		0x4D3380		graph 2.0/0.0 it5	weak
+ExplosionCreate	Code	0x5361E0	freelancer/Client/client_debris.cpp:306	FClientDebrisGameobj::Slot1b0		0x3FDE20	0x3FF420	graph 2.3/0.3 it0	weak
+ShipMunitionHit	Code	0x545ED0	freelancer/Client/client_gameobj.cpp:3432	FClientShipGameobj::Slot1a4					
+DmgIndContact	Code	0x4D6D40	freelancer/Client/client_gameobj.cpp:3421	FClientShipGameobj::Slot1a0					
+FmtStrFormat	Code	0x41C970	freelancer/Client/client_iclient.cpp:387	IClientImpl::SendServerMissionSaveA		0x4955F0	0x496CD0	strings 1.11	likely
+ClientObjective	Code	0x4C4FF0	freelancer/Client/hud_targetable_objects.cpp:637	HudTargetableObjects::RebuildContacts					
+HandleKey	Code	0x576410	freelancer/Client/chat_init.cpp:828	FChatMessageStore::DiscardAll					
+GameOption	Code	0x5792B0	freelancer/Client/beam_effect.cpp:337	FBeamEffect::TickDraw		0x7170E0	0x719140	graph 2.0/1.0 it1	weak
+IsCmdHeld	Code	0x5784A0	freelancer/Client/hud_maneuvers.cpp:378	HUD_Maneuvers::OnEvent					
+MouseSteer	Code	0x4C7CB0	freelancer/Client/hud_element_list.cpp:61						
+GunAimPoint	Code	0x4F1DA0	freelancer/Client/hud_status_core.cpp:2054	HUD_Status::FireSeekerGuns					
+HitTest	Code	0x59DD80	freelancer/Client/win3d.cpp:858	Win3D::SetName					
+CharCtor	Code	0x443ED0	freelancer/Client/gf_character_object.cpp:331	FPartCacheEntry::~FPartCacheEntry		0x482320	0x483A00	graph 2.0/0.0 it0	weak
+CharDtor	Code	0x4440C0	freelancer/Client/gf_character_object.cpp:375	FPartCacheEntry::~FPartCacheEntry		0x482590	0x483C70	strings 0.75	likely
+Comm	Code	0x4CE000	freelancer/Client/hud_comm.cpp:1933	HUD_Receiver::Dispatch		0x49F050	0x4A07C0	strings 1.00	likely
+FindVoice	Code	0x430AB0	freelancer/Client/voice_profiles.cpp:343	FVoiceProfile::ResolveScriptFile					
+ManeuverLayout	Code	0x4D88F0	freelancer/Client/hud_maneuvers.cpp:654	HUD_Maneuvers::UpdateButtons		0x4D6660	0x4D8070	graph 2.0/0.0 it0	weak
+RadiationZone	Data	0x674C08	freelancer/Client/hud_targetable_objects.cpp:4138	HudTargetableObjects::UpdateLagAlert					
+HudIndicatorDraw	Code	0x4EF030	freelancer/Client/hud_targetable_objects.cpp:2313	HudTargetableObjects::DrawTargetReticle		0x4A9C70	0x4AB420	graph 2.0/0.0 it0	weak
+HudVertex	Code	0x421CC0	freelancer/Client/hud_targetable_objects.cpp:2585	HudTargetableObjects::DrawWaypointArrow		0x427190	0x4288F0	strings 1.00	likely
+HudDrawPart	Code	0x559900	freelancer/Client/hud_targetable_objects.cpp:2527	HudTargetableObjects::DrawWaypointArrow		0x550DA0	0x552760	graph 2.0/0.0 it1	weak
+PlayArch	Code	0x428680	freelancer/Client/client_gameobj.cpp:3628	FClientShipGameobj::Slot1d0		0x490B70	0x492250	twin pair common3, read 23 Nov	read
+WinKey	Code	0x577850	freelancer/Client/engine_init.cpp:37			0x54FC60	0x551620	twin pair call1, read 23 Nov	read
+TextEditChar	Code	0x57CEB0	freelancer/Client/rich_text_win.cpp:1486	RichTextEditWin::OnChar					
+SetMouseCapture	Code	0x424C60	freelancer/Client/window.cpp:124						
+SetThrottle	Code	0x4C7AF0	freelancer/Client/player_behavior.h:10						
+GetThrottle	Code	0x4C7A00	freelancer/Client/player_behavior.cpp:32						
+GamePaused	Code	0x42D740	freelancer/Client/beam_effect.cpp:341	FBeamEffect::TickDraw					
+FrameTimer	Code	0x42D770	freelancer/Client/client_timing.cpp:17			0x571520	0x573730	imports 0.67	likely
+FpsCapF	Data	0x610A0C	freelancer/Client/client_timing.cpp:39			0x571520	0x573730	imports 0.67 (containing function)	likely
+DtClampMax	Data	0x610A08	freelancer/Client/client_timing.cpp:42			0x571520	0x573730	imports 0.67 (containing function)	likely
+FrameDt	Data	0x667D40	freelancer/Client/client_timing.cpp:22			0x571520	0x573730	imports 0.67 (containing function)	likely
+FrameDtRaw	Data	0x667D48	freelancer/Client/client_timing.cpp:23			0x571520	0x573730	imports 0.67 (containing function)	likely
+FrameDtAccum	Data	0x667D38	freelancer/Client/client_timing.cpp:21			0x571520	0x573730	imports 0.67 (containing function)	likely
+GetPlayerIObj	Code	0x54BAF0	freelancer/Client/client_gameobj.cpp:900	FClientGameobj::GetCachedAttitude		0x3F0520	0x3F0D40	graph 4.2/2.1 it0	weak
+UseItem	Code	0x535470	freelancer/Client/client_gameobj.cpp:1788	FClientEquippedObj::slot_58					
+FindControl	Code	0x59DA10	freelancer/Client/chat_control.cpp:975	ChatControl::Slot23					
+LoadSaveIndex	Code	0x4880F0	freelancer/Client/nn_load_save.cpp:1035	NnLoadSave::LoadSave		0x3CDAB0	0x3CDC10	strings 1.00	likely
+OpenPauseMenu	Code	0x4A75C0	freelancer/Client/nn_pause.cpp:410	NnPause::CloseNow		0x20D690	0x20D7D0	strings 1.00	likely
+PlayUiSound	Code	0x5645C0	freelancer/Client/hud_comm.cpp:2042	HUD_Receiver::Dispatch		0x5622F0	0x564500	graph 3.2/2.0 it1	weak
+RoomInfo	Code	0x43A460	freelancer/Client/gf_character_object.cpp:1409	FCharacterObject::ResolveBgcsContextToken					
+ObjectAction	Code	0x54BCB0	freelancer/Client/hud_button.cpp:344	HUD_Button::MouseEvent					
+AddWaypoint	Code	0x4C4780	freelancer/Client/client_iclient_space.cpp:1688	IClientImpl::SendCommonSetVisitedState					
+ClearWaypoints	Code	0x4C46C0	freelancer/Client/client_iclient_space.cpp:1687	IClientImpl::SendCommonSetVisitedState					
+SelectWaypoint	Code	0x4CEEB0	freelancer/Client/hud_contact_list.cpp:879	HUD_ContactList::SelectEntry		0x320840	0x320870	graph 2.0/0.0 it0	weak
+JumpInComplete	Code	0x547220	freelancer/Client/client_gameobj.cpp:4078	FClientShipGameobj::slot_74					
+SetAutoAvoidance	Code	0x4C79D0	freelancer/Client/hud_status_core.cpp:2246	HUD_Status::OnEvent					
+ObjectiveBannerPump	Code	0x4BC990	freelancer/Client/nn_main_button.cpp:331	NN_MainButton::Update					
+PlotBestPath	Code	0x4C4EB0	freelancer/Client/nn_navmap_input.cpp:297	NeuroNetNavMap::SetProperty					
+ChatFlush	Code	0x46A150	freelancer/Client/chat_init.cpp:645	FChatMessageStore::DiscardAll		0x569DE0	0x56BFF0	strings 0.47	likely
+ManeuverExecute	Code	0x4D8E20	freelancer/Client/hud_maneuvers.cpp:805	HUD_Maneuvers::RequestManeuver					
+ContactListBuild	Code	0x4D0490	freelancer/Client/hud_contact_list.cpp:1085	HUD_ContactList::RebuildContacts					
+ContactListDraw	Code	0x4D24B0	freelancer/Client/hud_contact_list.cpp:1763	HUD_ContactList::Draw					
+NNPump	Code	0x489E00	freelancer/Client/nn_main_button.cpp:335	NN_MainButton::Update					
+QueueNN	Code	0x489E80	freelancer/Client/client_gameobj.cpp:2660	FClientShipGameobj::notify					
+TractorNotify	Code	0x52F740	freelancer/Client/client_equip_fx.cpp:1327						
+ManeuverResult	Code	0x547250	freelancer/Client/client_gameobj.cpp:2639	FClientShipGameobj::PlayCargoJettisonSound					
+ClientItemTractored	Code	0x53C5D0	freelancer/Client/client_iclient_space.cpp:1399	IClientImpl::SendServerDamageObject					
+DealerSelectedGood	Code	0x483580	freelancer/Client/nn_dealer.cpp:746	NnDealer::Update					
+MainMenuButtonClick	Code	0x5664A0	freelancer/Client/type_select.cpp:112	TextMsgButton::MouseEvent					
+FrontButtonClick	Code	0x59A3D0	freelancer/Client/ui_text_msg_button.cpp:231	UiTextMsgButton::MouseEvent					
+TableClick	Code	0x58F230	freelancer/Client/ui_fast_table.cpp:1244	UiFastTable::MouseEvent					
+TextButtonClick	Code	0x5A4380	freelancer/Client/wire_controls.cpp:558	WireButtonControl::MouseEvent					
+IconButtonClick	Code	0x55B950	freelancer/Client/nn_button_control.cpp:701	NnButtonControl::MouseEvent					
+ScrollBarClick	Code	0x596D30	freelancer/Client/ui_scroll.cpp:476	UiScroll::RayToLocal					
+IsPlayerInCutscene	Code	0x41A3E0	freelancer/Client/hud_comm.cpp:2097	HUD_Receiver::Dispatch					
+ScrollBarClamp	Code	0x595CA0	freelancer/Client/ui_scroll.cpp:363	UiScroll::ClampValues					
+ScrollBarLayout	Code	0x595840	freelancer/Client/ui_scroll.cpp:238	UiScroll::Create					
+ControlSetProperty	Code	0x5A13C0	freelancer/Client/nn_button_control.cpp:834	NnButtonControl::SetProperty					
+IconButtonSetProperty	Code	0x55BC30	freelancer/Client/nn_button_control.cpp:833	NnButtonControl::SetProperty					
+ImageSetProperty	Code	0x589050	freelancer/Client/nn_static_control.cpp:695	NnStaticControl::SetProperty					
+IconButtonActivate	Code	0x55A660	freelancer/Client/nn_button_control.cpp:875	NnButtonControl::Activate					
+NavBarMessage	Code	0x43EE80	freelancer/Client/nav_bar.cpp:849	NavBar::SetProperty					
+RetSceneSound	Code	0x4575A5							
+RetSceneVoice	Code	0x457216				0x489DD0	0x48B4B0	strings 1.16 (containing function)	likely
+RetCommFirst	Code	0x4CB18D				0x49A4B0	0x49BC40	strings 0.91 (containing function)	likely
+RetCommNext	Code	0x4CC020							
+RetMissionPreload1	Code	0x5535B3				0x450C40	0x452410	strings 1.00 (containing function)	likely
+RetMissionPreload2	Code	0x431546							
+RetComm1	Code	0x4CDF7D							
+RetComm2	Code	0x4CE231				0x49F050	0x4A07C0	strings 1.00 (containing function)	likely
+RetComm3	Code	0x4CB020				0x49A4B0	0x49BC40	strings 0.91 (containing function)	likely
+HullCriticalFrac	Data	0x5DFB40	freelancer/Client/client_gameobj.cpp:3390	FClientShipGameobj::Slot198					
+UiRenderSkip	Data	0x67DCF0	freelancer/Client/win3d.cpp:99						
+MouseX	Data	0x616840	freelancer/Client/commodity_by_base.cpp:692	NnCommodityByBase::Update		0x4EC890	0x4EE2A0	graph 2.0/0.0 it0 (containing function)	weak
+MouseY	Data	0x616844	freelancer/Client/commodity_by_base.cpp:692	NnCommodityByBase::Update					
+MouseButtons	Data	0x616850	freelancer/Client/nn_ship_trader.cpp:634	NnShipTrader::Draw					
+SetAppActive	Code	0x424C60	freelancer/Client/window.cpp:124						
+AppActive	Data	0x610865	freelancer/Client/client_frame_tick.cpp:76						
+MouseObj	Data	0x6167B8	freelancer/Client/input_manager.cpp:93						
+MouseSens	Data	0x6107D0	freelancer/Client/input_manager.cpp:145						
+ScreenW	Data	0x610850	freelancer/Client/client_ime_focus.cpp:182	ClientIMEFocus::DrawRect		0x5530D0	0x554A90	strings 1.08 (containing function)	likely
+ScreenH	Data	0x610854	Common/common_textrender.cpp:571	WinFont::~WinFont		0x5530D0	0x554A90	strings 1.08 (containing function)	likely
+LetterboxAmount	Data	0x6166B0	freelancer/Client/space_letterbox.cpp:25						
+CinematicAspect	Data	0x5C9020	freelancer/Client/space_letterbox.cpp:37						
+CursorName	Data	0x616858	freelancer/Client/input_manager.cpp:202			0x4ECFC0	0x4EE9D0	graph 4.9/2.3 it0 (containing function)	weak
+MainHwnd	Data	0x67ECA0	freelancer/Client/client_ime_focus.cpp:282	ClientIMEFocus::DrawTextW					
+KeyCmdNames	Data	0x614DD8	freelancer/Client/main_command_handler.cpp:26			0x54F280	0x550C40	strings 0.83 (containing function)	likely
+KeyCurVk	Data	0x67C27C							
+KeyCurMods	Data	0x67C280	freelancer/Client/hud_command_dispatch.cpp:23			0x3B9880	0x3B9940	graph 2.0/0.3 it0 (containing function)	weak
+KeyIsDown	Data	0x67C290	freelancer/Client/hud_command_dispatch.cpp:24			0x3B9880	0x3B9940	graph 2.0/0.3 it0 (containing function)	weak
+KeyCommands	Data	0x67C258	freelancer/Client/menu_keymap.cpp:37			0x54EB50	0x550510	strings 0.66 (containing function)	likely
+MouseFlightToggle	Data	0x67354C	freelancer/Client/hud_element_list.cpp:638	HUD_Steer::Render					
+MouseFlightTimer	Data	0x673550	freelancer/Client/player_behavior.cpp:39						
+PlayerFlightState	Data	0x674AA0	freelancer/Client/client_gameobj.cpp:4449	FClientShipGameobj::LaunchFromDock					
+MouseFlightEngaged	Data	0x673554	freelancer/Client/player_behavior.cpp:40						
+PlayerThrottle	Data	0x673564	freelancer/Client/player_behavior.cpp:232						
+CamDeathRotation	Data	0x6791A8	freelancer/Client/space_state.cpp:616	FSpaceAppEventFace::OnEvent		0x467DA0	0x4695A0	strings 1.17 (containing function)	likely
+CamCutscene	Data	0x6792F8	freelancer/Client/space_camera.cpp:820						
+CamDocking	Data	0x679634	freelancer/Client/space_camera.cpp:760						
+CamTurret	Data	0x678F60	freelancer/Client/space_camera.cpp:743						
+CurrentCamera	Data	0x679738	freelancer/Client/hud_command_dispatch.cpp:359						
+PlayerSystem	Data	0x673354	freelancer/Client/best_path.cpp:11						
+PlayerBase	Data	0x673358	freelancer/Client/nn_dealer.cpp:2013	NnDealer::GetBaseFactionFeeling			0x4D280		
+PlayerShipId	Data	0x673378	freelancer/Client/client_gameobj.cpp:4701	FClientBeamGameobj::Slot1ac					
+LanHostFilter	Code	0x5ACF6A				0x3E9CF0	0x3E9E30	strings 1.05 (containing function)	likely
+PlayerList	Data	0x67E770	freelancer/Client/client_iclient.cpp:691	IClientImpl::SendServerPlayerListRemove					
+PlayerShipArch	Data	0x67337C	freelancer/Client/character_select_equip.cpp:38			0x3FFD10	0x401310	strings 0.40 (containing function)	likely
+PlayerEquipList	Data	0x672964							
+PlayerCash	Data	0x673364	freelancer/Client/character_select_equip.cpp:45						
+PlayerManeuvers	Data	0x674A58	freelancer/Client/hud_maneuvers.cpp:45						
+WaypointCount	Data	0x673374	freelancer/Client/connect_lists.cpp:48						
+Waypoints	Data	0x672978	freelancer/Client/player_spawn.cpp:62						
+GodMode	Data	0x67ECC0	freelancer/Client/main.cpp:66			0x376910	0x376A40	graph 2.0/0.0 it0 (containing function)	weak
+AutoAvoidance	Data	0x674AA4	freelancer/Client/hud_status_core.cpp:1930	HUD_Status::ShowWeaponRows					
+RouteList	Data	0x672950	freelancer/Client/nn_navmap_input.cpp:1071	NeuroNetNavMap::AskAbortMission					
+UiControls	Data	0x67DBE8							
+UiCamera	Data	0x67DBF8	freelancer/Client/commodity_by_base.cpp:687	NnCommodityByBase::Update					
+UiModal	Data	0x67DCCC	freelancer/Client/nn_confirm.cpp:126	NnConfirm::Create		0x3CEC80	0x3CEDE0	graph 2.0/0.0 it0 (containing function)	weak
+UiBusy	Data	0x67DCC8	freelancer/Client/client_gameobj.cpp:4184	FClientShipGameobj::SetJumpState					
+HoveredControl	Data	0x67DCD8	freelancer/Client/player_behavior.cpp:366						
+KeyFocus	Data	0x67C3AC	freelancer/Client/hud_command_dispatch.cpp:27						
+RoomInfoOwner	Data	0x668708	freelancer/Client/client_iclient.cpp:163	IClientImpl::DisconnectClient					
+VtCharacter	Data	0x5CB930	freelancer/Client/gf_character_object.h:9		RTTI FCharacterObject	0x7FD450	0x7FF5B0	rtti	certain
+VtNavBar	Data	0x5CB584	freelancer/Client/nav_bar.h:20		RTTI NavBar	0x7ED0D0,0x7ED288,0x7ED2B0,0x7ED2C8	0x7EF1A0,0x7EF358,0x7EF380,0x7EF398	rtti	certain
+VtIconButton	Data	0x5E15F4	freelancer/Client/nn_button_control.h:12		RTTI NnButtonControl	0x7BD330,0x7BD620	0x7BF390,0x7BF680	rtti	certain
+VtMainMenu	Data	0x5E27CC	freelancer/Client/type_select.cpp:164	TextMsgButton::SetFlagsE4E5					
+VtPauseMenu	Data	0x5D462C	freelancer/Client/nn_pause.h:17		RTTI NnPause	0x7EE2D0,0x7EE2E8,0x7EE308	0x7F03A0,0x7F03B8,0x7F03D8	rtti	certain
+VtGameLoadScreen	Data	0x5D1D5C	freelancer/Client/nn_load_save.h:18		RTTI NnLoadSave	0x7EEB50,0x7EEB68,0x7EEB88	0x7F0C20,0x7F0C38,0x7F0C58	rtti	certain
+VtListRow	Data	0x5C8CB8	freelancer/Client/font_string.cpp:344						
+VtLoadScreen	Data	0x5E2A84	freelancer/Client/page_character_select_single.h:14		RTTI PageCharacterSelectSingle	0x812670,0x812758,0x812788	0x814798,0x814880,0x8148B0	rtti	certain
+VtServerList	Data	0x5E2BDC	freelancer/Client/page_server_select.h:13		RTTI PageServerSelect	0x811E70,0x811EA0,0x811F88	0x813F18,0x813FC8,0x8140B0	rtti	certain
+VtAccountScreen	Data	0x5E2EF4	freelancer/Client/page_account_select.h:12		RTTI PageAccountSelect	0x7BBE88,0x7BBF70,0x7BBF80	0x7BDEE8,0x7BDFD0,0x7BDFE0	rtti	certain
+VtMpCharSelect	Data	0x5E2934	freelancer/Client/page_character_select.h:14		RTTI PageCharacterSelect	0x812470,0x812558,0x812588	0x814598,0x814680,0x8146B0	rtti	certain
+VtMpCharCreate	Data	0x5E1A4C	freelancer/Client/page_character_create.h:14		RTTI PageCharacterCreate	0x812298,0x8122C8,0x8122D8	0x8143C0,0x8143F0,0x814400	rtti	certain
+VtFrontButton	Data	0x5E2844	freelancer/Client/type_select.cpp:94						
+VtFrontLabel	Data	0x5E58D4	freelancer/Client/ui_rich_text_win.cpp:14						
+VtText	Data	0x5E476C	freelancer/Client/rich_text_win.h:25		RTTI RichTextWin	0x7BC2B0,0x7BC628	0x7BE310,0x7BE688	rtti	certain
+VtTitleText	Data	0x5E4F24	freelancer/Client/nn_text_control.h:11		RTTI NnTextControl	0x7BDBA0,0x7BDF08	0x7BFC00,0x7BFF68	rtti	certain
+VtImage	Data	0x5E4D7C	freelancer/Client/nn_static_control.h:12		RTTI NnStaticControl	0x7BD950,0x7BD968	0x7BF9B0,0x7BF9C8	rtti	certain
+VtFrontList	Data	0x5E5CB4	freelancer/Client/list_box.h:11		RTTI ListBox	0x7BC0A8	0x7BE108	rtti	certain
+VtHudIndicators	Data	0x5D950C	freelancer/Client/hud_targetable_objects.h:18		RTTI HudTargetableObjects	0x802A10,0x802A70,0x802AD0,0x802C40	0x804B38,0x804B98,0x804C00,0x804D70	rtti	certain
+VtGameList	Data	0x5E5F9C	freelancer/Client/list_box.h:15		RTTI ListBox	0x7BC0A8	0x7BE108	rtti	certain
+ManeuverFrameX	Code	0x4D7BBA				0x4D4E20	0x4D6830	strings 0.73 (containing function)	likely
+ManeuverRegionX	Code	0x4D9711				0x4D74C0	0x4D8ED0	strings 1.12 (containing function)	likely
+ManeuverBarXRef	Code	0x4D8B5F				0x4D6660	0x4D8070	graph 2.0/0.0 it0 (containing function)	weak
+CommTextY	Code	0x4CB7E3				0x49B650	0x49CDC0	strings 0.95 (containing function)	likely
+CommWindowY	Code	0x4CD7A6				0x49DA10	0x49F180	strings 1.15 (containing function)	likely
+HudCommInstance	Data	0x6748F8	freelancer/Client/hud_comm.cpp:85						
+CommIconY	Code	0x4CD86A				0x49DA10	0x49F180	strings 1.15 (containing function)	likely
+CreateIconButton	Code	0x5A0C90	freelancer/Client/nn_dealer.cpp:259	NnDealer::Slot45		0x3D0950	0x3D0AB0	twin pair call1, read 23 Nov (was weak 0x40EE0 / 0x41000: wrong)	read
+CreateTextControl	Code	0x5A0E30	freelancer/Client/loading_screen.cpp:82	LoadingProgressBar::Create		0x3D0DC0	0x3D0F20	twin pair call1, read 23 Nov (was weak 0x2D490 / 0x2D5C0: wrong)	read
+CreateWireControl	Code	0x5A0D00	freelancer/Client/nn_dealer.cpp:166	NnDealer::Slot45					
+ManeuverFrameSize	Code	0x4D95B0	freelancer/Client/hud_maneuvers.cpp:1058	HUD_Maneuvers::SetFrameButtonCount		0x4D74C0	0x4D8ED0	strings 1.12	likely
+ManeuverPitch	Data	0x5D845C	freelancer/Client/hud_maneuvers.cpp:737	HUD_Maneuvers::UpdateButtons		0x4D6660	0x4D8070	graph 2.0/0.0 it0 (containing function)	weak
+PrefsInitElements	Code	0x4A9790	freelancer/Client/nn_preferences.cpp:2932	NnPreferences::Create		0x1E920	0x1EA50	strings 0.71	likely
+PrefsMessage	Code	0x4AC0A0	freelancer/Client/nn_preferences.cpp:475	NnPreferences::SetProperty					
+PrefsShowPage	Code	0x4ABDF0	freelancer/Client/nn_preferences.cpp:357	NnPreferences::SetRowsHidden					
+PauseInitElements	Code	0x4A6BA0	freelancer/Client/nn_pause.cpp:72	NnPause::Create		0x3C77D0	0x3C7930	strings 0.83	likely
+PauseMessage	Code	0x4A7130	freelancer/Client/nn_pause.cpp:273	NnPause::SetProperty					
+VtPrefs	Data	0x5D4A5C	freelancer/Client/nn_preferences.h:17		RTTI NnPreferences	0x7B89F8,0x7B8A10	0x7BAA58,0x7BAA70	rtti	certain
+VtManeuvers	Data	0x5D8344	freelancer/Client/hud_maneuvers.h:21		RTTI HUD_Maneuvers	0x804ED8,0x804EE8,0x804F48,0x804F58,0x804F70	0x807010,0x807020,0x807080,0x807090,0x8070A8	rtti	certain
+ManeuversMessage	Code	0x4D8DA0	freelancer/Client/hud_maneuvers.cpp:629	HUD_Maneuvers::SetProperty					
+TextSetProperty	Code	0x57EBB0	freelancer/Client/rich_text_win.cpp:486	BaseRichTextWin::SetProperty					
+UiColourSelected	Data	0x679B94	freelancer/Client/nn_preferences.cpp:3198	NnPreferences::Create		0x1E920	0x1EA50	strings 0.71 (containing function)	likely
+UiColourNormal	Data	0x679BB0	freelancer/Client/hud_comm.cpp:754	FCommWindow::ReadIni					
+TextCtlSetProperty	Code	0x58B360	freelancer/Client/nn_text_control.cpp:864	NnTextControl::SetProperty					
+TextButtonSetProperty	Code	0x5A4690	freelancer/Client/wire_controls.cpp:669	WireButtonControl::SetProperty					
+CursorShown	Data	0x6107DC	freelancer/Client/input_manager.cpp:150			0x4F400	0x4F510	graph 2.1/0.2 it0 (containing function)	weak
+CurrentCursor	Data	0x616858	freelancer/Client/input_manager.cpp:202						
+ToggleButtonClick	Code	0x55CD20	freelancer/Client/nn_button_control.cpp:1311	NnToggleButtonControl::MouseEvent					
+ToggleButtonActivate	Code	0x55CC90	freelancer/Client/nn_button_control.cpp:983	NnButtonControl::Init					
+RemoveWaypoint	Code	0x4C46E0	freelancer/Client/hud_waypoint.cpp:302	HUD_Waypoint::Render					
+IconButtonSetFrame	Code	0x55B4A0	freelancer/Client/nn_button_control.cpp:280	NnButtonControl::SetPosition					
+PendingLoadId	Data	0x67EA78	freelancer/Client/client_state.cpp:374						
+WeaponGroups	Data	0x674C0C	freelancer/Client/client_iclient_space.cpp:1663	IClientImpl::SendServerRevertCamera					
+WeaponGroupCurrent	Code	0x4F6170	freelancer/Client/hud_status_core.cpp:1329	HUD_Status::ToggleLauncher					
+MouseWheel	Data	0x616848	freelancer/Client/input_manager.cpp:141						
+ArrivalText	Data	0x66D398	freelancer/Client/menu_universe_base.cpp:957						
+TargetViewDraw	Code	0x4E3C90	freelancer/Client/hud_target_panel.cpp:727	HudTarget::Slot14					
+ObjectUnknown	Code	0x4D4C70	freelancer/Client/hud_contact_list.cpp:1422	HUD_ContactList::RebuildContacts		0x4B1970	0x4B3170	twin pair call1, read 23 Nov (was weak 0x3D8310 / 0x3D8470: wrong)	read
+ObjectUnknownIds	Code	0x4D4D50	freelancer/Client/hud_target.cpp:643	FHudSpherePick::Test		0x4B1970	0x4B3170	graph 2.0/0.0 it1	weak
+ArrivalHouse	Data	0x45B1A0	freelancer/Client/nn_modal.cpp:267	NnArrivalText::ShowSystemArrival					
+UiControlAdd	Code	0x59DBF0	freelancer/Client/hud_comm.cpp:1604	FCommChannel::DrawPortrait		0x46C00	0x46D20	graph 3.0/1.0 it2	weak
+UiControlRemove	Code	0x59DC00	freelancer/Client/hud_button.cpp:318	WinButton::MouseLeave		0x2D9D0	0x2DB00	graph 2.0/0.0 it2	weak
+WindowBaseDraw	Code	0x5A0760	freelancer/Client/cargo_bar_control.cpp:333	CargoBarControl::Draw					
+VtDealer	Data	0x5D192C	freelancer/Client/nn_dealer.h:16		RTTI NnDealer	0x80B880,0x80B898	0x80D9A0,0x80D9B8	rtti	certain
+VtInventory	Data	0x5D0EEC	freelancer/Client/nn_inventory.h:18		RTTI NnInventory	0x80B398,0x80B528	0x80D4B8,0x80D648	rtti	certain
+VtShipView	Data	0x5E4BCC	freelancer/Client/ship_view_control.h:18		RTTI ShipViewControl	0x80A740,0x80A758	0x80C860,0x80C878	rtti	certain
+VtMissionMessage	Data	0x5D24F4	freelancer/Client/nn_mission_message.h:14		RTTI NeuroNetMissionMessage	0x7ED4C0,0x7ED630	0x7EF590,0x7EF700	rtti	certain
+MissionMessageCaption	Data	0x671F80	freelancer/Client/nn_mission_message.cpp:59						
+MissionMessageButtons	Data	0x671F7C	freelancer/Client/nn_mission_message.cpp:47			0x3BBF70	0x3BC030	strings 0.65 (containing function)	likely
+MissionMessageFmt	Data	0x671F98	freelancer/Client/nn_mission_message.cpp:61			0x3BBBF0	0x3BBCB0	imports 0.71 (containing function)	likely
+MissionMessageBuild	Code	0x48A4C0	freelancer/Client/nn_mission_message.cpp:186	NeuroNetMissionMessage::Create		0x3BBF70	0x3BC030	strings 0.65	likely
+CargoDemandOpen	Code	0x48A180	freelancer/Client/client_iclient_space.cpp:1886	IClientImpl::SendServerSetDirective		0x3BBBF0	0x3BBCB0	imports 0.71	likely
+VtMissionVendor	Data	0x5D26BC	freelancer/Client/nn_mission_vendor.h:19		RTTI NnMissionVendor	0x80C290,0x80C400,0x80C410	0x80E3B0,0x80E520,0x80E530	rtti	certain
+VtNews	Data	0x5D3FDC	freelancer/Client/nn_news.h:19		RTTI NnNews	0x80C6C8,0x80C6E0,0x80C860	0x80E7E8,0x80E800,0x80E980	rtti	certain
+VtShipTrader	Data	0x5D593C	freelancer/Client/nn_ship_trader.h:18		RTTI NnShipTrader	0x8093C0,0x809540,0x809550	0x80B4E8,0x80B668,0x80B678	rtti	certain
+VtRepair	Data	0x5D51E4	freelancer/Client/nn_repair.h:19		RTTI NnRepair	0x808660,0x8087E0,0x8087F8	0x80A788,0x80A908,0x80A920	rtti	certain
+VtConfirm	Data	0x5D22E4	freelancer/Client/nn_confirm.h:18		RTTI NnConfirm	0x7EE570,0x7EE6E0,0x7EE778	0x7F0678,0x7F07E8,0x7F0848	rtti	certain
+UiBatchClose	Code	0x59E5A0	freelancer/Client/hud_element_list.cpp:756	HUD_Steer::Render					
+LoadBracketCall	Code	0x5790ED							
+SaveList	Data	0x67E970							
+VtFrontTextButton	Data	0x5E5AF4	freelancer/Client/rich_text_win.h:29		RTTI RichTextWin	0x7BC2B0,0x7BC628	0x7BE310,0x7BE688	rtti	certain
+VtPageObject	Data	0x5E5D34	freelancer/Client/ui_win_object.h:16		RTTI UiWinObject	0x7F0C80	0x7F2D50	rtti	certain
+VtLoadBar	Data	0x5E44A4	freelancer/Client/loading_screen.h:10		RTTI LoadingScreen	0x7FB980	0x7FDAE0	rtti	certain
+VtExit	Data	0x5D035C	freelancer/Client/nn_exit.h:15		RTTI NnExit	0x7ED720,0x7ED7B0,0x7ED7C8	0x7EF7F0,0x7EF880,0x7EF898	rtti	certain
+VtError	Data	0x5D0634	freelancer/Client/nn_error.h:17		RTTI NnError	0x7EEFD8,0x7EEFF0,0x7EF000	0x7F10A8,0x7F10C0,0x7F10D0	rtti	certain
+VtPrompt	Data	0x5D07BC	freelancer/Client/nn_prompt.h:20		RTTI NnPrompt	0x7BE528,0x7BE540,0x7BE550	0x7C0588,0x7C05A0,0x7C05B0	rtti	certain
+VtNetOperation	Data	0x5D0554	freelancer/Client/nn_network_operation.h:17		RTTI NnNetworkOperation	0x7EED20,0x7EED38,0x7EED90	0x7F0DF0,0x7F0E08,0x7F0E60	rtti	certain
+VtNavMap	Data	0x5D2F84	freelancer/Client/nn_navmap.h:20		RTTI NeuroNetNavMap	0x80D658,0x80D7D8,0x80D7F0,0x80D820	0x80F778,0x80F8F8,0x80F910,0x80F940	rtti	certain
+VtStoryStar	Data	0x5D5B74	freelancer/Client/nn_story_star.h:24		RTTI NeuroNetStoryStar	0x808DD8,0x808F58	0x80AF00,0x80B080	rtti	certain
+VtHelp	Data	0x5D0ACC	freelancer/Client/nn_help.h:15		RTTI NnHelp	0x7EDAE8,0x7EDB00	0x7EFBB8,0x7EFBD0	rtti	certain
+VtPlayerInfo	Data	0x5D4794	freelancer/Client/nn_player_info.h:18		RTTI NnPlayerInfo	0x7EDDB0,0x7EDDD8	0x7EFE80,0x7EFEA8	rtti	certain
+VtOfferDialog	Data	0x5D443C	freelancer/Client/nn_offer_dialog.h:18		RTTI NnOfferDialog	0x7EE050,0x7EE1F8,0x7EE258	0x7F0120,0x7F02C8,0x7F0328	rtti	certain
+OfferDialogSet	Code	0x4A6630	freelancer/Client/gf_script_object.cpp:1198	FGfScriptSequence::ShowOfferDialog					
+ControlSetPosition	Code	0x5A0880	freelancer/Client/cargo_bar_control.cpp:432	CargoBarControl::SetPosition		0x2B750	0x2B880	graph 4.1/0.1 it1	weak
+ImageSetPosition	Code	0x5896B0	freelancer/Client/nn_static_control.cpp:205	NnStaticControl::SetPosition					
+InventorySetPosition	Code	0x47FBB0	freelancer/Client/nn_inventory.cpp:1010	NnInventory::SetPosition					
+NavMapSetPosition	Code	0x4948A0	freelancer/Client/nn_navmap.cpp:475	NeuroNetNavMap::SetPosition					
+NavMapMouse	Code	0x497D30	freelancer/Client/nn_navmap_input.cpp:614	NeuroNetNavMap::MouseEvent					
+NavMapPlaceMeshes	Code	0x4963D0	freelancer/Client/nn_navmap_update.cpp:1662	NeuroNetNavMap::Update		0x53ED30	0x5406F0	graph 2.0/0.0 it3	weak
+NavMapZoneBuild	Code	0x49C740	freelancer/Client/nn_navmap_draw.cpp:1735	NeuroNetNavMap::DrawZoneShading					
+NavMapPalette	Code	0x45A650	freelancer/Client/nn_navmap_draw.cpp:1887	NeuroNetNavMap::BuildZoneShading					
+NavMapPlaceObjects	Code	0x496600	freelancer/Client/nn_navmap_update.cpp:1146	NeuroNetNavMap::PlaceItems		0x537080	0x538A40	strings 0.53	likely
+ControlSetOrientation	Code	0x5A0950	freelancer/Client/cargo_bar_control.cpp:445	CargoBarControl::SetOrientation					
+VtToolTip	Data	0x5D5F7C	freelancer/Client/nn_tooltip.h:9		RTTI NnToolTipControl	0x7EF3B8	0x7F1488	rtti	certain
+VtRollover	Data	0x5D5454	freelancer/Client/nn_rollover.h:9		RTTI NnRolloverControl	0x7EF510	0x7F15E0	rtti	certain
+CommandKey	Code	0x577DD0	freelancer/Client/hud_status_core.cpp:1746	HUD_Status::UpdateSpecialModeCaptions					
+CommandKeyText	Code	0x577F50	freelancer/Client/hud_status_core.cpp:1748	HUD_Status::UpdateSpecialModeCaptions					
+UiOptionFind	Code	0x5B36B0	freelancer/Client/nn_tooltip.cpp:416	NnToolTipControl::UpdateFromHover					
+VtNNMainButton	Data	0x5CEA44	freelancer/Client/nn_main_button.h:21		RTTI NN_MainButton	0x7BEE20,0x7BEE38,0x7BEE48,0x7BEE78,0x7BEE90	0x7C0E80,0x7C0E98,0x7C0EA8,0x7C0ED8,0x7C0EF0	rtti	certain
+NNManager	Data	0x66D3F0	freelancer/Client/nn_inventory.cpp:1050	NnInventory::Update					
+NNWindowClose	Code	0x45CF60	freelancer/Client/nn_main_button.cpp:733	NN_MainButton::ClosePanel					
+NNOpenStore	Code	0x45CE6C							
+NNPendingStore	Code	0x45CD96							
+NNSlideTime	Data	0x5CEA10	freelancer/Client/nn_main_button.cpp:53						
+NavMapMode	Data	0x6720A0	freelancer/Client/nn_navmap_draw.cpp:717	NeuroNetNavMap::Draw					
+NavMapZoneFilter	Data	0x6720A4	freelancer/Client/nn_navmap_input.cpp:390	NeuroNetNavMap::SetProperty					
+NavMapLabelsOn	Data	0x611C5C	freelancer/Client/nn_navmap_draw.cpp:944	NeuroNetNavMap::Draw					
+TransitionRunning	Code	0x55E280	freelancer/Client/hud_status_core.cpp:1098	HUD_Status::Draw					
+DealMarkSell	Code	0x47CF5D				0x51A680	0x51C080	strings 1.01 (containing function)	likely
+DealMarkBuy	Code	0x47CFB0				0x51A680	0x51C080	strings 1.01 (containing function)	likely
+ControlHintSet	Code	0x5A15A9							
+ShipTraderStatus	Code	0x4B8F23				0x4FFB00	0x501510	consts 2/0.44 (containing function)	likely
+ShipTraderLevel	Code	0x4B8F55				0x4FFB00	0x501510	consts 2/0.44 (containing function)	likely
+ShipTraderAfford	Code	0x4B904F	freelancer/Client/nn_ship_trader.h:116			0x4FFB00	0x501510	consts 2/0.44 (containing function)	likely
+CharTooltipText	Code	0x444BE8							
+ViewSetViewport	Code	0x4E70E0	freelancer/Client/hud_target.cpp:1560	HudTargetBase::SetupViewCamera					
+UiBlinkPhase	Code	0x59D570	freelancer/Client/nn_ui_pulse.cpp:101						
+ViewPrepare	Code	0x4E7070	freelancer/Client/hud_target.cpp:1699	HudTargetBase::ColourViewParts					
+ViewDrawObject	Code	0x406510	freelancer/Client/hud_target_panel.cpp:795	HudTarget::Slot14					
+RenderGetInt	Code	0x422390	freelancer/Client/hud_target_panel.cpp:746	HudTarget::Slot14					
+RenderSetCamera	Code	0x422950	freelancer/Client/cli_nebula.cpp:2121	FNebulaEffect::DrawFogShell					
+RenderSetViewport	Code	0x421620	freelancer/Client/hud_target_panel.cpp:805	HudTarget::Slot14					
+MeshInit	Code	0x420D40	freelancer/Client/client_gameobj.cpp:2258	FClientSolarGameobj::ReadIni					
+MeshLoad	Code	0x59EC80	freelancer/Client/hud_comm.cpp:753	FCommWindow::ReadIni		0x4E6650	0x4E8060	graph 7.1/3.0 it0	weak
+MeshFree	Code	0x59EEE0	freelancer/Client/hud_comm.cpp:743	FCommVoice::Pan		0x3D8130	0x3D8290	graph 2.0/0.6 it1	weak
+CamInit	Code	0x40F150	freelancer/Client/nn_navmap.cpp:169						
+CamSetFov	Code	0x40FA10	freelancer/Client/hud_target_panel.cpp:761	HudTarget::Slot14					
+CamSetRect	Code	0x40FB80	freelancer/Client/hud_comm.cpp:1389	FCommChannel::WindowTick					
+CamSetClip	Code	0x40FB60	freelancer/Client/hud_comm.cpp:1608	FCommChannel::DrawPortrait					
+CamViewport	Code	0x422610	freelancer/Client/flash_light.cpp:459	FFlashLightSet::Draw					
+CamProject	Code	0x422910	freelancer/Client/cli_nebula.cpp:2079	FNebulaEffect::DrawFogOverlay					
+RenderZRestore	Code	0x421ED0	freelancer/Client/cargo_bar_control.cpp:342	CargoBarControl::Draw					
+LightsClear	Code	0x4101E0	freelancer/Client/client_gameobj.cpp:3215	FClientShipGameobj::Slot184					
+LightAmbient	Code	0x410240	freelancer/Client/client_gameobj.cpp:3222	FClientShipGameobj::Slot184					
+LightsSet	Code	0x4102C0	freelancer/Client/client_gameobj.cpp:3236	FClientShipGameobj::Slot184					
+LightInit	Code	0x410CA0	freelancer/Client/hud_comm.cpp:1664	FCommChannel::DrawPortrait		0x4917C0	0x492EA0	twin pair common3, read 23 Nov	read
+LightSetType	Code	0x4110C0	freelancer/Client/cli_nebula.cpp:1980	FNebulaEffect::Load			0x492150		
+LightSetDir	Code	0x411470	freelancer/Client/cli_nebula.cpp:288						
+LightSetColor	Code	0x4114F0	freelancer/Client/cli_nebula.cpp:328						
+EngineIface	Data	0x5C6D90				0x4DD520	0x4DEF30	graph 2.0/0.0 it0 (containing function)	weak
+PipelineIface	Data	0x5C6DE0				0x5530D0	0x554A90	strings 1.08 (containing function)	likely
+RendererIface	Data	0x5C6DF0				0x4DD160	0x4DEB70	strings 0.68 (containing function)	likely
+VtTextEdit	Data	0x5E501C	freelancer/Client/nn_text_control.cpp:996	NnTextControl::SetProperty		0x48850	0x48970	graph 2.0/0.0 it0 (containing function)	weak
+WorldUpdate	Code	0x54B000	freelancer/Client/space_state.cpp:396	SpaceApp::Destroy					
+InvSelectRow	Code	0x47E0E0	freelancer/Client/nn_dealer.cpp:1273	NnDealer::SelectDealerRow					
+InvSetFilter	Code	0x47F240	freelancer/Client/nn_dealer.cpp:1217	NnDealer::SetProperty		0x514040	0x515A40	graph 2.0/0.0 it1	weak
+InvMount	Code	0x47F720	freelancer/Client/nn_inventory.cpp:2741	NnInventory::SetProperty					
+InvSelected	Code	0x47E790	freelancer/Client/nn_dealer.cpp:1284	NnDealer::SelectDealerRow					
+StatusFactionCard	Code	0x4A8E80	freelancer/Client/nn_player_info.cpp:696	NnPlayerInfo::ShowFactionInfocard					
+RichSetSize	Code	0x579CC0	freelancer/Client/nn_prompt.cpp:100	NnPrompt::Create		0x4A200	0x4A320	graph 2.0/1.0 it4	weak
+RichLayout	Code	0x57B320	freelancer/Client/rich_text_win.cpp:1033	RichTextWin::Relayout					
+FontFlush	Code	0x4180C0	freelancer/Client/font_string.cpp:2007	NumberStringChild::Paint					
+FontList	Data	0x61651C	freelancer/Client/font_imp.cpp:36			0x3DA410	0x3DA570	graph 3.6/1.0 it1 (containing function)	weak
+SetupScreen	Code	0x4249C0	freelancer/Client/client_frame_tick.cpp:105			0x560D50	0x562F60	strings 1.07	likely
+CamerasRead	Code	0x549830	freelancer/Client/space_state.cpp:560	FSpaceAppEventFace::OnEvent		0x467B40	0x469340	strings 1.16	likely
+CamSetFovX	Code	0x40F8C0	freelancer/Client/hud_comm.cpp:1654	FCommChannel::DrawPortrait					
+CameraSet	Data	0x678B98	freelancer/Client/space_camera.cpp:25						
+CamFovxRead	Code	0x40F617				0x41A010	0x41B660	strings 1.05 (containing function)	likely
+RoomCamSetFov	Code	0x556CE0	freelancer/Client/gf_script_object.cpp:1029	FGfScriptSequence::Setup					
+RoomCamSetNear	Code	0x556E00	freelancer/Client/gf_script_object.cpp:1029	FGfScriptSequence::Setup					
+RoomLetterbox	Code	0x41A140	freelancer/Client/gameflow.cpp:36						
+LodFovTan	Data	0x5C7410	freelancer/Client/client_cliobj.cpp:1231			0x4DD160	0x4DEB70	strings 0.68 (containing function)	likely
+ModeSetCall	Code	0x424AD4	freelancer/Client/engine_init.cpp:581			0x560D50	0x562F60	strings 1.07 (containing function)	likely
+WindowStyle	Code	0x424870	freelancer/Client/space_letterbox.cpp:46						
+WindowedStyle	Code	0x42490A							
+DisplaySettings	Data	0x679BC0	freelancer/Client/nn_preferences.cpp:2345	NnPreferences::TryApplyVideoMode					
+RdlAppendCard	Code	0x57DA40	freelancer/Client/chat_control.cpp:288	ChatControl::Create		0x564590	0x5667A0	graph 3.1/1.0 it1	weak
+RdlAppendText	Code	0x57E2C0	freelancer/Client/page_character_select_single.cpp:357	PageCharacterSelectSingle::Create			0x28B2F0		
+InfoMarket	Code	0x476080	freelancer/Client/nn_navmap_input.cpp:1035	NeuroNetNavMap::ShowInfoCard					
+ZoneAtPoint	Code	0x4A1B50	freelancer/Client/nn_help.cpp:537	NnHelp::Create					
+SectorText	Code	0x48DC10	freelancer/Client/hud_target.cpp:690	FHudSpherePick::Test					
+AttitudeBand	Code	0x45A490	freelancer/Client/client_gameobj.cpp:906	FClientGameobj::GetCachedAttitude					
+ShieldLevels	Code	0x4D4B50	freelancer/Client/hud_targetable_objects.cpp:2825	HudTargetableObjects::DrawOnScreenTarget		0x550CE0	0x5526A0	graph 2.0/0.0 it1	weak
+ObjectVisit	Code	0x4D4D00	freelancer/Client/hud_target.cpp:629	FHudSpherePick::Test					
+VisitLookup	Code	0x4C4DA0	freelancer/Client/hud_target.cpp:620	FHudSpherePick::Test					
+ObjectNameIds	Code	0x5472A0	freelancer/Client/hud_comm.cpp:1214	FCommChannel::Appearance					
+PilotName	Code	0x5472D0	freelancer/Client/hud_comm.cpp:1187	FCommChannel::Appearance			0xC4DC0		
+InfocardMapFind	Code	0x458890	freelancer/Client/infocard_map.cpp:91	FInfocardMap::Load					
+FindObject	Code	0x5416C0	freelancer/Client/client_gameobj.cpp:1491	FClientEquippedObj::ApplySubTarget		0x4A34A0	0x35C80	graph 2.0/0.5 it2	weak
+WaypointShown	Code	0x4F42A0	freelancer/Client/hud_waypoint.cpp:485	HUD_Waypoint::GetWaypointEntry					
+BaseNameIds	Code	0x43BBE0	freelancer/Client/nn_dealer.cpp:328	NnDealer::Slot45					
+MissionSolarsLoad	Code	0x476C40	freelancer/Client/mission_created_solars.cpp:20			0x54D130	0x54EAF0	strings 1.15	likely
+MissionSolarTable	Data	0x66DC0C	freelancer/Client/mission_created_solars.h:31			0x3C1660	0x3C17C0	strings 0.83 (containing function)	likely
+WaypointManager	Data	0x674BC8	freelancer/Client/client_gameobj.cpp:2062	FClientSolarGameobj::Slot188					
+ServerIface	Data	0x67ECD0	freelancer/Client/client_gameobj.cpp:205	FGameobjEffectListStorage::Erase					
+ChatServerIface	Data	0x67ECD4	freelancer/Client/chat_text_input.cpp:13						
+ChatLog	Data	0x66DA60	freelancer/Client/chat_init.cpp:297						
+OwnClientId	Data	0x673344	freelancer/Client/chat_control.cpp:785	ChatControl::FillPrivate					
+RevealText	Code	0x459950	freelancer/Client/knowledge_map.cpp:219	FKnowledgeMap::Resolve					
+VisitStore	Code	0x4C4E00	freelancer/Client/client_iclient_space.cpp:1670	IClientImpl::SendCommonSetWeaponGroup		0x3FFE70	0x401470	graph 2.0/0.0 it1	weak
+BaseRecord	Code	0x43A8D0	freelancer/Client/menu_universe_base.cpp:651						
+MarketOf	Code	0x43A510	freelancer/Client/nn_dealer.cpp:751	NnDealer::Update		0x510050	0x511A50	graph 2.0/0.2 it0	weak
+SendGoodBuy	Code	0x438220	freelancer/Client/nn_dealer.cpp:1329	NnDealer::BuyShip					
+SendGoodSell	Code	0x438270	freelancer/Client/nn_inventory.cpp:1655	NnInventory::SellSelected					
+SendAddCargo	Code	0x4C4230	Common/common_equipdesc.cpp:446	EquipDescVector::traverse_equipment_type					
+SendRemoveItem	Code	0x4C4260	freelancer/Client/nn_inventory.cpp:690	FInventoryShipModel::RefreshView					
+SendCashAdd	Code	0x4C4D30	freelancer/Client/nn_inventory.cpp:662	FInventoryShipModel::RefreshView					
+SendCashSub	Code	0x4C4D50	freelancer/Client/nn_inventory.cpp:656	FInventoryShipModel::RefreshView					
+MarketGood	Code	0x437D90	freelancer/Client/nn_dealer.cpp:1749	NnDealer::GetMaxBuyCount					
+MarketGoodPrice	Code	0x438060	freelancer/Client/nn_dealer.cpp:1956	NnDealer::ShowShipPackage					
+DealerClassOf	Code	0x47E460	freelancer/Client/nn_dealer.cpp:1028	NnDealer::SetProperty					
+BaseOwnerStanding	Code	0x483DF0	freelancer/Client/nn_dealer.cpp:2006	NnDealer::GetBaseFactionFeeling					
+DealerPrice	Code	0x47F040	freelancer/Client/nn_dealer.cpp:1429	NnDealer::RefreshMarketList		0x515370	0x516D70	twin pair call1, read 23 Nov	read
+DealerBuyMost	Code	0x4837A0	freelancer/Client/nn_dealer.cpp:747	NnDealer::Update					
+DealerHardpointFor	Code	0x585F20	freelancer/Client/nn_dealer.cpp:782	NnDealer::Update		0x510050	0x511A50	twin pair call1, read 23 Nov (was weak 0x127D0 / 0x12900: wrong)	read
+DealerLevelGateBuy	Code	0x480499							
+DealerLevelGateShow	Code	0x482E95							
+ClientRank	Data	0x67338C	freelancer/Client/character_select_equip.cpp:59						
+NanobotArch	Data	0x674A8C	freelancer/Client/nn_dealer.cpp:1823	NnDealer::GetMaxBuyCount					
+BatteryArch	Data	0x674A88	freelancer/Client/nn_dealer.cpp:1823	NnDealer::GetMaxBuyCount					
+ModifyItem	Code	0x4C4540	freelancer/Client/nn_inventory.cpp:624	FInventoryShipModel::RefreshView					
+ListValue	Code	0x4C6F70	freelancer/Client/nn_dealer.cpp:946	NnDealer::Update					
+ShipTradeIn	Code	0x4C6E90	freelancer/Client/nn_dealer.cpp:1917	NnDealer::RestorePlayerShipView					
+JettisonCargo	Code	0x5467E0	freelancer/Client/client_gameobj.cpp:3730	FClientShipGameobj::slot_38					
+MountSound	Code	0x4C6860	freelancer/Client/nn_inventory.cpp:350	FInventoryShipModel::PlayMountSound					
+WeaponGroupAdd	Code	0x4F6200	freelancer/Client/hud_weapon_groups.cpp:467	FWeaponGroups::AddHardpoint					
+WeaponGroupRemove	Code	0x4F6380	freelancer/Client/hud_weapon_groups.cpp:490	FWeaponGroups::RemoveHardpoint					
+WindowHold	Code	0x4C63E0	freelancer/Client/nn_dealer.cpp:820	NnDealer::Update					
+NoPlaceLine	Data	0x671C68	freelancer/Client/nn_inventory.h:368						
+MountedLine	Data	0x671C70	freelancer/Client/nn_inventory.cpp:1500	NnInventory::BuyFromDealer					
+NoRoomLine	Data	0x671C78	freelancer/Client/nn_inventory.h:364						
+FinalPurchase	Code	0x483AE0	freelancer/Client/nn_dealer.cpp:1136	NnDealer::SetProperty					
+ClientCollisionGroups	Code	0x4C3F00	freelancer/Client/gf_object_ship.cpp:967	FDealerShipObject::DrawOpaque					
+SendCollisionGroups	Code	0x4C3F10	freelancer/Client/nn_dealer.cpp:1347	NnDealer::BuyShip					
+DealerListClear	Code	0x4C6250	freelancer/Client/nn_dealer.cpp:1350	NnDealer::BuyShip					
+SendSetCash	Code	0x4C4CC0	freelancer/Client/nn_dealer.cpp:1354	NnDealer::BuyShip					
+SendEquipment	Code	0x4C4040	freelancer/Client/nn_dealer.cpp:1355	NnDealer::BuyShip					
+SendShipArch	Code	0x4C3DF0	freelancer/Client/nn_dealer.cpp:1356	NnDealer::BuyShip					
+SendHullStatus	Code	0x4C4F50	freelancer/Client/client_iclient_space.cpp:1056	IClientImpl::SendCommonUpdateObject					
+NavBarUpdate	Code	0x4427E0	freelancer/Client/nav_bar.cpp:2100	NavBar::MakeScaledBackground					
+WeaponGroupsReset	Code	0x4F6190	freelancer/Client/hud_weapon_groups.cpp:460	FWeaponGroups::Clear					
+RunCommand	Code	0x5763B0	freelancer/Client/client_gameobj.cpp:4450	FClientShipGameobj::LaunchFromDock		0x3B9880	0x3B9940	graph 2.0/0.3 it0	weak
+ShipBoughtLine	Data	0x671C60	freelancer/Client/nn_dealer.cpp:1367	NnDealer::BuyShip					
+InvControlMsg	Code	0x479D10	freelancer/Client/nn_dealer.cpp:1008	NnDealer::SetProperty					
+JettisonPanelShow	Code	0x4795F0	freelancer/Client/nn_inventory.cpp:1143	NnInventory::ShowQuantityControls					
+CargoJettisonedLine	Data	0x671C64	freelancer/Client/nn_inventory.h:369						
+CharSession	Data	0x67E7B8	freelancer/Client/client_iclient.cpp:108	IClientImpl::Update		0x4FB4A0	0x4FCEB0	strings 0.77 (containing function)	likely
+CharListFetch	Code	0x5AA680	freelancer/Client/nn_story_star.cpp:1264	NeuroNetStoryStar::LoadAutosave		0x3BA3A0	0x3BA460	graph 2.0/0.7 it1	weak
+CharDestroy	Code	0x5AA8F0	freelancer/Client/nn_load_save.cpp:580	NnLoadSave::SetProperty					
+PauseCount	Data	0x667D54	freelancer/Client/client_timing.cpp:36						
+LoadGame	Code	0x5B2C70	freelancer/Client/nn_load_save.cpp:1044	NnLoadSave::LoadSave		0x3ECBB0	0x3ECCF0	graph 2.0/1.0 it1	weak
+EnterModal	Code	0x4A7670	freelancer/Client/nn_load_save.cpp:427	NnLoadSave::Create		0x34B90	0x34CB0	graph 2.1/0.8 it1	weak
+LeaveModal	Code	0x4A7690	freelancer/Client/nn_load_save.cpp:710	NnLoadSave::SetProperty					
+ScriptsIdle	Code	0x4568A0	freelancer/Client/gf_script_object.cpp:1665	FGfScriptManager::OnEvent					
+PerfOptionsWrite	Code	0x5B3EC0	freelancer/Client/engine_init.cpp:819			0x4F4440	0x4F5E50	strings 1.03	likely
+PerfOptionSlot	Code	0x5B3510	freelancer/Client/nn_preferences.cpp:2314	NnPreferences::SetSliderOption					
+ThornScripts	Data	0x66D2D0	freelancer/Client/gf_character_object.cpp:1099	FCharacterObject::TakeOverForScript		0x482780	0x483E60	strings 0.75 (containing function)	likely
+DockedBaseId	Data	0x66873C	freelancer/Client/nn_dealer.cpp:750	NnDealer::Update					
+GameStateReq	Data	0x67ECC4	freelancer/Client/client_frame_tick.cpp:283			0x54FAB0	0x551470	graph 2.0/0.0 it3 (containing function)	weak
+WorldLoading	Data	0x668761	freelancer/Client/hud_target.cpp:432	FHudSpherePick::Test					
+OptionList	Data	0x67ED00							
+LogFormat	Code	0x4BA860	freelancer/Client/ids_strings.cpp:214			0x5637D0	0x5659E0	strings 1.00	likely
+MissionLog	Data	0x672334	freelancer/Client/nn_story_star.h:13						
+KnowledgeMap	Data	0x66D334	freelancer/Client/knowledge_map.cpp:152	FKnowledgeMap::Resolve					
+VisitMap	Data	0x673320	freelancer/Client/character_select_equip.cpp:93						
+MissionAcceptRecv	Code	0x4379B0	freelancer/Client/client_iclient.cpp:327	IClientImpl::SendServerGFCompleteMissionComputerList		0x555580	0x556F30	imports 1.00	likely
+ChatPrevTarget	Code	0x45E940	freelancer/Client/chat_text_input.cpp:482	ChatTextInputDisplay::PrevTarget					
+ChatNextTarget	Code	0x45E800	freelancer/Client/chat_text_input.cpp:424	ChatTextInputDisplay::NextTarget					
+ChatSetTarget	Code	0x45EAF0	freelancer/Client/chat_control.cpp:978	ChatControl::Slot23		0x4EE8E0	0x4F02F0	strings 1.20	likely
+TextEditRebuild	Code	0x57D330	freelancer/Client/chat_control.cpp:978	ChatControl::Slot23		0x376F0	0x37810	graph 3.6/0.5 it1	weak
+ChatInputTarget	Data	0x66D3FC	freelancer/Client/chat_control.cpp:479	ChatControl::FillBroadcast					
+ChatChannels	Data	0x66DA7C	freelancer/Client/chat_init.cpp:714	FChatMessageStore::DiscardAll		0x4EE740	0x4F0150	strings 1.00 (containing function)	likely
+ChatNameOf	Code	0x46B400	freelancer/Client/chat_init.cpp:763	FChatMessageStore::DiscardAll					
+VtChatWindow	Data	0x5CFAC4	freelancer/Client/chat_control.h:16		RTTI ChatControl	0x807F78,0x807FB0	0x80A0A0,0x80A0D8	rtti	certain

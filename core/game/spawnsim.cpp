@@ -1,5 +1,5 @@
 // The encounter spawn simulator's core (spawnsim.h): the heartbeat, the lists, the roll, the encounter / faction draw, the
-// placement and the life counter of docs\kb\spawning.md, rule names (H1, L1, D3, E4, G2, X1 ...) as there.
+// placement and the life counter of docs\game\spawning.md, rule names (H1, L1, D3, E4, G2, X1 ...) as there.
 #include "spawnsim.h"
 
 #include <algorithm>
@@ -145,6 +145,29 @@ double PickRadius(const Zone& z)
     default:
         return s[0];
     }
+}
+
+double BoundRadius(const Zone& z)
+{
+    const double* s = z.size;
+    switch (z.shape)
+    {
+    case Shape::Box:
+        return 0.5 * std::sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]);
+    case Shape::Cylinder:
+        return std::sqrt(s[0] * s[0] + s[1] * s[1] / 4);
+    case Shape::Ellipsoid:
+        return std::max(s[0], std::max(s[1], s[2]));
+    case Shape::Ring:
+        return std::sqrt(s[0] * s[0] + s[2] * s[2] / 4);
+    default:
+        return s[0];
+    }
+}
+
+bool ScanCandidate(const Faction& f, double standing, const Engine& e)
+{
+    return f.scanChance > 0 && standing >= e.hostile && standing <= (f.lawful ? e.scanMaxLawful : e.scanMaxUnlawful);
 }
 
 bool ShipFits(const World& w, const NpcShip& s, const ShipLine& line, int level)
@@ -355,12 +378,24 @@ Lists CollectLists(const World& w, const Engine& e, const Vec3& p, double yaw)
             for (int k = 1; k <= 16; ++k)
                 samples.push_back(Add(p, Mul(d, e.ahead * k / 16.0)));
         }
+    // (GitHub 95: a zone whose bounding sphere lies wholly outside the samples' reach or their cone holds none of them and is skipped before the
+    // 1232 point tests; exact, not an approximation: the samples lie within e.ahead of p and within `half` of the forward direction, cos(half) =
+    // cos(H/2) cos(V/2) at the frustum's corners, and a point inside the sphere is seen from p within asin(R / distance) of its centre)
+    const Vec3 fwd = Forward(yaw);
+    const double half = std::acos(std::cos(e.frustumH / 2) * std::cos(e.frustumV / 2));
     for (int i = 0; i < n; ++i)
     {
         const Zone& z = w.zones[i];
         if (!z.populated || !z.additive || inL1[i] || inL2[i])
             continue;
         if (Len(Sub(z.pos, p)) > e.ahead + PickRadius(z) + 1 && !z.tradelane)
+            continue;
+        const double R = BoundRadius(z) + 1; // (1 m and 1e-3 rad of slack for rounding)
+        const Vec3 d = Sub(z.pos, p);
+        const double dl = Len(d);
+        if (dl - R > e.ahead)
+            continue;
+        if (dl > R && std::acos(std::max(-1.0, std::min(1.0, Dot(d, fwd) / dl))) > half + std::asin(R / dl) + 1e-3)
             continue;
         for (const Vec3& s : samples)
             if (InZone(z, s, 0))
@@ -386,6 +421,9 @@ Result Simulate(const World& w, const Prepared& prep, const Query& q, const Engi
     for (int f = 0; f < facings; ++f)
         lists.push_back(CollectLists(w, e, q.player, 2 * kPi * f / facings));
 
+    std::vector<std::vector<EncState>> encState(w.zones.size());
+    for (size_t zi = 0; zi < w.zones.size(); ++zi)
+        encState[zi].resize(w.zones[zi].encounters.size());
     Rng rng{q.seed};
     const int seconds = static_cast<int>(q.seconds);
     const int every = std::max(1, static_cast<int>(q.sampleEvery));
@@ -395,9 +433,8 @@ Result Simulate(const World& w, const Prepared& prep, const Query& q, const Engi
         const Vec3 fwd = Forward(yaw);
         const Lists& L = lists[run % facings];
         std::vector<Live> live;
-        std::vector<std::vector<EncState>> encState(w.zones.size());
-        for (size_t zi = 0; zi < w.zones.size(); ++zi)
-            encState[zi].resize(w.zones[zi].encounters.size());
+        for (auto& v : encState) // (fresh for every run; allocated once above: GitHub 95, half of a run's cost was this allocation)
+            std::fill(v.begin(), v.end(), EncState());
         bool inCombat = false;
         int met = 0;
         double combatEnd = -1e9;
@@ -571,8 +608,7 @@ Result Simulate(const World& w, const Prepared& prep, const Query& q, const Engi
                 fl.engine = engine;
                 fl.speed = l.hostile ? (a.hostileSpeed >= 0 ? a.hostileSpeed : engine) : 0;
                 const Faction& fac = w.factions[faction];
-                if (f.behavior == Behavior::Path && fac.scanChance > 0 && fac.standing >= e.hostile &&
-                    fac.standing <= (fac.lawful ? e.scanMaxLawful : e.scanMaxUnlawful))
+                if (f.behavior == Behavior::Path && ScanCandidate(fac, fac.standing, e))
                     fl.scanChance = fac.scanChance; // F2b: the player is a scan candidate of this patrol
                 if (!l.hostile)
                 {

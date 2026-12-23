@@ -1,0 +1,38 @@
+{
+  "_about": "The Order's keystones (order_keystones.json's cells and hold; the families' arch boldness, docs\\OWNER_WORDS.md 1119 'Yes, this level') with its motifs TRACED as liberty_traced.json traces Liberty's (arch_dress.h Motif::trace, core\\game\\screens\\motif_trace.h; the 2 Dec rules, OWNER_WORDS 1145, 1159-1161, 1168): every equipment picture drawn as its own shapes, one rule for every texture. flbench flight --house OR (dresses\\houses.tsv).",
+  "name": "The Order, keystones (families r2 OR), motifs traced",
+  "_field": "the field under the rows (fam.py FAMS['OR'] arch wash (0.030, 0.030, 0.050), fam10.py :623-624): measured on OR_calm_1920 against CAPTURE_calm_1920 inside the hull row, (+19, +19, +31) a pixel",
+  "field": [151, 152, 255], "fieldAlpha": 0.134,
+  "glassRim": [86, 94, 240],
+  "hold": {"gate": "fire", "bandPx": 3, "alpha": 0.85, "rgb": [94, 140, 234], "edgeWhite": 0.30, "lumMin": 0.75},
+  "rows": [
+    {
+      "meter": "shield",
+      "shapes": [[-0.356, -1.125, 0.356, -1.125, 0.618, 1.125, -0.618, 1.125],
+                 [-0.618, -1.125, 0.618, -1.125, 0.356, 1.125, -0.356, 1.125]],
+      "gapPx": 0,
+      "body": [94, 140, 234], "bodyAlpha": 0.95, "shadeIn": 0.62, "shadeOut": 0.95, "bodyLight": 0.06,
+      "unlit": [16, 20, 48], "unlitAlpha": 0.92, "outline": [94, 140, 234], "outlineAlpha": 0.35,
+      "rimPx": 1.6, "rimWhite": 0.30, "rimAlpha": 0.85, "glowPx": 0, "glowAlpha": 0,
+      "motifs": [
+        {"_": "every picture: traced; a compact one twice a cell (personas_r4 fam arch2.py redraw: the capture's two rings a shield cell, at +- 0.22 of the pitch, laid into the long keystone: R about 0.5 of the half height, fitted by eye to OR_calm_1920 (two rings apart)); the rings toned down to the drawing's (the maintainer's card OW 6 Dec 03:15 'Both once more': OR_calm_1920's rings are faint 1-px lines under its dots): their strokes 1 px at 1080 (holoStrokePx) at 0.7 of the pattern's light (holoShapeLight), the dots' light untouched (lane patterns9 dots8.py: line / dot 0.73 at 1920, 0.74 before). The dots: fam.py FAMS['OR'] raster ra_dots (:355-356, a 2 px dot in every 3 px at 1080, a dark row and column between) through the lit cells at cellras 0.26 (:659, :831), soft at every size (raster 'dots': the drawing's dots scaled with the screen, its edges with them); measured on OR_calm_1920 the dark row / column 0.70 of a dot's light in the lit shield cells; rasterDark 0.2 and rasterLift 0.55 fitted to that (lane patterns8 scratch dots8.py: 0.74 at 1920, 0.70 at 1440, r4 scaled 0.69 at both; the dots' light clipped at 255 there, so a rough match; the hull's lift 0.3, keeping its red; at 1440 and 2160 against r4's frame scaled smoothly: soft bright dots, not the dark grid of the round before). At the drawings' strength (holo*: the maintainer's card OW 6 Dec 01:01)", "trace": true, "alpha": 1.0, "white": 0.45, "unlit": 0.12, "holoClear": 0.55,
+         "copies": 2, "spread": 0.22, "copySize": 1.3, "holoStrokePx": 1, "holoShapeLight": 0.7, "raster": "dots", "rasterPx": 3, "rasterOffPx": 1, "rasterDark": 0.2, "rasterLift": 0.55},
+        {"_": "D: traced as a material, drawn as today's picture (liberty_traced.json's entry); flbench --motif-material on: its puffs", "tex": "smokecard", "trace": true, "count": 0, "pitchPx": 46, "alpha": 0.85, "white": 0.30, "gain": 1.6, "holoClear": 0.55,
+         "raster": "dots", "rasterPx": 3, "rasterOffPx": 1, "rasterDark": 0.2, "rasterLift": 0.55}
+      ]
+    },
+    {
+      "meter": "hull",
+      "shapes": [[-0.356, -1.125, 0.356, -1.125, 0.618, 1.125, -0.618, 1.125],
+                 [-0.618, -1.125, 0.618, -1.125, 0.356, 1.125, -0.356, 1.125]],
+      "gapPx": 0,
+      "body": [205, 68, 72], "bodyAlpha": 0.95, "shadeIn": 0.62, "shadeOut": 0.95, "bodyLight": 0.06,
+      "unlit": [30, 14, 24], "unlitAlpha": 0.92, "outline": [205, 80, 82], "outlineAlpha": 0.35,
+      "rimPx": 1.6, "rimWhite": 0.30, "rimAlpha": 0.85, "glowPx": 0, "glowAlpha": 0,
+      "motifs": [
+        {"_": "the hull's picture traced; a compact one once a cell, 1.45 long, R 0.52 of the half height (the capture's hull ring, laid into the new cell); toned down as the shield's: 1 px at 1080, 0.7 of the light, the dots untouched (OW 6 Dec 03:15)", "trace": true, "alpha": 0.75, "white": 0.30, "unlit": 0.12, "holoClear": 0.55,
+         "copies": 1, "copySize": 1.33, "stretch": 1.45, "holoStrokePx": 1, "holoShapeLight": 0.7, "raster": "dots", "rasterPx": 3, "rasterOffPx": 1, "rasterDark": 0.2, "rasterLift": 0.3}
+      ]
+    }
+  ]
+}

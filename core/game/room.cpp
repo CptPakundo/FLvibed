@@ -3,6 +3,7 @@
 
 #include "flexe.h"
 #include "game/menu.h"
+#include "game/room_change.h"
 #include "safemem.h"
 #include "str.h"
 
@@ -106,7 +107,7 @@ static void SendScreenMsgNow(const ScreenMsg& m)
     }
 }
 
-static void PostScreenMsg(u32 parent, u32 msg, u32 a, u32 b)
+void PostScreenMsg(u32 parent, u32 msg, u32 a, u32 b)
 {
     const ScreenMsg m{parent, msg, a, b};
     if (!g_defer)
@@ -356,14 +357,27 @@ bool Click(u32 ctl)
     }
 }
 
-bool MapClick(u32 map)
+bool ClickSound(u32 ctl)
+{
+    u32 vt = 0, handler = 0, sound = 0;
+    if (!ctl || !safemem::Read(ctl, &vt, 4) || !vt || !safemem::Read(vt + 0x4C, &handler, 4)) // (read safely: no exception to catch)
+        return false;
+    const u32 at = exe::TextButtonClick.is(handler) ? 0x380 : exe::IconButtonClick.is(handler) ? 0x374 : 0;
+    if (!at || !safemem::Read(ctl + at, &sound, 4))
+        return false;
+    if (sound != 0xFFFFFFFF)
+        hk::Call<void(__cdecl*)(u32)>(exe::PlayUiSound, sound);
+    return true;
+}
+
+bool MapClick(u32 map, bool press)
 {
     __try
     {
         void** vt = *reinterpret_cast<void***>(map);
         if (!exe::NavMapMouse.is(reinterpret_cast<u32>(vt[0x4C / 4])))
             return false;
-        const int ev[2] = {-1, 1};
+        const int ev[2] = {-1, press ? 2 : 1};
         reinterpret_cast<u32(__thiscall*)(u32, const int*)>(vt[0x4C / 4])(map, ev);
         return true;
     }
@@ -415,7 +429,7 @@ bool Talk(void* obj) { return Valid(obj) && CallSlot(obj, 12); }
 struct RawHotspot
 {
     char label[48], hotspot[48], control[33], virt[24];
-    u32 behaviour, ctl;
+    u32 behaviour, type, ctl;
 };
 
 // The visible NavBar, only if it is the game's NavBar class (its fields are read by fixed offsets: another build or a
@@ -442,7 +456,7 @@ static int ReadRaw(RawHotspot* out, int max)
             const char* label = Mem<const char*>(r + 0x10);
             if (label && len < sizeof(h.label))
                 memcpy(h.label, label, len);
-            h.ctl = Mem<u32>(r + 0x20);
+            h.ctl = Mem<u32>(r + 0x20), h.type = Mem<u32>(r + 0x38);
             if (h.ctl && !exe::VtIconButton.is(Mem<u32>(h.ctl)))
                 h.ctl = 0; // not a room button as we know it: listed, never clicked
             if (h.ctl)
@@ -474,7 +488,7 @@ std::vector<Hotspot> Hotspots()
     for (int i = 0; i < n; ++i)
     {
         raw[i].virt[sizeof(raw[i].virt) - 1] = 0;
-        out.push_back({raw[i].label, raw[i].hotspot, raw[i].control, raw[i].behaviour, raw[i].ctl, raw[i].virt});
+        out.push_back({raw[i].label, raw[i].hotspot, raw[i].control, raw[i].behaviour, raw[i].type, raw[i].ctl, raw[i].virt});
     }
     return out;
 }
@@ -489,6 +503,39 @@ bool NNWindowBusy()
     {
         const u32 mgr = Mem<u32>(exe::NNManager);
         return mgr && (Mem<u8>(mgr + 0x330 + 0x18) || Mem<u8>(mgr + 0x350 + 0x18));
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return false;
+    }
+}
+
+bool NavBarMoving(u32 nav)
+{
+    // the handler's own gates (0x43EE80 reads both through 0x55E280 before it acts): signed offsets, the vtable checked
+    if (!nav || !exe::VtNavBar.ok() || !exe::NavBarMessage.ok() || !exe::TransitionRunning.ok())
+        return false;
+    __try
+    {
+        return exe::VtNavBar.is(Mem<u32>(nav)) && (Mem<u8>(nav + 0x32C + 0x18) || Mem<u8>(nav + 0x34C + 0x18));
+    }
+    __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
+    {
+        return false;
+    }
+}
+
+bool LandCameraMove()
+{
+    if (!exe::RoomInfo.ok() || !exe::RoomInfoOwner.ok())
+        return false;
+    __try
+    {
+        const u32 info = CameraMoves() ? hk::Call<u32(__thiscall*)(u32)>(exe::RoomInfo, static_cast<u32>(exe::RoomInfoOwner.get())) : 0;
+        if (!info)
+            return false;
+        *reinterpret_cast<float*>(info + kMoveElapsed) = Mem<float>(info + kMoveLength);
+        return true;
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
     {
@@ -536,8 +583,7 @@ static int NavBusyCode()
             return 3;
         if (NNWindowBusy())
             return 9;
-        const u32 info = hk::Call<u32(__thiscall*)(u32)>(exe::RoomInfo, static_cast<u32>(exe::RoomInfoOwner.get()));
-        if (info && Mem<u8>(info + 0x1338))
+        if (CameraMoves())
             return 4;
         // A room scene (story / bar cutscene) hides every room button (state bits 0-1 cleared) while the NavBar
         // itself stays shown.

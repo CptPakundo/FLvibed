@@ -1,4 +1,4 @@
-// The situation assessor (IDEAS A37, the A37 plan's slice S1, private): a pure function Snapshot -> Situation.
+// The situation assessor (docs\design\autopilot.md A37, the A37 plan's slice S1, private): a pure function Snapshot -> Situation.
 // A Snapshot is every fact one look at the game gives the objective mode (the objective, the story script's derived
 // goals and the live trigger table, the place, the pilot, the holds, the contacts, waypoints, lanes, spawns, the
 // settings the rules read and the executor's own state) - plain values, ids and numbers, written by the one impure
@@ -14,6 +14,7 @@
 // Compiled into the controller's logic and, plain, into build\test\fltest.exe: no game, no autopilot state.
 #pragma once
 #include "common.h"
+#include "game/attitude.h"
 #include "objective_kinds.h"
 
 #include <string>
@@ -531,7 +532,6 @@ struct AssessPolicy
     float battleReach = 15000;  // hostiles attacking our side (kBattleReach)
     float airlockReach = 3000;  // a granted airlock is flown through, not waited at (airlock_fly_through)
     double grantDockMs = 4000;  // a mission's dock grant holds the ship this long (kGameGrantDockMs)
-    float hostileAttitude = -0.6f;
 };
 
 Situation Assess(const Snapshot& s, const AssessPolicy& policy = AssessPolicy());

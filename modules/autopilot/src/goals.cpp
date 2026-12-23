@@ -2,8 +2,8 @@
 #include "goals.h"
 #include "aphost.h"
 
+#include "game/hudsize.h"
 #include "game/events.h"
-#include "game/aim.h"
 #include "autopilot.h"
 #include "barbutton.h" // the autopilot key's name for the foot's Shift + key
 #include "ui/flightmodal.h"
@@ -12,11 +12,13 @@
 #include "settings_bus.h"
 #include "game/hostcalls.h"
 #include "ui/views.h"
+#include "ui/hudplaces.h" // the game's own flight HUD: its panels, and where this one stands
 #include "ui/hud2_kit.h" // HUD 2's chrome under the panel's texts (7 Nov 2026)
 #include "ui/ui.h" // Collect: the HUD's bottom-right panel by its controls' names
 #include "ui_meta.h"
 
 #include <algorithm>
+#include <climits>
 #include <sstream>
 
 // (ASCII only: the build reads the sources as cp1252, so non-ASCII text goes in as \u escapes)
@@ -38,6 +40,7 @@ struct ActionRow
     enum Kind
     {
         StartMode,  // autopilot::Start(mode, target)
+        Order,      // ATTACK: the player's focus order (autopilot::Order: a running fight takes it, else one starts)
         TravelTo,   // Travel with the target as the destination (the fastest way: lanes, gates, dock)
         TravelList, // Travel along the waypoint list as it is
         Objective,  // the objective mode (ap start objective)
@@ -49,7 +52,7 @@ struct ActionRow
 };
 
 // The player rows of the SETTINGS tab (UI_SPEC.json AUTOPILOT tab; the same registry rows through the bus).
-static const char* kSettingKeys[] = {"engage", "auto_fire", "missiles", "countermeasures", "repair", "loot", "caution"};
+static const char* kSettingKeys[] = {"role", "engage", "missiles", "countermeasures", "repair", "loot", "caution"};
 constexpr int kSettingCount = 7;
 
 static bool g_open = false;
@@ -62,6 +65,10 @@ static float g_rebuildIn = 0;
 static Edges g_edges;
 constexpr int kVisibleActions = 6;
 static int g_visibleActions = kVisibleActions; // as many as the room above the HUD's bottom-right panel allows (Render)
+
+// HUD 2 draws the panel (lbmod::HudDrewGoals): how many rows it shows (0: this file's form stands, or its rows take no press), and how
+// many frames an open panel has waited for HUD 2's first
+static int g_hudRows = 0, g_hudWaited = 0;
 
 // The keyboard + mouse form (the autopilot identical on both devices). The same panel, rows and
 // behaviour; its keys are the options page's grammar (uikit: arrows, Enter / Space, Esc / Backspace, Tab / Shift+Tab,
@@ -95,32 +102,7 @@ static void HotRect(int slot, float x0, float y0, float x1, float y1)
         g_hot[slot] = {std::floor(x0), std::floor(y0), std::ceil(x1), std::ceil(y1), 1};
 }
 
-// The top edge of the HUD's bottom-right panel group (the target / status panel with the nanobot / battery / weapon
-// group row above it): the lowest y the goal panel may reach, from the HUD's own controls by name (ui::Collect; the
-// names in docs\kb\hud-controls.md - HudShift moves them, so never a position). 0 when none is on screen (the HUD
-// hidden): the caller keeps its own limit. Cached 250 ms (a control-tree walk).
-static float HudPanelTop()
-{
-    float hud2Top = 0; // HUD 2 shows: its own bottom panels (the game's are hidden)
-    if (views::HudBottomPanelsTop(hud2Top))
-        return hud2Top;
-    static float top = 0;
-    static ULONGLONG at = 0;
-    const ULONGLONG now = GetTickCount64();
-    if (now - at < 250)
-        return top;
-    at = now;
-    top = 0;
-    for (const ui::Item& it : ui::Collect())
-        for (const char* n : {"HudRepairButton", "UseBatteryButton", "HudWeaponGroupButton", "StatusCloseButton", "TargetCloseButton"})
-            if (strcmp(it.name, n) == 0)
-            {
-                const float edge = it.y - it.hh;
-                if (top == 0 || edge < top)
-                    top = edge;
-            }
-    return top;
-}
+static float g_hudTop = 0; // the panels' edge the last Render kept above (the report)
 
 static const SettingsBus* Bus()
 {
@@ -164,24 +146,6 @@ static std::wstring NameOf(u32 id)
     return buf;
 }
 
-static const wchar_t* ModeVerb(autopilot::Mode m)
-{
-    switch (m)
-    {
-    case autopilot::Mode::Goto: return L"FLY TO";
-    case autopilot::Mode::Dock: return L"DOCK AT";
-    case autopilot::Mode::Follow: return L"FOLLOW";
-    case autopilot::Mode::Formation: return L"FORMATION WITH";
-    case autopilot::Mode::Face: return L"FACE";
-    case autopilot::Mode::Escort: return L"ESCORT";
-    case autopilot::Mode::Combat: return L"FIGHT";
-    case autopilot::Mode::Travel: return L"TRAVEL TO";
-    case autopilot::Mode::Hold: return L"HOLD";
-    case autopilot::Mode::Shoot: return L"SHOOT";
-    default: return L"";
-    }
-}
-
 // The objective as the game's banner shows it (hudinfo::ObjectiveLine: formatted by the game, a job's blank first step
 // skipped). The raw resource text showed a job's "FIND YOUR TARGET, %S0 %S1, ..." with its codes.
 static std::wstring ObjectiveText()
@@ -192,21 +156,20 @@ static std::wstring ObjectiveText()
     return Upper(hudinfo::ObjectiveLine(step.textId));
 }
 
-static void Rebuild()
+// The ACTIONS tab while it flies: what it can do with the selection, then what needs none.
+static void FlyingActions()
 {
-    g_actions.clear();
     const u32 tid = fl::TargetId();
-    const aim::Target t = aim::Current();
     if (tid)
     {
         const space::Contact c = autopilot::FindContact(tid);
         if (c.id)
         {
             const std::wstring name = ContactName(c), d = Dist(c.distance);
-            const bool hostile = (t.valid && t.hostile) || c.preHostile;
-            if (hostile)
+            if (autopilot::Attackable(c))
             {
                 ActionRow r;
+                r.kind = ActionRow::Order;
                 r.mode = autopilot::Mode::Combat;
                 r.target = tid;
                 r.label = L"ATTACK " + name;
@@ -262,7 +225,7 @@ static void Rebuild()
             ActionRow g;
             g.mode = autopilot::Mode::Goto;
             g.target = tid;
-            g.label = L"FLY TO " + name;
+            g.label = L"GOTO " + name;
             g.detail = ((c.type & space::kLoot) ? L"TO THE LOOT (THE TRACTOR TAKES WHAT IS IN REACH)" : L"THE GAME'S GOTO, ROUTE ROUND HAZARDS") +
                        Sep() + d;
             g_actions.push_back(g);
@@ -308,6 +271,26 @@ static void Rebuild()
         r.detail = L"STOP AND KEEP STATION, THE NOSE ON THE SCENE";
         g_actions.push_back(r);
     }
+}
+
+// The same while the player flies: the one thing it does, with or without a hostile selected.
+static void GunnerActions()
+{
+    const space::Contact c = autopilot::FindContact(fl::TargetId());
+    const bool hostile = c.id && autopilot::Attackable(c);
+    ActionRow r;
+    r.kind = hostile ? ActionRow::Order : ActionRow::StartMode;
+    r.mode = autopilot::Mode::Gunner;
+    r.target = hostile ? c.id : 0;
+    r.label = hostile ? L"SHOOT " + ContactName(c) : L"SHOOT WHAT I SELECT";
+    r.detail = hostile ? L"YOU FLY, IT WORKS THE GUNS UNTIL IT IS DESTROYED" + Sep() + Dist(c.distance) : L"YOU FLY, IT WORKS THE GUNS ON THE ENEMY YOU SELECT";
+    g_actions.push_back(r);
+}
+
+static void Rebuild()
+{
+    g_actions.clear();
+    autopilot::OwnDuties().steers ? FlyingActions() : GunnerActions();
     // the QUEUE tab: what runs now (honest: one goal at a time)
     g_queue.clear();
     if (autopilot::Active())
@@ -316,7 +299,7 @@ static void Rebuild()
         std::wstring now = L"NOW";
         if (m != autopilot::Mode::Off)
         {
-            now += Sep() + ModeVerb(m);
+            now += Sep() + apmode::Verb(m);
             const std::wstring n = NameOf(autopilot::TargetId());
             if (!n.empty())
                 now += L" " + n;
@@ -378,7 +361,7 @@ static int RowCount()
 
 static void KeepVisible()
 {
-    const int vis = g_tab == Actions ? g_visibleActions : 8;
+    const int vis = g_hudRows > 0 ? g_hudRows : g_tab == Actions ? g_visibleActions : 8;
     if (g_focus < g_scroll)
         g_scroll = g_focus;
     if (g_focus >= g_scroll + vis)
@@ -412,6 +395,7 @@ static void DoNow(const ActionRow& r)
     switch (r.kind)
     {
     case ActionRow::StartMode: ok = autopilot::StartMode(r.mode, r.target); break;
+    case ActionRow::Order: ok = autopilot::Order(r.target, "goal panel"); break; // the ORDER verb (focus.h)
     case ActionRow::TravelTo:
         ok = autopilot::StartTravelTo(r.target);
         break;
@@ -457,7 +441,7 @@ void Open()
         return;
     g_open = true;
     g_tab = Actions;
-    g_focus = g_scroll = 0;
+    g_focus = g_scroll = g_hudWaited = 0;
     g_edges.Reset();
     Rebuild();
     events::Push("goals open actions=%u ap=%s", static_cast<unsigned>(g_actions.size()),
@@ -488,26 +472,6 @@ void Toggle()
 }
 
 bool IsOpen() { return g_open; }
-
-bool OwnsButton(glyphs::Id b)
-{
-    if (!g_open)
-        return false;
-    switch (b)
-    {
-    case glyphs::A:
-    case glyphs::B:
-    case glyphs::X:
-    case glyphs::Y:
-    case glyphs::LB:
-    case glyphs::RB:
-    case glyphs::DU:
-    case glyphs::DD:
-    case glyphs::DL:
-    case glyphs::DR: return true;
-    default: return false;
-    }
-}
 
 // The keyboard's grammar (uikit's, the options page's): the queued keys of this frame.
 static void RunKeys()
@@ -577,8 +541,29 @@ static void RunClicks()
 
 // The click box: our set while open on the keyboard + mouse (renewed each frame: the host hides a set not renewed),
 // hidden once otherwise; the hovered slot moves the focus as the mouse does on the options page.
+// Where HUD 2 drew the panel, its places to press are its own (lbmod::HudGoalBoxes), the rows told from the first shown.
+static void HudBoxes()
+{
+    g_hudRows = 0;
+    lbmod::GoalBox at[kHotSlots];
+    const int n = g_open && lbmod::HudDrewGoals() ? lbmod::HudGoalBoxes(at, kHotSlots) : 0;
+    int first = INT_MAX;
+    for (int i = 0; i < n; ++i)
+        if (at[i].piece >= kHotRow)
+            first = std::min(first, at[i].piece - kHotRow);
+    for (int i = 0; i < n; ++i)
+    {
+        const bool row = at[i].piece >= kHotRow;
+        HotRect(row ? at[i].piece - first : at[i].piece, at[i].x0, at[i].y0, at[i].x1, at[i].y1);
+        g_hudRows += row;
+    }
+    if (g_hudRows > 0)
+        g_scroll = first;
+}
+
 static void PushHotspots()
 {
+    HudBoxes();
     const bool want = g_open && Kbm() && hostcalls::g.SetHudHotspots;
     if (want)
     {
@@ -610,11 +595,11 @@ void Tick(float dt)
         Close();
     if (g_open)
     {
-        g_rebuildIn -= dt;
-        if (g_rebuildIn <= 0)
-            Rebuild();
-        RunKeys();
+        RunKeys(); // (on the rows as they were shown: before the list is made anew)
         RunClicks();
+        g_rebuildIn -= dt;
+        if (g_open && g_rebuildIn <= 0)
+            Rebuild();
     }
     g_nKeys = g_nClicks = 0;
     PushHotspots();
@@ -645,7 +630,7 @@ void OnHotspot(int slot)
         g_clickQueue[g_nClicks++] = slot;
 }
 
-void Update(float dt, const bool down[glyphs::COUNT])
+void Update(float dt, const bool down[glyphs::kAllCount])
 {
     if (!g_open)
         return;
@@ -697,7 +682,9 @@ static float KeyCap(const render::Font& font, float x, float cy, float h, const 
 
 void Render(void* device)
 {
-    if (!g_open)
+    // (HUD 2 drew it last frame with an LB look: this one stands down; and for the few frames its first takes)
+    constexpr int kHudFrames = 6;
+    if (!g_open || lbmod::HudDrewGoals() || (lbmod::ChordSetNow() && ++g_hudWaited <= kHudFrames))
         return;
     Screen s;
     if (!BeginScreen(device, s))
@@ -707,8 +694,8 @@ void Render(void* device)
     const bool kbm = Kbm();
     // the pad's buttons, one list: the shared prompt bar shows them with HUD 2; on the classic HUD (the HUD module off, or
     // hud_style classic) the bar's bottom-right place is the game's weapon list, so they stand in the panel's own foot
-    // instead (the owner, 13 Nov 2026, card N13: "Inside the panel's foot")
-    // ... and the keyboard form's keys, from the same list (the owner's yes to the K&M goal keys, audit 133_ Q5): each item's
+    // instead (the maintainer, 13 Nov 2026, card N13: "Inside the panel's foot")
+    // ... and the keyboard form's keys, from the same list (the maintainer's yes to the K&M goal keys, audit 133_ Q5): each item's
     // keycaps (none: the item is the pad's alone, QUEUE / DO NEXT have no key while there is no queue; no glyph: the
     // keyboard's alone), its word on the keyboard where it reads otherwise. CLOSE carries the panel's own keys, Shift +
     // the autopilot key and Shift + click on the bar button (barbutton.cpp TogglePanel), which were shown nowhere
@@ -761,7 +748,7 @@ void Render(void* device)
     const float pad = H * 0.012f;
     // the width from what it holds (Shockwave, 7 Nov 2026: at 1280x800 the settings' names were cut to two letters beside the kit's 0.36 H control
     // column): the widest name in the row kit's capitals and the control column, the panel growing to the left as far as the reticle's ring
-    // leaves room; only past that does the kit's fit rule shrink a name (the owner: panels grow first, abbreviation last)
+    // leaves room; only past that does the kit's fit rule shrink a name (the maintainer: panels grow first, abbreviation last)
     float names = 0;
     for (const char* key : kSettingKeys)
     {
@@ -777,15 +764,19 @@ void Render(void* device)
     // (at least the ring's default size, 0.10 H, when the HUD has none to say. The panel that reached over the ring at 1280x800 was the
     // base width below at Large, where the text scale reads 1.2: not this bound - corrected 7 Nov 2026, fff604af said otherwise)
     const float roomLeft = x1Edge - (W * 0.5f + std::max(views::HudRingRadius(), H * 0.10f) + pad * 2);
-    // ... and never over the ring (HUD 2's standards, the owner 7 Nov 2026: at Large the base width alone reached over it); a floor of 0.45 H at the narrowest aspect
+    // ... and never over the ring (HUD 2's standards, the maintainer 7 Nov 2026: at Large the base width alone reached over it); a floor of 0.45 H at the narrowest aspect
     const float w = std::max(std::min(std::max(std::min(H * 0.6f * ts, W * 0.48f), need), roomLeft), H * 0.45f);
     const float headH = H * 0.05f * ts, tabH = H * 0.038f;
     const float actionPitch = (f.label.lineHeight + f.body.lineHeight) * 1.15f;
     const float settingPitch = H * 0.0454f, linePitch = f.label.lineHeight * 1.35f;
-    const float hudTop = HudPanelTop();
-    const float limit = std::min(barTop - H * 0.01f, hudTop > 0 ? hudTop - H * 0.012f : H);
+    float hudTop = 0; // the panels at the screen's foot: HUD 2's with the prompts over them; the game's own (the prompts stand in this panel's foot there)
+    const bool ours = views::HudBottomPanelsTop(hudTop);
+    if (!ours)
+        hudTop = hudplaces::FootNow(W, H);
+    g_hudTop = hudTop;
+    const float limit = std::min(hud2 || hudTop <= 0 ? barTop - H * 0.01f : H, hudTop > 0 ? hudTop - H * 0.012f : H);
     // the foot: the keyboard form's keys, or the pad's buttons on the classic HUD (wrapped onto more lines when the width is short)
-    const float footGlyphH = f.body.lineHeight * 1.2f;
+    const float footGlyphH = hudsize::SignH(H), footLineH = std::max(f.body.lineHeight * 1.5f, footGlyphH * 1.2f);
     auto capW = [&](const std::wstring& name) { return std::max(footGlyphH, static_cast<float>(render::TextWidth(f.body, name)) + footGlyphH * 0.6f); };
     auto itemLabel = [&](const PadItem& p) { return kbm && p.kLabel ? p.kLabel : p.label; };
     auto padItemW = [&](const PadItem& p)
@@ -814,7 +805,7 @@ void Render(void* device)
             lx += iw + pad * 1.4f;
         }
     }
-    const float footH = footLines ? f.body.lineHeight * (0.4f + 1.5f * footLines) : 0; // (one line: the keyboard's 1.9 lines as before)
+    const float footH = footLines ? f.body.lineHeight * 0.4f + footLineH * footLines : 0; // (one line: the keyboard's 1.9 lines as before)
     // (the pad's foot is taken from the action rows' room; the keyboard form's foot as before)
     const float top = H * 0.02f, room = limit - top - (headH + tabH + pad * 3.5f) - (footPrompts ? footH : 0);
     g_visibleActions = std::clamp(static_cast<int>(room / actionPitch), 3, kVisibleActions);
@@ -828,13 +819,15 @@ void Render(void* device)
     if (y0 + h > limit)
         y0 = limit - h;
     y0 = std::max(y0, top);
+    if (!hud2) // (who speaks, the warnings and the pad's list give way)
+        hudplaces::Say(hudplaces::Who::Goals, {{x0, y0, x1, y0 + h}}, flclock::WallMs64());
     // the tabs' places, for both passes: across the width on the keyboard, between the bumpers' glyphs on the pad
-    const float tabY = y0 + pad + headH, gh = tabH * 0.6f, gw = kbm ? 0.0f : glyphs::Width(glyphs::LB, gh);
+    const float tabY = y0 + pad + headH, gh = hudsize::SignH(H), gw = kbm ? 0.0f : glyphs::Width(glyphs::LB, gh);
     const float tabX0 = kbm ? x0 + pad : x0 + pad + gw + pad;
     const float tabW = (kbm ? w - 2 * pad : w - 2 * (pad + gw + pad)) / TabCount - pad * 0.5f;
     auto tabX = [&](int t) { return tabX0 + static_cast<float>(t) * (tabW + pad * 0.5f); };
     const float contentY = tabY + tabH + pad;
-    // HUD 2 (the owner, 7 Nov 2026: "bring it up to HUD 2 style and standards"; the Options page's HUD 2 pass is the model, UI_HUD2_EXTENDED.md 10): the
+    // HUD 2 (the maintainer, 7 Nov 2026: "bring it up to HUD 2 style and standards"; the Options page's HUD 2 pass is the model, hud2_skin.md 3): the
     // chrome in HUD 2's kit under the texts - one chamfered glass plate, the rule under the title, tab plates with the current one's yellow underline, the
     // one focus style (28 % active yellow over the row, the bar outside its left edge); the texts after it in HUD 2's colours. Without HUD 2 the classic panel
     if (hud2)
@@ -879,7 +872,7 @@ void Render(void* device)
                        Argb(ink, 0.95f), std::max(1.0f, H * 0.001f));
     if (kbm) // the close mark: its key, clickable
     {
-        const float kh = f.body.lineHeight * 1.2f;
+        const float kh = hudsize::SignH(H);
         const float kw = KeyCap(f.body, 0, 0, kh, L"ESC", 0, H); // (measure: drawn transparent)
         const float kx = x1 - pad - kw, cy = y + headH * 0.5f;
         KeyCap(f.body, kx, cy, kh, L"ESC", Argb(g_hotHover == kHotClose ? kWhite : kHud, 0.9f), H);
@@ -989,7 +982,7 @@ void Render(void* device)
     }
     if (kbm || footPrompts) // the foot, one list (above): the keyboard's keys, or the pad's buttons on the classic HUD - glyph or cap and word, as the bar draws them
     {
-        const float lineH = f.body.lineHeight * 1.5f;
+        const float lineH = footLineH;
         float cy = y0 + h - pad - footH + f.body.lineHeight * 0.2f + lineH * 0.5f, kx = left;
         for (const PadItem& p : items)
         {
@@ -1032,6 +1025,45 @@ void Render(void* device)
         }
     }
     render::End(false);
+}
+
+bool Snapshot(lbmod::GoalView& out)
+{
+    out.open = g_open;
+    out.rows.clear();
+    if (!g_open)
+        return false;
+    out.tab = g_tab, out.focus = g_focus, out.first = g_scroll, out.title.clear();
+    if (g_tab == Actions)
+    {
+        if (!g_queue.empty())
+            out.title = g_queue[0]; // (the running goal's line: the QUEUE tab's first)
+        for (const ActionRow& r : g_actions)
+            out.rows.push_back({r.label, r.detail, r.enabled});
+    }
+    else if (g_tab == Queue)
+    {
+        for (const std::wstring& l : g_queue)
+            if (!l.empty())
+                out.rows.push_back({l, L"", true});
+    }
+    else
+    {
+        const SettingsBus* bus = Bus();
+        for (int i = 0; i < kSettingCount; ++i)
+        {
+            const uimeta::Row* m = uimeta::FindRegistryRow("Autopilot", kSettingKeys[i]);
+            const std::string v = Get(kSettingKeys[i]);
+            lbmod::GoalRow r{uikit::Widen(m ? m->label : kSettingKeys[i]), L"NOT AVAILABLE", bus && m && !v.empty()};
+            const int at = atoi(v.c_str());
+            if (r.ready)
+                r.line = m->kind == uimeta::Toggle ? (atof(v.c_str()) != 0 ? L"ON" : L"OFF") : uikit::Widen(at >= 0 && at < m->optionCount ? m->options[at] : v.c_str());
+            out.rows.push_back(r);
+            if (m && i == g_focus)
+                out.title = uikit::Widen(m->help);
+        }
+    }
+    return true;
 }
 
 std::string Command(std::istream& in)
@@ -1081,7 +1113,7 @@ std::string Command(std::istream& in)
         return "goals: open | close | toggle | tab <0-2> | up | down | a | x | y | left | right | rebuild | click <slot> | state";
     std::ostringstream o;
     o << "goals open=" << g_open << " tab=" << text::Utf8(kTabNames[g_tab]) << " focus=" << g_focus
-      << " visibleActions=" << g_visibleActions << " hudTop=" << HudPanelTop()
+      << " visibleActions=" << g_visibleActions << " hudTop=" << g_hudTop
       << " ap=" << (autopilot::Active() ? autopilot::ModeName(autopilot::Current()) : "off")
       << " objective=" << autopilot::ObjectiveOn() << " bus=" << (Bus() ? Bus()->Count() : -1) << " form="
       << (Kbm() ? "kbm" : "pad") << " clickbox=" << g_hotPushed << " hover=" << g_hotHover << "\n";

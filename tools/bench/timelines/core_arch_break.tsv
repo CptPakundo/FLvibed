@@ -1,0 +1,8 @@
+# The shield's break at 2.0 s (tools\bench\h2timeline.h's lines): three hits, then the one that fails it.
+clip	4.4	60
+0	own.shield = 0.34
+0.5	own.shield = 0.24
+1.0	own.shield = 0.14
+1.5	own.shield = 0.04
+2.0	own.shield = 0
+2.0	own.shield_state = 1

@@ -88,15 +88,15 @@ void FormBar(float x, float y, float w, float h, float v, u32 rgb, float glow, c
     SegBar(x, y, w, h, v, rgb, 20, 2);
     if (lost > 0)
         Rect(x + w * v, y, w * std::min(lost, 1 - v), h, Argb(0xFFFFFF, 0.85f));
-    if (glow > 0.003f) // (more scale, the owner: 1.5 x the row at 0.35 before)
+    if (glow > 0.003f) // (more scale, the maintainer: 1.5 x the row at 0.35 before)
         Rect(x, y - h * 0.5f, w * v, h * 2.0f, Argb(rgb, 0.50f * glow));
-    if (bloom.on)
+    if (const float fx = PartsFlashes(); bloom.on && fx > 0) // (its light at the flashes' share, as the ring's)
     {
-        // (a bar zeroed blooms in the one red, the ring's too: the owner, 7 Nov 2026)
-        Rect(x, y, w, h, Argb(kHostile, bloom.light));
+        // (a bar zeroed blooms in the one red, the ring's too: the maintainer, 7 Nov 2026)
+        Rect(x, y, w, h, Argb(kHostile, bloom.light * fx));
         const float reach = 0.018f * H * k * bloom.reach; // (near its row: 6.11; 0.01 H at 0.25 before)
         if (reach > 0)
-            Rect(x - reach, y - reach * 0.5f, w + 2 * reach, h + reach, Argb(kHostile, 0.40f * (1 - bloom.pips)));
+            Rect(x - reach, y - reach * 0.5f, w + 2 * reach, h + reach, Argb(kHostile, 0.40f * (1 - bloom.pips) * fx));
     }
     if (numberA > 0)
     {
@@ -133,7 +133,7 @@ void StepTargetForm(const Model& m, const Layout& L, float dt, int motion, bool 
     in.shield = m.tBars ? m.tShield : -1, in.hull = m.tBars ? m.tHull : -1;
     in.motion = motion, in.cueRow = m.cueShow && m.nCue > 0;
     in.ring = {L.cx - L.R - 0.02f * L.H * L.k, L.cy - L.R - hud2target::kRingTop * L.H * L.k, L.cx + L.R + 0.02f * L.H * L.k, L.cy + L.R + hud2target::kRingTop * L.H * L.k}, in.hasRing = ringUp, in.ringGone = !ringUp;
-    // (an alert card only while it stands: its text outlives it, and a wide card gone hid the block for good - the owner's peek)
+    // (an alert card only while it stands: its text outlives it, and a wide card gone hid the block for good - the maintainer's peek)
     in.nPanels = ReservedBoxes(L, in.panels, static_cast<int>(std::size(in.panels)));
     std::wstring words = m.tName;
     words += L"  ";
@@ -161,7 +161,7 @@ std::string TargetFormState()
     return line;
 }
 
-void DrawTargetForm(const Model& m, const Layout& L, float a, int motion)
+void DrawTargetForm(const Model& m, const Layout& L, float a)
 {
     const ht::Out& o = BoundParts().formOut;
     if (!m.target || !o.show || a <= 0.01f)
@@ -209,25 +209,11 @@ void DrawTargetForm(const Model& m, const Layout& L, float a, int motion)
     }
     Text(wx, wordsY, words, T, Argb(kInk, 1));
     SetAlpha(a);
-    // the carets stay on the ship, inside the ring too: four, pointing in from its diagonals (7 Nov 2026); a waypoint target adds a small diamond over them, no more
+    // the carets stay on the ship, inside the ring too: four, pointing in from its diagonals (7 Nov 2026)
     if (o.caretY >= 0)
     {
         RecordTag("target.mark"); // (the marks at the object: they pass behind the panels, which draw over them - issue 77)
         const float s = ht::CaretSize(o.mark, H, k); // (a ship's radius reaches the marks' cap at 300 m: the carets stay marks)
-        float cy = o.caretY;
-        if (m.tWaypoint)
-        {
-            // a thin chrome outline with a navy edge, the game's waypoint shape made small; its lower point stays clear of the object's box and its top carets, so
-            // a small ship's diamond rises. Only the glow breathes: the line stands whole at the bottom of the breath, and the breath rests at 60 % under FADES and NONE
-            const float d = ht::kDiamondHalf * H * k, lw = std::max(2.0f, ht::kDiamondLine * H * k);
-            cy = std::min(cy, m.tMark.y - o.mark / 2 - ht::QuadReach(o.mark, H, k) - ht::kDiamondClear * H * k - d);
-            const float dia[8] = {o.caretX, cy - d, o.caretX + d, cy, o.caretX, cy + d, o.caretX - d, cy};
-            const float br = motion == ht::MotionFull ? ht::Breathe(PartsSeconds(), ht::kWaypointHz, motion) : 0.6f;
-            for (const float g : {3.0f, 2.0f})
-                Outline(dia, 4, lw * g, Argb(kChrome, 0.10f * br));
-            Outline(dia, 4, lw + 2, Argb(kNavy, 0.6f));
-            Outline(dia, 4, lw, Argb(kChrome, 1));
-        }
         CaretQuad(m.tMark.x, m.tMark.y, o.mark / 2, s, ht::kQuadGap * H * k, att, m.tCol);
     }
     // the other ships: each the richest form that touches nothing - the target's block, the ring, the HUD's reserved areas (a name stood on the subtitles and

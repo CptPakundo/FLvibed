@@ -4,58 +4,43 @@
 *.sh text eol=lf
 *.png binary
 *.dll binary
+# the shipped house typefaces and their licence texts stay byte for byte as upstream published them (typefaces.tsv pins the fonts)
+modules/hud/data/typefaces/*.ttf binary
+modules/hud/data/typefaces/OFL_*.txt -text
 
-# left out of the published export (git archive; the owner, 26 Oct 2026): the AI session maps and the session handoff
+# left out of the published export (git archive; the maintainer, 26 Oct 2026): the AI session maps and the session handoff
 # stay in the private development history only
 CLAUDE.md export-ignore
-HANDOFF.txt export-ignore
-HANDOFF_history.txt export-ignore
-# the work queue (30 Oct 2026): the session-to-session order, private like the handoff
-docs/WORK_QUEUE.md export-ignore
 # the Claude Code harness of the development environment (hooks, agents, rules, skills): private like the maps
-tools/claude/ export-ignore
-# the unattended runs' run files (12 Nov 2026): the development environment's, private like the harness
-runs/ export-ignore
+tools/ai/ export-ignore
 # the module split's stored fingerprints: development evidence, and their `config` replies hold this machine's folder
 tests/fingerprints/ export-ignore
-# the design bench's private folders (audit 71b section 6, the bench design; tools/private_check.py refuses an export
+# the design bench's private folders (audit 71b section 6, the bench design; tools/build/private_check.py refuses an export
 # that holds any of them): the unit fixtures and placeholder maps, the re-created font and icon drafts (until the
-# owner's decision 47 card), the recorded sim fixtures (game names, the instance's bindings)
-tools/hudbench/private/ export-ignore
-tools/hudbench/tour/fallback/ export-ignore
-tests/bench/ export-ignore
-# the recorded frames are compared byte for byte by the unit test (tests/hud2_state_test.cpp): their LF line ends kept
-tests/bench/*.flstate.json -text
-# the public set (the owner's decision of 12 Nov 2026, audit 41 as amended): development process documents (AFK and
+# maintainer's decision 47 card), the recorded sim fixtures (game names, the instance's bindings)
+tools/bench/private/ export-ignore
+tools/bench/tour/fallback/ export-ignore
+tests/unit/bench/ export-ignore
+# the split detector's replay fixtures: boiled down from the private leg logs (tests\unit\livesplit_replay_test.cpp skips without them)
+tests/unit/fixtures/splits_replay/ export-ignore
+# the recorded frames are compared byte for byte by the unit test (tests/unit/hud2_state_test.cpp): their LF line ends kept
+tests/unit/bench/*.flstate.json -text
+# the public set (the maintainer's decision of 12 Nov 2026, audit 41 as amended): development process documents (AFK and
 # leg-run machinery, ledgers, session logs, AI-method notes), plans and working records, the older release notes and
 # the world-lore pages stay in the private development history; the files public tools read stay public
-docs/AFK_PLAYBOOK.md export-ignore
-docs/MODULES_PLAN.md export-ignore
-docs/UI_BUILD.md export-ignore
-docs/RELEASE_0.3.0.md export-ignore
-docs/RELEASE_0.3.5rc.md export-ignore
-docs/RELEASE_0.4.0.md export-ignore
-docs/RELEASE_0.4.5.md export-ignore
-docs/history/ export-ignore
-docs/test_budget.tsv export-ignore
-docs/kb/footage_scans.md export-ignore
-docs/kb/world/ export-ignore
-docs/missions/SAVES.md export-ignore
-docs/research/CHECKUP_HISTORY.md export-ignore
-docs/research/afk-autonomy.md export-ignore
-docs/research/claude-harness.md export-ignore
-docs/research/m13_runner_study.md export-ignore
-docs/research/model-policy.md export-ignore
-docs/research/runners/M02_ashcroft_consensus.md export-ignore
-docs/research/runners/M02_ashcroft_datapass.md export-ignore
-docs/research/runners/M13_bsdown_consensus.md export-ignore
-docs/research/runners/M13_bsdown_datapass.md export-ignore
-docs/research/runners/M13_city_hold.md export-ignore
-modules/autopilot/docs/A37_PLAN.md export-ignore
-modules/autopilot/docs/A37_RESULTS.md export-ignore
-modules/autopilot/docs/AUTOPILOT_LOG.md export-ignore
-modules/autopilot/docs/LOOK_PLAN.md export-ignore
+# the maintainer's verbatim words (private links included) stay private like the maps; the rules are public in CONTRIBUTING.md
+docs/OWNER_WORDS.md export-ignore
 modules/controller/docs/TESTPLAN_AIM.md export-ignore
-modules/hud/docs/UI_HUD2_BUILD_040.md export-ignore
-modules/hud/docs/UI_HUD2_INPUTS.md export-ignore
-modules/hud/docs/UI_HUD2_SIZE_AUDIT.md export-ignore
+# the docs by topic (the maintainer's card of 25 Nov 2026: the public copy carries the developer docs too - STATE, the designs,
+# the game facts, CONTRIBUTING; the maintainer's words, big data and private notes stay back): the world-lore pages (catalogues of
+# the game's own news and rumour lines), the footage OCR notes, the runners' working studies and the test budget stay private
+docs/game/world/ export-ignore
+docs/game/footage_scans.md export-ignore
+docs/game/missions/SAVES.md export-ignore
+docs/game/speedrun/runners/M02_ashcroft_consensus.md export-ignore
+docs/game/speedrun/runners/M02_ashcroft_datapass.md export-ignore
+docs/game/speedrun/runners/M13_bsdown_consensus.md export-ignore
+docs/game/speedrun/runners/M13_bsdown_datapass.md export-ignore
+docs/game/speedrun/runners/M13_city_hold.md export-ignore
+docs/game/speedrun/runners/M13_study.md export-ignore
+docs/data/test_budget.tsv export-ignore

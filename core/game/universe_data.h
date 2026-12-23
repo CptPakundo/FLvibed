@@ -33,7 +33,19 @@ struct System
     std::vector<LethalSphere> lethal;           // SPHERE zones whose damage is >= lethalDamage per second
     std::unordered_map<u32, u32> dockRings;     // planet id -> its docking ring (the object whose dock_with = its base)
     std::unordered_map<u32, int> fieldKinds;    // a field's zone id -> 1 [asteroids], 2 [nebula]
+    std::vector<u32> neighbours;                // the other systems its gates and holes lead to (`goto = <system>, ...`), once each
 };
+
+// The same tables (every field; the lethal spheres' floats bit for bit, in order).
+bool Equal(const System& a, const System& b);
+
+// The tables of `systems` in order under one set of zone rules, skipping 0, the systems in `have` and each system after
+// its first time: what the worker of space_universe.cpp builds at a system entry (the system, then the systems it leads
+// to, so a jump finds the next system's tables ready too). `universe` = universe.ini's sections. A system with no file
+// in universe.ini is left out (its caller parses it as before).
+std::vector<std::pair<u32, System>> BuildSystems(const std::string& dataDir, const std::vector<ini::Section>& universe,
+                                                 const std::vector<u32>& systems, const std::vector<u32>& have, IdFn id,
+                                                 float lethalDamage, float strictDamage);
 
 // The system's file from universe.ini's sections ([system] nickname + file, relative to DATA\UNIVERSE), "" if unknown.
 std::string SystemFile(const std::vector<ini::Section>& universe, u32 system, IdFn id);

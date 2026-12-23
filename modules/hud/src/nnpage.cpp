@@ -1,6 +1,7 @@
 // The NeuroNet's pages: nnpage.h. The plan and the game's facts: docs\NEURONET_PLAN.md, docs\research\neuronet-windows-facts.md; the rules: nnpage_rules.h.
 #include "nnpage.h"
 
+#include "clock.h"
 #include "game/baseinfo.h"
 #include "game/deckmode.h"
 #include "game/hostcalls.h"
@@ -20,6 +21,8 @@
 #include "nnpage_kit.h"
 #include "pages/dealers/inventory_page.h"
 #include "pages/dealers/status_page.h"
+#include "pages/mp/chatwin_page.h"
+#include "game/screens/mpchat_screen.h"
 #include "pages/neuronet/death_page.h"
 #include "pages/neuronet/info_page.h"
 #include "pages/neuronet/mlog_page.h"
@@ -28,6 +31,10 @@
 #include "text.h"
 #include "nnpage_rules.h"
 #include "basepage.h"
+#include "chatline.h"
+#include "h2_dock.h" // RunsOn
+#include "navmap_scene.h"
+#include "navskin.h"
 #include "nnstrip.h"
 #include "safemem.h"
 #include "skinchip.h"
@@ -55,7 +62,8 @@ enum class Page
     Inventory,
     Status,
     Info,
-    Death // the log after a death or a failed mission, single player: its three load buttons (issue 50)
+    Death, // the log after a death or a failed mission, single player: its three load buttons (issue 50)
+    Chat   // the CHAT tab's window, multiplayer (pages\mp\chatwin_*, audit 185_ U5)
 };
 static Page g_page = Page::None;
 static u32 g_root = 0;
@@ -83,11 +91,6 @@ enum Chip
     kChipMap = 3,
 };
 
-static void Mouse(const Frame& f, const wchar_t* line)
-{
-    if (!g_pad)
-        Text(f.left, (deckmode::LaneTopH() + deckmode::LaneBottomH()) / 2 * f.H, line, 0.026f * f.H, Argb(kChrome, 1));
-}
 static float ChipAt(float x, float y, float h, const std::wstring& word, int chip) { return nnkit::ChipAt(x, y, h, word, ChipClick, chip); }
 
 // ---- STATUS (pages\dealers\status_*, its reads core\game\screens\status_*: on the runtime since audit 70b F4b); the shell
@@ -162,6 +165,17 @@ static page::ViewIn PageIn(const Frame& f)
     in.laneY = LaneY(), in.laneH = LaneChipH(), in.laneMid = (deckmode::LaneTopH() + deckmode::LaneBottomH()) / 2 * f.H;
     return in;
 }
+// The lane's right limit beside the strip's CLOSE (the open chat line's shared lane: chatline.h Share).
+static float LaneRight(const Frame& f) { return nnstrip::CloseLeft() - 0.02f * f.H; }
+// The runtime's page drawn, the open chat line sharing its lane (nnpage_kit.h LaneSharing).
+static page::ViewOut DrawPage(page::ViewIn in, const Frame& f)
+{
+    LaneSharing share;
+    share.Begin(in, f.left, LaneRight(f), g_pad);
+    const page::ViewOut out = pagerun::Draw(in);
+    share.End(in, out);
+    return out;
+}
 // The hole round the game's text `ctl` as the shell cut it, handed to the view: the text shows through it once it stands laid
 // out where it stays (OpenHole).
 static void TextHole(page::ViewIn& in, const Box& hole, u32 ctl)
@@ -178,7 +192,7 @@ static void DrawJournal(const Frame& f)
     const u32 text = uiclick::FindVisible(mlogscreen::kTextName);
     hole.Add(text, 0.012f * f.H, kTextTop * f.H);
     TextHole(in, hole, text);
-    pagerun::Draw(in);
+    DrawPage(in, f);
 }
 // STATUS (pages\dealers\status_*: on the runtime since audit 70b F4b) is given the faction card's hole once its page showed a
 // card: the card's box, grown, and the heading the card lays out above its box's top.
@@ -194,7 +208,7 @@ static void DrawStatus(const Frame& f)
         hole.y0 -= 0.05f * f.H;
         TextHole(in, hole, card);
     }
-    pagerun::Draw(in);
+    DrawPage(in, f);
 }
 // INVENTORY (pages\dealers\inventory_*): the game's controls the page draws round placed first, as the page placed them while it
 // drew - the jettison panel's slider, buttons and title off the screen (back home after it) and its number field into the
@@ -239,7 +253,7 @@ static void DrawInventory(const Frame& f)
             TextHole(in, hole, card);
         }
     }
-    pagerun::Draw(in);
+    DrawPage(in, f);
 }
 // The page of the runtime each of the shell's pages is (null: one still drawn here).
 static const char* RuntimeId(Page p)
@@ -249,6 +263,7 @@ static const char* RuntimeId(Page p)
            : p == Page::Death     ? deathpage::kId
            : p == Page::Status    ? statuspage::kId
            : p == Page::Inventory ? inventorypage::kId
+           : p == Page::Chat      ? chatwinpage::kId
                                   : nullptr;
 }
 
@@ -339,13 +354,21 @@ static void DrawInfo(const Frame& f)
     Title(f, L"CURRENT INFORMATION");
     const float x0 = 0.34f * f.W + 0.03f * H, top = f.top + 0.03f * H;
     // the ships stand under a short text in space; the text takes the column's height when it needs it
+    // (the lane's words and SHOW ON MAP are the shell's: page_kit.h LaneRow, the open chat line sharing the lane)
+    page::ViewIn lane = PageIn(f);
+    LaneSharing share;
+    share.Begin(lane, f.left, LaneRight(f), g_pad);
     const page::ViewOut text = pagerun::Draw({f.W, H, x0, f.right, top, f.bottom - 0.03f * H});
     InfoColumns(f, x0, top, text.used);
+    page::ViewOut out;
     if (!g_pad)
     {
-        ChipAt(0.425f * f.W, LaneY(), LaneChipH(), L"SHOW ON MAP", kChipMap);
-        Mouse(f, L"WHEEL SCROLLS THE TEXT");
+        pagekit::LaneRow row;
+        row.Words(pagekit::LaneRow::At, f.left, L"WHEEL SCROLLS THE TEXT", 0, "lane.line");
+        row.Chip(pagekit::LaneRow::At, 0.425f * f.W, L"SHOW ON MAP", kChipMap);
+        pagekit::DrawLane(lane, out, row, [](float x, float y, float h, const std::wstring& word, int chip, int, bool) { return ChipAt(x, y, h, word, chip); });
     }
+    share.End(lane, out);
 }
 
 // ---- the clicks (INVENTORY's are its page's: inventory_page.cpp Hit, its actions' table)
@@ -355,7 +378,19 @@ static void ChipClick(int chip)
         nnwin::Go(nntabs::kCmdMap);
 }
 
+// The CHAT tab's window (ChatControl, a top-level control by its name; its class checked), 0 while it does not stand.
+static u32 ChatRoot()
+{
+    const u32 root = uiclick::FindVisible(mpchat::kWindowName);
+    return root && mpchat::IsClass(root) ? root : 0;
+}
+
 // ---- the frame
+bool WorldPauseRule(bool waiting)
+{
+    return hudrows::g.nnPause && !nnwin::Multiplayer() && !fl::PlayerBase() && !views::ApSteers() && hostcalls::g.SetWorldPause && !waiting;
+}
+
 void Update(float dt, bool pad)
 {
     g_pad = pad;
@@ -374,9 +409,12 @@ void Update(float dt, bool pad)
                : cmd == nntabs::kCmdInventory ? RootOf(winplates::kFamInventory)
                : cmd == nntabs::kCmdStatus    ? RootOf(kFamStatus)
                : cmd == nntabs::kCmdInfo      ? pagerun::Claim(infopage::kId)
+               : cmd == nntabs::kCmdChat      ? ChatRoot()
                                               : 0;
         if (root)
-            page = cmd == nntabs::kCmdLog ? Page::Log : cmd == nntabs::kCmdInventory ? Page::Inventory : cmd == nntabs::kCmdStatus ? Page::Status : Page::Info;
+            page = cmd == nntabs::kCmdLog ? Page::Log : cmd == nntabs::kCmdInventory ? Page::Inventory : cmd == nntabs::kCmdStatus ? Page::Status
+                   : cmd == nntabs::kCmdChat                                                                       ? Page::Chat
+                                                                                                                   : Page::Info;
     }
     if (page != g_page || root != g_root)
     {
@@ -387,7 +425,7 @@ void Update(float dt, bool pad)
     pagerun::Keep(RuntimeId(page), root); // (INFO's window back when INFO went; a closed one is not found)
     g_page = page, g_root = root;
     inventoryscreen::Clock(dt);
-    // the world stops in single player, in space, the map too; an autopilot under the window goes on flying (the owner, 5 Nov, issue 25)
+    // the world stops in single player, in space, the map too; an autopilot under the window goes on flying (the maintainer, 5 Nov, issue 25)
     // (the status window's numbers and factions come from the in-process server, which the pause stops: the world goes on the moment until they are in;
     // on the open frame its page's model is the last open's until the runtime reads it, below: not in yet)
     const auto* status = page == Page::Status ? static_cast<const statusscreen::Model*>(pagerun::Model(statuspage::kId)) : nullptr;
@@ -401,9 +439,12 @@ void Update(float dt, bool pad)
             hostcalls::WorldCommand();
         s_down = down;
     }
-    g_paused = nnstrip::Wanted() && hudrows::g.nnPause && !nnwin::Multiplayer() && !fl::PlayerBase() && !views::ApActive() && hostcalls::g.SetWorldPause && !waiting;
+    g_paused = nnstrip::Wanted() && WorldPauseRule(waiting);
     if (g_paused)
+    {
         hostcalls::g.SetWorldPause();
+        gameclock::NoteWorldPause(flclock::WallMs()); // (the world clock stands still with it: the autopilot's settle counts world frames)
+    }
     if (page == Page::None)
         return;
     if (page == Page::Inventory)
@@ -430,6 +471,8 @@ void Update(float dt, bool pad)
         pagerun::Frame(inventorypage::kId, root, opened, wheel, dt, g_pad); // (the game's selection follows a walk, its list the page's rows, its rows read every 0.5 s; the wheel)
     else if (page == Page::Info)
         pagerun::Frame(infopage::kId, root, opened, wheel, dt); // (its text read at the open and a new target, its window parked)
+    else if (page == Page::Chat)
+        pagerun::Frame(chatwinpage::kId, root, opened, wheel, dt, g_pad); // (its log and rows four times a second, at once on the open; the wheel)
     else if (page == Page::Log || page == Page::Death)
     {
         pagerun::Frame(RuntimeId(page), root, opened, wheel, dt, g_pad); // (LOG: its objective each frame, its places every 2 s)
@@ -450,7 +493,11 @@ void Draw()
     if (g_paused) // (never a hidden state: the word stands where the eye looks for the time)
     {
         const Frame f = Bounds();
-        Text(f.right, f.titleY + (g_page == Page::None && !g_pad ? 0.06f * f.H : 0), L"PAUSED", 0.030f * f.H, Argb(kDim, 1), Right); // (under the map's LAYERS chip)
+        // (its place: navmap_scene.h Paused; on the map's mouse form left of its LAYERS chip)
+        navscene::PausedIn p;
+        p.right = f.right, p.titleY = f.titleY, p.H = f.H, p.mapMouse = g_page == Page::None && !g_pad;
+        p.chip = p.mapMouse && navskin::LayersChip(p.chipLeft, p.gap);
+        navscene::Paused(p);
     }
     if (g_page == Page::None)
     {
@@ -467,7 +514,8 @@ void Draw()
                  !uiclick::FindVisible("LoadAutosaveButton"))
         {
             const Frame f = Bounds();
-            Ground(0, 0, f.W, f.H);
+            if (!h2dock::RunsOn()) // (the game running on behind: seen through the skin's one scrim alone, no more than the pages' one value, OW 2455)
+                Ground(0, 0, f.W, f.H);
             PageLane(f, cmd != nntabs::kCmdMap); // (the map has no page: its ground only)
             const std::wstring ship = cmd == nntabs::kCmdInventory ? Upper(baseinfo::ShipName()) : std::wstring();
             if (cmd != nntabs::kCmdMap)
@@ -484,6 +532,7 @@ void Draw()
     case Page::Log:
     case Page::Death: DrawJournal(f); break; // (pages\neuronet\mlog_view.cpp, death_view.cpp)
     case Page::Info: DrawInfo(f); break;
+    case Page::Chat: DrawPage(PageIn(f), f); break; // (pages\mp\chatwin_view.cpp: no hole, the window under the ground)
     default: break;
     }
 }
@@ -500,9 +549,9 @@ void Under()
         pagerun::DropLists();
     basepage::IconsUnder();
     LentSweep(); // (a lent model no page sent this frame: its mesh's true name back)
-    // STATUS: the card's window brings its X along (PlayerInfoCloseButton), cut at the page's top right (Shockwave's shots, the owner, 7 Nov 2026): off the page,
+    // STATUS: the card's window brings its X along (PlayerInfoCloseButton), cut at the page's top right (Shockwave's shots, the maintainer, 7 Nov 2026): off the page,
     // which closes by its own CLOSE. So does the window's own title, PlayerInfoMainTitle (IDS 931 PLAYER STATUS: its STATUS stood cut by the top edge of the
-    // card's hole); the page's title says it. The card's heading, the faction's name, is the card's own and stays (docs\FREELANCER_RE.md "Base windows").
+    // card's hole); the page's title says it. The card's heading, the faction's name, is the card's own and stays (docs\game\windows.md "Base windows").
     if (g_page == Page::Status)
         for (const char* n : {"PlayerInfoCloseButton", "PlayerInfoMainTitle"})
             PlaceAt(uiclick::FindVisible(n), -static_cast<float>(fl::ScreenWidth()), 0);
@@ -545,6 +594,7 @@ int Prompts(views::PagePrompt* out, int max)
     case Page::Status:    // (status_page.cpp: FACTION, SHOW <the next filter>, the sort)
     case Page::Log:    // (mlog_page.cpp: its tabs, SCROLL, SHOW ON MAP)
     case Page::Death:  // (none: the pad's prompts there are padmenus')
+    case Page::Chat:   // (chatwin_page.cpp: RECIPIENT, SEND TO)
     case Page::Info: return pagerun::Prompts(out, max); // (its SCROLL while the text is longer than the page, SHOW ON MAP)
     default: break;
     }
@@ -583,6 +633,7 @@ unsigned Pad(unsigned pressed, unsigned held, float dt)
     case Page::Status: // (status_page.cpp: the D-pad walks the factions, X the filter, Y the sort)
     case Page::Log:    // (mlog_page.cpp: the D-pad's sides the tabs, Y the map)
     case Page::Death:  // (nothing taken: the pad's binds there are padmenus')
+    case Page::Chat:   // (chatwin_page.cpp: the D-pad the rows, A the recipient, the right stick the log)
     case Page::Info: return pagerun::Pad(pressed, held, dt); // (Y the map; its text a line a press, 15 lines a second held)
     default: return 0;
     }

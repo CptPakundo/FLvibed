@@ -1,0 +1,11 @@
+# Where the HUD Bench's game picker looks for games (audit 344_ 2.1, picture 5; serve.cpp GameFolders). A row: a folder (relative to
+# the FLvibed folder, or a whole path; %NAME% is the environment's), then 0 when the folder is a game (EXE\Freelancer.exe in it) or 1
+# when games stand one level down, then why. The bench's own install is always listed; folders the maintainer adds in the picker are kept
+# in research\experience\bench\games.tsv. The test instances (Install\instances\<n>) are copies for tests and are not listed.
+folder	depth	why
+Install\Freelancer HD Edition	0	the test install: HD Edition 0.7.1 (CLAUDE.md "Compatibility targets" 1)
+Install\instances\hde08	1	HD Edition 0.8 (docs\compatibility\README.md section 3: the base 0.5.0 supports)
+Install\instances\hde_upstream	1	HD Edition's upstream build of 3 Dec 2026 (adbef1a)
+research\game\Vanilla	1	the original game, Freelancer 1.1 (docs\MOD_COMPATIBILITY.md; target 3)
+Install\instances\frontierspace	1	a modded install: Frontierspace 1.75.6 over Freelancer 1.1 (the tester's full download, 6 Nov 2026; read only)
+%ProgramFiles(x86)%\Microsoft Games\Freelancer	0	where the original installer puts the game

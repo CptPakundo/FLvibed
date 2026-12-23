@@ -1,0 +1,4 @@
+# The B9 judge's allowed sites (tools\bench\engine\b9_judge.py): rule TAB the site (FLvibed's function, a glob) TAB why it is fine.
+# A site here is reported as allowed, never as a finding. Every line needs its reason (a game fact or a design, with its source);
+# a line starting its reason with DEBT is a known fault left for its own unit (audit 343_ names it): remove the line with the fix.
+files	flv_controller_impl::haptics::EngineRows	DEBT (audit 343_ F1): the pad's haptics read the ship's engine rows from engine_equip.ini on the game's thread when the engine changes (first haptics frame in space, a ship change): 14 file calls, 5.7 ms on the engine; the same class as 317_

@@ -1,12 +1,15 @@
 // The on-screen keyboard - see osk.h.
 #include "osk.h"
 
-#include "game/fl.h"
+#include "clock.h"
+#include "game/screens/text_screen.h"
 #include "host.h"
 #include "log.h"
 #include "padhud.h"
 #include "promptbar.h"
 #include "ui/uiopt.h"
+#include "ui/typeblock.h"
+#include "game/deckmode.h"
 #include "game/render.h"
 #include "game/uidraw.h"
 
@@ -19,18 +22,22 @@ namespace osk
 static const wchar_t* kRows[5] = {L"1234567890", L"qwertyuiop", L"asdfghjkl-", L"zxcvbnm,.'", L"!?:;()/&@_"};
 static const wchar_t* kRowsShift[5] = {L"!@#$%^&*()", L"QWERTYUIOP", L"ASDFGHJKL_", L"ZXCVBNM<>\"", L"+=[]{}\\|~`"};
 constexpr int kCols = 10, kKeyRows = 5, kWideRow = 5; // row 5: SPACE | BACKSPACE | DONE
+static_assert(kCols == typeblock::kCols && kKeyRows + 1 == typeblock::kRows, "the typing block sizes this grid");
 static bool g_open = false;
+static padboxes::Turn g_turn; // whose the drawing is
 static Purpose g_purpose = Purpose::Other;
 static int g_row = 1, g_col = 0;
 static bool g_shift = false;
 static int g_typed = 0;
+static bool g_new = false;    // opened since its last input: that press is still in the frame's input, and no key of it
 static bool g_sticky = false; // shift stays after a key (a second press of LB / RB made it sticky)
 
 void Open(Purpose p)
 {
-    g_open = true;
+    g_open = g_new = true;
     g_purpose = p;
     g_row = 1, g_col = 0, g_shift = false, g_sticky = false;
+    g_turn.Open(flclock::WallMs64());
     padhud::SetModal(true); // the flight legend steps aside
     Log("osk: open (%s)", p == Purpose::Save ? "save" : p == Purpose::Chat ? "chat" : "other");
 }
@@ -45,19 +52,39 @@ void Close()
 }
 bool IsOpen() { return g_open; }
 Purpose Current() { return g_purpose; }
+bool ChatBlock() { return g_open && g_purpose == Purpose::Chat && typeblock::Wanted(); }
+
+static_assert(kCols == padboxes::kLetterCols && kKeyRows == padboxes::kLetterRows, "HUD 2 draws this grid");
+// HUD 2 draws the keyboard, its prompts with it
+static bool Hud2Draws() { return g_turn.Hud2(padboxes::Says(padboxes::hud.lettersMay), padboxes::Says(padboxes::hud.lettersDrew), flclock::WallMs64()); }
+bool Snapshot(padboxes::LettersView& out)
+{
+    if (!g_open)
+        return false;
+    out = {};
+    std::copy(g_shift ? kRowsShift : kRows, (g_shift ? kRowsShift : kRows) + kKeyRows, out.rows);
+    out.done = g_purpose == Purpose::Chat ? L"SEND" : L"DONE";
+    out.focus = padboxes::KeyAt(g_row, g_col), out.shift = g_shift, out.lock = g_shift && g_sticky, out.block = ChatBlock();
+    return true;
+}
 
 static wchar_t KeyAt(int row, int col) { return (g_shift ? kRowsShift : kRows)[row][col]; }
 
 int Type(const std::wstring& s)
 {
-    int n = 0;
-    for (wchar_t c : s)
-        n += fl::SendChar(c) ? 1 : 0;
+    const int n = textscreen::Type(s); // the text entry page's character presses: the game's own key path, the focused edit only
     g_typed += n;
     return n;
 }
 
-static void Backspace() { fl::TapKey(VK_BACK); }
+// A key of the text entry page (the game's key path to the focused edit); a refusal is logged, the keyboard stays open.
+static void Key(int action)
+{
+    const char* why = "";
+    if (!textscreen::Press(action, 0, &why))
+        Log("osk: %s refused (%s)", textrules::ActionName(action), why);
+}
+static void Backspace() { Key(textrules::kBackspace); }
 static void Done()
 {
     if (g_purpose == Purpose::Save)
@@ -65,7 +92,7 @@ static void Done()
         Close(); // the description stays in the game's edit; A on the screen saves
         return;
     }
-    fl::TapKey(VK_RETURN); // the chat sends and closes its field; another edit notifies its owner (0xF003)
+    Key(textrules::kEnter); // the chat sends and closes its field; another edit notifies its owner (0xF003)
     Close();
 }
 
@@ -73,6 +100,8 @@ void Input(const uikit::UiInput& in, const uikit::Input::PadExtra& x)
 {
     if (!g_open)
         return;
+    if (g_new)
+        return void(g_new = false);
     if (in.up)
         g_row = g_row > 0 ? g_row - 1 : kWideRow;
     if (in.down)
@@ -123,7 +152,9 @@ void Input(const uikit::UiInput& in, const uikit::Input::PadExtra& x)
         Backspace();
     if (x.menu)
         Done();
-    static const promptbar::Prompt prompts[] = {{glyphs::A, L"TYPE"},
+    if (Hud2Draws()) // (its keys and its own line say them: no lane says them a second time)
+        return promptbar::Set("letters", nullptr, 0, false, 20);
+    const promptbar::Prompt prompts[] = {{glyphs::A, L"TYPE"},
                                                 {glyphs::X, L"SPACE"},
                                                 {glyphs::B, L"BACKSPACE"},
                                                 {glyphs::LB, L"SHIFT", false, glyphs::RB},
@@ -133,7 +164,7 @@ void Input(const uikit::UiInput& in, const uikit::Input::PadExtra& x)
 
 void Draw()
 {
-    if (!g_open)
+    if (!g_open || Hud2Draws())
         return;
     void* device = g_host && g_host->GetD3DDevice ? g_host->GetD3DDevice() : nullptr;
     if (!device)
@@ -148,12 +179,15 @@ void Draw()
     if (!f.ok || !render::Begin(f.label))
         return;
     const float ts = o.textSize / 100.0f;
-    const float cell = H * 0.042f * ts, gap = cell * 0.12f, pitch = cell + gap;
+    // the chat's under HUD 2: the typing block's keyboard at the bottom right, its cell no wider than leaves 0.60 W clear (typeblock.h)
+    const bool block = ChatBlock();
+    const typeblock::Block blk = block ? typeblock::Pad(W, H, ts, deckmode::SideW(), deckmode::LaneBottomH()) : typeblock::Block{};
+    const float cell = block ? blk.cell : H * 0.042f * ts, gap = cell * 0.12f, pitch = cell + gap;
     const float panelW = kCols * pitch + gap + cell * 0.8f, panelH = (kKeyRows + 1) * pitch + gap + cell * 0.8f;
     // the spec places the keyboard in the lower middle of the screen (save: 0.52 H; chat: 0.65 H) - the chat field sits at
     // 0.89 H in HDE at 16:9, so both use 0.50 H and the keyboard ends above the field
-    const float top = 0.50f * H, left = (W - panelW) * 0.5f;
-    const double now = GetTickCount64() / 1000.0;
+    const float top = block ? blk.keys.y0 : 0.50f * H, left = block ? blk.keys.x0 : (W - panelW) * 0.5f;
+    const double now = flclock::WallMs64() / 1000.0;
     uidraw::HudPanel(left, top, panelW, panelH, 0.94f, H, now);
     const float x0 = left + cell * 0.4f + gap, y0 = top + cell * 0.4f + gap;
     const u32 key = 0xFF8ACEF1, keyBack = 0x60203060, focusBack = 0xFF2A5F8A;

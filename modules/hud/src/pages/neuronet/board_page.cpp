@@ -1,13 +1,14 @@
 // FLvibed - the job board's and the news's page descriptions (audit 70b F3d / F3e; basepage.cpp's board as it was): each claims
 // its window and leaves it where it stands (these two answer no move of their own, and their picture stands by it; the shell
 // places their text and controls round the panel); the model is the window's rows, the chosen one's head and the text's bar
-// (core\game\screens\board_screen.*). Their input is their own (pagerun.h PageInput), two sides (issue 45, the owner): D-pad
+// (core\game\screens\board_screen.*). Their input is their own (pagerun.h PageInput), two sides (issue 45, the maintainer): D-pad
 // left the list - the stick and D-pad up / down step it; D-pad right the text, while it overflows - the stick and D-pad up /
-// down scroll it; a held A accepts the chosen job (the docked pages' one hold); the wheel scrolls the text; a click takes a row.
+// down scroll it; A accepts the chosen job (asked first: Asks); the wheel scrolls the text; a click takes a row.
 #include "board_page.h"
 
 #include "../pagelist.h"
 #include "../pagerun.h"
+#include "text.h"
 #include "game/screens/board_screen.h"
 #include "ui/glyphs.h"
 #include "ui/winplates.h"
@@ -40,21 +41,33 @@ static void Scroll(float px) { pagerun::Act(boardscreen::kActText, boardscreen::
 static int g_rsWas = 0;
 static float g_rsRepeat = 0;
 
+// (only with a job chosen: after a refusal the game keeps its button shown with none, and its ACCEPT does nothing then)
+static bool CanAccept(const Model& m) { return m.Jobs() && boardscreen::AcceptStands() && boardscreen::Sel(m.mode) >= 0; }
+// ACCEPT agrees to the chosen job: asked first, with its name and its reward
+static bool Asks(const void* model, int action, int, page::Question& q)
+{
+    const Model& m = *static_cast<const Model*>(model);
+    if (action != boardscreen::kActAccept || !CanAccept(m))
+        return false;
+    q = {L"ACCEPT JOB?", m.title + (m.title.empty() || m.reward.empty() ? L"" : L" \u00b7 ") + text::Prices(m.reward)};
+    return true;
+}
+
 static int Prompts(const void* model, views::PagePrompt* out, int max)
 {
     using namespace glyphs;
     const Model& m = *static_cast<const Model*>(model);
     const bool jobs = m.Jobs();
     int n = 0;
-    auto add = [&](int id, const wchar_t* word, int id2 = -1, bool hold = false, float progress = 0)
+    auto add = [&](int id, const wchar_t* word, int id2 = -1)
     {
         if (n < max)
-            out[n++] = {id, id2, word, hold, progress};
+            out[n++] = {id, id2, word, false};
     };
     // one side's words, only the D-pad direction that goes over (the dealers' rule)
     if (!TextSide(m))
     {
-        add(DU, jobs ? L"JOB" : L"STORY", DD);
+        add(DU, L"NAVIGATE", DD);
         if (boardscreen::TextBar(m.mode))
             add(DR, L"READ");
     }
@@ -63,9 +76,8 @@ static int Prompts(const void* model, views::PagePrompt* out, int max)
         add(DL, jobs ? L"JOBS" : L"STORIES");
         add(RS, L"SCROLL");
     }
-    // (only with a job chosen: after a refusal the game keeps its button shown with none, and its ACCEPT does nothing then)
-    if (jobs && boardscreen::AcceptStands() && boardscreen::Sel(m.mode) >= 0)
-        add(A, L"ACCEPT", -1, true, pageinput::HoldProgress(pagerun::PurchaseHold()));
+    if (CanAccept(m))
+        add(A, L"ACCEPT");
     return n;
 }
 
@@ -99,8 +111,7 @@ static unsigned Pad(void* model, unsigned pressed, unsigned held, float dt)
             Scroll(m.textAcc), m.textAcc = 0;
     }
     g_rsWas = rs;
-    const bool hold = (held & XINPUT_GAMEPAD_A) != 0; // (the docked pages' one hold: pagerun::PurchaseHold)
-    if (pageinput::StepHoldIf(pagerun::PurchaseHold(), hold, dt, m.Jobs()))
+    if ((pressed & XINPUT_GAMEPAD_A) && CanAccept(m))
         pagerun::Act(boardscreen::kActAccept, 0);
     return XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_DOWN | XINPUT_GAMEPAD_DPAD_LEFT | XINPUT_GAMEPAD_DPAD_RIGHT | XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_X | XINPUT_GAMEPAD_Y;
 }
@@ -112,7 +123,9 @@ static void Wheel(void*, int notches)
         Scroll(-0.08f * winplates::g_H * notches);
 }
 
-static const page::PageInput kInput = {Prompts, Pad, Wheel, nullptr, Prepare};
+static void Drawn(const void* m, page::ViewOut&) { boardscreen::Drawn(*static_cast<const Model*>(m)); }
+
+static const page::PageInput kInput = {Prompts, Pad, Wheel, nullptr, Prepare, nullptr, Drawn, Asks};
 
 const page::PageDesc kJobs = {
     {kJobsId, "neuronet", page::Kind::Page, {boardscreen::kJobsClass, boardscreen::kJobsName, nullptr, nullptr}, page::Park::Hosted, page::Pause::None,

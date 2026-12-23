@@ -1,0 +1,15 @@
+# The shield under fire (tools\bench\h2timeline.h's lines, flbench core --timeline / --middle-clip): one hit, a burst of ten, the recharge.
+clip	5.4	60
+0	own.shield = 0.8
+1.0	own.shield = 0.745
+2.0	own.shield = 0.69
+2.14	own.shield = 0.635
+2.28	own.shield = 0.58
+2.42	own.shield = 0.525
+2.56	own.shield = 0.47
+2.7	own.shield = 0.415
+2.84	own.shield = 0.36
+2.98	own.shield = 0.305
+3.12	own.shield = 0.25
+3.26	own.shield = 0.195
+4.2	own.shield = 0.195 -> 0.8 in 0.8

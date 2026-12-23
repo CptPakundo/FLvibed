@@ -1,0 +1,3 @@
+# the design bench's page scenes (audit 296_ RF2): the plugin that draws a page's view again from a recorded scene, linked for
+# tests\unit\page_scene_test.cpp (the views and skinkit it draws with are 43_hud_pages.lst's)
+tools\bench\plugins\hud2_pages.cpp

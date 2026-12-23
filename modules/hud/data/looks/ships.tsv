@@ -1,0 +1,67 @@
+# The live ships' look: the ship itself under its wire, wherever the HUD shows one (modules/hud/src/h2/h2_shipcell.h ShipLook,
+# h2_shipwire.h WireStyle; read by h2_lookfile.h: cells by TAB; px at 1080 lines; colours rrggbb, or the word side: the ship's side).
+# look <key> - [<note>]               the look
+# set <key> <field> <value>            fine (drawn so many times larger than shown), fine_most, calm (a second, one that looks as it did), coarse, least,
+#                                      ambient, beat_hz, beat_low, nearer, thin_flat .. thin_dimmest (the thinning: h2_shipwire.h ThinRule)
+# rate <key> card|mark|own <a second>    how often each picture is made again; 0: every frame
+# lamp <key> <1..3> eye|ship <x> <y> <z> <light> <colour>    from the body to the lamp: right, up, toward the eye; or the own ship's right, up, back
+# line <key> outline|inner|gun|mount|hurt <colour> <white> <thin> <wide> <light> <dim> <far> <flat> <need>
+#   white: its way to white; thin, wide: px on a picture of 70 px, of 192; dim: its light at 70 px; far: at the body's far end; flat: on a flat
+#   face; need: the thinning's length x this, 0 always drawn
+# hurt <key> <colour> <wash> <colour> <wash>     a part that lost a quarter, a half: its lines' colour, how far its faces take it
+# pass <key> <name> <what> <how> <inside> <when> <colour> <light> <px> <share> <copies> blur|ring|soft     laid in this order
+#   what: paint, body (its shape), wire (its lines in their colours), lines (their shape); how: over, add;
+#   inside: all, on (the body); a light beside the body alone is laid before the paint, which covers it; when: always, new, hit, chosen, launch (a mark's: it launched at us, 0..1 as the baked mark's white); px + share x the
+#   picture's size: how far spread, by so many copies (ring: its edge; soft: what is drawn softened first, for a light wider than a line). One of a name the look has already: that one made another
+# ONE LOOK: the wire over undimmed textures (the maintainer, 11 Dec 2026). Its numbers: the designer's T2, his pick of that day;
+# but the lights of edge_glow, glow, glow_far, glow_in, the white of outline and inner, the ambient and the lamps are tuned to his picture
+# (the light beside a station at 70 and 192 px, pixel by pixel outward): he adds his glow from the outline alone, here the paint covers it.
+# Nothing shows a live ship until the card and the sphere ask.
+# SHIPPED: the game reads EXE/FLvibed/looks/ships.tsv once (modules/hud/src/h2_game.cpp Looks). Missing or refused: no live ship is made.
+look	wire	-	the wire over the ship's own undimmed textures
+set	wire	fine	2
+set	wire	fine_most	900
+set	wire	calm	5
+set	wire	coarse	30
+set	wire	least	2
+set	wire	ambient	0.24
+set	wire	beat_hz	2
+set	wire	beat_low	0.55
+set	wire	nearer	0.012
+set	wire	thin_flat	40
+set	wire	thin_slope	0.55
+set	wire	thin_least	7
+set	wire	thin_fade	6
+set	wire	thin_loose	25
+set	wire	thin_dense	7
+set	wire	thin_dimmest	0.35
+rate	wire	card	0
+rate	wire	mark	30
+rate	wire	own	30
+lamp	wire	1	ship	-0.5	0.8	0.35	1	ffffff
+lamp	wire	2	ship	0.7	-0.3	0.4	0.28	ffffff
+line	wire	outline	side	0.18	1.0	1.9	1	1	0.6	1	0
+line	wire	inner	side	0.18	1.0	1.5	1	1	0.45	0.8	0.6
+line	wire	gun	f5ea52	0	1.0	1.25	0.95	0.7	1	1	0.6
+line	wire	mount	4848e0	0	1.0	1.25	0.95	0.7	1	1	0.6
+line	wire	hurt	side	0	1.5	2.0	1	1	1	1	0
+hurt	wire	ff8040	0.3	ff4040	0.45
+pass	wire	ground	body	over	all	always	000000	0.55	2.3	0.012	9	soft
+pass	wire	edge	body	over	all	always	side	0.55	1	0	8	ring
+pass	wire	edge_glow	body	add	all	always	side	0.9	0.8	0.0073	9	soft
+pass	wire	glow	wire	add	all	always	ffffff	1.8	0.8	0.0073	9	soft
+pass	wire	glow_far	wire	add	all	always	ffffff	1.8	1.76	0.016	13	soft
+pass	wire	chosen	wire	add	all	chosen	ffffff	0.15	1	0.009	9	soft
+pass	wire	new_edge	body	add	all	new	c8e8ff	1.2	1.6	0.0145	9	soft
+pass	wire	ship	paint	over	all	always	ffffff	1	0	0	1	blur
+pass	wire	under	lines	over	on	always	000000	0.77	0.9	0	5	soft
+pass	wire	wire	wire	over	all	always	ffffff	1	0	0	1	blur
+pass	wire	glow_in	wire	add	all	always	ffffff	0.35	0.8	0	5	soft
+pass	wire	hit_body	body	add	all	hit	ffffff	0.07	0	0	1	blur
+pass	wire	hit_white	lines	add	all	hit	ffffff	0.36	1	0.009	9	soft
+pass	wire	hit_side	lines	add	all	hit	side	0.24	1	0.009	9	soft
+pass	wire	new_body	body	add	all	new	c8e8ff	0.6	0	0	1	blur
+# a mark that launched at us: the whole ship white over its paint and wire (OW 1812, take B). Light 0.8: its body's colour moves at
+# +8 frames about as far as the baked mark's under its white tint (101 against 119; at 0.5 49, at 1 120-153 but still 126-139 at +20
+# against the baked 47): ..\.flvibed\lane_scratch\tronmodels\trial\sphere_12dec\ships7\flashdist.py
+pass	wire	launch	body	over	all	launch	ffffff	0.8	0	0	1	blur

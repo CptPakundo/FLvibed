@@ -36,6 +36,10 @@ enum Action
 };
 constexpr int kJetCells = 20; // the jettison bar's cells the mouse can click
 
+// Mounting is a dock's (issue 79, its dumps): the game's own window hides its mount toggles (EquipToggle1..5) in space and
+// shows them docked, in the filters 0, 2 and 3. `docked`: the player has a base (fl::PlayerBase); `filter`: the window's.
+inline bool Mountable(bool docked, int filter) { return docked && (filter == 0 || filter == 2 || filter == 3); }
+
 // One row: an item the window answers for its row, or an EMPTY hardpoint (hp >= 0).
 struct Item
 {
@@ -54,27 +58,33 @@ struct Loadout
     float hull = 0, shield = 0, energy = 0;
 };
 
-// What outlives a frame and an open, as nnpage.cpp's statics always did (one of these, inventory_screen.cpp's, for every
-// model). The page's reset on an open (inventory_screen.h Reset) touches only what the old one did.
-struct Kept
+// The part of the kept state below that the view draws from and lays out: inventory_screen.cpp copies it into the model right
+// before the view (Prepare) and takes the view's part back right after it (Drawn), so a model is plain values (audit 296_ RF1).
+struct Shown
 {
     std::vector<Item> items;
     std::vector<equiprules::Hp> free; // the ship's empty hardpoints under this filter (the game's window lists only what the ship carries)
     screens::List list;               // over `items`; its rows the view's
-    float itemRead = 0;               // until the rows are read again (s)
     Loadout load;
-    std::unordered_map<u32, std::wstring> gunLine; // a gun's second line by its archetype
-    bool itemSelected = false;        // the game's selection is the page's focus
     std::wstring filterWord[5];       // the window's filters in the game's words
-    // A walk's selection is deferred (inventory_screen.cpp SyncDue): the step's and the last sync's ages, summed every frame
-    float stepAge = 1e9f, syncAge = 1e9f;
-    bool syncPending = false;
     u16 jettisonArmed = 0; // the single item a first JETTISON armed (a second press throws it)
     // what the view leaves for the shell and its next frame
     bool shipView = false;  // the ship's 3D view stands in space (the shell draws it after the UI pass)
     float shipRect[4] = {}; // its centre and half sizes (pixels)
     float cells[screens::kMeshes][4] = {}; // the rows' icon cells the last list frame cut (the next frame's ground leaves them open)
     int nCells = 0;
+};
+
+// What outlives a frame and an open, as nnpage.cpp's statics always did (one of these, inventory_screen.cpp's). The page's reset
+// on an open (inventory_screen.h Reset) touches only what the old one did.
+struct Kept : Shown
+{
+    float itemRead = 0;               // until the rows are read again (s)
+    std::unordered_map<u32, std::wstring> gunLine; // a gun's second line by its archetype
+    bool itemSelected = false;        // the game's selection is the page's focus
+    // A walk's selection is deferred (inventory_screen.cpp SyncDue): the step's and the last sync's ages, summed every frame
+    float stepAge = 1e9f, syncAge = 1e9f;
+    bool syncPending = false;
 };
 
 // The ship's facts, docked (gamedata::Ship): the column carries them where no view of the ship stands.
@@ -87,8 +97,8 @@ struct ShipFacts
 
 struct Model
 {
-    Kept* k = nullptr; // inventory_screen.cpp's (Open)
-    u32 root = 0;      // the window
+    mutable Shown shown; // the kept state's part the view draws from (Prepare) and lays out (taken back: Drawn)
+    u32 root = 0;        // the window
     bool pad = false;  // the pad's form this frame
     // read right before the view, as the page read them while it drew (inventory_screen.cpp Prepare)
     bool visible = false;  // NN_Inventory stands (else the page draws nothing)
@@ -111,6 +121,6 @@ struct Model
     bool cargo = false;
     int used = 0, cap = 0;
 
-    bool OnRow() const { return k && k->list.count > 0 && k->list.sel < static_cast<int>(k->items.size()); }
+    bool OnRow() const { return shown.list.count > 0 && shown.list.sel < static_cast<int>(shown.items.size()); }
 };
 } // namespace inventoryscreen

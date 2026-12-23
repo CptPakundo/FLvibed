@@ -30,7 +30,14 @@ static const settings::Def kDefs[] = {
      "everything the game data tells (the speedrun preset); the words exposed / all are accepted too"},
     {"engage", Int, &g_set.engage, 0, 0,
      "combat: 0 = only the chosen target, 1 = then the closest enemy until none is left"},
-    {"auto_fire", Bool, &g_set.autoFire, 0, 0, "fire the guns (gimbal aim)"},
+    {"role", Int, &g_set.role, 0, 2,
+     "0 it flies and shoots; 1 it only flies: you aim and fire the guns, missiles and mines; 2 it only shoots: you fly, it "
+     "works the guns on the enemy you select. Countermeasures it drops in all three"},
+    {"gunner_launches", Bool, &g_set.gunnerLaunches, 0, 0,
+     "role 2: it also launches missiles, torpedoes (both only with `missiles`) and mines where role 0 would; 0 = they stay yours"},
+    {"turret_helper", Int, &g_set.turretHelper, 0, 2,
+     "guns that cannot fire where you aim shoot by themselves, the autopilot on or off; the rest stay yours: 0 off; 1 any hostile in "
+     "range; 2 only who attacks you"},
     {"missiles", Bool, &g_set.missiles, 0, 0, "launch missiles when the shot is worth it"},
     {"countermeasures", Int, &g_set.countermeasures, 0, 0,
      "0 never; 1 cruise disruptors outside a fight and missiles whose damage matters; 2 every missile homing on us"},
@@ -79,6 +86,9 @@ static const settings::Def kDefs[] = {
     {"steer_check", Bool, &g_set.steerCheck, 0, 0, "debug: log the lead round the nose vs the turn every 0.25 s in a fight"},
     {"steer_level", Int, &g_set.steerLevel, 0, 2,
      "restate the steering into the frame the game turns in: 0 off, 1 the level frame (the system's up), 2 the camera's"},
+    {"steer_floor", Bool, &g_set.steerFloor, 0, 0,
+     "hard turns ease in over the last two frames' turn before the aim, so the nose settles at any frame rate; 0 = full "
+     "rate up to the aim (the swing past it and back grows as the frame rate falls)"},
     {"standoff", Bool, &g_set.standoff, 0, 0,
      "keep far enough off a ship that its crossing never outruns our turn (1.3 x its speed / our turn rate)"},
     {"headon_reverse", Bool, &g_set.headonReverse, 0, 0,
@@ -467,17 +477,24 @@ void Load(const std::string& ini)
         else
             ApplySetting(name, v);
     }
+    // (0.4.x's auto_fire merge into `role` went with 0.5.0's settings reset, core\settings_reset.h: no file of before is read)
     BuildPersonality();
 }
 
-void Save(const std::string& ini)
+void Put(iniwrite::Edit& edit)
 {
-    settings::Save("Autopilot", ini, kDefs, kDefCount);
+    settings::PutAll(edit, "Autopilot", kDefs, kDefCount);
     for (const auto& kv : g_set.overrides)
-        WritePrivateProfileStringA("Autopilot", ("p." + kv.first).c_str(), kv.second.c_str(), ini.c_str());
+        edit.Set("Autopilot", "p." + kv.first, kv.second);
+}
+bool Save(const std::string& ini)
+{
+    iniwrite::Edit edit(ini);
+    Put(edit);
+    return settings::Commit(edit);
 }
 
-// The [Autopilot] section with a comment per setting into an open file (the controller's `config save`).
+// The [Autopilot] section with a comment per setting into an open file (its first time).
 void WriteCommented(FILE* f)
 {
     settings::WriteCommented(f, "Autopilot", kDefs, kDefCount);
@@ -495,7 +512,7 @@ static std::string Status()
       << " objective=" << (g_obj.on ? ActionName(g_obj.action) : "off") << " target=" << g.target
       << " escorted=" << g.escorted << " kills=" << g.combat.kills << " time=" << g.time << " " << CombatStats()
       << " op=" << ai::OpName(s.op) << " hull=" << ai::PlayerHealth() << " pilot=" << g_set.pilot
-      << " engage=" << g_set.engage << " auto_fire=" << g_set.autoFire << " missiles=" << g_set.missiles
+      << " engage=" << g_set.engage << " role=" << g_set.role << " missiles=" << g_set.missiles
       << " countermeasures=" << g_set.countermeasures << " evade=" << g_set.evade << " fire_cone=" << g_set.fireCone
       << " follow_distance=" << g_set.followDistance << " escort_radius=" << g_set.escortRadius
       << " hold_radius=" << g_set.holdRadius << " flee=" << g_set.flee << " steer=" << g_set.steer
@@ -606,7 +623,23 @@ std::string Command(std::istream& in, const std::string& ini)
         u32 target = !hasPos && !args.empty() ? static_cast<u32>(strtoul(args[0].c_str(), nullptr, 0)) : 0;
         if (!target && !hasPos && mode != Mode::Combat)
             target = fl::TargetId();
-        return (Start(mode, target, hasPos ? pos : nullptr) ? "" : "refused | ") + Status();
+        // ap start combat <id>: the player's order (focus.h), a fresh run as before
+        const bool order = mode == Mode::Combat && target != 0;
+        if (!Start(mode, target, hasPos ? pos : nullptr, order ? focus::Source::Order : focus::Source::Start))
+            return "refused | " + Status();
+        if (order)
+            NoteOrder(target, "ap");
+        return Status();
+    }
+    if (sub == "focus") // ap focus [<id> | clear]: the ORDER verb (no id: the selection; any object) / CLEAR
+    {
+        std::string a;
+        in >> a;
+        if (a == "clear")
+            return std::string(ClearOrder("ap") ? "order cleared" : "no order") + " | " + Status();
+        const u32 id = a.empty() ? 0 : static_cast<u32>(strtoul(a.c_str(), nullptr, 0));
+        return std::string(Order(id, "ap", true) ? "order " : "order refused (events say why) ") +
+               std::to_string(OrderTarget()) + " | " + Status();
     }
     if (sub == "stop")
     {
@@ -752,6 +785,8 @@ std::string Command(std::istream& in, const std::string& ini)
         in >> what;
         return situation::Command(what);
     }
+    if (sub == "guns") // ap guns: what each gun bears on and shoots (debug `gunpoint`: where the game's gun aims)
+        return GunsCommand();
     if (sub == "lof") // ap lof <id>: the line-of-fire safety towards object <id> (guns' and missiles' corridors)
     {
         u32 id = 0;
@@ -839,8 +874,7 @@ std::string Command(std::istream& in, const std::string& ini)
     }
     if (sub == "save")
     {
-        Save(ini);
-        return "saved [Autopilot] to " + ini;
+        return (Save(ini) ? "saved [Autopilot] to " : "not written: ") + ini;
     }
     if (sub == "load")
     {

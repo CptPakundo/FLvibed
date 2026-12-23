@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Subtitle Review</title>
 <style>
-  /* The look (usability sweep, the owner 31 Oct 2026: "a lot of text ... not spaced properly"; research in
+  /* The look (usability sweep, the maintainer 31 Oct 2026: "a lot of text ... not spaced properly"; research in
      docs/REVIEW_PROCESS.md section 7): one spacing scale (4 / 8 / 12 / 16 / 24 px), three text sizes (12 / 14 /
      16 px) and two weights (400 / 600); closer inside a group than between groups; colour only on top of another
      cue. Speaker names in a column of their own in every list of lines. */
@@ -621,7 +621,7 @@ async function render(n) {
   renderUnsure();
 }
 
-// ---------------------------------------------------------------- the timeline (the owner, 29 Oct 2026: "a timeline
+// ---------------------------------------------------------------- the timeline (the maintainer, 29 Oct 2026: "a timeline
 // you can zoom in and out of ... cards of each aligned word ... whose length and position you can edit by dragging
 // them ... even during playback"; selection like Adobe Premiere's). Each word is a card from its start to its end (the
 // aligner's ends_ms cut a word where a measured pause begins, so pauses show as gaps; a row without them runs each word
@@ -924,7 +924,10 @@ function tlWinDown(e, edge) {  // a mix line's window: drag its edges (the Start
     tlLayout();
   };
   el.onpointerup = el.onpointercancel = () => {
-    el.onpointermove = el.onpointerup = el.onpointercancel = null; buildState("window changed: Save (Enter) keeps it"); };
+    el.onpointermove = el.onpointerup = el.onpointercancel = null;
+    // a rolling edit: the save moves an overlapped neighbour's edge (mix_review.roll); say so before it happens
+    const nb = (cur.near || []).filter(x => !x.current && +x.start < tl.win.e && +x.end > tl.win.s);
+    buildState("window changed: Save (Enter) keeps it" + (nb.length ? " and moves the overlapped neighbour's edge" : "")); };
 }
 function tlRulerDown(e) {  // seek; drag to scrub
   const a = $("#audio"), ru = e.currentTarget; if (!a) return;
@@ -1192,7 +1195,7 @@ function jumpToHeading(rowIndex) {
   pos = i; showQueue();
 }
 
-// Moving freely along a line (the owner, 1 Nov 2026: "I can't freely move along the timeline"): Space plays / pauses
+// Moving freely along a line (the maintainer, 1 Nov 2026: "I can't freely move along the timeline"): Space plays / pauses
 // from the playhead (as in every player and editor), R replays from the start; a click on the track or the ruler
 // moves the playhead, , / . step it 0.25 s (Shift: 1 s). Playing or paused stays as it was.
 function seekTo(t) {
@@ -1344,7 +1347,7 @@ async function mixEdit(action, vals) {
   }
   if (err) err.hidden = true;
   buildState({ save: "saved: marked reviewed, re-aligning", fit: "window fitted to the words", split: "split in two",
-               insert: "empty line added", delete: "line deleted" }[action]);
+               insert: "empty line added", delete: "line deleted" }[action] + (r.notes && r.notes.length ? "; " + r.notes.join("; ") : ""));
   loadModes(false);
   if (r.structure) {  // line numbers moved: the shown line (a split: the new second line) takes its place in the list
     await loadQueue(true);
@@ -1468,7 +1471,7 @@ $("#unrev").onchange = () => loadQueue(true);
 $("#storyJump").onchange = (e) => { if (e.target.value !== "") jumpToHeading(+e.target.value); e.target.value = ""; e.target.blur(); };
 let timer; $("#search").oninput = () => { clearTimeout(timer); timer = setTimeout(() => loadQueue(false), 250); };
 
-// Start and stop like a web page (the owner, 31 Oct 2026): the page says it is open every 20 s and bye when it
+// Start and stop like a web page (the maintainer, 31 Oct 2026): the page says it is open every 20 s and bye when it
 // closes; started from review.cmd (--app) the tool stops itself a little after its last page closed. Stop ends it now.
 const TAB = Math.random().toString(36).slice(2);
 function stopped(why) {

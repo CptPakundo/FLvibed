@@ -63,6 +63,31 @@ static void JinkAway(const fl::Kinematics& k, const float from[3], float dt, Out
     out.slide = burner && g_set.slideTime > 0 && g.combat.dodgeTimer < g_set.slideTime ? g.combat.dodgeDir : 0;
 }
 
+// Damage dealt (benchmark: per firing second): the target's hull points lost while it is ours.
+void CountDealt(const space::Contact& c)
+{
+    const float hp = c.id && c.health > 0 && c.maxHit > 0 ? c.health * c.maxHit : 0.0f;
+    if (g.combat.dealtTarget == g.target && hp < g.combat.dealtHp)
+        g.combat.dealt += g.combat.dealtHp - hp;
+    float shCur = 0, shMax = 0;
+    bool shUp = false;
+    const float sh = c.id && c.ship && space::ShieldOf(c.id, shCur, shMax, shUp) ? shCur : -1.0f;
+    if (g.combat.dealtTarget == g.target && sh >= 0 && g.combat.dealtShieldPrev > sh)
+        g.combat.dealtShield += g.combat.dealtShieldPrev - sh;
+    g.combat.dealtShieldPrev = sh;
+    g.combat.dealtTarget = g.target;
+    g.combat.dealtHp = hp;
+}
+
+bool OnNose(const aim::Target& t)
+{
+    if (!t.onScreen || !t.inRange)
+        return false;
+    const float w = static_cast<float>(fl::ScreenWidth()), h = static_cast<float>(fl::ScreenHeight());
+    const float ox = (t.screenX - w * 0.5f) / (w * 0.5f), oy = (t.screenY - h * 0.5f) / (h * 0.5f);
+    return sqrtf(ox * ox + oy * oy) < g_set.fireCone;
+}
+
 void UpdateCombat(float dt, Out& out)
 {
     // Never cruise in a fight (user rule; the flee below hands it to the game's goto): a cruise still running from the
@@ -78,86 +103,43 @@ void UpdateCombat(float dt, Out& out)
     if (g.target)
     {
         const space::Contact c = FindContact(g.target);
-        // Damage dealt (benchmark: per firing second): the target's hull points lost while it is ours.
-        const float hp = c.id && c.health > 0 && c.maxHit > 0 ? c.health * c.maxHit : 0.0f;
-        if (g.combat.dealtTarget == g.target && hp < g.combat.dealtHp)
-            g.combat.dealt += g.combat.dealtHp - hp;
-        float shCur = 0, shMax = 0;
-        bool shUp = false;
-        const float sh = c.id && c.ship && space::ShieldOf(c.id, shCur, shMax, shUp) ? shCur : -1.0f;
-        if (g.combat.dealtTarget == g.target && sh >= 0 && g.combat.dealtShieldPrev > sh)
-            g.combat.dealtShield += g.combat.dealtShieldPrev - sh;
-        g.combat.dealtShieldPrev = sh;
-        g.combat.dealtTarget = g.target;
-        g.combat.dealtHp = hp;
+        CountDealt(c);
         if (!c.id || c.health == 0)
         {
             ++g.combat.kills;
             events::Push("autopilot target-destroyed id=%u kills=%u", g.target, g.combat.kills);
-            g.target = 0;
-            g.combat.chosen = false;
+            DropFocus(); // (an order on it ends at the verdict below: "when the target dies")
             g.combat.pickTimer = 0;
         }
     }
     // The fight read from the game's data (Assess) twice a second, whatever the target rules: threat, attackers,
     // nearest hostile and loot feed flee, repairs and the loot phase (was: only with the target choice, so a target
     // the player chose left them stale for the whole fight and a flight never saw the hostiles fall behind, 18 Oct
-    // 2026). Target choice from it; a target the player chose stays until it is destroyed. engage 0: only that one.
+    // 2026). The target from the one focus rule (focus.h Decide: the player's order, a start's held target, the ranking
+    // with the old keep rules as its stickiness - FocusFacts), every frame (an order acts at once); the ranking moves only
+    // at its poll. The verdict also writes the game's selection: the weapons' target (docs\game\combat.md).
     g.combat.pickTimer -= dt;
-    if (g.combat.pickTimer <= 0)
+    const bool poll = g.combat.pickTimer <= 0;
+    if (poll)
     {
         g.combat.pickTimer = 0.5f; // polling interval of the assessment (forced at once by kills and a lost enemy)
         Reassess();
-        const u32 pick = g_sit.best;
-        // a big target worked from its blind spot is kept until it dies (M10 22 Oct 2026: three experimental ships,
-        // the pick flipped between them every second, no spot was ever reached, dead)
-        const bool holdBig =
-            g.combat.blindOn && g.target && g.combat.blindTarget == g.target && FindContact(g.target).id;
-        // a live target is kept at least target_dwell seconds (M09 22 Oct 2026, the user: "indecisiveness
-        // while targeting the shield generators" - the pressed rule's shield hysteresis and the nearer-wins ranking
-        // flipped generator <-> attacking fighter every ~3 s, each switch a new approach and nothing fired)
-        const bool dwell = g.target && g.time - g.combat.targetSince < g_set.targetDwell && FindContact(g.target).id;
-        // a static target being held is fired upon until it dies (speedrun #1: "as soon as a Nomad
-        // generator was targeted, it was fired upon without pause until it was destroyed") - only an emergency (hull
-        // under 35 %) lets the ranking switch to the attackers
-        const float hullNow = ai::PlayerHealth();
-        const bool holdStatic = g.hold.on && g.hold.target == g.target && g.target && FindContact(g.target).id &&
-                                !(hullNow >= 0 && hullNow < 0.35f);
-        // a live enemy ship is finished before the next (`finish_target`; "when dealing with enemy
-        // NPCs (and especially when under speedrun conditions), the correct move is to still finish the current target.
-        // The idea is speed and efficiency" - the ranking's attacker bonus (-800) beat the current target's (-400), so
-        // every new attacker took the guns off a half-dead one) - unless the hull is under 35 % (as the static hold) or
-        // it has run beyond 1 km (the chase limit gives it up then)
-        bool finish = false;
-        if (g_set.finishTarget && g.target && !holdStatic && !(hullNow >= 0 && hullNow < 0.35f))
-        {
-            const space::Contact cur = FindContact(g.target);
-            finish = cur.id && cur.ship && cur.health > 0 && cur.attitude < 0 && cur.distance < 1000.0f;
-        }
-        if (!(g.combat.chosen && g.target) && !holdBig && !dwell && !holdStatic && !finish &&
-            !(g_set.engage == 0 && g.combat.kills > 0) && g.tactic != Tactic::Flee && pick != g.target && pick)
-        {
-            g.target = pick;
-            g.combat.targetSince = g.time;
-            g.combat.outOfRange = 0;
-            events::Push("autopilot target id=%u", pick);
-        }
     }
-    if (g.target && fl::TargetId() != g.target)
-        space::SetTarget(g.target); // the game's own target selection (HUD, lead cross, the guns' target)
+    AdoptPick(); // (a hostile the player picked during the fight: the player's order onto it)
+    ApplyFocus(focus::Decide(g.combat.focus, FocusFacts(poll, poll ? g_sit.best : 0)));
     const aim::Target t = aim::Current(true); // (the ship's frame: the same in turret view)
     const bool haveEnemy = g.target && t.valid && fl::TargetId() == g.target;
 
     // Chase limit: a target that stays out of gun range (fleeing, cruising away) is given up for 30 s. Never a solar: it
     // cannot run (M12 22 Oct 2026: the third Shield Generator 3.2 km off was "given up" at once whenever the ship was
     // still moving away - closing < 0 - and the ship fought endless Nomads instead until it died).
-    if (haveEnemy && !g.combat.chosen)
+    if (haveEnemy && !FocusHeld()) // (a held target - the player's order, a start's - is chased until it dies)
     {
         // (not while running to a big ship's flank: out of gun range on purpose - the flank point lies >= 900 m off it,
         // and the gunboat was given up 8 s into that run, then ignored 30 s: "tactic=seek", fights +22-35 s)
         // (nor while it closes on us or a head-on pass is flown - gate mpb12, the fight matrix: the pass reversed from 1000
         // m, the heavy came in at 1714 -> 686 m over 8 s and was "given up" outside the 600 m reach; 30 s with no target,
-        // every gun silent, the owner watching)
+        // every gun silent, the maintainer watching)
         // (nor the objective's chase - chase_kill's fleeing ship is out of reach by nature: M02 sc1, 31 Oct 2026, Ashcroft
         // "given up" at 2012 m 17 s into the cruise chase, "no enemies left", hold, the chase restarted 2 km further back)
         // (...nor the escort `ash_ride` left behind on purpose while it loops near the spawn)
@@ -169,7 +151,7 @@ void UpdateCombat(float dt, Out& out)
         {
             g.combat.ignored[g.target] = g.time + 30.0f;
             events::Push("autopilot target-given-up id=%u dist=%.0f", g.target, t.dist);
-            g.target = 0;
+            DropFocus();
             g.combat.pickTimer = 0;
             return;
         }
@@ -204,7 +186,7 @@ void UpdateCombat(float dt, Out& out)
                 g.combat.ignored[g.target] = g.time + 20.0f;
                 events::Push("autopilot target-invulnerable id=%u hull=%.2f on-target=%.0fs", g.target, tc.health,
                              g.combat.onTargetInReach - g.combat.progressOnTarget);
-                g.target = 0;
+                GiveUpFocus(); // (an order waits out the 20 s and comes back: it ends only when its target dies)
                 g.combat.progressTarget = 0;
                 g.combat.pickTimer = 0;
                 return;
@@ -227,7 +209,7 @@ void UpdateCombat(float dt, Out& out)
     // personality's flee value or `flee`), or outmatched and losing (caution: while the hull falls below 60 % / 80 %,
     // the measured race lost 4:1 / 2:1 - the head count in fighter units only where no loadouts are read: it left a
     // fight the strong ship wins, 4 heavy fighters at hull 0.58, threat 9.9 vs strength 4.1).
-    // multiplayer: mp_caution / mp_flee (a lost ship is lost there - the owner)
+    // multiplayer: mp_caution / mp_flee (a lost ship is lost there - the maintainer)
     const bool mp = space::Multiplayer();
     const int caution = mp ? g_set.mpCaution : g_set.caution;
     const float fleeAt = mp && g_set.mpFlee >= 0 ? g_set.mpFlee
@@ -401,7 +383,7 @@ void UpdateCombat(float dt, Out& out)
         // (Not towards a hostile a station hides - inside its bays or behind it: that flew the ship into the Rogue Base,
         // M01b. One behind a field rock is still sought: fights in asteroid fields go on.)
         for (const space::Contact& c : Contacts())
-            if (c.ship && c.health != 0 && (c.id == g.target || (!g.target && c.attitude <= -0.6f)) &&
+            if (c.ship && c.health != 0 && (c.id == g.target || (!g.target && attitude::Hostile(c.attitude))) &&
                 std::find(g_sit.behindStation.begin(), g_sit.behindStation.end(), c.id) == g_sit.behindStation.end())
             {
                 out.steerTo = true;
@@ -430,8 +412,9 @@ void UpdateCombat(float dt, Out& out)
         }
         // Not over while hostiles hidden nearby are about to come out (the Rogue Base's bays: combat said
         // "no enemies left" every few seconds, rested, the harness restarted it - a flapping loop at the base).
-        const bool fightOver = g.combat.assessments >= g.combat.quietFrom && g_sit.best == 0 && g_sit.attackers == 0 &&
-                               g_sit.hiddenNear == 0;
+        // (Nor while the player's order waits at its target's mission floor: it ends only when the target dies.)
+        const bool fightOver = focus::FightOver(g.combat.assessments >= g.combat.quietFrom, g_sit.best, g_sit.attackers,
+                                                g_sit.hiddenNear, OrderPaused());
         // The fight is over: collect the loot nearby the way a player does - fly within the tractor's reach of it, stop,
         // tractor all (the reflex above). Only with the hold nearly full, one item at a time, the most valuable first
         // (the game's Loot behaviour flies there and tractors it). At most 30 s; enemies showing up end it.
@@ -480,7 +463,7 @@ void UpdateCombat(float dt, Out& out)
                 if (g.combat.lootTarget)
                 {
                     SetTactic(Tactic::Loot);
-                    space::SetTarget(g.combat.lootTarget);
+                    SelectAs(g.combat.lootTarget);
                     ai::Directive d;
                     d.op = ai::OpLoot;
                     d.target = g.combat.lootTarget;
@@ -523,7 +506,7 @@ void UpdateCombat(float dt, Out& out)
                 {
                     float att = 0;
                     if (!c.ship && c.distance < 5000 && (!gun || c.distance < gun->distance) &&
-                        space::AttitudeToPlayer(c.id, att) && att <= -0.6f)
+                        space::AttitudeToPlayer(c.id, att) && attitude::Hostile(att))
                         gun = &c;
                 }
                 if (!g.combat.gunRetreat)
@@ -647,7 +630,7 @@ void UpdateCombat(float dt, Out& out)
     // a fight it wins in 24-32 s)
     bool missileIn = false;
     for (const space::Missile& m : space::Missiles())
-        if (m.targetsPlayer && !m.cruiseDisruptor && m.distance < 1500.0f)
+        if (m.targetsPlayer && !m.what.cruiseDisruptor && m.distance < 1500.0f)
             missileIn = true;
     // ...nor in a fight whose race is being lost (gate mpb20, the fight matrix: c705's starter against two elite pirates,
     // odds 0.18 - the pass held to shield 0.24, the shield never came back, dead 6 s later; it won that fight in 50-65 s
@@ -990,7 +973,7 @@ void UpdateCombat(float dt, Out& out)
             blind = true;
             g.combat.flanking = false;
             fl::Kinematics k = {};
-            // `standoff_hold` (M13-MIMIC item 4; the owner, 30 Oct 2026 late: "maintain [full DPS] while keeping a safe
+            // `standoff_hold` (M13-MIMIC item 4; the maintainer, 30 Oct 2026 late: "maintain [full DPS] while keeping a safe
             // distance from launcher-related splash damage, while also attempting evasive maneuvers that don't reduce
             // time on target"): the firing site (ordnance_site's: the best-covered spot >= ordnance_standoff off the hull)
             // is THE hold for guns and launchers alike - no swing to a contact spot between salvos (q4s1: the site stood
@@ -1039,7 +1022,7 @@ void UpdateCombat(float dt, Out& out)
             // flight model, + 60 m - the M12 hold's rule), then the station keeping; the geometry guard brakes before a
             // hull (it did not exist at the 22 Oct ram below)
             float rushReach = 0;
-            // (`bs_approach`, M13-MIMIC 4c: the owner's "no slow crawl under fire" - the rush with the launches kept, which
+            // (`bs_approach`, M13-MIMIC 4c: the maintainer's "no slow crawl under fire" - the rush with the launches kept, which
             // launch_site_check clears per round; the spots scored by their line to the centre in BlindSpot)
             const bool rushOn = siteHold || g_set.bsApproach;
             if (rushOn)
@@ -1074,12 +1057,11 @@ void UpdateCombat(float dt, Out& out)
                 out.pursue = true;
                 out.steerTo = false;
                 out.station = true;
-                // `ordnance_site` (WORK_QUEUE Q4 slice 1): the firing position while a launcher with ammo has its refire
+                // `ordnance_site`: the firing position while a launcher with ammo has its refire
                 // due by the time we are there (the station law's travel time), else the guns spot - no salvo waits
                 bool useFire = false;
                 float travel = -1, soonest = 1e9f;
-                if (!siteHold && g_set.ordnanceSite && g.combat.fireOn && g_set.missiles &&
-                    mprules::Autopilot() == mprules::Allow::Full)
+                if (!siteHold && g_set.ordnanceSite && g.combat.fireOn && g_set.missiles && OwnDuties().launches)
                 {
                     travel = ordnance::StationTravelTime(geom::Dist(fireSpot, k.pos));
                     for (const space::Weapon& w : space::PlayerWeapons())
@@ -1136,7 +1118,7 @@ void UpdateCombat(float dt, Out& out)
     if (!g.target)
         g.hold.on = false; // (a detour to another target keeps the hold: it belongs to holdTarget)
 
-    // `ordnance_keepout` (WORK_QUEUE Q4 slice 1): our own live rounds' impact spheres (TrackOwnMissiles: where each will
+    // `ordnance_keepout`: our own live rounds' impact spheres (TrackOwnMissiles: where each will
     // burst, its blast + our radius + launch_site_margin) bend this frame's station / steer goal - the movement never
     // carries us into a burst we launched (M13 i1: the hold's goal 55 m off the hull, our torpedo's burst on it)
     if (g_set.ordnanceKeepout && engaging && (out.station || out.steerTo) && !g.missiles.ownMissiles.empty())
@@ -1380,11 +1362,11 @@ void UpdateCombat(float dt, Out& out)
     // is flying towards, then shift back to forward thrust to stay on the enemy ship" - more time firing and hitting):
     // a ship within 150-1000 m whose nose is on us (25 deg) and closing over 40 m/s, in a pursuit we fly: reverse
     // thrust (the pass lasts longer), the nose led to where it is flying (its position + its velocity over half the
-    // time to the pass, at most 1.5 s) while the guns stay on its lead (SetGunAim); forward again once it has passed or
+    // time to the pass, at most 1.5 s) while the guns stay on its lead; forward again once it has passed or
     // turned off.
     // (held once begun - gate mpb5's first minutes: on / off every 40 ms around the entry's 40 m/s, the reverse thrust
     // itself pulling the closing under it - until it has passed (closing <= 0), turned off us (45 deg) or is 100 m away)
-    // The stand-off (`standoff`; the owner, 28 Oct 2026, the fight matrix: "so close to the enemy that when the enemy
+    // The stand-off (`standoff`; the maintainer, 28 Oct 2026, the fight matrix: "so close to the enemy that when the enemy
     // turns and moves sideways ... the player loses track for a few seconds"): a target crossing at v from d metres
     // sweeps across the nose at v / d rad/s - closer than v / our turn rate the nose cannot follow. The pursuit's close
     // band against a ship is at least 1.3 x its speed / our turn rate (80 m .. 60 % of gun range; was 45-70 m by its
@@ -1491,16 +1473,9 @@ void UpdateCombat(float dt, Out& out)
     }
     g.combat.headOn = headOn;
 
-    // Weapons: the reticle on the lead cross (pursuit, or the gimbal aim while the game flies); fire whenever the
-    // lead is near the nose and in range (bursts = 1: in the personality's bursts).
-    out.gimbal = !out.pursue;
-    bool aligned = false;
-    if (t.onScreen && t.inRange)
-    {
-        const float w = static_cast<float>(fl::ScreenWidth()), h = static_cast<float>(fl::ScreenHeight());
-        const float ox = (t.screenX - w * 0.5f) / (w * 0.5f), oy = (t.screenY - h * 0.5f) / (h * 0.5f);
-        aligned = sqrtf(ox * ox + oy * oy) < g_set.fireCone;
-    }
+    // Weapons: the guns on the lead; fire whenever it is near the nose and in range (bursts = 1: in the personality's
+    // bursts).
+    bool aligned = OnNose(t);
     RangeLearn(dt, t, aligned);
     // `strafe_pass`: the nose on the pass's hull point (StrafeFly) - the guns' and the launchers' alignment read by that
     // point, not by the target's own hull point (aim::Current's, on the line to its centre: abeam for half of each pass)
@@ -1521,41 +1496,24 @@ void UpdateCombat(float dt, Out& out)
     const float burstOff = Pf(g_p.Gun.gun_fire_no_burst_interval_time, 0.0f, 3, 0.1f);
     if (g.combat.burst > burstOn + burstOff)
         g.combat.burst = 0;
-    // Pursuit: the controller fires whenever the reticle sits on the lead cross within fire_cone (one gate, no gaps);
-    // else (the game flies) by the lead's offset from the nose.
+    // Pursuit: the actuator fires whenever the lead is within fire_cone of the nose (one gate, no gaps); else (the game
+    // flies) the same test here.
     out.fireCone = g_set.fireCone;
     out.stagger = g_set.stagger;
-    // (a multiplayer server that allows travel only: no shot - mprules.h)
-    // Every gun that can reach (`fire_covering`; the owner, 28 Oct 2026, watching the M13 generators: "I expect a full
+    // Every gun that can reach (`fire_covering`; the maintainer, 28 Oct 2026, watching the M13 generators: "I expect a full
     // and complete usage of weapons"): the lead off the nose - the static hold's wide orbit, evasion - left every gun
     // silent although the gimballed guns and the turret could point at it (debug gunpoint: CanPointAt 1, CanFire ok;
-    // the guns 7 s idle while the torpedo and missiles flew). The game's own test (CEGun::CanPointAt, joint limits and
-    // munition range) per gun every 0.2 s; while one can, the guns aim at the lead itself (host v28 SetGunAim) instead
-    // of the cursor's ray and fire - a gun that cannot point is refused by the game (FireResult angle), costs nothing.
-    bool covering = false;
-    if (g_set.fireCovering && !out.pursue && !aligned && t.valid && t.inRange)
-    {
-        if (g.time - g.combat.coverAt >= 0.2f)
-        {
-            g.combat.coverAt = g.time;
-            const float pt[1][3] = {{t.world[0], t.world[1], t.world[2]}};
-            int n = 0;
-            g.combat.covering = space::GunsCovering(space::PlayerShipId(), pt, 1, &n) > 0 ? n : 0;
-        }
-        covering = g.combat.covering > 0;
-    }
-    out.fire = g_set.autoFire && (out.pursue || aligned || covering) && (!g_set.bursts || g.combat.burst <= burstOn) &&
-               mprules::Autopilot() == mprules::Allow::Full;
-    if ((covering || ((headOn || handOver) && t.inRange)) && out.fire) // (head-on: the nose leads, the guns on the lead)
-    {
-        out.gunAim = true;
-        memcpy(out.gunAimPos, t.world, sizeof(out.gunAimPos));
-    }
-    if (aligned && strafeLaunch && out.fire) // (`strafe_pass`: every gun on the pass's hull point)
-    {
-        out.gunAim = true;
-        memcpy(out.gunAimPos, g.strafe.aim, sizeof(out.gunAimPos));
-    }
+    // the guns 7 s idle while the torpedo and missiles flew): GunsReach.
+    const bool ours = OwnDuties().guns && t.valid;
+    if (ours)
+        ReadGuns(t.world, out.gunRange, dt);
+    const bool covering = g_set.fireCovering && !out.pursue && !aligned && t.valid && t.inRange && GunsReach();
+    out.fire = OwnDuties().guns && (out.pursue || aligned || covering) && (!g_set.bursts || g.combat.burst <= burstOn);
+    // The guns' point, wherever the nose is: the lead, or the pass's hull point (`strafe_pass`); a gun that cannot bear on it shoots another
+    out.gunAim = t.valid;
+    memcpy(out.gunAimPos, aligned && strafeLaunch ? g.strafe.aim : t.world, sizeof(out.gunAimPos));
+    if (ours)
+        ShareGuns(dt, out);
     // Roll (`roll_guns`, `roll_flair`; "work on rolling and make it as useful as possible, while
     // also still considering adding roll when it's not strictly necessary ... an addition to the autopilot's arsenal of
     // maneuvering options"). The player has no roll command; pitch and yaw turn alike on every ship (shiparch: steering
@@ -1738,87 +1696,8 @@ void UpdateCombat(float dt, Out& out)
         if (why == 1 || why == 2)
             RollApply(dt, want, mym.rollRate);
     }
-    // Guns: hold fire while a friendly or neutral ship is in the corridor (bolts spread: 60 m) or behind the target
-    // within gun range (a miss flies on). Checked every 0.2 s.
-    if (out.fire && g.target)
-    {
-        if (g.time - g.combat.lineCheckAt >= 0.2f)
-        {
-            g.combat.lineCheckAt = g.time;
-            const space::Contact tc = FindContact(g.target);
-            const float range = out.gunRange > 0 ? out.gunRange : 600.0f;
-            // (behind a solar - a generator, a platform - nothing: its own hull takes the misses; the owner, 28 Oct
-            // 2026, M13: the guns silent 13 s at a generator 150 m off while a friendly flew somewhere behind it)
-            // (`lof_caution`, "too much of an over-emphasis on avoiding friendly fire ...
-            // tighten up the overhead of caution" - a bolt hardly spreads: at 0.35 a 21 m corridor, 31 m behind for 140 m)
-            const float lc = g_set.lofCaution;
-            const float past = tc.ship ? std::min(std::max(0.0f, range - tc.distance), 400.0f * lc) : 0.0f;
-            const bool blocked = tc.id && LineOfFireBlocked(tc.id, tc.pos, 60.0f * lc, past, 90.0f * lc);
-            if (blocked != g.combat.lineBlocked)
-                events::Push("autopilot line-of-fire %s target=%u", blocked ? "blocked" : "clear", g.target);
-            g.combat.lineBlocked = blocked;
-        }
-        if (g.combat.lineBlocked)
-            out.fire = false;
-    }
-    // The target's shield: predicted failure (its fall over the last 1.5 s, g.missiles.shieldHist) vs the real one, and how long it
-    // stays down (the offline window a burst must land in)
-    {
-        float sh = 0, shMax = 0;
-        bool up = false;
-        if (g.combat.shTarget != g.target)
-        {
-            g.combat.shTarget = g.target;
-            g.combat.shPredAt = g.combat.shPredFor = g.combat.shDownAt = -1;
-            g.combat.shWasUp = true;
-        }
-        const bool shKnown = space::ShieldOf(g.target, sh, shMax, up);
-        // the history the missile planner reads too (every frame, whatever the launcher's state)
-        if (g.missiles.shieldTarget != g.target)
-        {
-            g.missiles.shieldTarget = g.target;
-            g.missiles.shieldHist.clear();
-        }
-        g.missiles.shieldHist.push_back({g.time, shKnown && up ? sh : 0.0f});
-        while (!g.missiles.shieldHist.empty() && g.missiles.shieldHist.front().first < g.time - 1.5f)
-            g.missiles.shieldHist.pop_front();
-        if (shKnown && shMax > 0)
-        {
-            const bool isUp = up && sh > 0;
-            float rate = 0;
-            if (g.missiles.shieldTarget == g.target && g.missiles.shieldHist.size() >= 2)
-            {
-                const float span = g.missiles.shieldHist.back().first - g.missiles.shieldHist.front().first;
-                if (span > 0.2f)
-                    rate = std::max(0.0f, (g.missiles.shieldHist.front().second - g.missiles.shieldHist.back().second) /
-                                              span);
-            }
-            // it fails at its offline threshold, not at 0
-            const float thr = std::max(0.0f, space::ShipShieldThreshold(g.target)) * shMax;
-            const float toFail = std::max(0.0f, sh - thr);
-            if (isUp && rate > 0 && g.combat.shPredAt < 0 && toFail / rate < 2.0f)
-            {
-                g.combat.shPredAt = g.time;
-                g.combat.shPredFor = g.time + toFail / rate;
-            }
-            if (g.combat.shWasUp && !isUp)
-            {
-                g.combat.shDownAt = g.time;
-                events::Push("autopilot target-shield down target=%u predicted-at=%.2f predicted-err=%.2fs lead=%.2fs",
-                             g.target, g.combat.shPredAt,
-                             g.combat.shPredFor >= 0 ? g.time - g.combat.shPredFor : -99.0f,
-                             g.combat.shPredAt >= 0 ? g.time - g.combat.shPredAt : -1.0f);
-                g.combat.shPredAt = g.combat.shPredFor = -1;
-            }
-            else if (!g.combat.shWasUp && isUp && g.combat.shDownAt >= 0)
-            {
-                events::Push("autopilot target-shield up target=%u down-for=%.2fs at=%.0f/%.0f", g.target,
-                             g.time - g.combat.shDownAt, sh, shMax);
-                g.combat.shDownAt = -1;
-            }
-            g.combat.shWasUp = isUp;
-        }
-    }
+    out.fire = out.fire && !(g.target && GunsHeld(out.gunRange));
+    TrackTargetShield();
     if (g.time - g.combat.duelSampleAt >= 0.1f)
     {
         const float step = g.combat.duelSampleAt > 0 ? g.time - g.combat.duelSampleAt : 0.1f;
@@ -1867,10 +1746,71 @@ void UpdateCombat(float dt, Out& out)
     if (out.fire)
         g.stats.firing += dt;
     g.combat.wantFire = out.fire;
+    PlanLaunches(t, hull, aligned, strafeLaunch, dt, out);
+}
 
+// The target's shield: predicted failure (its fall over the last 1.5 s, g.missiles.shieldHist) vs the real one, and how long it
+// stays down (the offline window a burst must land in)
+void TrackTargetShield()
+{
+    float sh = 0, shMax = 0;
+    bool up = false;
+    if (g.combat.shTarget != g.target)
+    {
+        g.combat.shTarget = g.target;
+        g.combat.shPredAt = g.combat.shPredFor = g.combat.shDownAt = -1;
+        g.combat.shWasUp = true;
+    }
+    const bool shKnown = space::ShieldOf(g.target, sh, shMax, up);
+    // the history the missile planner reads too (every frame, whatever the launcher's state)
+    if (g.missiles.shieldTarget != g.target)
+    {
+        g.missiles.shieldTarget = g.target;
+        g.missiles.shieldHist.clear();
+    }
+    g.missiles.shieldHist.push_back({g.time, shKnown && up ? sh : 0.0f});
+    while (!g.missiles.shieldHist.empty() && g.missiles.shieldHist.front().first < g.time - 1.5f)
+        g.missiles.shieldHist.pop_front();
+    if (!shKnown || shMax <= 0)
+        return;
+    const bool isUp = up && sh > 0;
+    float rate = 0;
+    if (g.missiles.shieldHist.size() >= 2)
+    {
+        const float span = g.missiles.shieldHist.back().first - g.missiles.shieldHist.front().first;
+        if (span > 0.2f)
+            rate = std::max(0.0f, (g.missiles.shieldHist.front().second - g.missiles.shieldHist.back().second) / span);
+    }
+    // it fails at its offline threshold, not at 0
+    const float thr = std::max(0.0f, space::ShipShieldThreshold(g.target)) * shMax;
+    const float toFail = std::max(0.0f, sh - thr);
+    if (isUp && rate > 0 && g.combat.shPredAt < 0 && toFail / rate < 2.0f)
+    {
+        g.combat.shPredAt = g.time;
+        g.combat.shPredFor = g.time + toFail / rate;
+    }
+    if (g.combat.shWasUp && !isUp)
+    {
+        g.combat.shDownAt = g.time;
+        events::Push("autopilot target-shield down target=%u predicted-at=%.2f predicted-err=%.2fs lead=%.2fs", g.target,
+                     g.combat.shPredAt, g.combat.shPredFor >= 0 ? g.time - g.combat.shPredFor : -99.0f,
+                     g.combat.shPredAt >= 0 ? g.time - g.combat.shPredAt : -1.0f);
+        g.combat.shPredAt = g.combat.shPredFor = -1;
+    }
+    else if (!g.combat.shWasUp && isUp && g.combat.shDownAt >= 0)
+    {
+        events::Push("autopilot target-shield up target=%u down-for=%.2fs at=%.0f/%.0f", g.target, g.time - g.combat.shDownAt, sh, shMax);
+        g.combat.shDownAt = -1;
+    }
+    g.combat.shWasUp = isUp;
+}
+
+void PlanLaunches(const aim::Target& t, float hull, bool aligned, bool strafeLaunch, float dt, Out& out)
+{
+    const bool steers = OwnDuties().steers; // (false: the gunner's; no run in is flown, the launch comes when the player's flight allows it)
     // Missiles: only when the fight warrants one (need or the economy) AND the shot is near certain. The launch planner
     // ("engage afterburners to close the distance and aim the nose to guarantee the shortest flight
-    // time and the least tracking"; measured: the munition inherits the ship's velocity, docs\FREELANCER_RE.md):
+    // time and the least tracking"; measured: the munition inherits the ship's velocity, docs\game\README.md):
     // predicted flight time from the munition's own data (muzzle, motor delay / accel / burn) and our closing speed;
     // launch when the nose is on, the missile's starting velocity (ours + muzzle along the nose) points within its
     // seeker cone, the flight is short (<= 1.5 s), the target is beyond blast-safe range and inside seeker range;
@@ -1879,9 +1819,8 @@ void UpdateCombat(float dt, Out& out)
     const space::Weapon* launcher = nullptr;
     // (read every frame with a target: torpedoes follow their launcher's refire, not the missile timer - M12: 2-3
     // torpedoes per 50 000-point generator under that timer)
-    const std::vector<space::Weapon> weaponsNow = g_set.missiles && g.target && mprules::Autopilot() == mprules::Allow::Full
-                                                      ? space::PlayerWeapons()
-                                                      : std::vector<space::Weapon>();
+    const std::vector<space::Weapon> weaponsNow =
+        g_set.missiles && g.target && OwnDuties().launches ? space::PlayerWeapons() : std::vector<space::Weapon>();
     // Torpedo launchers (HpTorpedo..) fire on their own key (USER_LAUNCH_TORPEDOS): never the missile planner's launcher
     // (the torpedo, 2424 hull damage, was "the launcher" - its flight planned, the missile key tapped, not one
     // torpedo ever fired; M12's 45 000-point shield generators took minutes by guns alone under 30 Nomads).
@@ -1939,7 +1878,7 @@ void UpdateCombat(float dt, Out& out)
         // points with the shield, as ours and our damage rate count it.)
         float hostileHp = 0;
         for (const space::Contact& h : Contacts())
-            if (h.ship && h.attitude < 0 && h.maxHit > 0 && (h.targetsPlayer || h.distance < 3000))
+            if (h.ship && attitude::Hostile(h.attitude) && h.maxHit > 0 && (h.targetsPlayer || h.distance < 3000))
                 hostileHp += PointsLeft(h);
         const float lossRate =
             g.stats.engaged > 3 ? g.combat.lost / g.stats.engaged : 0.0f; // of our full points per second
@@ -1964,7 +1903,7 @@ void UpdateCombat(float dt, Out& out)
         const u32 me = space::PlayerShipId();
         for (const space::Missile& m : space::Missiles())
             if (m.owner == me && m.targetId == g.target)
-                inFlight += m.hullDamage;
+                inFlight += m.what.hull;
         // (`static_full_dps`: at a static target only the rounds already homing - OurDps counts the launchers too, so over a
         // 9-16 s flight they were counted twice: the M13 city's missiles stopped at 51k of a generator's 75k, mm9; the
         // "maximum use of all munitions at all times" at big solars; a stray there hits nothing)
@@ -2061,7 +2000,7 @@ void UpdateCombat(float dt, Out& out)
         const float gapNose = gapLine >= 0 ? space::RayHitDistance(self3.pos, noseEnd) : -1.0f;
         // (`flank`: a round is about to go - the flank rays and their log only then: 8 rays a frame at every aligned hold,
         // and a log of salvos that never were; review, session 12)
-        // `launch_site_check` (WORK_QUEUE Q4 slice 1; "You MUST maintain full DPS while surviving
+        // `launch_site_check` ("You MUST maintain full DPS while surviving
         // as efficiently as possible" - splash avoided by WHERE we fire from): at a static or big target the round is
         // flown ahead from the launcher (core\game\ordnance.h RoundImpact: our velocity + the muzzle along the nose, the
         // motor, the seeker's turn, the game's ray test with the fuse) to where it bursts, and we to where this frame's
@@ -2277,11 +2216,11 @@ void UpdateCombat(float dt, Out& out)
         const bool improving = flightDrop > 0.4f && flight > 0.8f && g.missiles.run > 0 && g.missiles.run < 3.0f;
         // (the flight-time gate is for targets that dodge: a static one never does - from a hold the flight reads ~2.8 s,
         // the round starting at the muzzle velocity, and no missile ever went)
-        // (`missile_lead`; the owner: "launch missiles while afterburning") at a moving ship the launch comes out of an
+        // (`missile_lead`; the maintainer: "launch missiles while afterburning") at a moving ship the launch comes out of an
         // afterburner run of at least 0.4 s wherever a run can be flown (engaging, not evading, not holding): the round
         // inherits our velocity - the closer and faster, the less the target can do (gates mpb2 / oddsab, 645 planned
         // rounds: closing 50-150 m/s hit 0.84, over 150 m/s 0.93)
-        const bool runPossible = g.tactic == Tactic::Engage && g.combat.evasion < 0.05f &&
+        const bool runPossible = steers && g.tactic == Tactic::Engage && g.combat.evasion < 0.05f &&
                                  !(g.hold.on && g.hold.target == g.target) && !launcherIsTorp &&
                                  !(g.combat.blindOn && g.combat.blindTarget == g.target);
         const bool burnOk = !moving || !runPossible || g.missiles.run >= 0.4f;
@@ -2422,7 +2361,7 @@ void UpdateCombat(float dt, Out& out)
             }() &&
             pathClear() && !hullBeside() &&
             // (`torp_reach`: the hull along the line and the nose at least this far - our torpedo's 2,424 reached us from
-            // 80-95 m (FREELANCER_RE "Explosion damage"); ab8-b_i5 died 33 ms after one at a 51 m line gap, bsc0's burst
+            // 80-95 m (docs\game\combat.md "Explosion damage"); ab8-b_i5 died 33 ms after one at a 51 m line gap, bsc0's burst
             // 94 m off, ab8-b_i4 to hull 0.09 at the barrier: run-judge 31 Oct 2026)
             reachOk(g_set.torpReach, torp, "torpedo") && cityOrdOk(torp, "torpedo"))
         {
@@ -2482,7 +2421,7 @@ void UpdateCombat(float dt, Out& out)
         // (...nor from a big target's blind spot - gate mpb18, M10: with missiles at a big ship on every refire, a run
         // dashed from 887 m out of the Rheinland battleship's blind spot into 16 of its guns, hull 0.66 -> dead in a
         // second; the salvo goes from the spot, as from a hold)
-        else if (want && !deadFirst && !launcherIsTorp && g.tactic == Tactic::Engage && g.combat.evasion < 0.05f &&
+        else if (steers && want && !deadFirst && !launcherIsTorp && g.tactic == Tactic::Engage && g.combat.evasion < 0.05f &&
                  !holdingHere && !(g.combat.blindOn && g.combat.blindTarget == g.target) && !g.strafe.on &&
                  t.dist > minDist)
         {

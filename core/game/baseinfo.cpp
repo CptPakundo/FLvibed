@@ -2,10 +2,12 @@
 // signed code sites of core\flexe.h "Extended HUD 2 readers": a site that does not match turns its reader off), server.dll
 // pub:: exports (base, location, ship, hold, market price, reputation), Common.dll (archetypes), the game's string
 // resources and initialworld.ini (faction names). Every object read is guarded (__try in POD-only helpers). Facts:
-// docs\FREELANCER_RE.md "Extended HUD 2 readers".
+// docs\game\windows.md "Extended HUD 2 readers".
 #include "game/baseinfo.h"
 
 #include "flexe.h"
+#include "game/attitude.h"
+#include "game/dealers.h"
 #include "game/hudinfo.h"
 #include "game/ini.h"
 #include "game/room.h"
@@ -44,12 +46,13 @@ struct Fns
     const void*(__cdecl* getShip)(u32) = nullptr;     // Archetype::GetShip
     const void*(__cdecl* getEquip)(u32) = nullptr;    // Archetype::GetEquipment
     u32(__thiscall* rootId)(const void*) = nullptr;   // Archetype::Root::get_id
-    const void*(__cdecl* getExplosion)(const u32*) = nullptr; // Archetype::GetExplosion(ID_String)
     // Common.dll: the client's own data (multiplayer: server.dll holds no world - docs\MULTIPLAYER.md)
     const u8*(__cdecl* getBase)(u32) = nullptr;                    // Universe::get_base
     float(__thiscall* listOccupied)(const void*) = nullptr;        // EquipDescList::get_cargo_space_occupied
     void*(__cdecl* baseDataList)() = nullptr;                      // BaseDataList_get
     const u8*(__thiscall* baseData)(const void*, u32) = nullptr;   // BaseDataList::get_base_data
+    void*(__cdecl* firstBase)() = nullptr;                         // Universe::GetFirstBase (its walk is the library's one: never two at once)
+    void*(__cdecl* nextBase)() = nullptr;                          // Universe::GetNextBase
 };
 
 template <class T> void Get(T& p, HMODULE m, const char* name) { p = reinterpret_cast<T>(GetProcAddress(m, name)); }
@@ -78,11 +81,12 @@ const Fns& F()
     Get(f.getShip, c, "?GetShip@Archetype@@YAPAUShip@1@I@Z");
     Get(f.getEquip, c, "?GetEquipment@Archetype@@YAPAUEquipment@1@I@Z");
     Get(f.rootId, c, "?get_id@Root@Archetype@@QBEIXZ");
-    Get(f.getExplosion, c, "?GetExplosion@Archetype@@YAPAUExplosion@1@ABUID_String@@@Z");
     Get(f.getBase, c, "?get_base@Universe@@YAPAUIBase@1@I@Z");
     Get(f.listOccupied, c, "?get_cargo_space_occupied@EquipDescList@@QBEMXZ");
     Get(f.baseDataList, c, "?BaseDataList_get@@YAPAVBaseDataList@@XZ");
     Get(f.baseData, c, "?get_base_data@BaseDataList@@QBEPAVBaseData@@I@Z");
+    Get(f.firstBase, c, "?GetFirstBase@Universe@@YAPAUIBase@1@XZ");
+    Get(f.nextBase, c, "?GetNextBase@Universe@@YAPAUIBase@1@XZ");
     Log("baseinfo: strid=%p loc=%p ship=%p hold=%p price=%p rep=%p cargo=%p sites deal=%d/%d hint=%d ship=%d/%d/%d char=%d",
         f.getBaseStrid, f.location, f.shipId, f.holdLeft, f.price, f.feeling, f.enumCargo, exe::DealMarkBuy.ok(),
         exe::DealMarkSell.ok(), exe::ControlHintSet.ok(), exe::ShipTraderStatus.ok(), exe::ShipTraderLevel.ok(),
@@ -211,8 +215,7 @@ int FeelingFor(const char* nick)
         float feel = 0;
         if (f.feeling(rep, group, feel) != 0)
             return -2;
-        // the game's own thresholds for hostile / friendly (FREELANCER_RE "Extended HUD 2 readers")
-        return feel <= -0.6f ? -1 : (feel >= 0.6f ? 1 : 0);
+        return static_cast<int>(attitude::Of(feel)); // (docs\game\windows.md "Extended HUD 2 readers")
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
     {
@@ -276,7 +279,7 @@ u32 SystemStrid(u32 sys)
     __try
     {
         const u8* s = f.getSystem(sys);
-        // ISystem: id +0x4C, strid_name +0x68 (FREELANCER_RE "HUD 2 readers")
+        // ISystem: id +0x4C, strid_name +0x68 (docs\game\hud.md "HUD 2 readers")
         return s && *reinterpret_cast<const u32*>(s + 0x4C) == sys ? *reinterpret_cast<const u32*>(s + 0x68) : 0;
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
@@ -363,8 +366,9 @@ float ClientHoldLeft()
 }
 // A good's price at a base: Common.dll's market data (BaseDataList_get -> get_base_data: BaseData +0x10 the market map,
 // its head at +0x14 - MSVCP60 _Tree as exe::PlayerList; node +0xC the good id, +0x10 MarketGoodInfo {+0 good, +4
-// price}; FLHookSDK BaseData / MarketGoodInfo); -1 unknown.
-float ClientPrice(u32 base, u32 good)
+// price, +0xC stock}; FLHookSDK BaseData / MarketGoodInfo): 1 the base's entry for it (`stock` as it is: 0 not sold there), 0 the base
+// has none, -1 no market data of the base, or it does not read.
+int ClientEntry(u32 base, u32 good, float& price, int& stock)
 {
     const Fns& f = F();
     if (!f.baseDataList || !f.baseData || !base || !good)
@@ -382,16 +386,65 @@ float ClientPrice(u32 base, u32 good)
             const u32 key = *reinterpret_cast<const u32*>(node + 0xC);
             if (key == good)
             {
-                const float p = *reinterpret_cast<const float*>(node + 0x14);
-                return *reinterpret_cast<const u32*>(node + 0x10) == good && p >= 0 && p < 1e9f ? p : -1.0f;
+                price = *reinterpret_cast<const float*>(node + 0x14), stock = *reinterpret_cast<const int*>(node + 0x1C);
+                return *reinterpret_cast<const u32*>(node + 0x10) == good && price >= 0 && price < 1e9f ? 1 : -1;
             }
             node = *reinterpret_cast<const uintptr_t*>(node + (good < key ? 0 : 8));
         }
+        return 0;
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
     {
     }
     return -1;
+}
+float ClientPrice(u32 base, u32 good)
+{
+    float p = 0;
+    int stock = 0;
+    return ClientEntry(base, good, p, stock) == 1 ? p : -1.0f;
+}
+// The universe's bases the player knows and the trade route window lists, in the game's own order: its id, its name's and its system's
+// (Universe::IBase's calls: +0 the id, +8 its name ids, +0x10 its system, +0x5C its space object, +0x60 what that shows unvisited).
+struct KnownBase
+{
+    u32 base, name, system;
+};
+constexpr u8 kVisitKnown = 4;        // (the window asks this bit: a base on the player's map)
+constexpr int kUniverseMost = 65536; // (a walk that does not end is bad memory)
+bool g_testKnownFault = false;       // TestKnownFault
+int KnownBases(KnownBase* out, int most) // -1: not read (a symbol missing, or bad memory: logged once)
+{
+    const Fns& f = F();
+    if (!f.firstBase || !f.nextBase || !exe::VisitLookup.ok() || !exe::BaseListed.ok())
+        return -1;
+    __try
+    {
+        if (g_testKnownFault)
+            g_testKnownFault = false, RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
+        int n = 0, seen = 0;
+        for (void* b = f.firstBase(); b && n < most && seen < kUniverseMost; b = f.nextBase(), ++seen)
+        {
+            using Get4 = u32(__thiscall*)(void*);
+            Get4* const vt = *reinterpret_cast<Get4**>(b);
+            const u32 object = vt[0x5C / 4](b), system = vt[0x10 / 4](b), name = vt[8 / 4](b);
+            if (!object || !f.getSystem(system) || !hk::Call<u8(__cdecl*)(u32)>(exe::BaseListed, name))
+                continue;
+            u8 visit = 0; // (not written where the player has none)
+            hk::Call<bool(__cdecl*)(u32, u8*, int, int)>(exe::VisitLookup, object, &visit, 0, 0);
+            if (!((visit | static_cast<u8>(vt[0x60 / 4](b))) & kVisitKnown))
+                continue;
+            out[n++] = {vt[0](b), name, system};
+        }
+        return n;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        static bool said = false;
+        if (!said)
+            said = true, Log("baseinfo: the walk over the known bases met a bad read: BEST PRICES says it could not read them (said once)");
+        return -1;
+    }
 }
 
 // The readers: the client's copy first (one path for both modes), the in-process server's answer where it has none.
@@ -441,22 +494,6 @@ std::string CompareSourcesImpl()
       << " server-only " << serverOnly;
     return o.str();
 }
-
-float ExplosionDamage(u32 id)
-{
-    const Fns& f = F();
-    if (!id || !f.getExplosion)
-        return 0;
-    __try
-    {
-        const void* e = f.getExplosion(&id);
-        return e ? *reinterpret_cast<const float*>(reinterpret_cast<uintptr_t>(e) + 0xC) : 0;
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER)
-    {
-        return 0;
-    }
-}
 } // namespace
 
 std::string CompareSources() { return CompareSourcesImpl(); }
@@ -470,16 +507,27 @@ static const u8* GoodOf(u32 arch)
     static auto find = [] { HMODULE c = GetModuleHandleA("common.dll"); return c ? reinterpret_cast<const void*(__cdecl*)(u32)>(GetProcAddress(c, "?find_by_archetype@GoodList@@YAPBUGoodInfo@@I@Z")) : nullptr; }();
     return find ? static_cast<const u8*>(find(arch)) : nullptr;
 }
+bool DealBoundsOf(u32 arch, bool playerSide, DealBounds& out)
+{
+    const uintptr_t a = reinterpret_cast<uintptr_t>(GoodOf(arch));
+    if (a)
+        out.low = F32(a + (playerSide ? 0x68 : 0x5C)), out.high = F32(a + (playerSide ? 0x64 : 0x60));
+    return a != 0;
+}
+// The game's verdict (FillItemRow 0x47C740) weighs MarketGoodPrice 0x438060 (the market's price x its factor, clamped: what the
+// row's price is) against the good's bounds, on both lists; not the market's stored price (PriceHere)
 Deal DealFor(u32 arch, bool playerSide)
 {
-    const u8* g = GoodOf(arch);
-    const float price = PriceHere(arch);
-    if (!g || price < 0)
+    const float price = Docked() && dealers::Ready() ? dealers::Price(dealers::Market(), dealers::C().arch2good(arch)) : 0.0f;
+    if (price <= 0) // (0: not traded here; a traded good's is 1 or more)
         return DealUnknown;
-    const uintptr_t a = reinterpret_cast<uintptr_t>(g);
+    DealBounds b;
+    if (price < 0 || !DealBoundsOf(arch, playerSide, b))
+        return DealUnknown;
+    // (the game asks its own good side first: a good whose two bounds meet is good there, not bad)
     if (playerSide)
-        return price >= F32(a + 0x64) ? DealGood : price <= F32(a + 0x68) ? DealLow : DealFair;
-    return price <= F32(a + 0x5C) ? DealGood : price < F32(a + 0x60) ? DealFair : DealHigh;
+        return price >= b.high ? DealGood : price <= b.low ? DealLow : DealFair;
+    return price <= b.low ? DealGood : price < b.high ? DealFair : DealHigh;
 }
 float VolumeOf(u32 arch)
 {
@@ -491,18 +539,72 @@ float BasePrice(u32 arch)
     const u8* g = GoodOf(arch);
     return g ? F32(reinterpret_cast<uintptr_t>(g) + 0x58) : -1;
 }
+bool KnowsMarkets()
+{
+    const Fns& f = F();
+    return f.firstBase && f.nextBase && f.getSystem && f.baseDataList && f.baseData && exe::VisitLookup.ok() && exe::BaseListed.ok();
+}
+void TestKnownFault() { g_testKnownFault = true; }
+bool KnownMarkets(u32 arch, u32 good, std::vector<KnownMarket>& out)
+{
+    out.clear();
+    std::vector<KnownBase> known(4096);
+    const int n = arch && good ? KnownBases(known.data(), static_cast<int>(known.size())) : -1;
+    static bool said = false;
+    if (n == static_cast<int>(known.size()) && !said)
+        said = true, Log("baseinfo: %d known bases and perhaps more: BEST PRICES lists the first %d (said once)", n, n);
+    const float own = BasePrice(arch); // (a base with no entry for it pays the good's own price and sells none)
+    for (int i = 0; i < n; ++i)
+    {
+        float price = 0;
+        int stock = 0;
+        const int entry = ClientEntry(known[i].base, good, price, stock);
+        if (entry < 0 || (!entry && own < 0))
+            continue;
+        KnownMarket m;
+        m.base = known[i].base, m.name = TrimW(text::Ids(known[i].name)), m.system = TrimW(text::Ids(SystemStrid(known[i].system)));
+        m.price = static_cast<long long>(entry ? price : own), m.sells = entry && stock != 0;
+        out.push_back(std::move(m));
+    }
+    return n >= 0;
+}
+const char* IconFile(u32 arch)
+{
+    const u8* g = arch ? GoodOf(arch) : nullptr;
+    const char* f = g ? reinterpret_cast<const char*>(static_cast<uintptr_t>(U32(reinterpret_cast<uintptr_t>(g) + 0x78))) : nullptr;
+    return f && *f ? f : nullptr;
+}
 bool Standing(const char* group, float& out) { return StandingOf(group, out); }
 
-std::wstring BaseName()
+std::wstring BaseName() { return BaseNameOf(Docked() ? Mem<u32>(exe::PlayerBase) : 0); }
+std::wstring BaseNameOf(u32 base)
 {
     static std::unordered_map<u32, std::wstring> cache;
-    const u32 base = Docked() ? Mem<u32>(exe::PlayerBase) : 0;
     if (!base)
         return L"";
     if (auto it = cache.find(base); it != cache.end())
         return it->second;
     const u32 strid = BaseStrid(base);
-    return cache[base] = strid ? TrimW(text::Ids(strid)) : L"";
+    const std::wstring name = strid ? TrimW(text::Ids(strid)) : L"";
+    if (!name.empty()) // (none yet: asked again - a saved game's base can be asked for before the game has loaded its bases)
+        cache[base] = name;
+    return name;
+}
+
+// The room the player is in, a location id: the client's own location controller first (exe::RoomInfoOwner +0x38, its base +0x34; the room UI's own
+// key, docs\game\bases.md "The current room"), one path for both modes; the in-process server's pub::Player::GetLocation where it has none (multiplayer's
+// server.dll holds no world: it fails there, and no room word was underlined nor the card's room line shown, audit 262_). 0 unknown.
+static u32 LocationNow()
+{
+    if (exe::RoomInfoOwner.ok())
+    {
+        const uintptr_t owner = exe::RoomInfoOwner.get();
+        const u32 base = U32(owner + 0x34), loc = U32(owner + 0x38);
+        if (loc && base && base == Mem<u32>(exe::PlayerBase))
+            return loc;
+    }
+    u32 loc = 0;
+    return CallU(F().location, loc) == 0 ? loc : 0;
 }
 
 std::string RoomKey()
@@ -511,8 +613,8 @@ std::string RoomKey()
     if (!Docked())
         return "";
     const Fns& f = F();
-    u32 loc = 0;
-    if (CallU(f.location, loc) != 0 || !loc)
+    const u32 loc = LocationNow();
+    if (!loc)
         return "";
     if (auto it = cache.find(loc); it != cache.end())
         return it->second;
@@ -534,8 +636,8 @@ std::wstring RoomName()
     if (!Docked())
         return L"";
     const Fns& f = F();
-    u32 loc = 0;
-    if (CallU(f.location, loc) != 0 || !loc)
+    const u32 loc = LocationNow();
+    if (!loc)
         return L"";
     if (auto it = cache.find(loc); it != cache.end())
         return it->second;
@@ -621,10 +723,18 @@ bool Cargo(int& used, int& capacity)
     used = capacity = -1;
     const Fns& f = F();
     u32 arch = ClientShipArch(); // (the client's copy first: multiplayer too)
-    if (!arch && CallU(f.shipId, arch) != 0)
-        arch = 0;
     if (!arch)
-        return false;
+    {
+        // no ship by the client's copy: the server's answer says whether there is none (a new character before its first ship,
+        // M01's Manhattan): then the game's own figures are 0 / 0, as the dealer window's hold (exe::WindowHold 0x4C63E0 skips a ship
+        // archetype of 0). Unknown (no server here: multiplayer) stays unknown
+        u32 server = 0;
+        if (CallU(f.shipId, server) != 0)
+            return false;
+        if (!server)
+            return used = capacity = 0, true;
+        arch = server;
+    }
     const uintptr_t ship = Arch(f.getShip, arch);
     if (!ship)
         return false;
@@ -684,6 +794,22 @@ std::wstring HintText(u32 ctl)
     return ids ? TrimW(text::Ids(ids)) : L"";
 }
 
+std::string ButtonPicture(u32 ctl)
+{
+    char path[0x100];
+    if (!ctl || !exe::ControlMeshGet.ok() || !(exe::VtIconButton.is(U32(ctl)) || exe::VtImage.is(U32(ctl))) || !Read(ctl + 0xD0, path, sizeof path))
+        return "";
+    const size_t n = strnlen(path, sizeof path);
+    if (n == sizeof path || n < 4 || _stricmp(path + n - 4, ".3db"))
+        return "";
+    return "DATA\\" + std::string(path, n);
+}
+bool ButtonTurns(u32 ctl)
+{
+    u8 turns = 0;
+    return ctl && exe::VtIconButton.is(U32(ctl)) && Read(ctl + 0x332, &turns, 1) && turns != 0;
+}
+
 // ================= dealers
 namespace
 {
@@ -702,7 +828,7 @@ bool PendingPurchase(Transfer& out)
     if (!dealer || !exe::DealerSelectedGood.ok())
         return false;
     // the dealer's own list: +0x360 = 0 (the player's list points at the dealer there), +0x3A4 the selected row,
-    // +0x978 its kind (FREELANCER_RE "Equipment dealer")
+    // +0x978 its kind (docs\game\windows.md "Equipment dealer")
     if (U32(dealer + 0x360) != 0 || static_cast<int>(U32(dealer + 0x3A4, 0xFFFFFFFF)) < 0)
         return false;
     if (!Find("BuySellTradeButton"))
@@ -748,8 +874,8 @@ Deal DealOf(u32 mark)
     }
 }
 
-// A munition's energy_damage (weapon_equip.ini) and constants.ini [ShieldEquipConsts] HULL_DAMAGE_FACTOR, read once
-// (the game keeps no energy field it is known to read back here: core\game\space_rounds.cpp reads the same ini).
+// A munition's own energy_damage, without its explosion's (space::MunitionOf's has both), and constants.ini
+// [ShieldEquipConsts] HULL_DAMAGE_FACTOR, from the files, read once (as core\game\round_tables.cpp reads them).
 static bool EnergyDamage(u32 munition, float& energy, float& factor)
 {
     static bool loaded = false;
@@ -779,6 +905,37 @@ static bool EnergyDamage(u32 munition, float& energy, float& factor)
     energy = it != energyOf.end() ? it->second : 0.0f; // (no energy_damage line = none)
     return !energyOf.empty();
 }
+float HullToShield()
+{
+    float energy = 0, factor = 0;
+    EnergyDamage(0, energy, factor);
+    return factor;
+}
+
+// The client's part of an archetype (Root +4; it names its archetype at +0x14) holds the list: first +0x24, end +0x28, {file, level} each
+// (its reader 0x406DC0, its loader 0x407100)
+std::vector<std::string> MaterialFiles(u32 arch, bool ship)
+{
+    std::vector<std::string> out;
+    const uintptr_t root = Arch(ship ? F().getShip : F().getEquip, arch), part = root ? U32(root + 4) : 0;
+    if (!part || U32(part + 0x14) != root)
+        return out;
+    const uintptr_t first = U32(part + 0x24), end = U32(part + 0x28);
+    constexpr uintptr_t kPair = 8, kMost = 16;
+    if (!first || end < first || (end - first) % kPair || end - first > kMost * kPair)
+        return out;
+    for (uintptr_t at = first; at < end; at += kPair)
+    {
+        char file[MAX_PATH] = {};
+        const uintptr_t name = U32(at);
+        for (size_t i = 0; name && i + 1 < sizeof file && Read(name + i, &file[i], 1) && file[i]; ++i)
+            ;
+        file[sizeof file - 1] = 0;
+        if (file[0])
+            out.push_back(file);
+    }
+    return out;
+}
 
 bool GunOf(u32 arch, Gun& out)
 {
@@ -791,20 +948,16 @@ bool GunOf(u32 arch, Gun& out)
     out.name = hudinfo::EquipName(arch);
     // Archetype::Launcher: refire_delay +0x90, muzzle_velocity +0x94 (Common.dll's ini reader 0x62F6150..), projectile id
     // +0x98 (CELauncher's ctor 0x62992B0 looks it up); Gun: hp_gun_type vector begin +0xC0 / end +0xC4 of u32 (read in game 25 Oct 2026: Justice Mk I = {15})
-    const float refire = F32(g + 0x90), muzzle = F32(g + 0x94), power = F32(g + 0x8C); // power_usage +0x8C (space_internal.h)
+    const float refire = F32(g + 0x90), muzzle = F32(g + 0x94), power = F32(g + 0x8C); // power_usage +0x8C (world_objects.h)
     const u32 proj = U32(g + 0x98);
     out.rate = refire > 0.001f ? 1.0f / refire : -1;
     out.speed = muzzle > 0 ? muzzle : -1;
     if (out.rate > 0 && power >= 0 && power < 1e6f)
         out.energyPs = power * out.rate;
-    if (const uintptr_t m = Arch(f.getEquip, proj);
-        m && hk::IsExportedClass(reinterpret_cast<const void*>(m), "common.dll", "??_7Munition@Archetype@@6B@"))
+    if (const space::MunitionRead m = space::MunitionOf(reinterpret_cast<const void*>(Arch(f.getEquip, proj))); m.arch && !m.mine)
     {
-        // Munition hull_damage + its explosion's (core\game\space_rounds.cpp MunitionDamage)
-        out.damage = F32(m + 0x80) + ExplosionDamage(U32(m + 0x24));
-        out.homing = U32(m + 0x90) == 2; // Munition seeker LOCK (core\game\space_internal.h kMunitionSeeker)
-        const float life = F32(m + 0x70); // Projectile lifetime
-        out.range = muzzle > 0 && life > 0 ? muzzle * life : -1;
+        out.damage = m.hull, out.homing = m.Homes();
+        out.range = muzzle > 0 && m.life > 0 ? muzzle * m.life : -1;
         if (out.rate > 0 && out.damage >= 0)
         {
             out.hullDps = out.damage * out.rate;
@@ -922,6 +1075,11 @@ bool CompareSelected(Gun& selected, Gun& mounted)
 }
 
 // ================= the ship dealer
+long long HullTradeIn()
+{
+    const u32 ship = ClientShipArch();
+    return ship && exe::ShipTradeIn.ok() ? hk::Call<int(__cdecl*)(u32, bool)>(exe::ShipTradeIn, ship, true) : -1;
+}
 bool SelectedShip(ShipOffer& out)
 {
     out = ShipOffer();
@@ -957,6 +1115,12 @@ bool CharacterHovered(void* obj)
 {
     u8 v = 0;
     return IsCharacter(obj) && Read(reinterpret_cast<uintptr_t>(obj) + 0x2F8, &v, 1) && v;
+}
+
+bool CharacterIsPlayer(void* obj)
+{
+    i32 kind = 0;
+    return IsCharacter(obj) && Read(reinterpret_cast<uintptr_t>(obj) + 0x170, &kind, 4) && kind == 1;
 }
 
 bool CharacterTalking(void* obj)
@@ -1009,7 +1173,10 @@ bool CharacterCard(void* obj, Card& out)
         out.faction = lines.front();
         for (size_t i = 1; i + 1 < lines.size(); ++i)
             out.role += (out.role.empty() ? L"" : L" ") + lines[i];
-        out.attitude = Attitude(out.faction);
+        out.attitude = Attitude(out.faction); // (reads the factions)
+        if (const auto it = g_factions.find(out.faction); it != g_factions.end())
+            for (const char c : it->second.front())
+                out.group += static_cast<char>(tolower(static_cast<unsigned char>(c)));
     }
     return true;
 }

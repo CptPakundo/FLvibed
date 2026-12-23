@@ -1,4 +1,4 @@
-// The nav map's frame and words: navskin.h. The control names: docs\FREELANCER_RE.md "Nav map"; the table: modules\hud\docs\UI_HUD2_SKIN.md 6.1.
+// The nav map's frame and words: navskin.h. The control names: docs\game\windows.md "Nav map"; the table: modules\hud\docs\UI_HUD2_SKIN.md 6.1.
 #include "navskin.h"
 
 #include "flexe.h"
@@ -10,17 +10,25 @@
 #include "game/promptfit.h"
 #include "game/room.h"
 #include "game/space.h"
+#include "h2/h2_buttonnames.h"
+#include "h2_dock.h" // OverMap
 #include "log.h"
+#include "chatline.h"
 #include "navmap_layout.h"
+#include "navmap_record.h"
+#include "navmap_scene.h"
 #include "navnew.h"
 #include "nnpage_kit.h"
+#include "pages/page_record.h"
 #include "safemem.h"
 #include "skin_rules.h"
 #include "skinchip.h"
 #include "text.h"
 #include "ui/hud2_kit.h"
 #include "ui/hud_rows.h"
+#include "ui/glyphs.h"
 #include "ui/ui.h"
+#include "ui/uiopt.h"
 #include "ui/views.h"
 #include "windowtext.h"
 
@@ -42,17 +50,9 @@ using navlayout::PanelTop;
 using Rc = navlayout::Rect;
 
 // NeuroNetNavMap's fields (07_navmap_facts.md): the viewport in pixels (x, y from the top, width, height) and the view, 0 universe, 1 system, 2 sector.
-constexpr u32 kViewX = 0x424, kViewY = 0x428, kViewW = 0x430, kViewH = 0x434, kView = 0x7D0;
+constexpr u32 kViewX = 0x424, kViewY = 0x428, kViewW = 0x430, kViewH = 0x434;
 constexpr u32 kLeftWindow = 0xBB8, kRightWindow = 0xBBC;
 
-enum Group
-{
-    GView,
-    GMission,
-    GSelect,
-    GLayer,
-    GFilter
-};
 struct Def
 {
     const char* native;   // the button the chip calls
@@ -62,37 +62,44 @@ struct Def
     Group group;
     int mode; // a layer: exe::NavMapMode's value (-1 none)
 };
-// Words for icons, by the table of 6.1. A map's button stands where the game shows it, disabled where the game disables it.
-const Def kDefs[] = {
-    {"NavMapShipButton", nullptr, L"SYSTEM", nullptr, GView, -1},
-    {"NavMapUniverseButton", nullptr, L"SIRIUS", nullptr, GView, -1},
-    {"NavMapContinueButton", "NavMapContinueText", L"CONTINUE", nullptr, GMission, -1},
-    {"NavMapAbortMissionButton", "NavMapAbortMissionText", L"ABORT MISSION", nullptr, GMission, -1},
-    {"NavMapSetWaypointButton", nullptr, L"SET WAYPOINT", nullptr, GSelect, -1},
-    {"NavMapBestPathButton", nullptr, L"BEST PATH", nullptr, GSelect, -1},
-    {"NavMapInZoom", nullptr, L"ZOOM IN", L"OPEN SYSTEM", GSelect, -1},
-    {"NavMapOutZoom", nullptr, L"ZOOM OUT", nullptr, GSelect, -1},
-    {"NavMapClearWaypointButton", nullptr, L"CLEAR", nullptr, GSelect, -1},
-    {"NavMapClearAllWaypointsButton", "NavMapClearAllWaypointsText", L"CLEAR ALL", nullptr, GSelect, -1},
-    {"NavMapSelectObjectButton", nullptr, L"SELECT", nullptr, GSelect, -1},
-    {"NavMapJumpGateButton", nullptr, L"JUMP GATE", nullptr, GSelect, -1},
-    {"NavMapPhysicalFilter", nullptr, L"PHYSICAL", nullptr, GLayer, 0},
-    {"NavMapPoliticalFilter", nullptr, L"POLITICAL", nullptr, GLayer, 1},
-    {"NavMapPatrolFilter", nullptr, L"PATROLS", nullptr, GLayer, 2},
-    {"NavMapmineableFilter", nullptr, L"MINING", nullptr, GLayer, 5},
-    {"NavMapBaseListFilter", nullptr, L"BASES", nullptr, GLayer, 7},
-    {"NavMapLegendFilter", nullptr, L"LEGEND", nullptr, GLayer, 4},
-    {"NavMapMissionFilter", nullptr, L"MISSION", nullptr, GLayer, 3},
-    {"NavMapLabelButton", nullptr, L"LABELS", nullptr, GFilter, -1},
-    {"NavMapAllFilter", nullptr, L"ALL", nullptr, GFilter, -1},
-    {"NavMapFriendlyFilter", nullptr, L"FRIENDLY", nullptr, GFilter, -1},
-    {"NavMapHostileFilter", nullptr, L"HOSTILE", nullptr, GFilter, -1},
+// Words for icons, by the table of 6.1: the buttons' names, HUD 2's one table's (h2\h2_buttonnames.h). A map's button stands
+// where the game shows it, disabled where the game disables it.
+using h2::ButtonWord;
+constexpr Def kDefs[] = {
+    {"NavMapShipButton", nullptr, ButtonWord(h2::kBnNavShip), nullptr, GView, -1},
+    {"NavMapUniverseButton", nullptr, ButtonWord(h2::kBnNavUniverse), nullptr, GView, -1},
+    {"NavMapContinueButton", "NavMapContinueText", ButtonWord(h2::kBnNavContinue), nullptr, GMission, -1},
+    {"NavMapAbortMissionButton", "NavMapAbortMissionText", ButtonWord(h2::kBnNavAbortMission), nullptr, GMission, -1},
+    {"NavMapSetWaypointButton", nullptr, ButtonWord(h2::kBnNavSetWaypoint), nullptr, GSelect, -1},
+    {"NavMapBestPathButton", nullptr, ButtonWord(h2::kBnNavBestPath), nullptr, GSelect, -1},
+    {"NavMapInZoom", nullptr, ButtonWord(h2::kBnNavZoomIn), ButtonWord(h2::kBnNavOpenSystem), GSelect, -1},
+    {"NavMapOutZoom", nullptr, ButtonWord(h2::kBnNavZoomOut), nullptr, GSelect, -1},
+    {"NavMapClearWaypointButton", nullptr, ButtonWord(h2::kBnNavClearWaypoint), nullptr, GSelect, -1},
+    {"NavMapClearAllWaypointsButton", "NavMapClearAllWaypointsText", ButtonWord(h2::kBnNavClearAll), nullptr, GSelect, -1},
+    {"NavMapSelectObjectButton", nullptr, ButtonWord(h2::kBnNavSelect), nullptr, GSelect, -1},
+    {"NavMapJumpGateButton", nullptr, ButtonWord(h2::kBnNavJumpGate), nullptr, GSelect, -1},
+    {"NavMapPhysicalFilter", nullptr, ButtonWord(h2::kBnNavPhysical), nullptr, GLayer, 0},
+    {"NavMapPoliticalFilter", nullptr, ButtonWord(h2::kBnNavPolitical), nullptr, GLayer, 1},
+    {"NavMapPatrolFilter", nullptr, ButtonWord(h2::kBnNavPatrols), nullptr, GLayer, 2},
+    {"NavMapmineableFilter", nullptr, ButtonWord(h2::kBnNavMining), nullptr, GLayer, 5},
+    {"NavMapBaseListFilter", nullptr, ButtonWord(h2::kBnNavBases), nullptr, GLayer, 7},
+    {"NavMapLegendFilter", nullptr, ButtonWord(h2::kBnNavLegend), nullptr, GLayer, 4},
+    {"NavMapMissionFilter", nullptr, ButtonWord(h2::kBnNavMission), nullptr, GLayer, 3},
+    {"NavMapLabelButton", nullptr, ButtonWord(h2::kBnNavLabels), nullptr, GFilter, -1},
+    {"NavMapAllFilter", nullptr, ButtonWord(h2::kBnNavAll), nullptr, GFilter, -1},
+    {"NavMapFriendlyFilter", nullptr, ButtonWord(h2::kBnNavFriendly), nullptr, GFilter, -1},
+    {"NavMapHostileFilter", nullptr, ButtonWord(h2::kBnNavHostile), nullptr, GFilter, -1},
 };
 constexpr int kDefCount = static_cast<int>(sizeof(kDefs) / sizeof(kDefs[0]));
 constexpr int kLayerLine = kDefCount; // the pad's one line of layers
 constexpr int kOpenLayers = kDefCount + 1; // the mouse's chip that opens the layers' card
 static bool g_layersOpen = false;
 static_assert(kDefCount + 2 <= 32, "every chip fits the click box beside the strip");
+static_assert(kDefs[kAbortButton].group == GMission && kDefs[kPhysicalButton].mode == 0 && kDefs[kBaseListButton].mode == 7 && kDefs[kLegendButton].mode == 4 &&
+                  kDefs[kLabelsButton].group == GFilter && kAllButton + 3 == kDefCount && kDefs[kSetWaypointButton].word == ButtonWord(h2::kBnNavSetWaypoint) &&
+                  kDefs[kBestPathButton].word == ButtonWord(h2::kBnNavBestPath) && kDefs[kClearWaypointButton].word == ButtonWord(h2::kBnNavClearWaypoint) &&
+                  kDefs[kClearAllButton].word == ButtonWord(h2::kBnNavClearAll),
+              "navskin::ButtonId: kDefs' places");
 
 struct Chip
 {
@@ -111,8 +118,8 @@ static bool g_pad = false;
 // What the full-screen map draws over itself (the title, the strip, the cards, the chips, the lines at its foot): the labels keep out of it (issue 72; text draws after
 // every plate, so a label there stood on the card). The map's labels draw first, so they read the last frame's.
 constexpr int kMaxKeepOut = 24;
-static Rc g_keepOut[kMaxKeepOut], g_keepNext[kMaxKeepOut];
-static int g_nKeepOut = 0, g_nKeepNext = 0;
+static Rc g_keepOut[kMaxKeepOut];
+static int g_nKeepOut = 0;
 
 bool NativeAsked() { return g_nativeAsked; }
 
@@ -157,9 +164,10 @@ bool Bind(u32 root, Hides& out)
     }
     if (const u32 c = Child(root, "NavMapCloseButton")) // (the lane's CLOSE, the pad's B)
         out.art[out.nArt++] = c;
-    // the game's info card on the selection (its framed box, title and words) stood over HUD 2's VIEW panel (the owner's frames, 7 Nov 2026: "This still needs
+    // the game's info card on the selection (its framed box, title and words) stood over HUD 2's VIEW panel (the maintainer's frames, 7 Nov 2026: "This still needs
     // fixing"): hidden. The map still marks and labels the selection; HUD 2's own card is the map plan's P3 (docs\MAP_PLAN.md: +0x90C is no selection to read)
-    for (const char* name : {"NavMapInfoCard", "NavMapInfoText", "NavMapInfoTitle"})
+    // (... nor its "?" on the map, which opens that card: the page's INFO by the selection is it)
+    for (const char* name : {"NavMapInfo", "NavMapInfoCard", "NavMapInfoText", "NavMapInfoTitle"})
         if (const u32 c = Child(root, name))
             out.art[out.nArt++] = c;
     if (navnew::On()) // the full-screen map: HUD 2 draws the sectors, and the left panel names the system
@@ -187,7 +195,9 @@ bool Bind(u32 root, Hides& out)
     return true;
 }
 
-void BeginPass() { g_nChips = 0; }
+static bool g_full = false; // the full-screen map's furniture drew this pass (FullShown)
+void BeginPass() { g_nChips = 0, g_full = false; }
+bool FullShown() { return g_full; }
 
 // The mission briefing's CONTINUE / ABORT MISSION: hiding the captions as art took their frames but not their words, so the game's CONTINUE stood at the map's foot under
 // the panel's own chip (Shockwave, 7 Nov 2026). Their text goes blank through the text control's setter (message 0x1D) while the chips stand, and comes back after.
@@ -196,7 +206,11 @@ struct Blanked
     u32 ctl = 0;
     wchar_t saved[48] = {};
 };
-static Blanked g_blanked[2];
+// (... and what HUD 2's page over the map says and asks itself: no best path, the abort question's two answers; the briefing's title, the game's
+// MissionBriefingText at the top centre in the game's own letters, which the page's place card says instead - remnant 4, OW 2428)
+constexpr int kBlanks = 6, kBriefingTitle = 5;
+static const char* const kBlankNames[kBlanks] = {"NavMapContinueText", "NavMapAbortMissionText", "NavMapNoBestPathText", "NavMapAbortYesText", "NavMapAbortNoText", "MissionBriefingText"};
+static Blanked g_blanked[kBlanks];
 static bool SetCaption(u32 ctl, const wchar_t* text)
 {
     __try
@@ -214,10 +228,10 @@ static bool SetCaption(u32 ctl, const wchar_t* text)
 }
 static void BlankCaptions()
 {
-    static const char* const kNames[2] = {"NavMapContinueText", "NavMapAbortMissionText"};
-    for (int i = 0; i < 2; ++i)
+    for (int i = 0; i < (h2dock::OverMap() ? kBlanks : 2); ++i)
     {
-        const u32 c = Child(g_root, kNames[i]);
+        // (the briefing's title is not the map's own child: the briefing's window over it, found where it shows)
+        const u32 c = i == kBriefingTitle ? uiclick::FindVisible(kBlankNames[i]) : Child(g_root, kBlankNames[i]);
         std::wstring now;
         if (!c || !TextOf(c, now) || now == L" ")
             continue;
@@ -229,14 +243,19 @@ static void BlankCaptions()
 }
 static void RestoreCaptions()
 {
-    static const char* const kNames[2] = {"NavMapContinueText", "NavMapAbortMissionText"};
-    for (int i = 0; i < 2; ++i)
+    for (int i = 0; i < kBlanks; ++i)
     {
         Blanked& b = g_blanked[i];
-        if (b.ctl && uiclick::Find(kNames[i]) == b.ctl) // (only the control that is still there)
+        if (b.ctl && uiclick::Find(kBlankNames[i]) == b.ctl) // (only the control that is still there)
             SetCaption(b.ctl, b.saved);
         b = Blanked();
     }
+}
+
+std::wstring BriefingTitle()
+{
+    const Blanked& b = g_blanked[kBriefingTitle];
+    return b.ctl && uiclick::FindVisible(kBlankNames[kBriefingTitle]) == b.ctl ? std::wstring(b.saved) : std::wstring();
 }
 
 void Unbind()
@@ -261,9 +280,8 @@ static bool NativeEnabled(u32 ctl)
 
 static int View()
 {
-    u32 v = 1;
-    R32(g_root + kView, v);
-    return static_cast<int>(v);
+    const int v = navview::ViewOf(g_root);
+    return v < 0 ? 1 : v;
 }
 
 static int Layer()
@@ -281,7 +299,7 @@ static bool LabelsOn()
         return false;
     u8 on = 0;
     safemem::Read(static_cast<u32>(exe::NavMapLabelsOn.get()), &on, 1);
-    return on != 0;
+    return navnew::LabelsShown(on != 0);
 }
 
 static const wchar_t* Word(int id, int view) { return view == 0 && kDefs[id].universeWord ? kDefs[id].universeWord : kDefs[id].word; }
@@ -378,261 +396,103 @@ static bool g_show = false; // the under pass found the map up: the overlay draw
 static Rc g_mapRect;
 
 // A panel's plate eases to what it holds (kMoveSec's rule: a change of height travels): its height of the last frame is this frame's plate, and the content says the next.
-static float g_panelH[3] = {};
-static float g_cardAt[2] = {};
-static bool g_cardUp = false, g_clickWas = false; // the mouse's card: where it opened
+// (the full-screen map's furniture carries them in its scene's state, navmap_scene.h; the in-window form shares the panels' heights)
+static navscene::SceneState g_scene;
+static float (&g_panelH)[3] = g_scene.panelH;
 static unsigned long long g_panelTick = 0;
 
-static void KeepOut(const Rc& r)
+static float PanelDt() { return std::min(0.05f, static_cast<float>(flclock::WallMs64() - g_panelTick) / 1000.0f); }
+static void EasePanel(float& h, float target) { navscene::Ease(h, target, PanelDt()); }
+
+// The click box's slot for a full-screen map's chip, its action by its id (navmap_scene.h SceneIn hot).
+static int HotChip(void*, const Rc& r, int id)
 {
-    if (g_nKeepNext < kMaxKeepOut)
-        g_keepNext[g_nKeepNext++] = r;
-}
-static void Keep(const Rc& r)
-{
-    g_keep.push_back({r.x0, r.y0, r.x1, r.y1});
-    KeepOut(r);
+    return skinchip::Hot(r, [](int i) { i == kOpenLayers ? void(g_layersOpen = !g_layersOpen) : i == kLayerLine ? StepLayer(+1) : Press(i); }, id);
 }
 
-static void EasePanel(float& h, float target)
-{
-    const unsigned long long now = GetTickCount64();
-    const float dt = std::min(0.05f, static_cast<float>(now - g_panelTick) / 1000.0f);
-    h += (target - h) * (1 - std::exp(-dt / 0.05f));
-    if (std::fabs(target - h) < 1)
-        h = target;
-}
-
-// The full-screen map's furniture (docs\MAP_PLAN.md; the owner, 7 Nov 2026: "the two panels at the sides of the navmap ... need to be re-considered"): nothing frames the map. The system's name
-// and one row of chips along the top, how the map moves as one dim line above the strip, and two cards that exist only while they have something to say.
+// The full-screen map's furniture (docs\MAP_PLAN.md; the maintainer, 7 Nov 2026: "the two panels at the sides of the navmap ... need to be re-considered"):
+// what it shows read from the game and the views here, laid out and drawn by navmap_scene.cpp; its chips, keep-outs and lane keep-outs taken back.
 static void DrawFull(const navlayout::MapOut& lay, int v, int layer, float size, int hover, bool pad)
 {
-    const float W = g_W, H = g_H, side = lay.side * W, right = W - side, gap = kChipGap * H, pad2 = kPanelPad * H;
-    const float top = deckmode::EdgeH() * H, chipH = kChipH * H;
+    const float W = g_W, H = g_H;
     auto shown = [&](int i) { return g_ctl[i] && Shown(g_ctl[i]); };
-    // the title: the game's own word for the system on show, where every other tab has its title (issue 74: the solver's margin, which gives way to the
-    // gutter below about 16:9, is the cards')
-    std::wstring name;
+    navscene::SceneIn in;
+    in.W = W, in.H = H, in.side = lay.side * W, in.panel = lay.panel * H, in.top = deckmode::EdgeH() * H;
+    in.laneTopH = deckmode::LaneTopH(), in.laneBottomH = deckmode::LaneBottomH();
+    in.size = size, in.glyphs = {glyphs::Current(), uiopt::Get().glyphLook}, in.signH = hudsize::SignH(H);
+    g_full = true;
+    in.laneTaken = chatline::Open(); // (the open chat line stands in the lane over the map: chatline.h TakesLane)
+    // the keyboard's: it shares the lane with the mouse's line, left of the strip's CLOSE (chatline.h Share)
+    const page::ViewIn::LaneShare share = chatline::Share(lay.side * W, nnstrip::CloseLeft() - 0.02f * H, pad);
+    in.share = share.on, in.shareRight = share.right, in.shareNeed = share.need, in.shareNeedMin = share.needMin, in.shareNeedLeast = share.needLeast, in.shareLineTop = share.lineTop;
+    in.pad = pad, in.view = v, in.zoomed = !navview::AtWidest(), in.inSpace = space::PlayerShipId() != 0, in.listOpen = g_listOpen;
+    in.focus = g_focus, in.layersOpen = g_layersOpen, in.hover = hover, in.openLayersId = kOpenLayers;
+    // the title: the game's own word for the system on show, at the pages' title place
     if (const u32 c = Child(g_root, "NavMapSystemName"))
-        TextOf(c, name);
-    g_nKeepNext = 0;
-    if (!name.empty())
-    {
-        const nnkit::Frame f = nnkit::Bounds();
-        nnkit::Title(f, name);
-        const float h = 0.044f * H; // (Title's size)
-        KeepOut({f.left, f.titleY - h * 0.6f, f.left + TextWidth(name, h), f.titleY + h * 0.6f});
-    }
-    // the strip and the mouse's CLOSE: they draw after the map in the pass, so their places from the last (issue 72: names stood on the tabs)
+        TextOf(c, in.system);
+    const nnkit::Frame f = nnkit::Bounds();
+    in.titleLeft = f.left, in.titleY = f.titleY;
+    // the strip and the mouse's CLOSE, the pad's prompt pills (one row or two): they draw after the map, so their places from the last
     Rc strip[2];
     for (int i = 0, n = nnstrip::LastAreas(strip); i < n; ++i)
-        KeepOut(strip[i]);
-    // the pad's prompt lane (A SELECT ... B CLOSE), each pill as the controller's bar drew it, in one row or two: it draws after the map too (issue 72: Trenton
-    // Outpost stood under A SELECT)
+        in.after.push_back(strip[i]);
     float plates[promptfit::kLaneMax * 4];
     for (int i = 0, n = views::DevicePromptPlates(plates, promptfit::kLaneMax); i < n; ++i)
-        KeepOut({plates[i * 4], plates[i * 4 + 1], plates[i * 4 + 2], plates[i * 4 + 3]});
-    // the mouse's way into the layers' card, where the pad has D-pad right
-    if (!pad)
-    {
-        const float w = TextWidth(L"LAYERS", size) + 2 * pad2;
-        DrawChip(kOpenLayers, {right - w, top, right, top + chipH}, L"LAYERS", size, true, g_layersOpen, false, hover);
-        KeepOut({right - w, top, right, top + chipH});
-    }
-    // the left card: what the mission asks and the route
-    int mission[4], nm = 0;
-    for (int i = 0; i < kDefCount && nm < 4; ++i)
+        in.after.push_back({plates[i * 4], plates[i * 4 + 1], plates[i * 4 + 2], plates[i * 4 + 3]});
+    // the left card's words and chips, the selection's card and what it offers on the mouse, the layers' card's chips
+    navnew::ReadLeft(in.objective, in.route);
+    for (int i = 0; i < kDefCount && in.mission.size() < 4; ++i)
         if (kDefs[i].group == GMission && shown(i))
-            mission[nm++] = i;
-    const bool info = navnew::HasInfo();
-    const float cardTop = top + chipH + 2 * gap + 0.012f * H;
-    if (info || nm)
-    {
-        if (g_panelH[0] <= 0)
-            g_panelH[0] = 0.15f * H;
-        const Rc p = {side, cardTop, side + lay.panel * H, cardTop + g_panelH[0]};
-        Plate(p.x0, p.y0, p.x1, p.y1, 0.012f * H, kTL | kBR, 0.92f, kChrome, 0.69f);
-        float y = info ? navnew::DrawLeft(p, H, false) : p.y0 + pad2 - gap;
-        for (int k = 0; k < nm; ++k)
-        {
-            Rc c[1];
-            y = Grid(p, H, y + gap, 1, 1, c);
-            DrawChip(mission[k], c[0], kDefs[mission[k]].word, size, NativeEnabled(g_ctl[mission[k]]), false, false, hover);
-        }
-        EasePanel(g_panelH[0], y + pad2 - p.y0);
-        Keep(p);
-    }
-    else
-        g_panelH[0] = 0;
-    // the right card: the selection, and on the mouse what it offers (the pad's are its prompts)
-    int sel[8], nSel = 0;
+            in.mission.push_back({i, kDefs[i].word, NativeEnabled(g_ctl[i]), false});
+    navnew::ReadRight(in.card, in.selRead, in.selEdge, in.selName, in.selHasId, in.selLine);
     if (!pad)
-        for (int i = 0; i < kDefCount && nSel < 8; ++i)
+        for (int i = 0; i < kDefCount && in.select.size() < 8; ++i)
             if (kDefs[i].group == GSelect && shown(i))
-                sel[nSel++] = i;
-    const bool card = navnew::HasCard();
-    if (card || nSel)
+                in.select.push_back({i, Word(i, v), NativeEnabled(g_ctl[i]), false});
+    for (int i = 0; i < 2; ++i)
+        in.views[i] = {i, kDefs[i].word, shown(i) && NativeEnabled(g_ctl[i]) && !Current(i, v, layer), Current(i, v, layer)};
+    for (int i = 0; i < kDefCount && in.layers.size() < 12; ++i)
+        if ((kDefs[i].group == GLayer || kDefs[i].group == GFilter) && shown(i))
+            in.layers.push_back({i, kDefs[i].word, NativeEnabled(g_ctl[i]), Current(i, v, layer)});
+    in.mouseX = static_cast<float>(fl::MouseX()), in.mouseY = static_cast<float>(fl::MouseY());
+    in.clicked = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+    in.dt = PanelDt();
+    in.hot = HotChip;
+    navscene::SceneOut out;
+    pagerec::Stands(navscene::kSceneId, pagerec::Rank::Surface); // (a take with no page standing names the furniture: page_record.h)
+    if (pagerec::On() && pagerec::Wants(navscene::kSceneId)) // (a take that names the furniture only)
     {
-        if (g_panelH[1] <= 0)
-            g_panelH[1] = 0.15f * H;
-        const float w = lay.panel * H;
-        Rc p = {right - w, cardTop, right, cardTop + g_panelH[1]};
-        // on the mouse the card opens where the click was, as the game's popup did: what it offers stands a short move away
-        if (!pad)
-        {
-            const float mx = static_cast<float>(fl::MouseX()), my = static_cast<float>(fl::MouseY());
-            const bool inside = mx >= g_cardAt[0] - 1 && mx <= g_cardAt[0] + w + 1 && my >= g_cardAt[1] - 1 && my <= g_cardAt[1] + g_panelH[1] + 1;
-            const bool clicked = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
-            if (!g_cardUp || (clicked && !g_clickWas && !inside))
-            {
-                const float gapX = 0.03f * H;
-                g_cardAt[0] = mx + gapX + w <= right ? mx + gapX : std::max(side, mx - gapX - w);
-                g_cardAt[1] = my;
-            }
-            g_clickWas = clicked;
-            const float top = std::max(cardTop, std::min(g_cardAt[1] - 0.02f * H, deckmode::LaneTopH() * H - 0.08f * H - g_panelH[1]));
-            p = {g_cardAt[0], top, g_cardAt[0] + w, top + g_panelH[1]};
-        }
-        g_cardUp = true;
-        Plate(p.x0, p.y0, p.x1, p.y1, 0.012f * H, kTL | kBR, 0.92f, kChrome, 0.69f);
-        float y = navnew::DrawRight(p, H);
-        y = y > p.y0 ? y : p.y0 + pad2 - gap;
-        if (nSel)
-        {
-            Rc c[8];
-            y = Grid(p, H, y + gap, nSel, 2, c);
-            for (int i = 0; i < nSel; ++i)
-                DrawChip(sel[i], c[i], Word(sel[i], v), size, NativeEnabled(g_ctl[sel[i]]), false, false, hover);
-        }
-        EasePanel(g_panelH[1], y + pad2 - p.y0);
-        Keep(p);
+        // the scene recorder (navmap_record.h): the same furniture, its click box's answers kept; drawn exactly as below
+        navscene::Record rec;
+        navscene::ToRecord(in, g_scene, rec);
+        navscene::Tape tape;
+        tape.hot = in.hot, tape.ctx = in.hotCtx, tape.answers = &rec.hot;
+        in.hot = navscene::Tape::Hot, in.hotCtx = &tape;
+        page::ViewIn vin = {};
+        vin.W = W, vin.H = H;
+        page::PageState pst = {};
+        pagerec::Before(navscene::kSceneId, vin, &rec, pst);
+        navscene::Furniture(in, g_scene, out);
+        pagerec::Amend(&rec);
+        page::ViewOut vo;
+        navscene::ToViewOut(out, vo);
+        pagerec::After(vo);
     }
     else
-        g_panelH[1] = 0, g_cardUp = false;
-    // the layers' card, under the selection's: it comes when asked for (the pad's D-pad right, the mouse's LAYERS) and goes with the asking. Its chips always answer the pad's walk
+        navscene::Furniture(in, g_scene, out);
+    if (share.on && out.lineSet)
     {
-        const bool open = pad ? g_focus >= 0 : g_layersOpen;
-        const float w = lay.panel * H, head = kSectionH * H, y0 = cardTop + (pad && (card || nSel) ? g_panelH[1] + gap : 0);
-        const Rc p = {right - w, y0, right, y0 + std::max(g_panelH[2], 0.1f * H)};
-        if (open)
-            Plate(p.x0, p.y0, p.x1, p.y1, 0.012f * H, kTL | kBR, 0.92f, kChrome, 0.69f);
-        auto chip = [&](int id, const wchar_t* word, const Rc& r, bool enabled, bool current)
-        {
-            if (open)
-                DrawChip(id, r, word, size, enabled, current, false, hover);
-            else if (g_nChips <= kDefCount + 1)
-                g_chips[g_nChips++] = {id, r, enabled, false};
-        };
-        float y = p.y0 + pad2;
-        if (open)
-            skinchip::Section(p.x0 + pad2, y + head / 2, L"VIEW");
-        y += head;
-        Rc c[12];
-        y = Grid(p, H, y, 2, 2, c);
-        for (int i = 0; i < 2; ++i)
-            chip(i, kDefs[i].word, c[i], shown(i) && NativeEnabled(g_ctl[i]) && !Current(i, v, layer), Current(i, v, layer));
-        y += gap;
-        if (open)
-            skinchip::Section(p.x0 + pad2, y + head / 2, L"LAYERS");
-        y += head;
-        int ids[12], nt = 0;
-        for (int i = 0; i < kDefCount && nt < 12; ++i)
-            if ((kDefs[i].group == GLayer || kDefs[i].group == GFilter) && shown(i))
-                ids[nt++] = i;
-        const bool odd = nt % 2 != 0;
-        float bottom = Grid(p, H, y, nt - (odd ? 1 : 0), 2, c);
-        if (odd)
-        {
-            Rc last[1];
-            bottom = Grid(p, H, nt > 1 ? bottom + gap : y, 1, 1, last);
-            c[nt - 1] = last[0];
-        }
-        for (int i = 0; i < nt; ++i)
-            chip(ids[i], kDefs[ids[i]].word, c[i], NativeEnabled(g_ctl[ids[i]]), Current(ids[i], v, layer));
-        EasePanel(g_panelH[2], bottom + pad2 - p.y0);
-        if (open)
-            Keep(p);
+        page::ViewOut::LinePlan plan;
+        plan.set = true, plan.x0 = out.lineX0, plan.words = out.lineWords, plan.least = out.lineLeast, plan.step = out.lineStep;
+        chatline::SetPlan(plan, share.right);
     }
-    // the bottom's left half, the mirror of the prompts: how to move about the map, in two lines; what does nothing now dims, and a line that does not fit loses its last words first
-    if (pad)
-    {
-        // (only what a press does right now, the rest closes up: with the layers' card or the list open the D-pad is theirs, the list's A too, so the cursor has no use; zoom and pan go on: the owner, 7 Nov 2026)
-        const bool system = v != 0, zoomed = system && !navview::AtWidest(), inSpace = space::PlayerShipId() != 0, map = !g_listOpen, free = map && g_focus < 0;
-        struct Row
-        {
-            glyphs::Id a, b;
-            const wchar_t* word;
-            bool lit;
-        };
-        // (a stick and its click share a glyph, so the words tell them apart, MOVE and CLICK, each stick's two side by side: the owner, 7 Nov 2026)
-        const Row upper[5] = {{glyphs::LS, glyphs::COUNT, L"MOVE CURSOR", map},
-                              {glyphs::L3, glyphs::COUNT, L"CLICK FIND ME", system && inSpace},
-                              {glyphs::RS, glyphs::COUNT, L"MOVE MAP", zoomed},
-                              {glyphs::R3, glyphs::COUNT, system ? L"CLICK SIRIUS MAP" : L"CLICK BACK TO SYSTEM", true},
-                              {glyphs::DU, glyphs::DD, inSpace ? L"NEXT DESTINATION" : L"NEXT OBJECT", system && free}};
-        const Row lower[3] = {{glyphs::LT, glyphs::RT, system ? L"ZOOM" : L"OPEN SYSTEM", true},
-                              {glyphs::DL, glyphs::COUNT, L"DESTINATIONS", inSpace && free},
-                              {glyphs::DR, glyphs::COUNT, L"LAYERS", free}};
-        const float gh = 0.030f * H, limit = W * 0.408f; // (the lower line shares the lane with the prompts; the upper has the screen's width)
-        float upperEnd = side;
-        auto line = [&](const Row* rows, int count, float y, float room)
-        {
-            float hx = side;
-            for (int i = 0; i < count; ++i)
-            {
-                const Row& r = rows[i];
-                if (!r.lit)
-                    continue;
-                const float a = 0.95f, wa = GlyphWidth(r.a, gh), wb = r.b != glyphs::COUNT ? GlyphWidth(r.b, gh) + 0.006f * H : 0;
-                const float tw = TextWidth(r.word, TextFloor());
-                if (hx + wa + wb + 0.010f * H + tw > room)
-                    break;
-                Glyph(r.a, hx + wa / 2, y, gh, Argb(kChrome, a));
-                hx += wa + 0.006f * H;
-                if (wb > 0)
-                    Glyph(r.b, hx + (wb - 0.006f * H) / 2, y, gh, Argb(kChrome, a)), hx += wb;
-                Text(hx + 0.004f * H, y, r.word, TextFloor(), Argb(kInk, a));
-                hx += 0.004f * H + tw + 0.020f * H;
-            }
-            upperEnd = std::max(upperEnd, hx);
-        };
-        const float laneMid = (deckmode::LaneTopH() + deckmode::LaneBottomH()) / 2 * H;
-        line(upper, 5, laneMid - 0.042f * H, right);
-        // (the prompts' second row, when they need one, stands beside what this line leaves)
-        Keep({side, deckmode::LaneTopH() * H - 0.06f * H, upperEnd, deckmode::LaneTopH() * H - 0.001f * H});
-        line(lower, 3, laneMid, limit);
-        // (this holds the lane's left, as the tabs did: the prompts stand at the right edge as its mirror, promptbar.cpp CentreLane)
-        Keep({side, deckmode::LaneTopH() * H, limit, deckmode::LaneBottomH() * H});
-    }
-    else
-    {
-        // the mouse's line: what the buttons do, and the same dim rule (HUD 2 is the mouse's too, the owner, 7 Nov 2026). What a selection offers stands on its card
-        const bool system = v != 0, zoomed = system && !navview::AtWidest();
-        const struct
-        {
-            const wchar_t *key, *word;
-            bool lit;
-        } rows[5] = {{L"LEFT CLICK", system ? L"SELECT" : L"SELECT SYSTEM", true},
-                     {L"RIGHT CLICK", L"WAYPOINT", system},
-                     {L"WHEEL", L"ZOOM", system},
-                     {L"HOLD AND DRAG", L"MOVE MAP", zoomed},
-                     {L"HOVER", L"NAME", true}};
-        float hx = side;
-        const float y = (deckmode::LaneTopH() + deckmode::LaneBottomH()) / 2 * H, s = TextFloor();
-        for (const auto& r : rows)
-        {
-            if (!r.lit)
-                continue;
-            const float a = 0.95f;
-            Text(hx, y, r.key, s, Argb(kChrome, a));
-            hx += TextWidth(r.key, s) + 0.010f * H;
-            Text(hx, y, r.word, s, Argb(kInk, a));
-            hx += TextWidth(r.word, s) + 0.030f * H;
-        }
-        KeepOut({side, deckmode::LaneTopH() * H, hx, deckmode::LaneBottomH() * H});
-    }
-    std::copy(g_keepNext, g_keepNext + g_nKeepNext, g_keepOut);
-    g_nKeepOut = g_nKeepNext;
+    for (const navscene::PlacedChip& c : out.chips)
+        if (g_nChips <= kDefCount + 1)
+            g_chips[g_nChips++] = {c.id, c.r, c.enabled, c.stepper};
+    for (const Rc& r : out.keep)
+        g_keep.push_back({r.x0, r.y0, r.x1, r.y1});
+    g_nKeepOut = static_cast<int>(std::min<size_t>(out.keepOut.size(), kMaxKeepOut));
+    std::copy(out.keepOut.begin(), out.keepOut.begin() + g_nKeepOut, g_keepOut);
 }
 
 void Draw(const Win* map, bool pad)
@@ -666,7 +526,7 @@ void DrawOver()
     if (lay.panel < kColumnMin)
         return; // (no room beside the map in this slide's frame: the words wait for it to settle)
     const int v = View(), layer = Layer();
-    // (the popup stands, by the zoom button every popup shows: Set Waypoint is not in the popup of an object the click hit, the owner's Newark, 7 Nov 2026)
+    // (the popup stands, by the zoom button every popup shows: Set Waypoint is not in the popup of an object the click hit, the maintainer's Newark, 7 Nov 2026)
     navnew::SetSelected((Child(g_root, "NavMapOutZoom") && Shown(Child(g_root, "NavMapOutZoom"))) || (Child(g_root, "NavMapInZoom") && Shown(Child(g_root, "NavMapInZoom"))));
     if (!navnew::Grown())
         g_nKeepOut = 0;
@@ -679,7 +539,7 @@ void DrawOver()
         // the system's name and LAYERS
         windowtext::StandText("MissionBriefingText", 0.041f * H);
         DrawFull(lay, v, layer, size, hover, pad);
-        g_panelTick = GetTickCount64();
+        g_panelTick = flclock::WallMs64();
         return;
     }
     const float limit = deckmode::LaneTopH() * H - kPanelGap * H;
@@ -695,7 +555,7 @@ void DrawOver()
         const int cols = lay.column ? 1 : 2;
         const int viewRows = (2 + cols - 1) / cols;
         const float head = kSectionH * H;
-        // the route: the game's waypoint list in HUD 2's words, under VIEW (the owner, 7 Nov 2026: "HUD 2's own list"; the game's boxes, which it lays out
+        // the route: the game's waypoint list in HUD 2's words, under VIEW (the maintainer, 7 Nov 2026: "HUD 2's own list"; the game's boxes, which it lays out
         // under its own info card over this panel, are hidden: Waypoints())
         std::vector<std::vector<std::wstring>> route;
         Waypoints(route);
@@ -801,7 +661,64 @@ void DrawOver()
         EasePanel(g_panelH[1], y + kPanelPad * H - p.y0);
         g_keep.push_back({p.x0, p.y0, p.x1, p.y1});
     }
-    g_panelTick = GetTickCount64();
+    g_panelTick = flclock::WallMs64();
+}
+
+u32 Window() { return g_root && navnew::On() && !NativeAsked() && Valid(g_root, exe::VtNavMap.get()) && Shown(g_root) ? g_root : 0; }
+
+void DrawCanvas(const navlayout::Rect* keep, int nKeep)
+{
+    if (!g_show || !g_root || !navnew::Grown())
+        return; // (still sliding in: the marks wait for it to settle)
+    auto up = [](const char* name) {
+        const u32 c = Child(g_root, name);
+        return c && Shown(c);
+    };
+    navnew::SetSelected(up("NavMapOutZoom") || up("NavMapInZoom")); // (the popup stands, by the zoom button every popup shows: DrawOver)
+    navnew::DrawOverMap(g_mapRect, keep, nKeep);
+}
+
+int Buttons(Button* out, int max)
+{
+    int n = 0;
+    if (!g_root)
+        return 0;
+    const int v = View(), layer = Layer();
+    int zones = -1; // (0 all, 1 hostile, 2 friendly)
+    if (exe::NavMapZoneFilter.ok())
+        safemem::Read(static_cast<u32>(exe::NavMapZoneFilter.get()), &zones, 4);
+    for (int i = 0; i < kDefCount && n < max; ++i)
+    {
+        const bool there = g_ctl[i] && NameIs(g_ctl[i], kDefs[i].native) && Shown(g_ctl[i]);
+        const bool filter = i >= kAllButton && zones == (i == kAllButton ? 0 : i == kAllButton + 1 ? 2 : 1);
+        out[n++] = {i, kDefs[i].group, Word(i, v), there, there && NativeEnabled(g_ctl[i]), filter || Current(i, v, layer)};
+    }
+    return n;
+}
+int LayerNow() { return Layer(); }
+bool CloseCard()
+{
+    constexpr int kCard = 6;
+    const u32 c = g_root && Layer() == kCard ? Child(g_root, "NavMapCloseInfocardButton") : 0;
+    return c && Shown(c) && uiclick::Click(c);
+}
+std::wstring SystemShown()
+{
+    std::wstring s;
+    if (const u32 c = g_root ? Child(g_root, "NavMapSystemName") : 0)
+        TextOf(c, s);
+    return s;
+}
+
+bool LayersChip(float& left, float& gap)
+{
+    for (int i = 0; i < g_nChips; ++i)
+        if (g_chips[i].id == kOpenLayers)
+        {
+            left = g_chips[i].r.x0, gap = kChipGap * g_H;
+            return true;
+        }
+    return false;
 }
 
 int Chips(views::MapChip* out, int max)
@@ -838,6 +755,11 @@ std::string Command(std::istream& in)
     in >> what;
     if (what == "click") // the map's own click at the cursor (`mouse x y` first): a test's left button, no real mouse needed
         return g_root && uiclick::MapClick(g_root) ? "navskin: clicked" : "navskin: no map";
+    if (what == "double") // ... and its double click, as the second press of one reaches it (uiclick.h MapClick with the game's record 3)
+    {
+        const int twice[2] = {-1, 3};
+        return g_root && exe::NavMapMouse.ok() ? (hk::Call<u32(__thiscall*)(u32, const int*)>(exe::NavMapMouse, g_root, twice), "navskin: clicked twice") : "navskin: no map";
+    }
     if (what == "native") // native on|off (test aid): the game's own map for the session; it takes effect at the map's next open
     {
         std::string v;

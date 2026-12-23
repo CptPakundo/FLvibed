@@ -4,7 +4,7 @@
 // "[flvibed autopilot=on]" (everything), "[flvibed autopilot=travel]" (flying, docking,
 // lanes and gates - no combat: no guns, missiles, mines or targeting fights), "[flvibed autopilot=off]". The last such
 // line of the session wins; leaving the server forgets it. A server that says nothing gets the `mp_autopilot` setting
-// (default 1 = travel only: the owner's decision).
+// (default 2 = everything: the maintainer, 12 Dec 2026, "for now we allow the entire autopilot on servers too").
 #pragma once
 #include "common.h"
 

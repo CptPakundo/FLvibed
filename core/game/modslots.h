@@ -35,7 +35,9 @@ struct Module
     // After a fault in it or in its entry, once, at the top of the next frame: what it changed in the game goes back. Its state may be corrupt: no drawing, no
     // texture work. Phase 0 touches no heap, phase 1 may.
     void (*Fault)(int phase);
-    bool (*Key)(int vk, bool down); // a raw key for a screen of its own over the game's; true: the game never sees it
+    // a raw key for a screen of its own over the game's; true: the game never sees it. `textField`: the player is typing in the game's text
+    // field (the chat's, a save's name), as core's own screens are told (coreframe.h OnRawKey)
+    bool (*Key)(int vk, bool down, bool textField);
 };
 
 inline const Module* g[kSlots] = {};
@@ -43,6 +45,12 @@ inline const Module* started[kSlots] = {}; // what Start filled: Shutdown and St
 inline constexpr const char* kNames[kSlots] = {"npc", "speedrun", "autopilot", "hud"};
 inline unsigned g_fault[kSlots] = {}; // the exception that stopped it, 0 = runs
 inline int g_testFault[kSlots] = {};  // debug verb `fault <module> frame|draw`: its FaultPoint with that number faults
+inline uintptr_t g_faultAt = 0;       // where the last fault of a module's frame or draw was (the FATAL line says it, as an offset in its image)
+inline int FaultAt(const EXCEPTION_POINTERS* p)
+{
+    g_faultAt = p && p->ExceptionRecord ? reinterpret_cast<uintptr_t>(p->ExceptionRecord->ExceptionAddress) : 0;
+    return EXCEPTION_EXECUTE_HANDLER;
+}
 
 // The recorder's setting (`npc_stall_log`): its row is still in the controller's registry, whose section holds it.
 inline bool g_npcLog = true;
@@ -69,7 +77,7 @@ inline void InitOf(int slot)
     {
         g[slot]->Init();
     }
-    __except (code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER)
+    __except (code = GetExceptionCode(), FaultAt(GetExceptionInformation()))
     {
         Stopped(slot, code);
     }
@@ -122,7 +130,7 @@ inline void Frame(int slot, float dt, const char* mode, bool paused)
     {
         m->Frame(dt, mode, paused);
     }
-    __except (code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER)
+    __except (code = GetExceptionCode(), FaultAt(GetExceptionInformation()))
     {
         Stopped(slot, code);
     }
@@ -137,7 +145,7 @@ inline void Draw(int slot)
     {
         m->Draw();
     }
-    __except (code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER)
+    __except (code = GetExceptionCode(), FaultAt(GetExceptionInformation()))
     {
         Stopped(slot, code);
     }
@@ -149,7 +157,7 @@ inline void NewGameOf(int slot, bool speedrun)
     {
         g[slot]->NewGame(speedrun);
     }
-    __except (code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER)
+    __except (code = GetExceptionCode(), FaultAt(GetExceptionInformation()))
     {
         Stopped(slot, code);
     }
@@ -160,23 +168,23 @@ inline void NewGame(bool speedrun)
         if (g[s] && g[s]->NewGame)
             NewGameOf(s, speedrun);
 }
-inline bool KeyOf(int slot, int vk, bool down)
+inline bool KeyOf(int slot, int vk, bool down, bool textField)
 {
     unsigned code = 0;
     __try
     {
-        return g[slot]->Key(vk, down);
+        return g[slot]->Key(vk, down, textField);
     }
-    __except (code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER)
+    __except (code = GetExceptionCode(), FaultAt(GetExceptionInformation()))
     {
         Stopped(slot, code);
         return false;
     }
 }
-inline bool Key(int vk, bool down)
+inline bool Key(int vk, bool down, bool textField)
 {
     for (int s = 0; s < kSlots; ++s)
-        if (g[s] && g[s]->Key && KeyOf(s, vk, down))
+        if (g[s] && g[s]->Key && KeyOf(s, vk, down, textField))
             return true;
     return false;
 }
@@ -187,7 +195,7 @@ inline bool CommandOf(int slot, const std::string& op, std::istream& in, std::st
     {
         return g[slot]->Command(op, in, reply);
     }
-    __except (code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER)
+    __except (code = GetExceptionCode(), FaultAt(GetExceptionInformation()))
     {
         Stopped(slot, code);
         return false;
@@ -216,7 +224,7 @@ template <int Slot, class R, class... A, R (*Fn)(A...)> struct Guard<Slot, Fn>
         {
             Fn(a...);
         }
-        __except (code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER)
+        __except (code = GetExceptionCode(), FaultAt(GetExceptionInformation()))
         {
             Stopped(Slot, code);
         }
@@ -229,7 +237,7 @@ template <int Slot, class R, class... A, R (*Fn)(A...)> struct Guard<Slot, Fn>
         {
             Keep(out, a...);
         }
-        __except (code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER)
+        __except (code = GetExceptionCode(), FaultAt(GetExceptionInformation()))
         {
             Stopped(Slot, code);
         }

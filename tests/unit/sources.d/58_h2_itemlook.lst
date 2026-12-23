@@ -1,0 +1,3 @@
+# HUD 2: the items' own pictures (tests\unit\h2_items_test.cpp): their reader, their look's file and their tiles
+core\game\itemicon.cpp
+modules\hud\src\h2\h2_itemlook.cpp

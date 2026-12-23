@@ -1,6 +1,7 @@
 // Story mission scripts: the conditions that advance the current step (mission.h).
 #include "mission.h"
 #include "mission_live.h"
+#include "attitude.h"
 #include "flhash.h"
 #include "ini.h"
 #include "str.h"
@@ -2058,7 +2059,7 @@ std::vector<u32> PendingHostileShips(u32 textId, u32 system, const std::vector<S
                 const std::string rep = Lower(f[2]);
                 const bool hostile =
                     rep.compare(0, 11, "rep_hostile") == 0 ||
-                    (rep.find_first_not_of("-0123456789.") == std::string::npos && atof(rep.c_str()) <= -0.6);
+                    (rep.find_first_not_of("-0123456789.") == std::string::npos && attitude::Hostile(static_cast<float>(atof(rep.c_str()))));
                 if (hostile)
                     labels.insert((kv.first == "act_setvibe" ? "ship:" : "") + Lower(f[0]));
             }
@@ -2356,7 +2357,7 @@ bool NameTriggers(const std::vector<u32>& ids, std::string& script, std::vector<
     return true;
 }
 
-// (a Python repr of a string, as tools\resolver_check.py prints a goal tuple)
+// (a Python repr of a string, as tools\test\resolver_check.py prints a goal tuple)
 static std::string PyRepr(const std::string& s)
 {
     const bool dq = s.find('\'') != std::string::npos && s.find('"') == std::string::npos;

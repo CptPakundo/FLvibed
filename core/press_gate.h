@@ -1,7 +1,7 @@
-// FLvibed - press ownership between the pad's consumers (the owner's attended run on vanilla 1.1 + FLUF:
+// FLvibed - press ownership between the pad's consumers (the maintainer's attended run on vanilla 1.1 + FLUF:
 // the B that closed FLUF's "Move System" window and the B that closed FLUF's palette were each ALSO free flight - `pad B
 // free_flight tap` - because the flight dispatch, idle while FLUF had the pad, saw the still-held B as a new press on the
-// frame the window went and acted on its release). Header only; unit test tests\press_gate_test.cpp.
+// frame the window went and acted on its release). Header only; unit test tests\unit\press_gate_test.cpp.
 //
 // The rule: a press belongs to the consumer that had the pad when it went down. Each consumer of the pad's inputs (the
 // flight dispatch, the pad on FLUF's windows, the menu / window cursor) keeps one gate. An input already down on a frame

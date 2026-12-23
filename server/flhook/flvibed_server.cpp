@@ -1,5 +1,5 @@
 // flvibed_server.dll - an FLHook 4.0 plugin (HD Edition's FLHook, FLHDE/FLHook): the server tells FLvibed's clients what
-// it allows FLvibed's Advanced Autopilot (docs\MULTIPLAYER.md "Server permission"; the owner, 28 Oct 2026: the server
+// it allows FLvibed's Advanced Autopilot (docs\MULTIPLAYER.md "Server permission"; the maintainer, 28 Oct 2026: the server
 // decides, through an FLHook plugin among others). Server-side; players do not need it.
 //
 // What it does: when a player logs in (IServerImpl::CharacterSelect, after), and to every player online when FLHook

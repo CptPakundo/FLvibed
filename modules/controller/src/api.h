@@ -4,6 +4,8 @@
 #pragma once
 #include "common.h"
 #include "game/events.h"
+#include "game/fov_rules.h"
+#include "game/gunpoints.h"
 #include "hud_bus.h"
 #include "ui_buttons.h"
 #include "settings_bus.h"
@@ -14,8 +16,8 @@ struct ShmBlock;
 // function is simply a new field, called without a version check.
 // Logic DLL API version, checked by the host when loading the logic DLL (exact match): v2 adds OnRenderUnderHud, v3
 // adds OnUiButton and OnRawKey (the UI build), v4 OnKeyCmd (the game's key commands after it handled them: the maneuver
-// lock's answer and hud_prompts' actions for the keyboard, 0.2.1).
-constexpr u32 kImplApiVersion = 5;
+// lock's answer and hud_prompts' actions for the keyboard, 0.2.1), v6 OnWorldDone (the world pass's return).
+constexpr u32 kImplApiVersion = 6;
 
 // v33: the SDL3 gamepad backend's newest read (HostApi::SdlPad; modules\controller\src\host\sdlpad.*, the values
 // modules\controller\src\pad_backend.h). The pad in use is the first gamepad SDL lists, kept while it stays connected.
@@ -24,7 +26,7 @@ struct SdlPadState
     int status;         // padbackend::kSdlFailed / kSdlOff / kSdlStarting / kSdlRunning
     int connected;      // a gamepad is open and answering
     u32 seq;            // the host thread's reads so far (grows with every read)
-    u32 buttons;        // XINPUT_GAMEPAD_* bits (SDL's positional buttons: padbackend::kXiButtonForSdl)
+    u32 buttons;        // XINPUT_GAMEPAD_* bits (SDL's positional buttons: padbackend::kXiButtonForSdl), the extra buttons on bits 18-27 (kExtraButtons)
     int lt, rt;         // 0..255 (XInput's scale)
     int lx, ly, rx, ry; // -32768..32767, +y = up (XInput's sign)
     int type;           // SDL_GamepadType (padbackend::SdlType)
@@ -46,6 +48,14 @@ struct SdlPadTouch
     int clicked;    // the touchpad's button is down
     int down[2];    // the first two fingers
     float x[2], y[2];
+};
+
+// v59: the gyro of the pad SDL reads, as of its newest read (SDL_SENSOR_GYRO, turned on by the SDL thread for any pad that
+// has one): SDL's axes, rad/s - [0] pitch, [1] yaw, [2] roll (SDL_sensor.h:115-117). Its own struct.
+struct SdlPadMotion
+{
+    int gyro;    // the pad has a gyro and SDL turned it on
+    float g[3];  // rad/s, all 0 with no gyro
 };
 
 struct HostApi
@@ -102,17 +112,13 @@ struct HostApi
     // the update once (lives in the host: survives logic reloads). True when the guard is in place.
     bool (*GuardEvade)(void** vtable);
 
-    // v7: keep the game running while its window is not in focus (the game, the mod and the harness go on; the
-    // physical mouse is released to Windows and ignored, the virtual mouse keeps working).
-    void (*SetKeepRunning)(bool on);
-
     // v8: how many times the client has reported a jump-in complete to the server (detour on exe::JumpInComplete,
     // the game's own end of the jump sequence: the ship is placed in the new system and flying). -1 if not hooked.
     int (*JumpInCount)();
 
     // v9: the client comm player (the radio: plays comms one after another), captured from its comm-start method
     // (detour on exe::Comm, chained with the subtitles module's); null until the first comm. Its state: docs\
-    // FREELANCER_RE.md "comm player state".
+    // docs\game "comm player state".
     void* (*CommPlayer)();
 
     // v10: the objects the mission points the player at, newest first: objects the server marks for the player
@@ -166,7 +172,8 @@ struct HostApi
     // bar's active-yellow / the selected page's caption), enabled (grey when not). The host applies it at once and
     // re-applies it after the game's own per-frame layout (ManeuverLayout). A button the host could not create (a
     // symbol unresolved: fails closed) ignores this and UiButtonRect returns false.
-    void (*SetUiButton)(int id, bool shown, bool lit, bool enabled);
+    // `drawn`: the logic draws the button's picture itself this frame, the control's own mesh is put away.
+    void (*SetUiButton)(int id, bool shown, bool lit, bool enabled, bool drawn);
     // v18: the button's projected screen rectangle (pixels: centre and half extents), false when it does not exist or is
     // hidden - the logic draws the bar button's icon / the page button's caption over it (render::Sprite / Text).
     bool (*UiButtonRect)(int id, float* cx, float* cy, float* hw, float* hh);
@@ -178,15 +185,15 @@ struct HostApi
     // screen is not open or the page switch is unavailable (a symbol unresolved).
     bool (*ShowOptionsPage)(bool on);
     // v18: GetTickCount() of the last keyboard key the player pressed (the game's own key handler, FLvibed's injected
-    // keys and commands excluded) - the input-device service's keyboard half (UI_PLAN.md 6.2). 0 = none yet.
+    // keys and commands excluded) - the input-device service's keyboard half (controller.md 6.2). 0 = none yet.
     u32 (*LastRealKeyTick)();
     // v18: the physical mouse's button state (0 left, 1 right, 2 middle; DirectInput, the virtual mouse excluded).
     bool (*RealMouseDown)(int index);
     // v19: the physical mouse's motion since the last call, in window pixels (DirectInput counts scaled as the game
-    // scales them; the virtual mouse excluded); true when it moved. The device service's threshold (UI_PLAN.md 6.2).
+    // scales them; the virtual mouse excluded); true when it moved. The device service's threshold (controller.md 6.2).
     bool (*RealMouseMotion)(int* dx, int* dy);
     // v20: hide the game's cursor arrow (its draw inside exe::CursorUpdate is skipped; the mouse poll, the hit test and
-    // the hover keep working) while on - the pad screens with the pad cursor hidden (UI_PLAN.md 6.2). Off = the game's
+    // the hover keep working) while on - the pad screens with the pad cursor hidden (controller.md 6.2). Off = the game's
     // own drawing. Fails closed: without the game's cursor-shown flag (exe::CursorShown unresolved) nothing changes.
     void (*SetCursorHidden)(bool on);
     // v20: a sequence number that grows with every mission result the client receives (pub::Player::DisplayMissionMessage
@@ -195,7 +202,7 @@ struct HostApi
     u32 (*MissionResult)(u32* type);
     // v21: the HUD bus (core\hud_bus.h): HUD 2 publishes its layout there, the subtitles logic reads it (and answers).
     const HudBus* (*GetHudBus)();
-    // v22: HUD 2's clickable areas in its keyboard-and-mouse form (modules\hud\docs\UI_HUD2.md 5.4; docs\FREELANCER_RE.md "HUD 2
+    // v22: HUD 2's clickable areas in its keyboard-and-mouse form (docs\design\hud2_flight.md 9; docs\game "HUD 2
     // hotspots"). The host keeps kUiBtnHud2Count invisible native icon buttons (no mesh: nothing drawn; the game's factory
     // 0x5A0C90, as the bar button) inside one host-created top-level control that stays visible while the game's HUD
     // roots are hidden, so the game's own hit test, hover (cursor, steering and fire stop over them as over its HUD), click
@@ -211,7 +218,7 @@ struct HostApi
     // v23: the UI generation: a counter that grows with every control the game adds to its flat control list
     // (exe::UiControlAdd, each control's Init) or removes from it (exe::UiControlRemove, the FlControl destructors), so
     // the logic learns that a window opened or closed without polling: compare it once per frame and resolve the open
-    // windows (by name / vtable, docs\FREELANCER_RE.md "Extended HUD 2: window art and events") only when it moved. It
+    // windows (by name / vtable, docs\game\windows.md "Extended HUD 2: window art and events") only when it moved. It
     // moves in bursts (a window = one burst of tens of controls; removes count ~3 per control, one per destructor level)
     // and stays still in calm rooms, NavBar room changes and calm flight (measured); other controls the game makes itself
     // (the arrival line, launch / dock) move it too, so it says "the tree changed", not "a window opened". 0 = unavailable
@@ -226,17 +233,13 @@ struct HostApi
     // differs from the hooked one. A save load restores a mission's objective there without any SetMissionObjectives
     // call; the logic calls this once per mode change out of the menus (event-driven, no polling). Returns the sequence.
     u32 (*ObjectiveReread)();
-    // v26: who provides borderless windowed now (winmode.h ProviderNow): "flvibed", "game", "wrapper" (`detail`: its
-    // d3d8.dll), "off", "unverified", "undecided".
-    const char* (*WindowMode)(char* detail, int len);
     // v27: the physical mouse wheel's whole notches since the last call (+ = up; the virtual mouse's excluded) - the
     // options page's scrolling (its scroll bars did not take the mouse).
     int (*RealMouseWheel)();
-    // v28: the world point every player gun aims at, set by the logic instead of the game's cursor ray (exe::GunAimPoint:
-    // the getter CEGun::SetTargetPoint's caller and the HUD read): the autopilot's lead while it flies in turret view,
-    // so its gunnery does not depend on the player's camera or cursor. on = false: the game's
-    // own point again. False when the getter is not hooked (symbol unverified / detour refused: the game's aim stays).
-    bool (*SetGunAim)(bool on, const float* world);
+    // v28: the world points the player's guns aim at, set by the logic instead of the game's cursor ray, so the autopilot's gunnery does not
+    // depend on the player's camera or cursor: one point per gun (core\game\gunpoints.h). Null: the game's own point again. False when
+    // the hooks are not in (the game's aim stays).
+    bool (*SetGunPoints)(const GunPoints* points);
     // v29: runs fn(ctx) at the end of this frame's logic update, with no logic call on the stack (the host's frame,
     // after OnFrame). The front end's button clicks go through it: some open a dialog that runs its own modal loop
     // (the Multiplayer button's LAN / INTERNET prompt, the connection dialogs), where the host keeps the logic's frames
@@ -250,7 +253,7 @@ struct HostApi
     // this session), sender and text. The host keeps it apart from the 32-line ring, so a logic reload still knows the
     // server's word (the tag comes once, at login); a change of mode forgets it.
     u32 (*ServerTag)(u32* sender, wchar_t* text, int max);
-    // v32 (TEST ONLY): fixed dt - the frame timer's outputs replaced by 1/fps (main.cpp FrameTimerHook, IDEAS T2). fps >
+    // v32 (TEST ONLY): fixed dt - the frame timer's outputs replaced by 1/fps (main.cpp FrameTimerHook). fps >
     // 0 sets it (-1 = refused: multiplayer, unverified symbols, outside 10..1000), 0 = off, < 0 = read. Returns the fps.
     int (*FixedDt)(int fps);
     // v33: the SDL3 gamepad backend (`pad_backend` 1; modules\controller\src\host\sdlpad.*). SDL runs only on a host thread of its
@@ -259,7 +262,8 @@ struct HostApi
     // under the loader lock) and stopped by a call with on = 0 (SDL_Quit, joined; a retry after a failed start = off, then
     // on). With on: wakes the thread for a fresh read and waits for it at most 2 ms (none while a read is still running),
     // then copies the newest state into `out` (may be null). Returns the status (padbackend::kSdl*). A start with on = 2 (v38, the fallback): the physical PlayStation
-    // or Switch pad only.
+    // or Switch pad only; on = 6 (`pad_steam_direct`, padbackend::kSdlStartSteam): those and a Steam Controller (2026) (SteamTriton's ids), never Steam's
+    // virtual pad or a Deck; on = 4 (`pad_sdl_fallback` off): that one alone; on = 3: an Xbox pad's motors (padbackend::kSdlStartImpulse). (The host and the logic always match, above: no older host sees the 6.)
     int (*SdlPad)(int on, SdlPadState* out);
     // v33: a vibration on the SDL backend's pad (0..65535 per motor for `ms` milliseconds; 0, 0 stops), sent by the host
     // thread at its next read. Nothing without a running backend and an open pad.
@@ -284,8 +288,8 @@ struct HostApi
     // v39: the game's target label and bars muted (core\host\uihooks.h)
     void (*SetTargetMute)(bool on);
     bool (*TargetMuteReady)();
-    // v40: what draws in each load frame, its scene open (core\host\router.h SetLoadDraw); null: the game's own screen
-    void (*SetLoadDraw)(void (*draw)());
+    // v40: what draws in each load frame, its scene open, and (since kLogicApiVersion 26) what runs before the game draws its own, (28) whether that screen stands over the menu's frame (core\host\router.h SetLoadDraw); null: the game's own screen
+    void (*SetLoadDraw)(void (*draw)(), void (*before)(), bool (*over)());
     // v41: a DualSense's trigger effects, 11 bytes each (haptics::StanceBytes), sent by the SDL thread at its next read; it sends Off by itself when the logic stops asking for
     // a second, and at its stop. On a real pad nothing goes out in a background game.
     void (*SdlPadTriggers)(const u8* left, const u8* right);
@@ -319,6 +323,30 @@ struct HostApi
     void (*SetQuietZones)(int flags);
     int (*MapZoneEdges)(float* xz, int maxSegments);
     int (*MapZoneIds)(u32* ids, int maxIds, int* vibe, u32* colours);
+    // v51: how the player ship's last maneuver ended, the game's own code (events::ManeuverResult: 1 = trade lane
+    // disrupted), the count of code-1 results; a growing sequence, 0xFFFFFFFF when the listener is not in
+    u32 (*ManeuverResult)(int* code, u32* disrupted);
+    // v52: every objective step since a sequence, oldest first, the ones a script replaced within one frame too
+    // (events::ObjectiveSince: the speedrun's split detector)
+    u32 (*ObjectiveSince)(u32 after, u32* textIds, int max, int* count);
+    // v53: every hit report on the player since a sequence, oldest first, with the round's, missile's or blast's owner
+    // (uihooks::PlayerHitsSince: the threat sphere's facts, audit 299_)
+    u32 (*PlayerHitsSince)(u32 after, HitReport* out, int max, int* count);
+    // v54 (its call since kLogicApiVersion 21; before, SetDealerDoor(taken(kind))): a game window about to open at its door
+    // (hostcalls::kDoor*): `taken` says HUD 2 shows its own page instead (uihooks::SetDoor); the doors whose hooks stand, a bit each
+    int (*SetDoor)(bool (*taken)(int door, int kind));
+    // v55: the world pass's return (OnWorldDone) hooked by its first user (router::InstallWorldPass); idempotent; false: no hook stands
+    bool (*InstallWorldPass)();
+    // v56: the server's last answer to RequestPlayerStats, copied whole (events::PlayerStats: HUD 2's STATUS page, with no window)
+    u32 (*PlayerStats)(u8* out, int max, int* size);
+    // v57: who holds the flown cameras and the chase camera's own half-angle, 0 unread (the Display module's fov::Cameras; Off without it)
+    fovrules::Cams (*FlightCameras)(float* own);
+    // v58: every radio line the client received since a sequence, oldest first; the newest one's (router::CommLinesSince: a patrol's scan)
+    u32 (*CommLinesSince)(u32 after, CommLine* out, int max, int* count);
+    // v59: the newest gyro read (SdlPadMotion; no wait); all zero with no SDL running.
+    void (*SdlPadMotionRead)(SdlPadMotion* out);
+    // v60: the player's roll, -1..1 (+ = USER_Z_ROTATE's way), into the game's own roll (core\host\input.cpp SetRoll); 0 lets go.
+    void (*SetRoll)(float roll);
 };
 
 struct ImplApi
@@ -349,6 +377,9 @@ struct ImplApi
     void (*OnKeyCmd)(int cmd, bool down);
     // v5: the logic faulted: once, at the top of the next frame, it gives the game back what it changed (coreframe::OnFault).
     void (*OnFault)();
+    // v6: the space world pass's return (exe::WorldPass; only once HostApi InstallWorldPass stands), the world's depth still standing (core\host\router.h Client::worldDone);
+    // `third` 1: the chase / turret / rear cameras' pass, 0: the cockpit's.
+    void (*OnWorldDone)(void* camera, int third);
 };
 
 // The module's table, handed out by the logic's entry (core\logic\entry.cpp)

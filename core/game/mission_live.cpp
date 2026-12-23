@@ -1,4 +1,4 @@
-// The story mission's live trigger table (mission_live.h; docs\FREELANCER_RE.md "The live trigger table").
+// The story mission's live trigger table (mission_live.h; docs\game\missions.md "The live trigger table").
 #include "game/mission_live.h"
 #include "game/mission.h"
 #include "hook.h"

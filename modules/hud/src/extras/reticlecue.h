@@ -1,5 +1,5 @@
 // Reticle cue: a short ring pulse around the screen centre, where the eyes are in flight (context-
-// sensitive reticle tinting; HUD principles: one meaning per cue, shape + colour, < 3 Hz, an off switch).
+// sensitive reticle tinting; HUD principles: one meaning per cue, shape + colour, an off switch).
 //   autopilot engaged: a cyan ring expanding outward;  handed back: an amber ring contracting inward;
 //   nanobots used: a green double ring;  shield batteries used: a blue double ring.
 // Design: modules\hud\docs\HUD_CUES.md.

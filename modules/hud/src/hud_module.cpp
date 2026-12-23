@@ -39,7 +39,7 @@ static void Fault(int phase)
 // Its debug verbs: the extras' (cue, gametext) and HUD 2's. `gametext` is both: its second word picks the entry.
 static bool Command(const std::string& op, std::istream& in, std::string& reply)
 {
-    if (op == "gametext") // gametext [rich <percent>] | window | frame 0|1 | texts | bar | fit
+    if (op == "gametext") // gametext [rich <percent>] | window | frame 0|1 | cardfail 0|1 | texts | bar | fit
     {
         std::string what;
         int pct = 100;
@@ -53,12 +53,12 @@ static bool Command(const std::string& op, std::istream& in, std::string& reply)
 
 // A raw key for HUD 2's dialogs only while HUD 2 is selected (core\ui\hud_door.h): on the classic HUD every key is the game's, the key-up of an Enter held
 // across the switch too. Counted as a call into the module, as its views are.
-static bool Key(int vk, bool down)
+static bool Key(int vk, bool down, bool textField)
 {
     if (huddoor::Classic())
         return false;
     ++modslots::g_viewCalls[modslots::kHud];
-    return hud2entry::Key(vk, down);
+    return hud2entry::Key(vk, down, textField);
 }
 
 static const modslots::Module kModule = {nullptr, Shutdown, nullptr, nullptr, Command, nullptr, Attach, Detach, Fault, Key};

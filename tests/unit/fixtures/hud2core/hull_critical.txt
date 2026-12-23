@@ -1,0 +1,3 @@
+# The hull at 12 % (arch.plate; alert.gauge: the warning at its gauge), over a whole model.
+# over: its facts in place of the others'
+own.hull = 0.12

@@ -3,6 +3,8 @@
 // windows on the classic HUD with the HUD module off, and Extended HUD 2 paints its glass on the same rectangles (modules\hud uiskin.*).
 #include "ui/winplates.h"
 
+#include "clock.h"
+
 #include "flexe.h"
 #include "game/baseinfo.h"
 #include "game/deckmode.h"
@@ -10,10 +12,13 @@
 #include "game/hostcalls.h"
 #include "game/render.h"
 #include "game/room.h"
+#include "game/screens/modwindows.h"
 #include "ui/gamecard.h"
+#include "ui/hud2_roots.h"
 #include "ui/hud_door.h"
 #include "ui/ui.h"
 #include "ui/views.h"
+#include "ui/wayout.h"
 #include "ui/winfit.h"
 
 namespace winplates
@@ -139,6 +144,32 @@ u32 Child(u32 root, const char* name, int depth)
     return 0;
 }
 
+static void NumbersOf(u32 root, const char* stem, size_t from, int depth, std::vector<int>& out)
+{
+    u32 c = 0;
+    if (!root || depth > 12)
+        return;
+    R32(root + kChild, c);
+    for (int guard = 0; c && guard < 600; ++guard)
+    {
+        char n[33] = {};
+        if (RBytes(c + kName, n, 32) && strncmp(n, stem, from) == 0)
+            if (const size_t digits = strspn(n + from, "0123456789"); digits > 0 && digits < 6 && !n[from + digits])
+                out.push_back(atoi(n + from));
+        NumbersOf(c, stem, from, depth + 1, out);
+        if (!R32(c + kSibling, c))
+            break;
+    }
+}
+std::vector<int> NumbersOf(u32 root, const char* stem)
+{
+    std::vector<int> out;
+    NumbersOf(root, stem, strlen(stem), 0, out);
+    std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+    return out;
+}
+
 bool IsAncestor(u32 root, u32 ctl)
 {
     for (int i = 0; ctl && i < 32; ++i)
@@ -149,12 +180,6 @@ bool IsAncestor(u32 root, u32 ctl)
             return false;
     }
     return false;
-}
-
-bool CargoDemand(u32 root)
-{
-    u32 vt = 0;
-    return root && R32(root, vt) && exe::VtMissionMessage.is(vt) && Child(root, "DropCargoButton") && Child(root, "DCCancelButton");
 }
 
 bool RectOf(u32 ctl, Box& b)
@@ -220,9 +245,8 @@ extern const FamilyDef kFamilies[] = {
      // (trimmed for the lane: the ticker ends 0.903 H, 0.905 at 21:9 -> 0.909)
      false, {{"NewsBackground", -0.534f, -0.437f, 0.536f, 0.343f, kTLBR, 0.066f, 0.410f, 0.700f, Always, 0.85f, 0.3224f}},
      {"NewsTitle"}, FocusButton, nullptr, nullptr, 0},
-    {"offer", &exe::VtOfferDialog, false, false, {"OfferDialogBackground"}, {}, false,
-     {{"OfferDialogBackground", -0.439f, -0.285f, 0.431f, 0.265f, kTLBR, 0.085f, 0, 0, Always, 0.85f}},
-     {"OfferDialogTitle"}, FocusButton, nullptr, nullptr, 0},
+    // the bar's offer dialog: as the question boxes below (HUD 2 draws it whole; one it cannot draw is seen with its own art)
+    {"offer", &exe::VtOfferDialog, false, false, {}, {}, false, {}, {}, FocusButton, nullptr, nullptr, 0},
     // the commodity / equipment dealer: NN_Dealer + its partner NN_Inventory (whose own mesh is all four panels)
     // (WelcomeLine: the game's line under its welcome title stands where a two-line title ends; a third line ran through it. The plate's rule takes its place, under the title as it stands)
     {"dealer", &exe::VtDealer, false, false, {"WelcomeLine"}, {}, false,
@@ -239,7 +263,7 @@ extern const FamilyDef kFamilies[] = {
       {"Inventory_Close", -1.200f, 0.480f, -0.060f, 0.779f, kTLBR, 0, 0, 0, ShipWords, 0.85f}},
      {"PlayerTitle"}, FocusPair, "ItemButton", "ItemView", 0},
     {"shipdealer", &exe::VtShipTrader, false, true, {}, {}, false,
-     // (the X stands on the headings' line, windowtext's kShipCloseDrop under the game's place: the panels start at the headings, not 0.06 H over them, the owner, 6 Nov 2026)
+     // (the X stands on the headings' line, windowtext's kShipCloseDrop under the game's place: the panels start at the headings, not 0.06 H over them, the maintainer, 6 Nov 2026)
      {{"ShipTraderCancelButton", -1.2365f, -0.039f, -0.8265f, 0.172f, kTLBR, 0.070f, 0, 0, Always, 0.85f}, // (its top and rule the dealer list's: the two side panels even)
       // the centre panel keeps its full height (collapsed to its title, the live 3D preview and the
       // refusal floated over the room's display ship); the native frame 0.680..1.098 x 0.160..0.702 H at 4K, the X at
@@ -274,13 +298,17 @@ extern const FamilyDef kFamilies[] = {
     // the nav map: only the focus here. Its frame's writes and its panels are the HUD's navskin, by the probes' reads of its draw (modules\hud\docs\UI_HUD2_SKIN.md 6.1):
     // this table's own check does not fit it, since its draw 0x4926D0 calls the art half 0x5A06A0 and never the base draw.
     {"navmap", &exe::VtNavMap, false, false, {}, {}, false, {}, {}, FocusButton, nullptr, nullptr, 0},
-    // the dialogs (UI_HUD2_SKIN.md 6.2): their ornate art goes through skindialog, which alone decides whether a dialog takes the skin, and draws the plate
-    // over the UI pass: under it the buttons of the screen behind would show through. Named art: 6.2's list; no plates here, no scrim of their own
-    {"confirm", &exe::VtConfirm, false, false, {"Confirm_deleteBox"}, {}, false, {}, {}, FocusButton, nullptr, nullptr, 0},
-    {"exit", &exe::VtExit, false, false, {"ExitFrame", "ExitTextFrame"}, {}, false, {}, {}, FocusButton, nullptr, nullptr, 0},
-    {"error", &exe::VtError, false, false, {"Frame"}, {}, false, {}, {}, FocusButton, nullptr, nullptr, 0},
-    {"prompt", &exe::VtPrompt, false, false, {"PromptFrame"}, {}, false, {}, {}, FocusButton, nullptr, nullptr, 0},
-    {"netop", &exe::VtNetOperation, false, false, {"ExitFrame"}, {}, false, {}, {}, FocusButton, nullptr, nullptr, 0},
+    // the question boxes (docs\design\hud2_skin.md 6.2): HUD 2 draws them whole and the game's stands out of sight meanwhile (modules\hud\src\h2_ask.h);
+    // one it cannot draw is seen with its own art, so none is named here
+    {"confirm", &exe::VtConfirm, false, false, {}, {}, false, {}, {}, FocusButton, nullptr, nullptr, 0},
+    {"exit", &exe::VtExit, false, false, {}, {}, false, {}, {}, FocusButton, nullptr, nullptr, 0},
+    {"error", &exe::VtError, false, false, {}, {}, false, {}, {}, FocusButton, nullptr, nullptr, 0},
+    {"prompt", &exe::VtPrompt, false, false, {}, {}, false, {}, {}, FocusButton, nullptr, nullptr, 0},
+    {"netop", &exe::VtNetOperation, false, false, {}, {}, false, {}, {}, FocusButton, nullptr, nullptr, 0},
+    // the trade between two players in space: HUD 2 draws it whole (modules\hud\src\h2_menus_trade.cpp); given back it is seen with its own art
+    {"trade", &exe::VtTrade, false, false, {}, {}, false, {}, {}, FocusButton, nullptr, nullptr, 0},
+    // any window that is none of these (Rescan finds them; no class): HUD 2 draws it from its own controls (modules\hud\src\h2_menus_caught.cpp); given back: as the trade
+    {"caught", nullptr, false, false, {}, {}, false, {}, {}, FocusButton, nullptr, nullptr, 0},
     // the docked frame: handled by DrawDocked (the art here; the plates from the buttons)
     {"navbar", &exe::VtNavBar, false, false, {"ManeuverFrame", "ManeuverTab"}, {}, false, {}, {}, FocusButton, nullptr,
      nullptr, 0},
@@ -290,6 +318,11 @@ extern const FamilyDef kFamilies[] = {
     // a tab plate under each front button (VtFrontButton: rect from its +0x60 / +0xB4, ui::FrontButtonRect), the
     // captions and the clicks the game's own. Resolved by the registry and the skin's writes (the names are not unique). hud2x_feasibility.md 72
     {"mainmenu", &exe::VtMainMenu, false, false, {}, {}, true, {}, {}, FocusButton, nullptr, nullptr, 0},
+    // the multiplayer front end's pages: HUD 2 draws them whole (modules\hud\src\h2_menus.h); one it cannot draw is the game's own, untouched
+    {"mpservers", &exe::VtServerList, false, false, {}, {}, false, {}, {}, FocusButton, nullptr, nullptr, 0},
+    {"mpaccount", &exe::VtAccountScreen, false, false, {}, {}, false, {}, {}, FocusButton, nullptr, nullptr, 0},
+    {"mpcharsel", &exe::VtMpCharSelect, false, false, {}, {}, false, {}, {}, FocusButton, nullptr, nullptr, 0},
+    {"mpcharcreate", &exe::VtMpCharCreate, false, false, {}, {}, false, {}, {}, FocusButton, nullptr, nullptr, 0},
     // the mission message box (pub::Player::PopUpDialog - M01's tutorial boxes, the story's YES / NO / LATER boxes; vt
     // 0x5D24F4 = VtMissionMessage): its root draws its own art like the NeuroNet windows - one plate from the root's own
     // rect, hidden only while that rect is known (HideOwnAll: else native)
@@ -323,6 +356,7 @@ extern const int kFamError = FamilyIndex("error");
 extern const int kFamPrompt = FamilyIndex("prompt");
 extern const int kFamNetOp = FamilyIndex("netop");
 extern const int kFamHelp = FamilyIndex("help");
+extern const int kFamCaught = FamilyIndex("caught");
 
 std::vector<Win> g_wins;
 bool g_on = false;
@@ -346,6 +380,11 @@ float g_H = 0, g_W = 0;
 int g_jobHeightTest = 0;
 
 static inline float Hf(float f) { return f * g_H; }
+// A length in the game's interface: the families' plate offsets round the game's controls were measured in fractions of the
+// screen's height where the interface fits it (HD Edition); g_uiScale (ui::InterfaceScale, exactly 1 there) carries them to
+// an interface laid out taller than the screen (vanilla 1.1 wider than 4:3), so a plate holds its rows there too
+static float g_uiScale = 1.0f;
+static inline float Gf(float f) { return Hf(f * g_uiScale); }
 
 // The keep-outs are collected by the geometry pass; the paint pass runs the same code with g_paint set, which draws and collects nothing twice.
 static void Keep(float x0, float y0, float x1, float y1)
@@ -495,6 +534,21 @@ void Resolve(Win& w)
         w.storyText = Child(w.root, "PlayerInfoText");
 }
 
+// How far a control is the button that leads out of the window it stands in (wayout.h Rank); 0: no button, or another one.
+static int WayOut(u32 ctl, u32 vt)
+{
+    u32 press = 0;
+    char name[33] = {};
+    return R32(vt + 0x4C, press) && (exe::IconButtonClick.is(press) || exe::TextButtonClick.is(press)) && RBytes(ctl + kName, name, 32) ? wayout::Rank(name) : 0;
+}
+// The window that a control stands in: its topmost parent.
+static u32 RootOf(u32 ctl)
+{
+    u32 up = 0;
+    for (int i = 0; i < 40 && R32(ctl + kParent, up) && up; ++i)
+        ctl = up;
+    return ctl;
+}
 // The windows open now (one walk of the flat control list): kept, added (applied) or dropped (gone: nothing written).
 void Rescan()
 {
@@ -507,11 +561,19 @@ void Rescan()
     {
         u32 ctl, vt;
         int fam;
+        u32 close;
     };
     Found found[24];
     int nf = 0;
     u32 inventory = 0, inventoryVt = 0;
     bool dealer = false, navbar = false;
+    struct Closer
+    {
+        u32 ctl, root;
+        int rank;
+    };
+    std::vector<Closer> closers; // (a button that leads out, its window)
+    std::vector<std::pair<u32, u32>> unknown; // (a window of no family, its class)
     for (int n = 0; node && node != head && n < 8000 && nf < 24; ++n)
     {
         u32 ctl = 0, vt = 0;
@@ -520,8 +582,9 @@ void Rescan()
             break;
         if (!ctl || !R32(ctl, vt) || !R8(ctl + kState, st) || (st & 4))
             continue;
-        for (int f = 0; f < kFamilyCount; ++f)
-            if (kFamilies[f].vt->is(vt))
+        bool family = false;
+        for (int f = 0; f < kFamilyCount && !family; ++f)
+            if (kFamilies[f].vt && kFamilies[f].vt->is(vt))
             {
                 if (f == kFamInventory)
                     inventory = ctl, inventoryVt = vt;
@@ -529,9 +592,25 @@ void Rescan()
                     dealer = true;
                 if (f == kFamNavBar)
                     navbar = true;
-                found[nf++] = {ctl, vt, f};
-                break;
+                found[nf++] = {ctl, vt, f, 0};
+                family = true;
             }
+        char name[33] = {};
+        u32 parent = 1;
+        if (family || !R32(ctl + kParent, parent))
+            continue;
+        if (!parent && RBytes(ctl + kName, name, 32) && name[0] && strncmp(name, "FLvibed", 7) != 0 && !hudroots::Find(name))
+            unknown.push_back({ctl, vt});
+        else if (const int rank = parent ? WayOut(ctl, vt) : 0)
+            closers.push_back({ctl, RootOf(ctl), rank});
+    }
+    for (size_t i = 0; i < unknown.size() && nf < 24; ++i)
+    {
+        const Closer* close = nullptr;
+        for (const Closer& c : closers)
+            close = c.root == unknown[i].first && (!close || c.rank > close->rank) ? &c : close;
+        if (close)
+            found[nf++] = {unknown[i].first, unknown[i].second, kFamCaught, close->ctl};
     }
     for (Win& w : g_wins)
         w.alive = false;
@@ -548,14 +627,14 @@ void Rescan()
                 have = &w;
         if (have)
         {
-            have->alive = true;
+            have->alive = true, have->close = fd.close;
             if (have->fam == kFamDealer && have->partner != inventory)
                 have->partner = inventory, have->partnerVt = inventoryVt;
             Resolve(*have);
             continue;
         }
         Win w;
-        w.root = fd.ctl, w.vt = fd.vt, w.fam = fd.fam;
+        w.root = fd.ctl, w.vt = fd.vt, w.fam = fd.fam, w.close = fd.close;
         if (fd.fam == kFamDealer)
             w.partner = inventory, w.partnerVt = inventoryVt;
         Resolve(w);
@@ -582,7 +661,7 @@ void Refresh()
     g_genHost = g != 0;
     if (!g_genHost)
     {
-        const ULONGLONG now = GetTickCount64();
+        const ULONGLONG now = flclock::WallMs64();
         if (now - g_lastPoll < 500 && g_genSeen != 0xFFFFFFFFu)
         {
             // between checks: drop what no longer validates (no writes to it)
@@ -642,7 +721,7 @@ void SetRootGrow(float grow) { g_rootGrow = grow; }
 static bool g_mapOver = false;
 void SetMapOver(bool on) { g_mapOver = on; }
 
-// The panels fitted to what they hold (winfit.h; the owner, 6 Nov 2026). Per family, per plate: how it takes part. Families not here stand as the table says: their content is
+// The panels fitted to what they hold (winfit.h; the maintainer, 6 Nov 2026). Per family, per plate: how it takes part. Families not here stand as the table says: their content is
 // not all controls to read (Options' pages, the menus, the repair list's rows, the news ticker that scrolls, the root-framed NeuroNet windows).
 using FitKind = winfit::Kind;
 struct FitRow
@@ -656,10 +735,9 @@ static const FitRow kFits[] = {
     // (the centre holds the 3D view, which has no extents to read)
     {"shipdealer", {FitKind::Hug, FitKind::Match, FitKind::Hug, FitKind::Under}},
     {"jobboard", {FitKind::Hug}},
-    {"offer", {FitKind::Hug}},
 };
 constexpr winfit::Rules kFitRules = {0.018f, 0.012f, 0.06f, 0.12f, 0.15f}; // fractions of H
-constexpr int kFitEvery = 1; // frames between measures: every frame, or a panel lags what it backs (the owner, 6 Nov 2026)
+constexpr int kFitEvery = 1; // frames between measures: every frame, or a panel lags what it backs (the maintainer, 6 Nov 2026)
 constexpr float kFitSpeed = 3.0f; // an edge's travel, H per second
 static std::vector<winfit::Rect> g_skinItems; // what the skin draws in a window itself: its panel holds that too
 void ClearSkinItems() { g_skinItems.clear(); }
@@ -788,7 +866,7 @@ static void FitPlates(const Win& w, const FitRow& row, float x0[], float y0[], f
                     p.plate = {x0[i], y0[i], x1[i], y1[i]};
                     p.kind = row.kinds[i];
                     if (kFamilies[w.fam].plates[i].rule > 0)
-                        p.least = y0[i] + Hf(kFamilies[w.fam].plates[i].rule + kFitRules.air);
+                        p.least = y0[i] + Hf(kFamilies[w.fam].plates[i].rule * g_uiScale + kFitRules.air);
                     index[ps.size()] = i;
                     ps.push_back(p);
                 }
@@ -815,7 +893,7 @@ static void FitPlates(const Win& w, const FitRow& row, float x0[], float y0[], f
             s.measured = true;
             s.panels = std::move(ps);
         }
-        const ULONGLONG now = GetTickCount64();
+        const ULONGLONG now = flclock::WallMs64();
         const float step = Hf(kFitSpeed) * static_cast<float>(std::min<ULONGLONG>(now - s.tick, 100)) / 1000.0f;
         s.tick = now;
         for (int i = 0; i < kPlates; ++i)
@@ -886,8 +964,8 @@ void WindowPlates(const Win& w, WindowPass& out)
     Box root;
     const bool haveRoot = RectOf(w.root, root) && root.box;
     // The dealer's plates all hang on its right window's close X, and its two windows slide in from opposite sides: painted during the slide, they opened offset and then settled
-    // (the owner, 6 Nov 2026). They wait for the X to stand still.
-    // Standing still is not enough: the slide pauses on its way, and the plates painted there, offset, with the prompts pushed to the top right by them (the owner, 6 Nov 2026). They wait for the X
+    // (the maintainer, 6 Nov 2026). They wait for the X to stand still.
+    // Standing still is not enough: the slide pauses on its way, and the plates painted there, offset, with the prompts pushed to the top right by them (the maintainer, 6 Nov 2026). They wait for the X
     // to reach its column, the same from the screen's middle at every size (0.611 H, read at 4K and at 800 lines), and until then the prompts keep clear of where the plates will stand.
     bool settled = true;
     float homeX = 0, homeY = 0;
@@ -904,7 +982,7 @@ void WindowPlates(const Win& w, WindowPass& out)
         Box a;
         if (ctl && RectOf(ctl, a))
         {
-            const ULONGLONG now = GetTickCount64();
+            const ULONGLONG now = flclock::WallMs64();
             if (w.root != rootWas || fabsf(a.cx - xWas) > 0.5f || fabsf(a.cy - yWas) > 0.5f)
                 rest = 0, restAt = now;
             else
@@ -914,7 +992,7 @@ void WindowPlates(const Win& w, WindowPass& out)
             settled = (fabsf(a.cx - homeX) <= Hf(0.006f) && rest >= 2) || now - restAt >= 500;
         }
     }
-    float rx0[kPlates] = {}, ry0[kPlates] = {}, rx1[kPlates] = {}, ry1[kPlates] = {};
+    float rx0[kPlates] = {}, ry0[kPlates] = {}, rx1[kPlates] = {}, ry1[kPlates] = {}, rs[kPlates] = {};
     bool on[kPlates] = {};
     Box still;
     bool haveStill = false;
@@ -924,32 +1002,38 @@ void WindowPlates(const Win& w, WindowPass& out)
         if (!p.anchor)
             continue;
         Box a;
-        float x0, y0, x1, y1;
+        float x0, y0, x1, y1, s = g_uiScale;
         if (!*p.anchor)
         {
             if (!haveRoot)
                 continue;
-            x0 = root.x0 + Hf(p.x0), y0 = root.y0 + Hf(p.y0), x1 = root.x1 + Hf(p.x1), y1 = root.y1 + Hf(p.y1 + (w.fam == kFamLog || w.fam == kFamHelp || w.fam == kFamPopup ? g_rootGrow : 0));
+            x0 = root.x0 + Gf(p.x0), y0 = root.y0 + Gf(p.y0), x1 = root.x1 + Gf(p.x1), y1 = root.y1 + Hf(p.y1 * s + (w.fam == kFamLog || w.fam == kFamHelp || w.fam == kFamPopup ? g_rootGrow : 0));
         }
         else
         {
             if (!w.anchors[i] || !RectOf(w.anchors[i], a) || !CondOk(w, p, w.anchors[i]))
                 continue;
+            // (a front page's control - the front-end load screen's list, docs\game\menus.md "front end" -: its page lays it out on the screen's height, vanilla 1.1
+            // and HD Edition alike - the same pixels at 1280x800, menu_pages 20261117_143232 008_ and 20261117_141622 044_ -, so its plate keeps the screen's lengths)
+            u32 vt = 0;
+            if (R32(w.anchors[i], vt) && (exe::VtFrontList.is(vt) || exe::VtFrontButton.is(vt) || exe::VtFrontTextButton.is(vt) || exe::VtFrontLabel.is(vt)))
+                s = 1.0f;
             if (!settled)
                 a.cx = homeX, a.cy = homeY;
             if (p.anchor[0] == '#')
-                x0 = a.x0 + Hf(p.x0), y0 = a.y0 + Hf(p.y0), x1 = a.x1 + Hf(p.x1), y1 = a.y1 + Hf(p.y1);
+                x0 = a.x0 + Hf(p.x0 * s), y0 = a.y0 + Hf(p.y0 * s), x1 = a.x1 + Hf(p.x1 * s), y1 = a.y1 + Hf(p.y1 * s);
             else
-                x0 = a.cx + Hf(p.x0), y0 = a.cy + Hf(p.y0), x1 = a.cx + Hf(p.x1), y1 = a.cy + Hf(p.y1);
+                x0 = a.cx + Hf(p.x0 * s), y0 = a.cy + Hf(p.y0 * s), x1 = a.cx + Hf(p.x1 * s), y1 = a.cy + Hf(p.y1 * s);
         }
         if (p.trim > 0 && g_laneTrim) // (the lane in use: the plate ends at its content - rule 3)
-            y1 += Hf(p.trim - p.y1);
+            y1 += Hf((p.trim - p.y1) * s);
         if (p.cond == NoXfer && uiclick::FindVisible("BackToShipDealer")) // (the ship's final stage: the panel holds its BUY SHIP, which stood bare under it)
-            y1 += Hf(0.115f);
+            y1 += Hf(0.115f * s);
         if (p.holdsWords)
             y1 += Hf(g_wordsRoom);
         if (p.liftFoot > 0 && !uiclick::FindVisible("QuantitySlider")) // (the ship's final stage keeps more of it: its refusal, two lines, rose with the block)
-            y1 -= Hf(uiclick::FindVisible("BackToShipDealer") ? 0.02f : p.liftFoot);
+            y1 -= Hf((uiclick::FindVisible("BackToShipDealer") ? 0.02f : p.liftFoot) * s);
+        rs[i] = s;
         if (w.fam == kFamJobBoard) // (the plate holds its text: it grows to it, with the margin under the text it keeps today)
             if (const float bottom = RichTextBottom(w.storyText))
                 y1 = std::max(y1, bottom + Hf(0.030f));
@@ -971,6 +1055,7 @@ void WindowPlates(const Win& w, WindowPass& out)
         if (g_paint && settled)
         {
             PlateDef q = p;
+            q.rule *= rs[i], q.div1 *= rs[i], q.div2 *= rs[i]; // (under the game's title: its interface's lengths)
             if (p.cond == NoXfer)
             {
                 const u32 title = Child(w.root, "WelcomeText");
@@ -979,7 +1064,7 @@ void WindowPlates(const Win& w, WindowPass& out)
                     q.rule = (b.cy + TextHeightPx(title) + Hf(0.008f) - y0) / g_H;
             }
             // FLvibed's own page in the Options window has its own strip: the game's header rule under it ran through the page's first row at small
-            // sizes (Shockwave via the owner, 7 Nov 2026, "HUD 2" crossed out at 80 %)
+            // sizes (Shockwave via the maintainer, 7 Nov 2026, "HUD 2" crossed out at 80 %)
             if (w.fam == kFamOptions && hostcalls::g.OptionsPageState && hostcalls::g.OptionsPageState() == 2)
                 q.rule = 0;
             g_ops->Plate(x0, y0, x1, y1, q);
@@ -1065,18 +1150,46 @@ static void BarRecord(const BarStep& s)
     if (g_barSteps.size() < 400)
         g_barSteps.push_back(s);
 }
-bool BarBusy() { return GetTickCount64() - g_barMoved < 300; }
+bool BarBusy() { return flclock::WallMs64() - g_barMoved < 300; }
 
-bool WindowOpen()
+static u32 g_caught = 0;
+void SetCaught(u32 root) { g_caught = root; }
+u32 Caught() { return g_caught && g_ops && Shown(g_caught) ? g_caught : 0; }
+bool CaughtLeft()
+{
+    const auto mods = [](u32 root) { return std::any_of(modwindows::Shown().begin(), modwindows::Shown().end(), [&](const modwindows::Window& w) { return w.ctl == root; }); };
+    return std::any_of(g_wins.begin(), g_wins.end(), [&](const Win& w) { return w.fam == kFamCaught && Valid(w.root, w.vt) && FullyShown(w.root) && !TakesCaught(w.root) && !mods(w.root); });
+}
+bool TakesCaught(u32 root) { return root && g_ops && (root == Caught() || (g_ops->Takes && g_ops->Takes(root))); }
+bool WindowOpen(u32 besides)
 {
     for (const Win& w : g_wins)
-        if (w.fam != kFamNavBar && w.fam != kFamNNBox && w.fam != kFamMainMenu && Shown(w.root))
+        if (w.root != besides && w.fam != kFamNavBar && w.fam != kFamNNBox && w.fam != kFamMainMenu && w.fam != kFamCaught && Shown(w.root)) // (a caught one is over the room's page, never in its place)
             return true;
     return false;
 }
 
+void StandingWindows(float W, float H, std::vector<KeepOut>& out)
+{
+    constexpr float kFrame = 0.034f; // a window's frame beyond what stands in it (its art does not project as its buttons do: docs\game\hud.md)
+    std::vector<ui::Piece> pieces;
+    for (const Win& w : g_wins)
+    {
+        if (w.fam == kFamNavBar || w.fam == kFamNNBox || w.fam == kFamMainMenu || !Shown(w.root))
+            continue;
+        pieces.clear();
+        ui::TreePieces(w.root, pieces);
+        KeepOut k{W, H, 0, 0};
+        for (const ui::Piece& p : pieces)
+            if (p.shows)
+                k = {std::min(k.x0, p.x0), std::min(k.y0, p.y0), std::max(k.x1, p.x1), std::max(k.y1, p.y1)};
+        if (k.x1 > k.x0 && k.y1 > k.y0)
+            out.push_back({std::max(k.x0 - kFrame * H, 0.0f), std::max(k.y0 - kFrame * H, 0.0f), std::min(k.x1 + kFrame * H, W), std::min(k.y1 + kFrame * H, H)});
+    }
+}
+
 // The button of the room the player is in, as the game finds it: its builder compares each hotspot's room switch with the room's nickname (0x43F2E0). The bar's own marks say nothing: +0x333 reads
-// no button lit, and the sub-row's middle, which stood in for it, slides, and for 0.6 s after a room change stands under another room's button (the owner's video, 6 Nov 2026)
+// no button lit, and the sub-row's middle, which stood in for it, slides, and for 0.6 s after a room change stands under another room's button (the maintainer's video, 6 Nov 2026)
 static std::string g_pickedRoom; // the pad's ring pick while the bumpers step (PickRoom): the underline stands under it until it opens
 
 void PickRoom(const std::string& label) { g_pickedRoom = label; }
@@ -1175,7 +1288,7 @@ void DockedPlates(const Win& bar, const Win* nn, bool draw)
     if (!anyRoom && allRoom)
         sx0 = ax0, sy0 = ay0, sx1 = ax1, sy1 = ay1, anyRoom = allRoom;
     if (!g_paint)
-        BarRecord({GetTickCount64(), bx1 > bx0 ? bx0 : -1, bx1 > bx0 ? bx1 : -1, bx1 > bx0 ? by1 : -1, anyRoom ? sx0 : -1, anyRoom ? sx1 : -1, anyRoom ? sy1 : -1, litX, draw ? 1 : 0, static_cast<int>(anyRoom)});
+        BarRecord({flclock::WallMs64(), bx1 > bx0 ? bx0 : -1, bx1 > bx0 ? bx1 : -1, bx1 > bx0 ? by1 : -1, anyRoom ? sx0 : -1, anyRoom ? sx1 : -1, anyRoom ? sy1 : -1, litX, draw ? 1 : 0, static_cast<int>(anyRoom)});
     if (bx1 > bx0)
     {
         const float x0 = bx0 - Hf(0.029f), x1 = bx1 + Hf(0.029f), y0 = -Hf(0.02f), y1 = by1 + Hf(0.020f);
@@ -1257,6 +1370,7 @@ void Geometry(void* device)
     if (!render::ScreenSize(g_sw, g_sh) || g_sh < 100)
         return;
     g_H = static_cast<float>(g_sh), g_W = static_cast<float>(g_sw);
+    g_uiScale = ui::InterfaceScale(g_H);
     g_laneTrim = views::LaneWanted();
     const Win* bar = nullptr;
     const Win* nn = nullptr;
@@ -1273,8 +1387,9 @@ void Geometry(void* device)
             conversation = true;
     }
     // (not in a NeuroNet window's close: the game hides the bar's and the box's art that frame while their controls
-    // still read shown - the empty plates stood one frame, 26 Oct 2026, research\experience\runs\dealer_close_2026-10-26)
-    if (bar && !g_modalOpen && !g_scene && !g_mapOver && FullyShown(bar->root) && !room::NNWindowClosing())
+    // still read shown - the empty plates stood one frame, 26 Oct 2026, research\experience\runs\dealer_close_2026-10-26). Under the skin the frame
+    // stands through the close: HUD 2's words fill its plates and the buttons under them are hidden for the UI pass (uiskin.cpp HideWordIcons, audit 316_)
+    if (bar && !g_modalOpen && !g_scene && !g_mapOver && FullyShown(bar->root) && (g_on || !room::NNWindowClosing()))
     {
         g_dockedFrame = !conversation;
         g_dockedLane = true;
@@ -1301,12 +1416,12 @@ void ClassicPass(void* device, bool enabled, bool pad, bool classic)
     // the registry without writes and the geometry pass, for the prompt lane's keep-outs (the pad only)
     if (!enabled || !pad)
     {
-        g_wins.clear();
+        Refresh(); // (which windows stand: a window over the flight is the mouse's too, CaughtLeft)
         g_keep.clear();
         g_keepUnder = 0;
         g_pageFloor = 0;
         g_scene = false, g_modalOpen = g_dockedLane = g_dockedFrame = false, g_nnBottom = g_lowestModalY1 = 0;
-        // (keyboard and mouse: the game's name card stays where the game puts it - the owner's answer of 13 Nov 2026 to card Q6 of audit 102_,
+        // (keyboard and mouse: the game's name card stays where the game puts it - the maintainer's answer of 13 Nov 2026 to card Q6 of audit 102_,
         // decision 77; the pad moves it below, clear of its prompts)
         return;
     }

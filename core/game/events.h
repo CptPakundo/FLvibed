@@ -28,6 +28,28 @@ struct SpawnRec
     float pos[3];
 };
 
+// One line of a radio message as the client receives it (CommLinesSince, host API v58; exe::Comm, of every ship's: core\host\router.cpp)
+struct CommLine
+{
+    u32 seq;      // counts from 1
+    u32 from, to; // the space ids of who sends and who is meant
+    u32 line;     // the line's id (CreateID of its name)
+};
+
+// A hit report on the player ship (PlayerHitsSince, host API v53): one input of the game's damage indicator, as PlayerHit
+// counts them, with the object the game was reporting at that moment (audit 299_ R6, docs\game\README.md
+// HUD_DamageIndicator): a round's or a colliding missile's hit (the client ship's slot 105) or a blast (Action_Explode).
+struct HitReport
+{
+    u32 seq;        // PlayerHit's sequence of this report
+    u32 kind;       // 1 a source point (a round or a blast), 2 a contact point (a bump)
+    u32 via;        // 0 no source seen, 1 a munition's hit, 2 a blast
+    u32 cls;        // the source object: 0 other or none, 1 a gun round (CBeam), 2 a missile or torpedo (CGuided), 3 a mine (CMine)
+    u32 owner;      // the space id of the ship or solar that fired, launched or dropped it (CProjectile::get_owner), 0 none
+    u32 object;     // the projectile's own space id (CSimple::get_id; a missile's is space::Missile's id), 0 none
+    float point[3]; // the indicator's input (kind 1: the hit point - 1000 x the round's velocity, or the blast's centre)
+};
+
 namespace events
 {
 // Install the Content.dll hooks once the DLL is loaded (call every frame; cheap).
@@ -42,6 +64,10 @@ int MissionObjects(u32* out, int max);
 int MissionMarks(u32* out, int max);
 int ObjectiveRefs(u32* out, int max);
 u32 ObjectiveNow(ObjectiveStep* out);
+// v52: every objective step after sequence `after` (ObjectiveNow's), oldest first: entry 0's text id each (0 = the list
+// cleared), the newest `max` (at most 32) when more; `count` (may be null) = how many written. Returns the sequence. A step
+// the script replaced in the same frame is here though ObjectiveNow shows only the last.
+u32 ObjectiveSince(u32 after, u32* textIds, int max, int* count);
 u32 ObjectiveTitle();
 // v24: the current step's text as the game formats it (values filled in, codes without a handler dropped); returns the
 // objective sequence (ObjectiveNow's). "" when the game's formatter was unavailable.
@@ -52,6 +78,15 @@ u32 ObjectiveReread();
 // v15: every entry of the last SetObjectives (route steps), each with its R values and navmarker; returns the count.
 int ObjectiveSteps(ObjectiveStep* out, int max);
 u32 DockReply(u32* ship, u32* kind, u32* response);
+// v56: the server's last answer to RequestPlayerStats (exe::ClientPlayerStats, slot 94 of the exe's Client object), copied whole:
+// its 0x34-byte block, then the kill rows and the reputation rows. Returns a sequence that grows with each answer (0 none yet), or
+// 0xFFFFFFFF when the hook is not in; `size` the answer's bytes; `out` written only when `max` holds them.
+u32 PlayerStats(u8* out, int max, int* size);
+// v51: how the player ship's last maneuver ended, in the game's own words (exe::ManeuverResult: 0 dock too far, 1 trade
+// lane disrupted, 5 formation lost). Returns a sequence that grows with every result (0 = none yet), or -1 cast to u32
+// (0xFFFFFFFF) when the listener is not in (the symbol or its one vtable slot not found): callers then keep their guess.
+// `disrupted` (optional): the count of code-1 results so far, kept when other codes follow (code 4 every frame after one).
+u32 ManeuverResult(int* code, u32* disrupted);
 unsigned long long CommHeardAt(u32 line);
 // v17: the ships spawned this session, oldest first (the newest `max` when more); returns the count.
 int SpawnedShips(SpawnRec* out, int max);

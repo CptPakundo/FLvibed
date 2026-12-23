@@ -40,6 +40,7 @@ struct StagePlan
 // autopilot_objective.cpp: the objective's helpers and the decision's actions
 bool StartTravel(u32 object, const float* point, u32 system, bool noDock);
 ObjVerb ObjectiveVerb(u32 textId);
+bool SurvivalMission(bool asked); // the mission is one to survive: its title says so, or the step does (`asked`); read anew at each call
 bool HostileContact(const space::Contact& c);
 u32 PreHostileNear(const std::vector<space::Contact>& all);
 bool ObjectiveThreat(const std::vector<space::Contact>& all);

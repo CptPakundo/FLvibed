@@ -7,19 +7,17 @@
 
 namespace leadchase
 {
-// Flies like a mouse player: the nose (and the aim cursor) on the lead cross; range keeping modelled on a human
+// Flies like a mouse player: the nose on the lead cross; range keeping modelled on a human
 // player (CombatTest.mp4, mission 1 vs Rogue fighters): the throttle is binary - full forward or full reverse,
 // switched often - never partial. Fighters (radius ~10 m) are fought at ~40-110 m; reverse is held when close and
 // through sharp turns (it tightens the turn), afterburner closes gaps beyond the close band when the target is ahead.
 // weave (0..1): evasion blended into the attack - the nose circles the lead cross (a corkscrew flight path, hard to
-// hit) while the reticle stays on the cross and the gimbaled guns keep firing; the circle stays inside the fire cone.
+// hit) while the gimbaled guns stay on the cross and keep firing; the circle stays inside the fire cone.
 PursuitOut Pursue(const aim::Target& t, float dt, Pursuit& p, float closeBand, float fireCone, float gunRange, float weave, float weaveRadius)
 {
     PursuitOut o;
     const float scale = flightio::Get().steerScale;
     const float w = static_cast<float>(fl::ScreenWidth()), h = static_cast<float>(fl::ScreenHeight());
-    o.ax = w * 0.5f;
-    o.ay = h * 0.5f;
     p.phase += dt * (3.0f + 3.0f * weave); // ~0.5-1 turn per second
     if (t.onScreen)
     {
@@ -30,12 +28,9 @@ PursuitOut Pursue(const aim::Target& t, float dt, Pursuit& p, float closeBand, f
         o.sx = Clampf(steerX * 1.5f, -scale, scale);
         o.sy = Clampf(steerY * 1.5f, -scale, scale);
         o.screenFrame = true;
-        o.ax = t.screenX;
-        o.ay = t.screenY;
-        aim::ClampToSafeArea(o.ax, o.ay);
-        // The guns reach the cursor only within their gimbal range: fire near the nose.
+        // The guns reach the lead only within their gimbal range: fire near the nose.
         o.offset = sqrtf(ox * ox + oy * oy);
-        o.aligned = fabsf(o.ax - t.screenX) < 2 && fabsf(o.ay - t.screenY) < 2 && o.offset < fireCone;
+        o.aligned = o.offset < fireCone;
     }
     else
         aim::TurnTowards(t.world, scale, o.sx, o.sy);

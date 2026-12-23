@@ -176,10 +176,63 @@ ObjVerb ObjectiveVerb(u32 textId)
     return ObjVerb::None;
 }
 
+// The survival intent: a Survive objective, or the mission's own title (host API v13: "ESCAPE FROM LIBERTY" - the
+// objective "Defend Yourself!" can pass unseen). Kept for the whole mission (the title), across the
+// objective mode's restarts (a docked scene and relaunch restarted it at Benford and it fought the cruisers).
+bool SurvivalMission(bool asked)
+{
+    const u32 title = HostObjectiveTitle();
+    if (title != g_survivalTitle)
+    {
+        g_survivalTitle = title;
+        g_survivalMission = false;
+        // By the title's string id first - the same in every language of the game (research A12: English
+        // words alone missed it in a translated install): 22602 "ESCAPE FROM LIBERTY" (M04), the story's one escape
+        // title (resources.tsv). The words stay as the fallback for a mod's own titles.
+        static const u32 kEscapeTitles[] = {22602};
+        for (const u32 id : kEscapeTitles)
+            g_survivalMission = g_survivalMission || title == id;
+        std::string t = title && !g_survivalMission ? events::IdsText(title) : std::string();
+        for (char& ch : t)
+            ch = static_cast<char>(tolower(static_cast<unsigned char>(ch)));
+        if (t.find("escape") != std::string::npos || t.find("flee") != std::string::npos ||
+            t.find("survive") != std::string::npos)
+            g_survivalMission = true;
+        g_survivalEnded = false;
+        space::Pilot sp;
+        g_survivalSystem = space::ReadPilot(sp) ? sp.system : 0;
+    }
+    // `survival_until_jump` (M04: "the entire mission up to and after Benford's destruction does
+    // not benefit from the player doggedly pursuing time on target. After the player jumps ... that's when speedrunning
+    // kills has meaning"): an escape is out of its system at the first jump - the title's stance ends there (the hunters,
+    // the wing and Mactan are fought by the normal rules: M04.mactan, +104 s over par, was the stance's 1200 m reach)
+    if (g_set.survivalUntilJump && g_survivalMission && !g_survivalEnded && g_survivalSystem)
+    {
+        space::Pilot sp;
+        if (space::ReadPilot(sp) && sp.system && sp.system != g_survivalSystem)
+        {
+            g_survivalEnded = true;
+            g_survivalMission = false;
+            g_obj.survival = false;
+            events::Push("autopilot objective survival ends: out of the mission's first system (%u -> %u)",
+                         g_survivalSystem, sp.system);
+        }
+    }
+    if (asked && !g_survivalEnded)
+        g_survivalMission = true;
+    return g_survivalMission;
+}
+
+bool SurvivalNow()
+{
+    ObjectiveStep st = {};
+    return SurvivalMission(HostObjectiveNow(&st) && ObjectiveVerb(st.textId) == ObjVerb::Survive);
+}
+
 bool HostileContact(const space::Contact& c)
 {
     float att = 0;
-    return c.ship ? c.attitude <= -0.6f : (space::AttitudeToPlayer(c.id, att) && att <= -0.6f);
+    return c.ship ? attitude::Hostile(c.attitude) : (space::AttitudeToPlayer(c.id, att) && attitude::Hostile(att));
 }
 
 // The objective asks for a destruction: a Fight verb in any of its entries' texts (a job's entry 0 is a blank step,
@@ -195,7 +248,7 @@ bool ObjectiveAsksDestroy()
     return HostObjectiveNow(&st) && ObjectiveVerb(st.textId) == ObjVerb::Fight;
 }
 
-// Loot the mission marks while its objective asks for a destruction is the thing to destroy, never to collect (the owner,
+// Loot the mission marks while its objective asks for a destruction is the thing to destroy, never to collect (the maintainer,
 // 26 Oct 2026, Destroy Contraband: "the job wants the cargo DESTROYED ... tries to LOOT it instead" - TractorMarkedLoot
 // pulled each marked pod in, the job dropped a new one, 7 times in 12 s). The nearest such object; 0 none.
 u32 DestroyMarkedLoot(const std::vector<space::Contact>& all, float* dist)
@@ -223,11 +276,17 @@ u32 PreHostileNear(const std::vector<space::Contact>& all)
     return 0;
 }
 
-// Our side: a friendly ship, or a station / platform / ring whose reputation is friendly to the player.
+// Our side: a ship, or a station / platform / ring by its reputation, friendly to the player by the game's band (the story's allies
+// are its REP_FRIEND_THRESHOLD, the band's own 0.6).
 bool FriendlyContact(const space::Contact& c)
 {
     float att = 0;
-    return c.ship ? c.attitude > 0 : (space::AttitudeToPlayer(c.id, att) && att > 0);
+    return c.ship ? attitude::Friendly(c.attitude) : (space::AttitudeToPlayer(c.id, att) && attitude::Friendly(att));
+}
+
+bool Attackable(const space::Contact& c)
+{
+    return c.preHostile || HostileContact(c);
 }
 
 // A fight the objective mode must take now: a hostile the mission points at within 6 km (the harness's mission battle
@@ -321,7 +380,11 @@ bool StartOrKeep(Mode m, u32 target)
     }
     if (g.mode == m && m != Mode::Travel && (g.target == target || (m == Mode::Combat && !target)))
         return true;
-    return Start(m, target, nullptr);
+    // a fight on the player's order goes on: the order outranks the objective's target (focus.h), and a restart onto the
+    // objective's would be turned back to the order by the next frame's verdict
+    if (m == Mode::Combat && g.mode == Mode::Combat && OrderTarget() && g.target == OrderTarget())
+        return true;
+    return Start(m, target, nullptr, focus::Source::Objective);
 }
 
 // ObjectiveDecide's other starts, each recorded in plan mode (A37 S7) and made at once otherwise, exactly as the body

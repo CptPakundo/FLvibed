@@ -1,0 +1,5 @@
+# The afterburner burning, its fuel at 55 % (arch.afterburner), over a whole model.
+# over: its facts in place of the others'
+own.engine = 3
+own.boost = 0.55
+own.speed = 180

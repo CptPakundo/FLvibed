@@ -1,0 +1,12 @@
+# The bar's page for flbench core --dock-page (tools\bench\dockpage.h): a room's people as the bench world read
+# them (SaveC701, Planet Manhattan's bar, 1920x1080, 18 Dec 2026: hud2 core dock status for the ids and pick boxes, the page's own list for
+# the factions and standings, `talkers` (the game's own hover-enter's cursor) for the offers). Columns: person id name faction|- role|-
+# attitude (1 friendly, 0 neutral, -1 hostile, -2 not known) x0 y0 x1 y1 offer|- (the game's word for the cursor's offer: the offer dialog's title, h2_dockread.cpp OfferWord); no faction and a
+# name: the player. Last, where given, the house his card wears (tools\bench\houses\, by his faction: h2_game.h HouseOf; none: the page's look)
+page	bar
+person	191A0AC0	Kent Raffray	Deep Space Engineering	-	1	364	482	512	729	INFO	CO
+person	191A2170	Captain Chris Yallalee	Border World Exports	-	0	504	557	688	864	-
+person	191A3FB0	Trent	-	-	-2	687	392	785	555	-
+person	18D7D368	Captain Elaine Frazer	Liberty Navy	-	-2	834	417	951	613	MISSION	LI
+# (what is said there: dockpage.h `said`)
+said	Kent Raffray	I'll upload all of the info on the Baltimore Shipyard into your Neural Net.

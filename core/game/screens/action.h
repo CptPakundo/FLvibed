@@ -5,7 +5,7 @@
 //  1. one action in flight per page (a deferred one or one waiting for its answer): a second press is Busy;
 //  2. the model's "may I" (May: 0, or the game's own refusal, its reason / IDS);
 //  3. the shadow: while the game's own window is parked (root != 0) its own refusal (WindowSays) is asked too; when the
-//     two disagree (one refuses, the other does not) the press is refused and recorded (the owner's default, 70b 6.4);
+//     two disagree (one refuses, the other does not) the press is refused and recorded (the maintainer's default, 70b 6.4);
 //  4. the route: multiplayer ? mp : sp. The multiplayer route stays Borrowed until a table row switches it to Direct
 //     WITH the mptest run that proved it (mpProof); a Direct whose replaced game handlers fail their signatures, or
 //     whose mpProof is empty in multiplayer, falls back to Borrowed (a mod patched the handler: the game's own button
@@ -13,7 +13,7 @@
 //  5. deferred: queued, and run at the frame's end (FrameEnd), where May and the shadow are asked again;
 //  6. the call (Direct or Borrowed);
 //  7. answer Later: pending until Done reports, or the timeout clears it.
-// tests\action_runner_test.cpp holds every rule. The caller logs what the outcome says ([PAGE SHADOW] lines: ShadowLine).
+// tests\unit\action_runner_test.cpp holds every rule. The caller logs what the outcome says ([PAGE SHADOW] lines: ShadowLine).
 #pragma once
 #include <cstdint>
 #include <cstdio>

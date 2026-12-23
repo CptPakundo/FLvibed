@@ -1,4 +1,4 @@
-// The pad in bases and in the NeuroNet windows (docs\UI_PLAN.md 6.4 "bases" / "dealers", 6.5; UI_SPEC.json screens
+// The pad in bases and in the NeuroNet windows (docs\design\controller.md 6.4 "bases" / "dealers", 6.5; UI_SPEC.json screens
 // cityscape, bar (+ offer), jobboard, news, commodity, equipment, shipdealer, missionlog, playerinfo, help, inventory;
 // bindings.common rooms / dealers / menus). Phase D of the UI build (the D-BASES track). Everything ends
 // in the game's own logic: the NavBar's hotspot records (room::Hotspots / uiclick::Click), the room characters' own
@@ -35,6 +35,11 @@ void Update(float dt, const Gamepad& pad, Where where);
 // Pad buttons (XINPUT_GAMEPAD_* masks) this code consumes this frame: the generic UI code leaves them alone. Includes
 // padmap's while the nav map is open.
 bool Owns(u32 mask);
+// A HUD 2 page standing in flight with no window of the game's under it (a Neural Net window's page, modules\hud\src\h2_dock.h):
+// its presses are the page's, as over a room. False: none stands (the flight's pad as before).
+bool FlightPage(float dt, const Gamepad& pad);
+bool PageOn();        // a HUD 2 page stands this frame, docked or in flight (the one place the pad asks HUD 2)
+bool PageHasLane();   // ... or the prompts are its own already or still, on the frames before and after it stands
 bool PageOwnsStick(); // a HUD 2 page scrolls by the right stick this frame: no wheel to the game (it reached the ship dealer's 3D view: issue 41)
 // View docked, when nothing here took it: the NeuroNet as in flight - a NeuroNet window closes, anything else opens the map (Shockwave, 7 Nov 2026).
 void DockedView();
@@ -43,19 +48,20 @@ bool SkipsFocus(const char* name);
 bool EntryFocus(); // the screen's own entry focus stands or is coming: no auto-focus over it
 // The left stick may drive the game's cursor here (pad_cursor: 0 = focus only).
 bool CursorAllowed();
+bool PageCursor(); // a HUD 2 page stood this frame and the cursor is at home on it (views.h kPagePadCursor)
 // Magnetism for the free cursor's motion this frame (pixels): slows over a clickable element, pulls toward the
 // nearest one in reach (cursor_magnet %).
 void ShapeCursor(float& dx, float& dy);
 // From OnRenderOverlay: the dealers' quantity line and, under ui_style 0, the offer label beside the game's own name
 // card (then the prompt bar is promptbar::Draw's). (The bar's character strip is gone - ROOMS track 25 Oct 2026, the
-// owner: "should not stay visible in a conversation"; D-pad left / right walks the characters in screen order on the
+// maintainer: "should not stay visible in a conversation"; D-pad left / right walks the characters in screen order on the
 // game's own hover, the offer moves onto the name card.)
 void Draw(void* device);
 bool NoHoverHelp(); // a window with the arrow hidden: rooms keep theirs, it is the characters' name card
 // The QUANTITY line's rectangle as Draw drew it this frame (pixels; false = none): the prompt lane's keep-out.
 bool QuantityRect(float& x0, float& y0, float& x1, float& y1);
 // The room character the game hovers now (the pad's focus or the pad cursor on it), while the pad's room layer shows
-// (pad mode, a room, no conversation, no modal): its offer word - JOB, RUMOUR, BRIBE, INFO - or nullptr (nothing to
+// (pad mode, a room, no conversation, no modal): its offer word - JOB, RUMOR, BRIBE, INFO - or nullptr (nothing to
 // offer, the story character, dealers, or no layer); HoveredIsStory: it is the story character (the yellow star).
 // uistrip's name card (ui_style 1) and this module's label (ui_style 0) show them.
 const wchar_t* HoveredOffer();

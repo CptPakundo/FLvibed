@@ -1,4 +1,4 @@
-// Extended HUD 2's overlay on the docked screens (modules\hud\docs\UI_HUD2_EXTENDED.md 10): the context strip (base, room, system;
+// Extended HUD 2's overlay on the docked screens (docs\design\hud2_skin.md 4): the context strip (base, room, system;
 // credits, cargo, ship; a pending purchase's deltas), the character card that replaces the game's tooltip on the pad's
 // room hover, and the decision numbers (price-quality words, the compare line, the trade-in / net, the job's type and
 // difficulty, the offer's giver and reward). Drawn in OnRenderOverlay while ui_style is HUD 2; everything from data the
@@ -15,8 +15,9 @@ namespace uistrip
 {
 // Once per frame (OnFrame): on = ui_style is HUD 2 and the player is docked (or a NeuroNet window is open docked).
 void Update(float dt, bool on);
-// From OnRenderOverlay, after the game's UI pass and before the prompt bar.
-void Draw(void* device);
+// From OnRenderOverlay, after the game's UI pass and before the prompt bar. `older` false (HUD 2's pages on, h2dock::Owns): the strip,
+// the card and the decision words are never drawn: the older docked look
+void Draw(void* device, bool older = true);
 // What Draw drew this frame (pixels: the strip's scrim, the character card, each decision word) - the prompt lane's
 // keep-outs (it draws before the prompt bar in the overlay pass).
 using DrawnRect = views::HudRect;

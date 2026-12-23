@@ -4,6 +4,7 @@
 // hud2kit::Begin and End, after SetScreen.
 #pragma once
 #include "common.h"
+#include "h2/h2_plate.h" // (a plate's triangles, the one in hand: HandDraw)
 #include "skin_rules.h"
 #include "ui/hud2_kit.h"
 
@@ -14,8 +15,10 @@ namespace skinkit
 // The screen this pass draws on: every size below is a fraction of its height.
 void SetScreen(float W, float H);
 float Px(float fractionOfH);
+// How high a button's sign stands on it (core\game\signsize.h, the size in force).
+float SignH();
 
-// A plate: glass (85 % over rooms, 92 % for a dialog), rim CHROME, chamfers where `corners` says.
+// A plate: glass (85 % over rooms, 92 % for a dialog; 0 its rim alone), rim CHROME, chamfers where `corners` says - in the look worn (hud2_kit.h SetLook).
 void Plate(float x0, float y0, float x1, float y1, int corners, float fill = skinrules::kPlateFill, float rimAlpha = 0.69f);
 // Its rim alone; `chamfer` in pixels.
 void Rim(float x0, float y0, float x1, float y1, float chamfer, int corners, float alpha);
@@ -41,14 +44,14 @@ void Chip(float x0, float y0, float x1, float y1, const std::wstring& word, Chip
 void ChipGlass(float x0, float y0, float x1, float y1);
 // A tab: a chip, the current one yellow with an underline.
 void Tab(float x0, float y0, float x1, float y1, const std::wstring& word, bool current);
-// The one focus style: the active fill, its edges and the bar outside the left edge.
-void Focus(float x0, float y0, float x1, float y1, float fill = skinrules::kFocusFill);
+// A plate's triangles (h2\h2_plate.h), coat by coat, laid over one another.
+void Coats(const h2::PlateOut& o);
+// The one focus style: the active yellow's edge and light round it and the bar outside the left edge; its ground stays.
+void Focus(float x0, float y0, float x1, float y1);
 // A scroll bar: the track, the thumb from the native range. `first` and `span` are shares of the whole, 0..1.
 void ScrollBar(float x, float y0, float y1, float first, float span);
 // The modal scrim over the whole screen, at `peak` x `level` (level: skinrules::EaseStep's).
 void Scrim(float peak, float level);
-// A dialog's plate from skinrules::DialogFit, its top edge amber where progress can be lost, title and cost centred.
-void Dialog(const skinrules::DialogBox& b, const std::wstring& title, const std::wstring& cost, bool amber);
 // A tooltip: plate, body at 0.026 H, at (x, y) kept inside the safe area. False when nothing could be placed.
 bool Tooltip(float x, float y, const std::wstring& text);
 // The same in two steps, for a caller that places the box itself (skinrules::TipPlace): its lines and size, then the drawing at a top-left.
@@ -66,4 +69,9 @@ skinrules::TipRect SafeArea();
 void Pips(float x, float y, float w, float h, float share, int n, u32 rgb);
 // The grammar: a hold filling round a glyph.
 void HoldRing(float cx, float cy, float r, float share, u32 rgb);
+// A cursor's colour by its tint (skin_rules.h CursorRows).
+u32 CursorRgb(skinrules::CursorTint t);
+// The flight reticle (HUD 2's cursor in flight, CursorShape::Reticle) at (x, y), `s` across (skinrules::CursorSize), turned
+// `turn` degrees: its form and tint as a cursor row gives them (skinover.cpp draws the game's; the design bench its scene's).
+void Reticle(float x, float y, float s, u32 rgb, skinrules::CursorTint tint, unsigned form, float turn);
 } // namespace skinkit

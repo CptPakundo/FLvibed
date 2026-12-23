@@ -1,4 +1,4 @@
-// FLvibed - the ship's items in its slots' fixed order (issue 52, the owner: a slot's place is part of the ship), for the lists of
+// FLvibed - the ship's items in its slots' fixed order (issue 52, the maintainer: a slot's place is part of the ship), for the lists of
 // the ship's items (the equipment dealer's YOUR SHIP, the NeuroNet's INVENTORY). Moved from modules\hud\src\nnpage_kit.h in audit
 // 70b F3b, where the names stay as using-declarations, so the dealer's screen (market_screen.cpp) reads its rows in core.
 #pragma once

@@ -1,4 +1,4 @@
-// FLvibed - the menus' proving experiment (audit 70b work order W6, results audit_2026-11-12\82_menus_probe.md): the debug
+// FLvibed - the menus' proving experiment (audit 70b work order W6): the debug
 // verb `menuprobe`, test tooling only, reached through the debug channel (which exists only with the test switch,
 // core\common.h TestSwitch) and refusing anyway without it.
 //
@@ -39,6 +39,7 @@
 #include "game/iserver.h"
 #include "game/menu.h"
 #include "game/room.h"
+#include "game/screens/savelist.h"
 #include "game/shipname.h"
 #include "game/space.h"
 #include "text.h"
@@ -95,137 +96,14 @@ std::wstring RWStr(uintptr_t a, size_t max)
     return s;
 }
 std::string N(const std::wstring& w) { return text::Utf8(w); }
-std::string Lower(std::string s)
-{
-    for (char& c : s)
-        c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
-    return s;
-}
 
-// ---- the save list (CharSession +0x1B8: an std::list, node {next, prev, record}; FREELANCER_RE "The save list")
-// A record (0x2DC bytes, filled by the list's callback 0x5AA9C0 from the server's answer):
-constexpr u32 kRecHidden = 0x200;   // Restart.fl: never listed
-constexpr u32 kRecAuto = 0x201;     // AutoSave.fl: listed as "AUTO SAVE", no save over it, no delete
-constexpr u32 kRecDesc = 0x218;     // wchar_t* description (typed)
-constexpr u32 kRecDescIds = 0x224;  // the description's IDS (the autosave 1628, a mission's Act_Save), 0 = typed
-constexpr u32 kRecTime = 0x228;     // FILETIME, already local time (the server writes GetLocalTime)
-constexpr u32 kRecShip = 0x230;     // ship archetype
-constexpr u32 kRecCredits = 0x234;  // seen in game 12 Nov 2026: SaveC701's money (500000) here, the rank at +0x270
-constexpr u32 kRecSystem = 0x260;
-constexpr u32 kRecRank = 0x270;
-constexpr u32 kListRows = 0x100;    // the window shows at most 256 rows (0x4877F0)
-
-struct Rec
-{
-    uintptr_t at = 0;
-    std::string file;
-    bool hidden = false, autosave = false;
-    std::wstring desc, time;
-    u32 system = 0, rank = 0, credits = 0, ship = 0, descIds = 0;
-};
-
-// The description as the window shows it (0x488B70): the IDS's text when +0x224 is set, else the typed text.
-std::wstring DescOf(uintptr_t r)
-{
-    const u32 ids = R32(r + kRecDescIds);
-    if (ids)
-        return text::Ids(ids);
-    return RWStr(R32(r + kRecDesc), 64);
-}
-// The time as the window shows it: Common.dll filetime_to_wstring (0x6303360): "" for 0, else the user's short date,
-// a space and the 24-hour time without seconds, no UTC conversion (audit 82a section 1).
-std::wstring TimeOf(uintptr_t r)
-{
-    FILETIME ft{};
-    if (!safemem::Read(r + kRecTime, &ft, sizeof ft) || (!ft.dwLowDateTime && !ft.dwHighDateTime))
-        return L"";
-    SYSTEMTIME st{};
-    if (!FileTimeToSystemTime(&ft, &st))
-        return L"";
-    char d[64] = {}, t[64] = {};
-    GetDateFormatA(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &st, nullptr, d, sizeof d);
-    GetTimeFormatA(LOCALE_USER_DEFAULT, TIME_NOSECONDS | TIME_NOTIMEMARKER | TIME_FORCE24HOURFORMAT, &st, nullptr, t, sizeof t);
-    const std::string s = std::string(d) + " " + t;
-    wchar_t w[160] = {};
-    mbstowcs(w, s.c_str(), 159);
-    return w;
-}
-std::vector<Rec> Records()
-{
-    std::vector<Rec> out;
-    const uintptr_t head = R32(exe::SaveList.get());
-    if (!exe::SaveList.ok() || !head)
-        return out;
-    for (uintptr_t n = R32(head); n && n != head && out.size() < 4096; n = R32(n))
-    {
-        const uintptr_t r = R32(n + 8);
-        if (!r)
-            continue;
-        Rec x;
-        x.at = r;
-        x.file = RStr(r, 0x200);
-        x.hidden = R8(r + kRecHidden) != 0;
-        x.autosave = R8(r + kRecAuto) != 0;
-        x.desc = DescOf(r);
-        x.descIds = R32(r + kRecDescIds);
-        x.time = TimeOf(r);
-        x.system = R32(r + kRecSystem);
-        x.rank = R32(r + kRecRank);
-        x.credits = R32(r + kRecCredits);
-        x.ship = R32(r + kRecShip);
-        out.push_back(x);
-    }
-    return out;
-}
-// The rows the window would show: hidden records skipped, the list's order, at most 256 (0x4877F0).
-std::vector<Rec> Rows()
-{
-    std::vector<Rec> rows;
-    for (const Rec& r : Records())
-        if (!r.hidden && rows.size() < kListRows)
-            rows.push_back(r);
-    return rows;
-}
-bool SameFile(const std::string& a, std::string b)
-{
-    std::string x = Lower(a);
-    b = Lower(b);
-    if (b.size() < 3 || b.compare(b.size() - 3, 3, ".fl") != 0)
-        b += ".fl";
-    const size_t slash = x.find_last_of("\\/");
-    if (slash != std::string::npos)
-        x = x.substr(slash + 1);
-    return x == b;
-}
-const Rec* Find(const std::vector<Rec>& rows, const std::string& file)
-{
-    for (const Rec& r : rows)
-        if (SameFile(r.file, file))
-            return &r;
-    return nullptr;
-}
-
-// The system's name (Universe::get_system: ISystem +0x4C id, +0x68 strid_name, as core\game\baseinfo.cpp reads it).
-uintptr_t SystemOf(u32 sys)
-{
-    static const u8*(__cdecl * getSystem)(u32) = reinterpret_cast<const u8*(__cdecl*)(u32)>(
-        GetProcAddress(GetModuleHandleA("common.dll"), "?get_system@Universe@@YAPBUISystem@1@I@Z"));
-    if (!getSystem || !sys)
-        return 0;
-    __try
-    {
-        return reinterpret_cast<uintptr_t>(getSystem(sys));
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER)
-    {
-        return 0;
-    }
-}
-std::wstring SystemName(u32 sys)
-{
-    const uintptr_t a = SystemOf(sys);
-    return a && R32(a + 0x4C) == sys ? text::Ids(R32(a + 0x68)) : L"";
-}
+// ---- the save list: core\game\screens\savelist.h, the one reader of it
+using Rec = savelist::Row;
+using savelist::Find;
+using savelist::Records;
+using savelist::Rows;
+using savelist::SameFile;
+using savelist::SystemName;
 
 // The window's "save<N>" template for an empty description (0x4877F0 / 0x487550): IDS 1629 ("save") followed by one
 // more than the highest N among the rows whose description is the template's text followed by a whole decimal number

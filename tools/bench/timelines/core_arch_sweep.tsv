@@ -1,0 +1,4 @@
+# The shield draining from full to 16 % (tools\bench\h2timeline.h's lines).
+clip	2.5	60
+0	own.shield = 1
+0.3	own.shield = 1 -> 0.16 in 1.6

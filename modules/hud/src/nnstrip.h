@@ -5,9 +5,11 @@
 #pragma once
 #include "common.h"
 #include "navmap_layout.h"
+#include "ui/winplates.h"
 
 #include <istream>
 #include <string>
+#include <vector>
 
 namespace nnstrip
 {
@@ -21,6 +23,27 @@ bool Draw();
 // icons. The game's buttons stay where they are and nothing is written to them; a word's click is the button's (room::Goto) or the tab's command. Off (the plates' old look
 // stands) in a scene, under a window that hides the bar and when the words do not fit.
 void DrawRoom();
+// Whether DrawRoom's words will stand on the docked geometry `d` (the geometry pass's, before the paint pass draws under them): the fit DrawRoom takes. For
+// what draws before them in the frame and stands down under them (the old look's LB / RB, uiskin.cpp PaintBumpers: on the words' first frame it stood
+// beside their narrowest bar, audit 262_).
+bool RoomWordsFit(const winplates::DockedGeo& d);
+// The game's buttons DrawRoom's words stand for on `d` (the rooms', the actions' when their row stands, the NeuroNet box's tabs'), when they fit; false and
+// none when they do not (the old look stands). The skin hides those buttons' icons for the game's UI pass alone (uiskin.cpp HideWordIcons, audit 316_).
+bool WordControls(const winplates::DockedGeo& d, std::vector<u32>& out);
+// The base's rooms and the NeuroNet's tabs as words, read now (HUD 2's docked pages draw them in their own row: h2_dock.cpp).
+struct Word
+{
+    std::wstring word;
+    std::string label; // a room's hotspot label (room::Goto); "" a tab
+    int group = 0;     // 0 the rooms, 1 the tabs, 2 the room's actions (job board, news, repair)
+    bool here = false; // the room the player stands in
+    int tab = -1;      // a tab's own number
+    u32 ctl = 0;       // the game's button it stands for, this frame's
+    u32 type = 0;      // (an action's) what its press does: room::Hotspot::type
+};
+void Words(std::vector<Word>& out);
+// A press on one of them, as on the room's own words: false when the game takes none now
+bool PressWord(const Word& w);
 // The room's words this frame: the bar's left edge and the lowest foot, pixels; 0 they do not stand (the strip's budget, the pages' top).
 float RoomLeft();
 float RoomFoot();
@@ -37,7 +60,10 @@ bool WordAt(float x, float y, u32& ctl, std::wstring& word, float r[4]);
 // What it drew the last pass it stood, for what draws before it in the pass (the map's labels: issue 72): its rectangle with the View badge docked on the
 // pad, then the mouse's CLOSE in the foot's lane. How many; 0: it did not stand then.
 int LastAreas(navlayout::Rect out[2]);
+// The left edge (pixels) of the mouse's CLOSE at the lane's right end, as Draw places it (navmap_layout.h Strip): where the lane's other
+// occupants end on the NeuroNet (the open chat line's shared lane, chatline.h Share). Measured with the kit: in a pass.
+float CloseLeft();
 void Shutdown();
-// Debug: nnstrip [state] | go <tab> | step <dir> | close | slide <seconds> (0 the game's) | rooms | hit <x> <y> | room <i> | act <i> | tab <i>
+// Debug: nnstrip [state] | go <tab> | step <dir> | close | slide <seconds> (0 the game's) | rooms | hit <x> <y> | room <i> | act <i> | tab <i> | hover <slot> (TEST ONLY; -1 ends it)
 std::string Command(std::istream& in);
 } // namespace nnstrip

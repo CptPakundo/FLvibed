@@ -24,8 +24,8 @@ view (docs/REVIEW_PROCESS.md section 6). How the order is derived:
    (an alternative), or still waited when the mission ended; with the triggers they activate.
 4. **Cutscenes / room scenes** (.thn): their SOUND entities' `START_SOUND` events by time. Text .thn files (HDE
    rewrites some) are read as they are; compiled ones are decoded with Jason Hood's Dethorn (adoxa's Freelancer
-   tools, `<root>\\research\\thn_work\\EXE\\dethorn.exe`, which uses the game's own THORN code) into a cache
-   (`<root>\\research\\thn_work\\decoded\\`, git-ignored, renewed when the .thn changes).
+   tools, `<root>\\research\\game\\thn_work\\EXE\\dethorn.exe`, which uses the game's own THORN code) into a cache
+   (`<root>\\research\\game\\thn_work\\decoded\\`, git-ignored, renewed when the .thn changes).
 Lines no mission walk reaches are listed as "not placed" with the reason (in a trigger never activated, in a
 scene no script starts, named by no mission script or scene). The scene mixes (gf_sounds.ini `mix_*`) are placed
 like any other sound. Limits: the clock is an estimate (player-driven steps are taken in activation order), so
@@ -759,8 +759,8 @@ def main():
     ap.add_argument("--subtitles", type=Path, default=DATA_DIR / "subtitles.tsv")
     ap.add_argument("--movies", type=Path, default=DATA_DIR / "movies.tsv")
     ap.add_argument("--out", type=Path, default=OUT_FILE)
-    ap.add_argument("--dethorn", type=Path, default=REPO_ROOT / "research" / "thn_work" / "EXE" / "dethorn.exe")
-    ap.add_argument("--cache", type=Path, default=REPO_ROOT / "research" / "thn_work" / "decoded")
+    ap.add_argument("--dethorn", type=Path, default=REPO_ROOT / "research" / "game" / "thn_work" / "EXE" / "dethorn.exe")
+    ap.add_argument("--cache", type=Path, default=REPO_ROOT / "research" / "game" / "thn_work" / "decoded")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     if not (a.install / "DATA").is_dir():

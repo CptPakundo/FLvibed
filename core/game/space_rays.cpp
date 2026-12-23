@@ -8,7 +8,6 @@
 namespace space
 {
 // Obstacles: class ids (FLSDK CObject::Class) and the exported accessors that read them.
-constexpr u32 kClassDynamicAsteroid = 0x4001; // (kClassAsteroid: space_internal.h)
 // A solar's moving part (a Rev joint driven by its animation script) answers the ray test as its own object of class 0x1
 // (`ap rayraw`: the M12 core's rotating reactor - six spokes at 36 deg/s - hit as class 0x1,
 // id 4284637536; filtered out, the core read as empty where the user's ship struck a spoke)
@@ -110,7 +109,7 @@ static ObstacleScan ScanObstacles()
     return s;
 }
 
-std::vector<Obstacle> Obstacles(const float center[3], float range)
+std::vector<Obstacle> Obstacles(const float center[3], float range, bool zones)
 {
     std::vector<Obstacle> out;
     // memo off (stamp 0): this call's own scan, held in the memo but never reused
@@ -123,7 +122,8 @@ std::vector<Obstacle> Obstacles(const float center[3], float range)
         if (std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) - ob.radius <= range)
             out.push_back(ob);
     }
-    AppendLethalZones(s.system, center, range, out);
+    if (zones)
+        AppendLethalZones(s.system, center, range, out);
     return out;
 }
 
@@ -138,6 +138,12 @@ struct RayHit
 };
 static_assert(sizeof(RayHit) == 32, "PhySys::RayHit");
 typedef int(__cdecl* FindRayCollisionsFn)(u32 system, const float* from, const float* to, RayHit* hits, int count);
+static FindRayCollisionsFn RayTest()
+{
+    static const auto find = reinterpret_cast<FindRayCollisionsFn>(
+        GetProcAddress(GetModuleHandleA("common.dll"), "?FindRayCollisions@PhySys@@YAHIABVVector@@0PAURayHit@1@H@Z"));
+    return find;
+}
 
 // (the guarded part: plain data only)
 static int RayHitsRawImpl(FindRayCollisionsFn find, const Api& a, const float from[3], const float to[3], RayHit* hits,
@@ -167,8 +173,7 @@ static int RayHitsRawImpl(FindRayCollisionsFn find, const Api& a, const float fr
 std::string RayHitsRaw(const float from[3], const float to[3])
 {
     const Api& a = GetApi();
-    static FindRayCollisionsFn find = reinterpret_cast<FindRayCollisionsFn>(
-        GetProcAddress(GetModuleHandleA("common.dll"), "?FindRayCollisions@PhySys@@YAHIABVVector@@0PAURayHit@1@H@Z"));
+    const FindRayCollisionsFn find = RayTest();
     if (!find || !InSpace())
         return "rayraw: not in space";
     RayHit hits[16];
@@ -195,8 +200,7 @@ u32 SightBlocker(const float from[3], const float to[3], u32 ignore, u32* blocke
     if (blockerId)
         *blockerId = 0;
     const Api& a = GetApi();
-    static FindRayCollisionsFn find = reinterpret_cast<FindRayCollisionsFn>(
-        GetProcAddress(GetModuleHandleA("common.dll"), "?FindRayCollisions@PhySys@@YAHIABVVector@@0PAURayHit@1@H@Z"));
+    const FindRayCollisionsFn find = RayTest();
     if (!find || !InSpace())
         return 0;
     RayHit hits[16];
@@ -230,8 +234,7 @@ u32 SightBlocker(const float from[3], const float to[3], u32 ignore, u32* blocke
 float RayHitDistance(const float from[3], const float to[3], const u32* ignore, int nIgnore)
 {
     const Api& a = GetApi();
-    static FindRayCollisionsFn find = reinterpret_cast<FindRayCollisionsFn>(
-        GetProcAddress(GetModuleHandleA("common.dll"), "?FindRayCollisions@PhySys@@YAHIABVVector@@0PAURayHit@1@H@Z"));
+    const FindRayCollisionsFn find = RayTest();
     if (!find || !InSpace())
         return -1;
     RayHit hits[16];
@@ -272,6 +275,54 @@ float RayHitDistance(const float from[3], const float to[3], const u32* ignore, 
         return -1;
     }
     return best;
+}
+
+// (as the game's pick, Freelancer.exe 0x51DDD0: the hits in their order, each by its root object; the player's ship, a shield's bubble and a
+// fully cloaked ship let the ray through)
+bool FirstOnRay(const float from[3], const float to[3], RayStop& out)
+{
+    const Api& a = GetApi();
+    static const HMODULE common = GetModuleHandleA("common.dll");
+    const FindRayCollisionsFn find = RayTest();
+    static const auto rootOf = reinterpret_cast<void*(__cdecl*)(const void*)>(GetProcAddress(common, "?GetRoot@@YAPAUCObject@@PBU1@@Z"));
+    static const auto shield =
+        reinterpret_cast<bool(__thiscall*)(const void*, u32)>(GetProcAddress(common, "?is_shield_part@CObject@@QBE_NI@Z"));
+    static const auto cloaked = reinterpret_cast<int(__thiscall*)(const void*)>(GetProcAddress(common, "?is_cloaked@CEqObj@@QBEHXZ"));
+    static hk::Virtual velocity{"common.dll", "??_7CObject@@6B@", "?get_velocity@CObject@@UBE?AVVector@@XZ"};
+    void* me = InSpace() ? PlayerCShip() : nullptr;
+    if (!a.ok || !find || !rootOf || !shield || !me)
+        return false;
+    RayHit hits[8];
+    __try
+    {
+        const int n = find(Mem<u32>(exe::PlayerSystem), from, to, hits, 8);
+        for (int i = 0; i < n && i < 8; ++i)
+        {
+            if (!hits[i].object || hits[i].object == me)
+                continue;
+            void* o = rootOf(hits[i].object);
+            if (!o || o == me || shield(hits[i].object, hits[i].crc))
+                continue;
+            const u32 cls = *reinterpret_cast<const u32*>(static_cast<const char*>(o) + 0x4C);
+            if ((cls & kClassShip) == kClassShip && cloaked && cloaked(o))
+                continue;
+            out = RayStop();
+            if ((cls & 3) == 3) // (a CSimple: it has type bits)
+                out.type = a.getType(o, nullptr);
+            float v[3] = {};
+            if (const auto get = velocity.get<float*(__thiscall*)(const void*, float*)>(o))
+                get(o, v);
+            out.speed = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+            const float d[3] = {hits[i].pos[0] - from[0], hits[i].pos[1] - from[1], hits[i].pos[2] - from[2]};
+            out.distance = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+            return std::isfinite(out.distance) && std::isfinite(out.speed);
+        }
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return false;
+    }
+    return false;
 }
 
 float PlayerRadius()

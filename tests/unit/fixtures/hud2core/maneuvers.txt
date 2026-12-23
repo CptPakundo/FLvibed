@@ -1,0 +1,45 @@
+# The maneuver row of the player at the mouse (h2_edges_model.h Maneuver), over keyboard.txt: the game's bar's four in its
+# order with the autopilot's button after them, their keys as the HD Edition ships them (keymap.ini: free flight none, goto F2,
+# dock F3, formation F4; the autopilot's K). A goto runs, formation is not possible. Their pictures as hud.ini [Maneuvers]
+# names them (the record's lit and grey meshes, under DATA); the autopilot's ours beside the EXE, no grey one.
+edges.maneuvers[0].op = 19
+edges.maneuvers[0].word = "FREE FLIGHT"
+edges.maneuvers[0].key.glyph = none
+edges.maneuvers[0].key.key = none
+edges.maneuvers[0].on = false
+edges.maneuvers[0].possible = true
+edges.maneuvers[0].icon = "DATA\\interface\\HUD\\MNVR_freeflight.3db"
+edges.maneuvers[0].gray = "DATA\\interface\\HUD\\MNVR_freeflight_gray.3db"
+edges.maneuvers[1].op = 2
+edges.maneuvers[1].word = "GOTO"
+edges.maneuvers[1].key.glyph = none
+edges.maneuvers[1].key.key = "F2"
+edges.maneuvers[1].on = true
+edges.maneuvers[1].possible = true
+edges.maneuvers[1].icon = "DATA\\interface\\HUD\\MNVR_goto.3db"
+edges.maneuvers[1].gray = "DATA\\interface\\HUD\\MNVR_goto_gray.3db"
+edges.maneuvers[2].op = 7
+edges.maneuvers[2].word = "DOCK"
+edges.maneuvers[2].key.glyph = none
+edges.maneuvers[2].key.key = "F3"
+edges.maneuvers[2].on = false
+edges.maneuvers[2].possible = true
+edges.maneuvers[2].icon = "DATA\\interface\\HUD\\MNVR_dock.3db"
+edges.maneuvers[2].gray = "DATA\\interface\\HUD\\MNVR_dock_gray.3db"
+edges.maneuvers[3].op = 10
+edges.maneuvers[3].word = "FORMATION"
+edges.maneuvers[3].key.glyph = none
+edges.maneuvers[3].key.key = "F4"
+edges.maneuvers[3].on = false
+edges.maneuvers[3].possible = false
+edges.maneuvers[3].icon = "DATA\\interface\\HUD\\MNVR_formation.3db"
+edges.maneuvers[3].gray = "DATA\\interface\\HUD\\MNVR_formation_gray.3db"
+edges.maneuvers[4].op = 1000
+edges.maneuvers[4].word = "AUTOPILOT"
+edges.maneuvers[4].key.glyph = none
+edges.maneuvers[4].key.key = "K"
+edges.maneuvers[4].on = false
+edges.maneuvers[4].possible = true
+edges.maneuvers[4].icon = "EXE\\FLvibed\\autopilot.3db"
+edges.maneuvers[4].gray = none
+edges.man_hover = none

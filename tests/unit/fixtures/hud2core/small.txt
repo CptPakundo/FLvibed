@@ -1,0 +1,3 @@
+# The HUD's size Small (rule.sizes_pass), over a whole model.
+# over: its facts in place of the others'
+given.hud_size = 0

@@ -21,6 +21,7 @@ struct Frame
     bool enabled = true;    // the controller module is on
     bool paused = false;    // the game is paused
     bool autopilot = false; // the Advanced Autopilot flies (its end = the hand-back)
+    bool itsGuns = false;   // it fires them: a shot is none of the finger's
     bool window = false;    // a NeuroNet window is open in flight: the triggers page there
     Role role[2] = {Role::None, Role::None}; // each trigger's role in the live table: left, right
     bool held[2] = {false, false};           // a finger past the press on that trigger

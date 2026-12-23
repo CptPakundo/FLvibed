@@ -1,20 +1,20 @@
-// HUD 2's layout core (modules\hud\docs\UI_HUD2_PRESETS.md 6 step 5; modules\hud\docs\UI_HUD2.md 5.17): ONE function that computes a frame's
+// HUD 2's layout core (modules\hud\docs\UI_HUD2_PRESETS.md 6 step 5; modules\hud\docs\UI_HUD2.md 3.4): ONE function that computes a frame's
 // element rectangles - the nav, the target card and its threat list, the ship panel, the loadout, the ring, the context
 // line, the alert, the HUD bus's free areas - from the drawn preset's data (core\ui_meta.h uimeta::hud2p, generated from
-// docs\UI_SPEC.json "hud2_presets": margins, the ring radius, the elements' numbers per context, the boxed budgets) for
+// docs\data\UI_SPEC.json "hud2_presets": margins, the ring radius, the elements' numbers per context, the boxed budgets) for
 // the frame's context (calm / combat / letterbox), device (pad / keyboard and mouse) and screen (W, H, the scale k that
 // carries the aspect factor), plus which elements the preset's rules suppress. Pure: no game call, no globals, no system
-// headers (core\pre.h / common.h), so tests\hud2_layout_test.cpp runs the same code as the game. The impure half (the
+// headers (core\pre.h / common.h), so tests\unit\hud2_layout_test.cpp runs the same code as the game. The impure half (the
 // text measures for the context line and the alert, the subtitles' dialogue rectangle from the HUD bus) is hud2.cpp
 // ComputeLayout, which feeds Frame and copies Out into hud2::Layout for the parts.
 //
-// Built layouts (hud2_preset.h kBuilt): Standard and Focus (PRESETS 2.2, 6 step 8's first preset after Standard; 31 Oct
-// 2026); Speedrun and Guided draw as Standard until their steps (with the owner's frames between each). Standard is
+// Built layouts (hud2_preset.h kBuilt): Standard and Focus (hud2_presets.md 2.2, UI_HUD2_PRESETS.md 6 step 8's first preset after Standard; 31 Oct
+// 2026); Speedrun and Guided draw as Standard until their steps (with the maintainer's frames between each). Standard is
 // today's HUD 2 to the bit: where the spec's number for an element is the one today's HUD draws, it comes from the data;
-// where today's literal differs from the spec (the spec's Standard is the REFINED design, PRESETS 2.1 "Today's HUD 2,
+// where today's literal differs from the spec (the spec's Standard is the REFINED design, hud2_presets.md 2.1 "Today's HUD 2,
 // refined": compact calm forms, 0.36-wide corners), it stays an explicit override below (namespace std_ov), each naming
-// its gap, until step 8 re-baselines Standard with the owner's frames. Focus's corners are FocusCorners (its numbers
-// from the data, the literals the spec leaves open in namespace focus_ns, each a decision for the owner: UI_HUD2.md 5.18);
+// its gap, until step 8 re-baselines Standard with the maintainer's frames. Focus's corners are FocusCorners (its numbers
+// from the data, the literals the spec leaves open in namespace focus_ns, each a decision for the maintainer: hud2_presets.md 2.2);
 // its reveal (what it holds back in calm, the wakes, the peek, the fight form's ease and linger) is Reveal below.
 // Not here yet: combat-on-damage, the 21:9 frame (hud_frame), chatFree.y1 per preset, the target's on / off-screen state
 // (step 6: Focus draws its card's off-screen form, Rules::cardOffForm).
@@ -22,6 +22,7 @@
 #include "common.h"
 #include "game/promptfit.h"
 #include "ui/ease.h"
+#include "ui/tune.h"
 #include "ui_meta.h"
 
 namespace hud2layout
@@ -69,19 +70,19 @@ struct Rules
                               // unknown (step 6); the budget's case follows the form drawn (CapOf: off screen = peak)
     bool capPills = false;    // the context line keeps at most the preset's pills_max for the context
 };
-// hud_preset 1 = Focus (tools\ui_meta.py HUD2_PRESET_IDS order; hud2_preset.h Focus)
+// hud_preset 1 = Focus (tools\research\ui_meta.py HUD2_PRESET_IDS order; hud2_preset.h Focus)
 constexpr int kFocusIndex = 1;
 static_assert(hp::kPresetCount == 4 && hp::kPresets[kFocusIndex].index == kFocusIndex, "uimeta::hud2p::kPresets order");
-// Standard: the letterbox collapses HUD 2 to the nav's chip and the alert (the ring went too on the owner's word, 6 Nov 2026: it stayed alone in a jump; UI_SPEC.json Standard "letterbox":
+// Standard: the letterbox collapses HUD 2 to the nav's chip and the alert (the ring went too on the maintainer's word, 6 Nov 2026: it stayed alone in a jump; UI_SPEC.json Standard "letterbox":
 // "the jump countdown chip stays"; hud2.cpp Update's rule since the round 3 critique: the side panels straddled the
-// bars). No budget suppression: today's HUD is over the boxed budget in nearly every context (docs\hud2_lint_baseline.txt:
+// bars). No budget suppression: today's HUD is over the boxed budget in nearly every context (measured 31 Oct 2026:
 // 15-19 % against 10 % calm / 17 % combat - the lint's WARN); the spec's compact calm forms bring Standard under it, and
-// they are step 8's (with the owner's frames), so dropping a part now would move Standard.
-// Focus (PRESETS 2.2): the same letterbox collapse ("Letterbox: the chip, arcs only below nominal" - the arcs' rule is
+// they are step 8's (with the maintainer's frames), so dropping a part now would move Standard.
+// Focus: the same letterbox collapse ("Letterbox: the chip, arcs only below nominal" - the arcs' rule is
 // Reveal's); its corners; the pad's 2 threat rows inside the card ("card + 2 threat rows"); the bottom-left as free text
 // ("escorts as free text", the hold strip: no plate); the card's off-screen form until step 6 (its name and distance
 // would be lost off screen otherwise); <= 1 pill calm / 2 combat. No budget rule: its plates fit its caps by construction
-// (tests\hud2_layout_test.cpp checks the display matrix); a wake or a peek is transient like the alert and is not dropped.
+// (tests\unit\hud2_layout_test.cpp checks the display matrix); a wake or a peek is transient like the alert and is not dropped.
 // The presets not built draw as Standard (hud2preset::Drawn): RulesOf answers Standard's for them.
 inline const Rules& RulesOf(int drawn)
 {
@@ -102,13 +103,12 @@ struct Measures
 {
     bool ctxMeasured = false; // false = the player types: the line measures 0 and steps aside (ContextWidths false)
     int nCtx = 0;             // the model's context prompts (0..3 are placed)
-    bool answers = false;     // they are a box's answers (Frame::box): both stand, a preset's pill cap does not cut them
     float base[3] = {}, glyph[3] = {}, label[3] = {}; // each prompt's width without a HOLD word, its glyph's, its label's
     float labelMin[3] = {}; // the narrowest the label reads whole in: two lines at the floor (promptfit LabelMinWidth;
                             // 0 = not measured: two floor-sized ems, the old marquee's squeeze)
     bool hold[3] = {};
     int side[3] = {}; // each prompt's lane: 0 the left (beside the ship panel), 1 the right (beside the loadout): hud2.cpp
-                      // CtxSide (the owner's decision 4)
+                      // CtxSide (the maintainer's decision 4)
     float slotKeyW = 0; // the keyboard form: the widest of the 4 consumables' keycaps (tight) at the drawn preset's size
                         // (0 = not measured: 0.03 H x k) - the stacked cross's width (decision 3)
     promptfit::HoldDims dims;
@@ -118,14 +118,14 @@ struct Measures
     int alertSide = 0; // beside the ring: -1 the left (shield) arc, +1 the right (hull) arc, 0 top-centre (GitHub issue 21)
     float heldW[2] = {}; // the cards a newer alert pushed down (0 = none), the newer first: width, side as above
     int heldSide[2] = {};
-    // the panels sized to their content (0.2.1 round 3, the owner: "they only need to be as big as the content they
-    // display"; UI_HUD2.md 5.26): Standard's card (with the list under it), ship panel and loadout base panel widths
+    // the panels sized to their content (0.2.1 round 3, the maintainer: "they only need to be as big as the content they
+    // display"; hud2_flight.md 2): Standard's card (with the list under it), ship panel and loadout base panel widths
     // (pixels) as hud2.cpp eased them from the measures (hud2_parts.cpp *ContentWidth, its minimum and hysteresis);
     // the spec's widths (std_ov kCardW / kShipW / kLoadW(Kbm)) are their maxima. 0 = unmeasured: the maxima.
     float cardW = 0, shipW = 0, loadW = 0;
     float cardH = 0;      // the target card's height for its rows (pixels, eased; hud2_parts.cpp CardContentHeight), 0 = unmeasured: the spec's
     float cardFloorH = 0; // the card's least height, live only: under k 1 the pad's rows stand at the text floor (the hull's row ran past the plate at 1280x800, p2t)
-    // their HEIGHTS too (0.2.1 round 6, the owner: one gun row and no launcher left a big empty area): the ship panel and
+    // their HEIGHTS too (0.2.1 round 6, the maintainer: one gun row and no launcher left a big empty area): the ship panel and
     // the loadout base panel (pixels, eased the same way; hud2_parts.cpp *ContentHeight), anchored to the bottom margin;
     // std_ov::kShipH / the preset's loadout h their maxima, kShipMinH / kLoadMinH their floors. 0 = unmeasured.
     float shipH = 0, loadH = 0;
@@ -156,13 +156,13 @@ struct Frame
     bool targetOff = false;             // the target is off screen (no on / off-screen state yet: always false today)
     bool list = false;                  // the threat / contact list shows (hud2.cpp ListShown)
     int listRows = 2;                   // its rows (the pad: 2; the keyboard form: the threats it holds)
-    bool listMore = false;              // the contact list has more rows than it shows (a "+n" line)
+    bool listMore = false;              // the contact list has more rows than it shows (its "n-m OF total" line)
     bool alert = false;                 // the alert card shows (for the budget)
     float navRight = 0;                 // the nav's drawn right edge last frame (0 = none yet)
     // the nav's drawn bottom last frame, eased (0 = none yet): Focus's nav grows with its chip lines; Standard's box is as
     // tall as it up to its old height (0.2.1 round 4)
     float navBottom = 0;
-    // a box over the flight that the player answers (the cargo demand's plate: modules\hud\src\skindialog.h FlightBox;
+    // a box over the flight that the player answers (the cargo demand's plate: modules\hud\src\h2_ask.h Plate;
     // pixels, x1 <= x0 none): a reserved area while it stands
     Rect box;
     // (Focus; Standard reads none of these)
@@ -202,9 +202,8 @@ enum Area : int
     ADialogue, // the subtitles' dialogue panel (not HUD 2's: its keep-off)
     AChat,     // the subtitles' comm feed in HUD 2's chat band, its cards as drawn (not HUD 2's: it keeps its place, the
                // prompt lanes and the notice keep off it; the alert cards do not - the feed narrows for them, one owner)
-    ABox,      // a box over the flight that the player answers (the cargo demand: Frame::box), as drawn over the HUD; its
-               // answers stand in the prompt lanes. Not HUD 2's: everything that can move keeps off it; the centre stack
-               // stands under it (the box keeps the game's place, its buttons take the clicks there)
+    ABox,      // a box over the flight that the player answers (the cargo demand: Frame::box), drawn over the HUD with
+               // its answers on it: everything that can move keeps off it; the centre stack stands under it
     ANotice,   // the flight notice (PlaceNotice: placed last, so it keeps off everything above and nothing moves for it)
     kAreaCount
 };
@@ -260,7 +259,7 @@ struct Out
     Rect card;         // the target card (its plate: x0..x1, y0..y1)
     float thrY0 = 0, thrY1 = 0; // the threat list's top and bottom (x = the card's)
     Rect ship, loadout;
-    Rect cons; // the consumables' cross stacked on the loadout's right end (the owner's decision 3): the
+    Rect cons; // the consumables' cross stacked on the loadout's right end (the maintainer's decision 3): the
                // loadout's base panel holds the weapons only; part of the Loadout element (its fades, its budget)
     float consCells = 0; // what the cross covers when it stands as small dark cells with no plate (pixels squared; 0: `cons` whole)
     int nCtx = 0; // the context prompts that stay (the last give way first)
@@ -272,7 +271,7 @@ struct Out
     bool ctxWrap[3] = {};              // ... squeezed: its label may wrap onto two lines, its plate ctxTall taller (0.2.1)
     float ctxTall = 0;                 // what a wrapped prompt's plate grows upward (pixels)
     bool ctxFallback = false;          // no lane beside the panels had room (4:3 / 5:4 at large scales): the lanes above
-                                       // them (promptfit.h LanesAbove, 5.23)
+                                       // them (promptfit.h LanesAbove, hud2_flight.md 6.2)
     float alertY = 0, alertX0 = 0, alertX1 = 0, alertY1 = 0;
     float heldX[2] = {}, heldY[2] = {}; // the held cards' places; heldShow false: no card, or its place is taken
     bool heldShow[2] = {};
@@ -285,10 +284,10 @@ struct Out
     u32 unplated = 0;        // the elements drawn as free text (Rules::unplated)
     bool listInCard = false; // the threat rows thrY0..thrY1 lie inside the card's plate
     float form = 0;          // the card's fight form drawn (0 calm .. 1 the combat form; its rows fade in from 0.8)
-    float bandY = 0;         // the band's centre line (0 = none): inside the arcs' circle since 5.23
+    float bandY = 0;         // the band's centre line (0 = none): inside the arcs' circle since 31 Oct 2026
     float holdY = 0;         // the hold strip's centre line (0 = none)
     float shipTop = 0;       // the escort rows' drawn top (0 = none): the bottom-left block's reserved area reaches it
-    // the lower centre's clear zone (UI_HUD2.md 5.23): its top = the ring's lowest drawn edge
+    // the lower centre's clear zone (hud2_flight.md 1.5): its top = the ring's lowest drawn edge
     // (RingBottom) + the centre stack's 0.01 H; x kBottomBandX0W .. X1W, down to the screen's bottom
     float clearY0 = 0;
     Rect notice;              // the flight notice's card (PlaceNotice)
@@ -296,68 +295,131 @@ struct Out
     float noticeWrapAt = 0;   // ... in a wrapped form: the width its lines wrap to (pixels; 0 = one line each)
 };
 
-// ---- Standard's overrides: today's literals the spec cannot express without moving Standard (the owner's rule:
+// ---- Standard's overrides: today's literals the spec cannot express without moving Standard (the maintainer's rule:
 // Standard must not move; its frames are re-baselined once, hud_preset 0 pinned). Each names its gap against
-// UI_SPEC.json "hud2_presets" Standard; step 8 retires them into the spec's compact / fight forms (UI_HUD2_PRESETS.md 2.1).
+// UI_SPEC.json "hud2_presets" Standard; step 8 retires them into the spec's compact / fight forms (hud2_presets.md 2.1).
 namespace std_ov
 {
-constexpr float kCardW = 0.36f;     // the card to its spec (the HUD 2 size audit 3.2, private)
+// (FLV_TUNE_F, core\ui\tune.h: constexpr here; a live value on the design bench, which Keep writes back into the line)
+FLV_TUNE_F(kCardW, 0.36f);     // the card to its spec (the HUD 2 size audit 3.2, private)
 constexpr float kCardH = 0.17f, kCardHKbm = 0.21f; // its height, the keyboard form's with its click row
 constexpr float kCardColView = 0.13f, kCardColIcon = 0.085f; // its left column: a wireframe view's, or the flat icon's
-constexpr float kNavMinW = 0.25f;   // nav width rule: the spec's w_max 0.38 (calm); today's nav takes 0.25..0.62 H x k
-constexpr float kNavMaxW = 0.62f;   //   and keeps 0.42 H free for the dialogue panel before the card (SUBS, 25 Oct
-constexpr float kNavDialogue = 0.42f; //   2026: at 4:3 a nav to 0.515 W left the panel 0.105 W)
-constexpr float kNavPadX = 0.02f;   // the nav's box: from the margin - 0.02 H, - 0.01 H (the spec: x 0.089, y 0.05 bare)
-constexpr float kNavPadY = 0.01f;
-constexpr float kNavH = 0.29f;      // nav height: the spec's h_max 0.30 / K&M 0.32; today 0.29 / 0.338 (the K&M
-constexpr float kNavHKbm = 0.338f;  //   maneuver row)
-constexpr float kNavEdge = 0.01f;   // the nav's right edge: its drawn text + 0.01 H (not in the spec)
-constexpr float kListLift = 0.02f;  // the threat list with no target: 0.02 H x k above the card's top (the keyboard
+FLV_TUNE_F(kNavMinW, 0.25f);   // nav width rule: the spec's w_max 0.38 (calm); today's nav takes 0.25..0.62 H x k
+FLV_TUNE_F(kNavMaxW, 0.62f);   //   and keeps 0.42 H free for the dialogue panel before the card (SUBS, 25 Oct
+FLV_TUNE_F(kNavDialogue, 0.42f); //   2026: at 4:3 a nav to 0.515 W left the panel 0.105 W)
+FLV_TUNE_F(kNavPadX, 0.02f);   // the nav's box: from the margin - 0.02 H, - 0.01 H (the spec: x 0.089, y 0.05 bare)
+FLV_TUNE_F(kNavPadY, 0.01f);
+FLV_TUNE_F(kNavH, 0.29f);      // nav height: the spec's h_max 0.30 / K&M 0.32; today 0.29 / 0.338 (the K&M
+FLV_TUNE_F(kNavHKbm, 0.338f);  //   maneuver row)
+FLV_TUNE_F(kNavEdge, 0.01f);   // the nav's right edge: its drawn text + 0.01 H (not in the spec)
+FLV_TUNE_F(kListLift, 0.02f);  // the threat list with no target: 0.02 H x k above the card's top (the keyboard
                                     // form's header where the card would be; the spec: "under the card" only)
-constexpr float kListHead = 0.034f; // the threat list: header 0.034 + 0.022 + 0.022 + rows 0.042 (+ 0.03 "+n");
-constexpr float kListGap1 = 0.022f; //   the spec's block is a 0.044 header and 0.032 rows (0.11 tall); the K&M
-constexpr float kListGap2 = 0.022f; //   header alone 0.06
-constexpr float kListRow = 0.042f;
-constexpr float kListMore = 0.03f;
-constexpr float kListHeadOnly = 0.06f;
-constexpr float kShipGrowW = 0.36f; // the ship panel's most for long content (long credit counts clipped at kShipW)
-constexpr float kShipW = 0.31f;     // the ship panel: the spec's compact 0.30 x 0.12 (calm), fight 0.36 x 0.15; today
-constexpr float kShipH = 0.15f;     //   0.31 x 0.15 in every context (0.17 until the owner's A5: "keep these
+FLV_TUNE_F(kListHead, 0.034f); // the threat list: header 0.034 + 0.022 + 0.022 + rows 0.042 (+ 0.03 "+n");
+FLV_TUNE_F(kListGap1, 0.022f); //   the spec's block is a 0.044 header and 0.032 rows (0.11 tall); the K&M
+FLV_TUNE_F(kListGap2, 0.022f); //   header alone 0.06
+FLV_TUNE_F(kListRow, 0.042f);
+FLV_TUNE_F(kListMore, 0.03f);
+FLV_TUNE_F(kListHeadOnly, 0.06f);
+FLV_TUNE_F(kShipGrowW, 0.36f); // the ship panel's most for long content (long credit counts clipped at kShipW)
+FLV_TUNE_F(kShipW, 0.31f);     // the ship panel: the spec's compact 0.30 x 0.12 (calm), fight 0.36 x 0.15; today
+FLV_TUNE_F(kShipH, 0.15f);     //   0.31 x 0.15 in every context (0.17 until the maintainer's A5: "keep these
                                     //   panels at identical height" - the loadout's 0.15; its rows: hud2_parts.cpp DrawShip).
-                                    //   0.40 wide until the owner's "wasted space" (UI_HUD2.md 5.22): the icon
+                                    //   0.40 wide until the maintainer's "wasted space" (hud2_presets.md 2.1): the icon
                                     //   column 0.12 -> kShipViewW, its gaps 0.035 / 0.041 -> 0.005 / 0.015, the right pad
                                     //   0.018 -> 0.014, the text column 0.232 -> 0.189 - the left context lane gains 0.09 H:
                                     //   K&M "[SHIFT+W] CANCEL CRUISE" (0.254 H with the tight keycap) fits unsqueezed at
                                     //   16:9 (lane 0.276) and 16:10 (0.249 vs 0.241)
-constexpr float kShipViewW = 0.085f; // the ship panel's icon column (and the game's wireframe window, hud2.cpp): the icon
-                                     //   at half the panel's height (0.075, the owner's glyph rule) + 0.005 each side
-constexpr float kLoadW = 0.40f;     // the loadout's base panel: the weapons only since the owner's decision 3 (31 Oct
-constexpr float kLoadWKbm = 0.44f;  //   2026: "LOADOUT too wide because of the consumables") - was 0.62 / K&M 0.66 with the
+FLV_TUNE_F(kShipViewW, 0.085f); // the ship panel's icon column (and the game's wireframe window, hud2.cpp): the icon
+                                     //   at half the panel's height (0.075, the maintainer's glyph rule) + 0.005 each side
+FLV_TUNE_F(kLoadW, 0.40f);     // the loadout's base panel: the weapons only since the maintainer's decision 3 (31 Oct
+FLV_TUNE_F(kLoadWKbm, 0.44f);  //   2026: "LOADOUT too wide because of the consumables") - was 0.62 / K&M 0.66 with the
                                     //   cross inside (the spec's fight 0.48, compact 0.36); the names keep ~0.23 H (was
                                     //   0.25), the K&M form its group keycaps' column; its height 0.15 IS the spec's fight
                                     //   form's, the ship panel's (A5)
-constexpr float kConsW = 0.20f;     // the consumables' cross stacked on the base panel's right end (decision 3): the pad's
+FLV_TUNE_F(kConsW, 0.20f);     // the consumables' cross stacked on the base panel's right end (decision 3): the pad's
                                     //   D-pad cross as it was (slots 0.046 at 1.15 x / 0.88 x 0.050), 0.0195 margins
-constexpr float kConsWKbm = 0.16f;  //   the keyboard form's 2 x 2 grid: 0.16 H x k + its two key columns (Measures::slotKeyW;
-constexpr float kConsKeyW = 0.03f;  //   0.03 H x k while unmeasured) - 0.018 margins, cells key + 0.008 + 0.046, 0.016 apart
-constexpr float kConsH = 0.136f;    //   0.136 tall (its cells' extent; the owner, 6 Nov 2026: less air between close elements), was 0.15: the cross's own height in the old plate (its geometry unchanged); the
-constexpr float kConsHKbm = 0.104f; //   keyboard form's grid (2 x 0.046 + 0.012) 0.104
-constexpr float kConsGap = 0.008f;  //   0.008 H x k above the base panel
-constexpr float kRingBus = 1.6f;    // the ring's bus rectangle: R x 1.6 (the arcs' numbers and chevrons; not in the spec)
-constexpr float kTopFreeH = 0.30f;  // the bus's topFree: the strip between the nav and the card, 0.30 H tall
-constexpr float kChatW = 0.30f;     // the bus's chatFree: 0.30 W from the margin, the nav + 0.02 H to the ship - 0.02 H
-constexpr float kChatGap = 0.02f;   //   (the spec's comm feed: x <= 0.469 H, bottom 0.76 - equal only at 16:9, k 1)
+FLV_TUNE_F(kConsWKbm, 0.16f);  //   the keyboard form's 2 x 2 grid: 0.16 H x k + its two key columns (Measures::slotKeyW;
+FLV_TUNE_F(kConsKeyW, 0.03f);  //   0.03 H x k while unmeasured) - 0.018 margins, cells key + 0.008 + 0.046, 0.016 apart
+FLV_TUNE_F(kConsH, 0.136f);    //   0.136 tall (its cells' extent; the maintainer, 6 Nov 2026: less air between close elements), was 0.15: the cross's own height in the old plate (its geometry unchanged); the
+FLV_TUNE_F(kConsHKbm, 0.104f); //   keyboard form's grid (2 x 0.046 + 0.012) 0.104
+FLV_TUNE_F(kConsGap, 0.008f);  //   0.008 H x k above the base panel
+FLV_TUNE_F(kRingBus, 1.6f);    // the ring's bus rectangle: R x 1.6 (the arcs' numbers and chevrons; not in the spec)
+FLV_TUNE_F(kTopFreeH, 0.30f);  // the bus's topFree: the strip between the nav and the card, 0.30 H tall
+FLV_TUNE_F(kChatW, 0.30f);     // the bus's chatFree: 0.30 W from the margin, the nav + 0.02 H to the ship - 0.02 H
+FLV_TUNE_F(kChatGap, 0.02f);   //   (the spec's comm feed: x <= 0.469 H, bottom 0.76 - equal only at 16:9, k 1)
 } // namespace std_ov
 constexpr float kConsCell = 0.046f, kConsCrossCell = 0.036f; // the consumables' cells, H x k
-// How many overrides Standard carries (for `hud2 state`'s core line and the docs' list: UI_HUD2.md 5.17).
+// How many overrides Standard carries (for `hud2 state`'s core line and the docs' list: hud2_presets.md 2.1).
 constexpr int kStandardOverrides = 12; // card w, card h K&M, nav width, nav box, nav h, nav edge, list geometry, ship,
                                        // loadout w, the stacked cross (decision 3), ring bus, the bus's free areas
 
+// ---- the threat / contact list's rows by its free room (unit S5, 3 Dec 2026; the maintainer, 2 Dec 2026: "The HUD must
+// also be considerate of its other elements at all times"): the rows that fit between the list's header (its top) and what
+// stands under the card's column - the loadout's base panel, the consumables' cross where it reaches under the column -
+// with kListAir of air and room for the "n-m OF total" line where it shows, never fewer than kListRowsMin (a screen too
+// short for them keeps them: the crossing the screen-space check lists) nor more than kListRowsMax. ONE rule, read in
+// three places from the same named room: hud2_data.cpp's listMax (the rows FillList fills, from the last frame's layout:
+// asked for kListRowsMax with the line, the expression it had, so play's count is unchanged), ComputeWith's cap on the
+// rows laid out (PlaceListRows) and DrawList's on the rows drawn (hud2_click_draw.cpp RowsShown), this frame's places: a
+// model holding more rows than the room (a debug fill, a frame whose scale or loadout changed since the last 10 Hz fill)
+// drew its last rows under the loadout's cross and ship line, text on text (the bench's kbm_combat_scale130+full, 1280x800).
+constexpr int kListRowsMin = 3, kListRowsMax = 10;
+constexpr float kListAir = 0.02f; // x H: the air between the list's last line and the loadout or its cross
+struct ListRoom                   // what the rule reads, by name (ListRoomOf: from a layout; hud2_impl.h: from a Layout)
+{
+    float top = 0;              // the list's top (Out::thrY0): its header starts here
+    float colX0 = 0, colX1 = 0; // the card's column, the list's width
+    Rect loadout;               // the loadout's base panel
+    Rect cross;                 // the consumables' cross stacked on its right end (decision 3; none: empty)
+    float H = 0, k = 0;         // the screen's height and the scale (0: no layout yet)
+};
+// The rows of `rows` shown: all of them where they fit, with the "n-m OF total" line's room only when `more` (the list
+// holds rows past them); else as many as fit with that line, which a cut list shows. (S5 r3, 5 Dec 2026: the line's room
+// counted though no line shows cut the alertlist scene's 7 of 7 rows to 6 at 1280x800 - its 7th row cleared the cross by
+// 44 px, the air 16.)
+inline int ListRowsFit(const ListRoom& r, int rows, bool more)
+{
+    rows = std::clamp(rows, 0, kListRowsMax);
+    if (!(r.H > 0 && r.k > 0)) // (no layout yet: nothing to fit against)
+        return rows;
+    const bool crossUnder = r.cross.y1 > r.cross.y0 && r.cross.x0 < r.colX1 && r.cross.x1 > r.colX0;
+    const float floorY = crossUnder ? std::min(r.loadout.y0, r.cross.y0) : r.loadout.y0;
+    const float room =
+        floorY - kListAir * r.H - (r.top + (std_ov::kListHead + std_ov::kListGap1 + std_ov::kListGap2) * r.H * r.k);
+    auto fit = [&](bool line)
+    {
+        const float rowsRoom = room - (line ? std_ov::kListMore * r.H * r.k : 0.0f);
+        return std::clamp(static_cast<int>(rowsRoom / (std_ov::kListRow * r.H * r.k)), kListRowsMin, kListRowsMax);
+    };
+    return rows <= fit(more) ? rows : fit(true);
+}
+inline ListRoom ListRoomOf(const Out& L)
+{
+    ListRoom r;
+    r.top = L.thrY0, r.colX0 = L.card.x0, r.colX1 = L.card.x1, r.loadout = L.loadout, r.cross = L.cons, r.H = L.H, r.k = L.k;
+    return r;
+}
+// The list's bottom (thrY1) for `rows` rows (the pad's and the keyboard's list block; the header alone for the keyboard's
+// empty list) and its "n-m OF total" line, placed after the panels: the rows capped at ListRowsFit (a capped list shows
+// its line and keeps its room). An empty contact list's NONE line is not in this area: counting it (S5 w1, 3 Dec 2026) moved the
+// list's bottom on every frame with the contact mode on and no rows - the keyboard's header-only list, the pad's
+// threat rows with the mode left on, shown or faded - 372 of ud_run1's states, its pixels unchanged (S5 w3).
+inline void PlaceListRows(const Frame& f, Out& L)
+{
+    const float H = L.H, k = L.k;
+    const int rows = ListRowsFit(ListRoomOf(L), f.listRows, f.listMore);
+    const bool more = f.listMore || rows < f.listRows;
+    L.thrY1 = L.thrY0 + std_ov::kListHead * H * k + std_ov::kListGap1 * H * k +
+              (std_ov::kListGap2 + std_ov::kListRow * rows) * H * k + (more ? std_ov::kListMore * H * k : 0.0f);
+    if (f.kbm && rows == 0)
+        L.thrY1 = L.thrY0 + std_ov::kListHeadOnly * H * k; // the header alone
+}
+
 // ---- the lower centre clear (decision 4: "the very centre bottom clear for aesthetic purposes";
-// then, UI_HUD2.md 5.23: "The CRUISE ON text still hides the ship. We should really make sure the lower center of the
+// then, 31 Oct 2026: "The CRUISE ON text still hides the ship. We should really make sure the lower center of the
 // screen is devoid of HUD elements (unless they're diegetic ...)"): nothing HUD 2 draws in x 0.40-0.60 W (the ship
-// keep-out's columns, UI_HUD2_PRESETS.md 1.3, ui_meta.h kKeepX0W / kKeepX1W) from the ring's lowest drawn edge + the
-// centre stack's 0.01 H (Out::clearY0) to the screen's bottom - 0.85 H until 5.23. The context lanes stop at its columns
+// keep-out's columns, hud2_presets.md 1.2, ui_meta.h kKeepX0W / kKeepX1W) from the ring's lowest drawn edge + the
+// centre stack's 0.01 H (Out::clearY0) to the screen's bottom - 0.85 H until 31 Oct 2026. The context lanes stop at its columns
 // at every height (promptfit.h ContextLanes / LanesAbove); the lint's zone "bottom" FAILs anything drawn inside it
 // (hud2_lint.h ZonesOf), the transient overlays (the hit flash, the missile chevrons) apart.
 constexpr float kAlertClear = 0.01f; // an alert card from what it stands beside: the lint's gap, and room for its bloom
@@ -382,16 +444,16 @@ constexpr float kSpeedDR = 0.0300f, kSpeedSize = 0.030f; // the speed: its centr
 constexpr float kCruiseDY = 0.0515f;    // the cruise readout's line, from the centre: 0.01 H clear of the throttle arc's inner edge
 constexpr float kDriveDR = 0.022f;     // KILL, BOOST and REV keep the place they had beside the old arc: right of the speed
 // The ring's lowest drawn edge below the centre (pixels): Standard's family the speed's lower edge; Focus's split arcs (corners 1) the arcs' circle - its
-// bottom arc on it since 5.23 (it sat 0.012 inside, over the band).
+// bottom arc on it since 31 Oct 2026 (it sat 0.012 inside, over the band).
 inline float RingBottom(bool splitArcs, float R, float H, float k)
 {
     return splitArcs ? R + 0.5f * kRingArcW * H * k : R + (kSpeedDR + 0.5f * kSpeedSize) * H * k;
 }
 
-// ---- Focus's literals: what PRESETS 2.2 / UI_SPEC.json "focus" leave open (its `open` list: "the card / hints / fire strip
+// ---- Focus's literals: what hud2_presets.md 2.2 / UI_SPEC.json "focus" leave open (its `open` list: "the card / hints / fire strip
 // exact anchors", "the hold strip's width", "combat bottom-left escort block: height / row count", the chip geometry "as
-// Standard"). Each is the least-change choice - Standard's rule where it has one - and a decision for the owner
-// (UI_HUD2.md 5.18). Every number the spec gives comes from the data (FocusCorners, Reveal).
+// Standard"). Each is the least-change choice - Standard's rule where it has one - and a decision for the maintainer
+// (hud2_presets.md 2.2). Every number the spec gives comes from the data (FocusCorners, Reveal).
 namespace focus_ns
 {
 constexpr float kNavMinW = 0.25f;     // the nav's text floor and its 0.42 H kept for the dialogue panel: Standard's rule
@@ -401,22 +463,22 @@ constexpr float kNavPadX = 0.02f;     // the nav's box about its soft scrim (Dra
 constexpr float kNavPadY = 0.01f;
 constexpr float kNavEdge = 0.01f;     // the nav's right / bottom edge: its drawn text + 0.01 H (Standard's right edge rule)
 constexpr float kCardFooterKbm = 0.040f; // the K&M card's click row (CLEAR / NEXT ENEMY, DrawCardIcons compact) under its
-                                         //   rows: 0.034 until the owner's B4-B7 - the faction line ran over
+                                         //   rows: 0.034 until the maintainer's B4-B7 - the faction line ran over
                                          //   its keycaps; 0.040 with tight keycaps keeps the lint's 0.01 H under the faction
 constexpr float kCardLaneRow = 0.012f;   // the pad card's extra height (both forms): its row 3 with the target lane's glyph
                                          //   at 0.089 keeps 0.01 H under row 2's texts (B4-B7; hud2_parts.cpp
                                          //   DrawTargetCompact): calm 0.095 -> 0.107, the fight form 0.167 -> 0.179
 constexpr float kRowSep = 0.008f;     // the threat rows' separator inside the card: the fight form's 0.072 H = 0.008 + 2 x
-                                      //   0.032 rows (0.024 text + 0.008, PRESETS 1.2 Row height)
+                                      //   0.032 rows (0.024 text + 0.008, hud2_presets.md 1.1 Text)
 constexpr float kShipW = 0.32f;       // the bottom-left free text's width (the escort rows)
 constexpr float kShipH = 0.12f;       //   and height: 3 escort rows at 0.042 (the spec's row_h), the last on the spec's
-                                      //   hold line 0.93 (0.17 with the hold strip under them, gone with the owner's B9)
+                                      //   hold line 0.93 (0.17 with the hold strip under them, gone with the maintainer's B9)
 constexpr float kRingBus = 1.6f;      // the ring's bus rectangle R x 1.6 (Standard's; holds the band at +0.14 + 0.015)
 constexpr float kTopFreeH = 0.30f;    // topFree's bottom = the clear field's top edge (2.2 Zones: "y from topFree"): 0.30 H
                                       //   as Standard's, so the subtitles' dialogue panel keeps its place
 constexpr float kChatGap = 0.02f;     // chatFree between the nav and the bottom-left block (Standard's gaps); its right edge
                                       //   is the spec's 0.30 W
-constexpr float kStripW = 0.22f;      // the fire strip's base: the weapons only since the owner's decision 3 -
+constexpr float kStripW = 0.22f;      // the fire strip's base: the weapons only since the maintainer's decision 3 -
                                       //   the spec's 0.36 / K&M 0.40 held the cross; the names keep their ~0.10 H
 constexpr float kConsW = 0.16f;       // the cross stacked on its right end: 3 cells of 0.044 + 0.014 margins (as it was)
 constexpr float kConsWKbm = 0.134f;   //   the keyboard form's grid: 0.134 H x k + its two key columns (Measures::slotKeyW)
@@ -429,7 +491,7 @@ constexpr float kConsHKbm = 0.11f;    //   form's grid (2 x 0.042 + 0.008) 0.11 
 // test checks it against hp::kAspectK*). The impure half measures its texts with this k before calling Compute.
 inline float Scale(const Frame& f) { return promptfit::Hud2ScaleOn(f.W, f.H, f.hudScale, f.textSize, f.kbm, f.baseK); }
 
-// The boxed-budget cap for the frame's case (PRESETS 2.1 Budgets: calm no target / target, combat steady = target on
+// The boxed-budget cap for the frame's case (hud2_presets.md 2.1 Budgets: calm no target / target, combat steady = target on
 // screen / peak = off screen + an alert): the exact cap, else the largest the preset names for the context on the device
 // (the lint's LimitsOf rule), K&M falling back to the pad's, else the shared default (Standard's calm names none).
 inline float CapOf(const hp::Preset& p, bool combat, bool kbm, bool target, bool peak)
@@ -495,7 +557,7 @@ inline u32 BudgetSuppress(const Rules& r, const Frame& f, const Out& o, u32 alre
     return off;
 }
 
-// ---- Focus's corners (PRESETS 2.2 "glass and edges"; UI_SPEC.json "focus"): every number the spec gives from the data,
+// ---- Focus's corners (hud2_presets.md 2.2 "glass and edges"; UI_SPEC.json "focus"): every number the spec gives from the data,
 // the rest focus_ns. Top-left the lean nav (headline + timer, the chip lines in a maneuver); top-right the compact card
 // 0.34 wide - calm 0.095 (its off-screen form; the pad + 0.012 for its lane row) easing to the combat form 0.167 (+ 0.012)
 // with the pad's 2 threat rows inside it (K&M: the card + its click row, the contact list block under it as
@@ -516,21 +578,14 @@ inline void FocusCorners(const Frame& f, const hp::Preset& p, const Rules& rules
     const float cardH = f.kbm ? hCalm + focus_ns::kCardFooterKbm : hCalm + (hFight - hCalm) * L.form;
     L.card.x1 = W - L.mx, L.card.x0 = L.card.x1 - cw * H * k, L.card.y0 = L.my, L.card.y1 = L.my + cardH * H * k;
     // the threat rows: the pad's inside the card below its calm form; the keyboard form's contact list block under the
-    // card as Standard's (its header is the click-pinned list's toggle, PRESETS 1.8)
+    // card as Standard's (its header is the click-pinned list's toggle, hud2_presets.md 1.7)
     if (!f.kbm && rules.listInCard)
     {
         L.listInCard = true;
         L.thrY0 = std::min(L.card.y1, L.my + hCalm * H * k), L.thrY1 = L.card.y1;
     }
     else
-    {
-        L.thrY0 = f.target ? L.card.y1 : L.card.y0 - std_ov::kListLift * H * k;
-        const int rows = f.listRows;
-        L.thrY1 = L.thrY0 + std_ov::kListHead * H * k + std_ov::kListGap1 * H * k +
-                  (std_ov::kListGap2 + std_ov::kListRow * rows) * H * k + (f.listMore ? std_ov::kListMore * H * k : 0.0f);
-        if (f.kbm && rows == 0)
-            L.thrY1 = L.thrY0 + std_ov::kListHeadOnly * H * k;
-    }
+        L.thrY0 = f.target ? L.card.y1 : L.card.y0 - std_ov::kListLift * H * k; // (its rows: PlaceListRows, after the strip)
     // the nav: the spec's width cap (4:3 narrower), Standard's floor and dialogue room; as tall as its drawn lines
     const float wMax = W / H < focus_ns::kNarrow ? hp::Num(p, "calm", "nav", "w_max_4_3", 0.36f)
                                                  : hp::Num(p, "calm", "nav", "w_max", 0.48f);
@@ -557,6 +612,8 @@ inline void FocusCorners(const Frame& f, const hp::Preset& p, const Rules& rules
                               : focus_ns::kConsW * H * k;
     L.cons.x1 = L.loadout.x1, L.cons.x0 = L.cons.x1 - consW, L.cons.y1 = L.loadout.y0 - focus_ns::kConsGap * H * k,
     L.cons.y0 = L.cons.y1 - (f.kbm ? focus_ns::kConsHKbm : loH) * H * k;
+    if (!L.listInCard)
+        PlaceListRows(f, L); // (the list block under the card: its rows by the room above the strip and its cross)
     // the under-arc band
     L.bandY = L.cy + hp::Num(p, "reticle", "reticle", "band_dy", 0.14f) * H * k;
     L.unplated = rules.unplated;
@@ -630,22 +687,41 @@ inline void ReserveQuiet(u32 off, Out& L)
 // above it in its lane, whose prompts take the other lane (the rule
 // the left lane's upper row had: TURRET touched the panel at 1280x800; the feed's card covered TRACTOR ALL at 1280x800,
 // 0.4.6). Beside the panels (ContextLanes) no panel meets a lane, so only the subtitles' rule acts there, as before.
-inline void FitLanes(promptfit::LaneGeom& g, const Reserved& res, float H, float k)
+// `platePad`: what keeps its place is met with the plates' reach too, the 0.012 H x k pad past the lane's content range
+// and a wrapped label's rise (ReservePromptsAndAlerts) - PlaceContextLanes' second try where a plate placed without them
+// met what keeps its place (audit 263_: the comm feed's card ending in that pad stood under the left lane's upper prompt's
+// plate, 1920x1200, k 1.17).
+// `reach`: the subtitles' panel is met from the row's published top down (DialogueReach: Out::ctxTop's 0.03 H, or the
+// plate's top where it stands higher), not from the air above it - PlaceContextLanesFit's try where it keeps the prompts
+// and their words and no plate meets what keeps its place. At the bottom (space_position 0) the panel stands on the
+// published top, its rectangle (the blocks and their 0.01 H pad: subtitles display.cpp Hud2Publish) 0.002 H above it,
+// inside the air whenever k > 1. Met from the air, the row it stood on closed, its prompt left, the top rose, the panel
+// followed, the row opened and the prompt came back: 8-10 px hops about once a second in a fight at 1920x1200 and
+// 1600x1200, pad (audit 263_ VERIFY). It only ever leaves a row open that the air closed.
+inline float DialogueReach(float H, float k) { return std::max(0.03f * H, 0.026f * H * k); }
+inline void FitLanes(promptfit::LaneGeom& g, const Reserved& res, float H, float k, bool platePad = false,
+                     bool reach = false)
 {
     const float half = 0.026f * H * k + 0.006f * H; // a row's plate and its air
+    const float pad = platePad ? 0.012f * H * k : 0.0f;
+    const float rise = platePad ? g.tall : 0.0f; // (a wrapped label's plate rises by it, and the row above it with it)
     const float clear = 0.012f * H * k + 0.012f * H * k;
+    const float dHalf = reach ? std::min(half, DialogueReach(H, k)) : half; // (the subtitles' panel's)
     for (int row = 0; row < g.rows; ++row)
     {
-        const float y = g.y0 - row * g.pitch, y0 = y - half, y1 = y + half;
+        const float y = g.y0 - row * g.pitch, y0 = y - half - rise * static_cast<float>(row + 1), y1 = y + half;
+        const float dy0 = y - dHalf - rise * static_cast<float>(row + 1);
         for (int a = 0; a < kAreaCount; ++a)
         {
             if (!res.Placed(a) || !((kAreasBottom | kAreasCloseRows) & (1u << a)))
                 continue;
             const Rect& p = res.at[a];
-            if (p.y0 >= y1 || p.y1 <= y0)
+            if (p.y0 >= y1 || p.y1 <= (a == ADialogue ? dy0 : y0))
                 continue;
-            const bool left = p.x0 < g.lx1 && p.x1 > g.lx0, right = p.x0 < g.rx1 && p.x1 > g.rx0;
-            if (kAreasCloseRows & (1u << a))
+            const bool keeps = (kAreasCloseRows & (1u << a)) != 0;
+            const float m = keeps ? pad : 0.0f; // (a panel moves the lane's end by `clear`, which holds the pad already)
+            const bool left = p.x0 < g.lx1 + m && p.x1 > g.lx0 - m, right = p.x0 < g.rx1 + m && p.x1 > g.rx0 - m;
+            if (keeps)
             {
                 if (left)
                     g.leftRows = std::min(g.leftRows, row);
@@ -662,29 +738,59 @@ inline void FitLanes(promptfit::LaneGeom& g, const Reserved& res, float H, float
         }
     }
 }
+// The lanes above the panels lifted over the subtitles' panel where it stands across their baseline row (as FitLanes meets
+// it), so that FitLanes leaves that row open; false: it does not stand there. For a prompt that found no place (audit
+// 263_): at 4:3 / 5:4 the right lane beside the panels is narrower than DOCK, and the subtitles' panel (space_position 0)
+// stands just above the prompts that show (subtitles display.cpp: its bottom at HUD 2's context top), over the upper rows
+// beside the panels and over the lanes above them: DOCK, coming after the panel, had no row for as long as it stood. Lifted
+// over it, the context's top rises and the panel moves above it. Only that panel: the comm feed's cards and a box keep
+// their place for the prompts, and nothing climbs above the feed (the notice's rule, the maintainer 13 Nov 2026).
+inline bool LiftLanes(promptfit::LaneGeom& g, const Reserved& res, float H, float k, bool reach = false)
+{
+    const float half = 0.026f * H * k + 0.006f * H; // (FitLanes': a row's plate and its air)
+    if (!res.Placed(ADialogue))
+        return false;
+    const Rect& p = res.at[ADialogue];
+    if (p.y0 >= g.y0 + half || p.y1 <= g.y0 - (reach ? std::min(half, DialogueReach(H, k)) : half) ||
+        !((p.x0 < g.lx1 && p.x1 > g.lx0) || (p.x0 < g.rx1 && p.x1 > g.rx0)))
+        return false;
+    g.y0 = p.y0 - half - 0.5f; // (half a pixel of air: FitLanes' test is the same sum)
+    return true;
+}
 
-// ---- the context prompts (decision 4; UI_HUD2.md 5.20): "tight to the bottom-left and
+// ---- the context prompts (decision 4): "tight to the bottom-left and
 // bottom-right, the very centre bottom clear for aesthetic purposes" - two lanes beside the bottom panels
 // (promptfit.h ContextLanes), never in the bottom-centre band (kBottomBandX0W .. X1W): a prompt's lane is the caller's
 // (Measures::side - hud2.cpp CtxSide: the corners' jobs), its row the first it fits in (the baseline, then above it), a
 // prompt too wide for an empty row squeezed to it (its label scrolls: TextMarquee) down to its glyph + two floor-sized
 // ems of label, a lane without room hands its prompts to the other; the HOLD words by the cascade (PlaceLanesHold). Where
 // no lane has room even for the first prompt (4:3 / 5:4 with hud_scale x text_size over ~1.08: the bottom panels reach
-// the band) the same two lanes above the panels (promptfit.h LanesAbove; 5.23 - the old centred line there crossed the
-// lower centre; across S1's bottom edge, as it did: UI_HUD2.md 5.17).
-// n = the prompts to place (after a preset's pill cap).
-inline void PlaceContextLanes(const Frame& f, int n, float lineY, Out& L)
+// the band) the same two lanes above the panels (promptfit.h LanesAbove, hud2_flight.md 6.2 - the old centred line there crossed the
+// lower centre; across S1's bottom edge, as it did).
+// n = the prompts to place (after a preset's pill cap); how: CtxTry.
+struct CtxTry
 {
+    bool platePad = false; // FitLanes' plates' pad (PlaceContextLanesFit)
+    bool lowRows = false;  // only the lanes' baseline rows beside the panels and in the corner (PlaceContextLanesBest)
+    bool lift = true;      // the rows above the panels may lift over the subtitles' panel (LiftLanes); false with the
+                           // others false: main's placement before audit 263_, the alert's last resort in ComputeWith
+    bool reach = false;    // the subtitles' panel met from the rows' published top (FitLanes; PlaceContextLanesFit)
+};
+inline void PlaceContextLanesIn(const Frame& f, int n, float lineY, Out& L, const CtxTry& how)
+{
+    const bool platePad = how.platePad, lowRows = how.lowRows, lift = how.lift, reach = how.reach;
     const float W = L.W, H = L.H, k = L.k;
     L.nCtx = 0, L.ctxY = lineY * H, L.ctxPlan = promptfit::HoldPlan(), L.ctxFallback = false, L.ctxX0 = L.ctxX1 = 0;
     for (int i = 0; i < 3; ++i)
         L.ctxW[i] = L.ctxX[i] = L.ctxPY[i] = 0, L.ctxSide[i] = 0, L.ctxWrap[i] = false;
     promptfit::LaneGeom g =
         promptfit::ContextLanes(W, H, k, L.ship.x1, L.loadout.x0, lineY, kBottomBandX0W, kBottomBandX1W);
-    FitLanes(g, L.res, H, k); // (the subtitles' panel over a row: its prompts take the other lane)
+    FitLanes(g, L.res, H, k, platePad, reach); // (the subtitles' panel over a row: its prompts take the other lane)
+    if (lowRows)
+        g.leftRows = std::min(g.leftRows, 1), g.rightRows = std::min(g.rightRows, 1);
     L.ctxTall = g.tall;
     const float floorPx = textfit::MinSizeAt(H, f.floorH); // (the labels' floor)
-    // the narrowest a prompt is squeezed to: its label whole on two lines at the floor (0.2.1, the owner: prompts never
+    // the narrowest a prompt is squeezed to: its label whole on two lines at the floor (0.2.1, the maintainer: prompts never
     // marquee - promptfit FitLabel); unmeasured, the old two floor-sized ems
     float minW[3] = {};
     for (int i = 0; i < 3; ++i)
@@ -717,8 +823,23 @@ inline void PlaceContextLanes(const Frame& f, int n, float lineY, Out& L)
         else // typing: the line measures 0 (DrawContext draws nothing; nothing moves)
             c = promptfit::PlaceLanes(nullptr, nullptr, f.m.side, n, f.m.ctxGap, lanes, H, k);
     };
+    // whether every plate of a placement's prompts from `from` (a wrapped label and a raised word with it) stays clear of
+    // the areas placed in `mask` and on the screen
+    auto platesClear = [&](const promptfit::LanesPlaced& cc, const float* cw, const promptfit::HoldPlan& cp, int from, u32 mask)
+    {
+        const float pad = 0.012f * H * k, half = 0.026f * H * k;
+        for (int i = from; i < cc.n && i < 3; ++i)
+        {
+            const float tall = cc.wrap[i] ? g.tall : 0.0f;
+            const float top = promptfit::Raised(cp.at[i]) ? cc.y[i] - half - tall - 0.001f * H - f.m.ctxWord
+                                                          : cc.y[i] - half - tall;
+            if (top < 0 || !L.res.Free({cc.x[i] - pad, top, cc.x[i] + cw[i] + pad, cc.y[i] + half}, mask))
+                return false;
+        }
+        return true;
+    };
     place(g);
-    // The room below the comm feed (decision 75, 13 Nov 2026, the owner on the frames of the rows above the panels: "I see
+    // The room below the comm feed (decision 75, 13 Nov 2026, the maintainer on the frames of the rows above the panels: "I see
     // some empty room below the side chat, why not make use of that?"): the prompts that found no place beside the panels
     // first take the bottom-left corner where the ship panel stands, while that panel does not show (Standard's calm
     // ship panel held back, Focus's escort rows held: Frame::held, and no longer fading: Frame::drawn) - the left lane's
@@ -727,7 +848,7 @@ inline void PlaceContextLanes(const Frame& f, int n, float lineY, Out& L)
     // that still meets anything that stands (a wrapped label or a raised word reaching up) ends the corner's prompts there.
     // The panel waking (a fight, a formation) closes the corner at once: its prompt moves to the next place. Before the
     // rows above the panels, both the fallback's (no prompt fitted beside the panels) and the prompt rule's (below).
-    // Reading order (the owner, 13 Nov 2026, the lower band's sheet Q3 "swap them"): the corner is left of the left lane,
+    // Reading order (the maintainer, 13 Nov 2026, the lower band's sheet Q3 "swap them"): the corner is left of the left lane,
     // so when a prompt takes it the FIRST prompt takes it and the rest stand in the lanes beside the panels - left to right
     // = first to second. Only where that order keeps fewer prompts (the first too wide for the corner) does the corner
     // take the first prompt that found no place beside the panels, as before.
@@ -739,7 +860,9 @@ inline void PlaceContextLanes(const Frame& f, int n, float lineY, Out& L)
         promptfit::LaneGeom room = g; // the baseline, the pitch, a wrapped plate's growth: the lanes'
         room.lx0 = L.mx + pad, room.lx1 = g.lx0 - f.m.ctxGap;
         room.rx0 = room.rx1 = 0, room.rightRows = 0, room.leftRows = room.rows;
-        FitLanes(room, open, H, k);
+        FitLanes(room, open, H, k, platePad, reach);
+        if (lowRows)
+            room.leftRows = std::min(room.leftRows, 1);
         // `at` = the first prompt the corner tries (0: the corner takes only the first; the rest then try the lanes beside
         // the panels, still empty, before anything stacks over it); cc / cw / cp: the placement it adds to
         auto corner = [&](int at, promptfit::LanesPlaced& cc, float* cw, promptfit::HoldPlan& cp)
@@ -800,19 +923,38 @@ inline void PlaceContextLanes(const Frame& f, int n, float lineY, Out& L)
         }
     }
     // no prompt has a place beside the panels nor in the corner: the lanes above the panels (promptfit.h LanesAbove) -
-    // the old centred line above the panels crossed the lower centre (5.23) - fitted to what stands there (the
+    // the old centred line above the panels crossed the lower centre (hud2_flight.md 1.5) - fitted to what stands there (the
     // consumables' cross over the right lane's end, the subtitles' panel: FitLanes, issue 78); where even they have no
-    // room, no prompt (never one in the lower centre)
+    // room, no prompt (never one in the lower centre). Where the subtitles' panel over them leaves a prompt no place
+    // there, the same lanes lifted over it (LiftLanes) - taken only where they keep more prompts and each of their plates
+    // stands clear of every area placed; else the placement stays as it was. (The same for the prompt rule's, below.)
     if (c.none)
     {
         L.ctxFallback = true;
         promptfit::LaneGeom up = promptfit::LanesAbove(W, H, k, L.mx, std::min(L.ship.y0, L.loadout.y0),
                                                        kBottomBandX0W, kBottomBandX1W);
-        FitLanes(up, L.res, H, k);
+        promptfit::LaneGeom lifted = up; // (before FitLanes closes its rows)
+        FitLanes(up, L.res, H, k, platePad, reach);
         L.ctxY = up.y0;
         place(up);
+        if (lift && c.n < n && f.m.ctxMeasured && LiftLanes(lifted, L.res, H, k, reach))
+        {
+            const promptfit::LanesPlaced was = c;
+            const promptfit::HoldPlan wasPlan = plan;
+            float wasW[3] = {w[0], w[1], w[2]};
+            FitLanes(lifted, L.res, H, k, platePad, reach);
+            place(lifted);
+            if (c.n > was.n && platesClear(c, w, plan, 0, kAreasAll))
+                L.ctxY = lifted.y0;
+            else
+            {
+                c = was, plan = wasPlan;
+                for (int i = 0; i < 3; ++i)
+                    w[i] = wasW[i];
+            }
+        }
     }
-    // The owner's prompt rule (decision 55, 13 Nov 2026: "Use free width, then try for a second row if that's possible,
+    // The maintainer's prompt rule (decision 55, 13 Nov 2026: "Use free width, then try for a second row if that's possible,
     // rule 2 is an absolute last resort"; rule 2 = a prompt gives way; the pages' form of it: pages\promptlane.h): the
     // prompts that found no place beside the panels (both rows of both lanes) nor in the corner above take the lanes
     // above the panels - the fallback's rows, fitted the same way - above everything placed, in order; only one that
@@ -832,10 +974,21 @@ inline void PlaceContextLanes(const Frame& f, int n, float lineY, Out& L)
         promptfit::LaneGeom up = promptfit::LanesAbove(W, H, k, L.mx, std::min(L.ship.y0, L.loadout.y0),
                                                        kBottomBandX0W, kBottomBandX1W);
         up.y0 = std::min(up.y0, top - 0.008f * H * k - half); // (the rows' air: the lanes' pitch 0.06 less the plate's 0.052)
-        FitLanes(up, L.res, H, k);
-        const promptfit::LanesHold h =
-            promptfit::PlaceLanesHold(f.m.base + at, minW + at, f.m.glyph + at, f.m.label + at, f.m.hold + at,
-                                      f.m.side + at, n - at, f.m.dims, f.m.ctxGap, up, H, k, f.m.ctxWord, keep, nKeep);
+        promptfit::LaneGeom lifted = up; // (before FitLanes closes its rows)
+        FitLanes(up, L.res, H, k, platePad, reach);
+        auto placeUp = [&](const promptfit::LaneGeom& lanes)
+        {
+            return promptfit::PlaceLanesHold(f.m.base + at, minW + at, f.m.glyph + at, f.m.label + at, f.m.hold + at,
+                                             f.m.side + at, n - at, f.m.dims, f.m.ctxGap, lanes, H, k, f.m.ctxWord, keep, nKeep);
+        };
+        promptfit::LanesHold h = placeUp(up);
+        if (lift && h.c.n < n - at && LiftLanes(lifted, L.res, H, k, reach)) // (the lift: above the fallback's)
+        {
+            FitLanes(lifted, L.res, H, k, platePad, reach);
+            const promptfit::LanesHold hl = placeUp(lifted);
+            if (hl.c.n > h.c.n && platesClear(hl.c, hl.w, hl.plan, 0, kAreasAll))
+                h = hl;
+        }
         for (int j = 0; j < h.c.n && at + j < 3; ++j)
         {
             const int i = at + j;
@@ -860,13 +1013,159 @@ inline void PlaceContextLanes(const Frame& f, int n, float lineY, Out& L)
                                           : L.ctxPY[i] - 0.03f * H - tall);
     }
 }
+// Whether a placed prompt's plate (ReservePromptsAndAlerts' rectangle) meets an area in `mask`.
+inline bool CtxPlatesMeet(const Out& L, float ctxWord, u32 mask)
+{
+    const float H = L.H, k = L.k, pad = 0.012f * H * k, half = 0.026f * H * k;
+    for (int i = 0; i < L.nCtx && i < 3; ++i)
+    {
+        const float tall = L.ctxWrap[i] ? L.ctxTall : 0.0f;
+        const float top = promptfit::Raised(L.ctxPlan.at[i]) ? L.ctxPY[i] - half - tall - 0.001f * H - ctxWord
+                                                              : L.ctxPY[i] - half - tall;
+        if (L.res.Meets({L.ctxX[i] - pad, top, L.ctxX[i] + L.ctxW[i] + pad, L.ctxPY[i] + half}, mask) >= 0)
+            return true;
+    }
+    return false;
+}
+// The placed hold prompts that show no HOLD word.
+inline int CtxWordsDropped(const Frame& f, const Out& L)
+{
+    int dropped = 0;
+    for (int i = 0; i < L.nCtx && i < 3; ++i)
+        dropped += f.m.hold[i] && L.ctxPlan.at[i] == promptfit::WordAt::None;
+    return dropped;
+}
+// The context prompts (PlaceContextLanesIn). Where a plate meets what keeps its place over the lanes (the lanes fitted to
+// their content range, the plates reach 0.012 H x k past it: the comm feed's card under the left lane's upper prompt's
+// plate, 1920x1200 at k 1.17 - audit 263_), the prompts are placed again with the lanes fitted to the plates (FitLanes
+// platePad), taken where no plate meets it any more, no prompt is lost and none loses its HOLD word; else as they were.
+// Where no plate meets it, the first placement stands untouched.
+// Then, while the subtitles' panel is placed, once more with that panel met from the rows' published top (FitLanes
+// `reach`), taken where it keeps as many prompts, loses no more HOLD words and no plate meets what keeps its place: the row the panel
+// stands on stays the prompts' (audit 263_ VERIFY, the fight's hops); else the placement above stands.
+inline void PlaceContextLanesFit(const Frame& f, int n, float lineY, Out& L, bool lowRows = false)
+{
+    CtxTry how;
+    how.lowRows = lowRows;
+    PlaceContextLanesIn(f, n, lineY, L, how);
+    if (f.m.ctxMeasured && CtxPlatesMeet(L, f.m.ctxWord, kAreasCloseRows))
+    {
+        Out padded = L;
+        CtxTry pad = how;
+        pad.platePad = true;
+        PlaceContextLanesIn(f, n, lineY, padded, pad);
+        bool better = padded.nCtx >= L.nCtx && !CtxPlatesMeet(padded, f.m.ctxWord, kAreasCloseRows);
+        for (int i = 0; i < L.nCtx && better; ++i)
+            better = L.ctxPlan.at[i] == promptfit::WordAt::None || padded.ctxPlan.at[i] != promptfit::WordAt::None;
+        if (better)
+            L = padded;
+    }
+    if (!f.m.ctxMeasured || !L.res.Placed(ADialogue))
+        return;
+    Out reached = L;
+    CtxTry reach = how;
+    reach.reach = true;
+    PlaceContextLanesIn(f, n, lineY, reached, reach);
+    if (reached.nCtx >= L.nCtx && CtxWordsDropped(f, reached) <= CtxWordsDropped(f, L) &&
+        !CtxPlatesMeet(reached, f.m.ctxWord, kAreasCloseRows))
+        L = reached;
+}
+// The context prompts (PlaceContextLanesFit), and where a prompt stacked over another beside the panels costs a HOLD word
+// (the raised word meets the stacked plate, the lane is too short for the word before its glyph, the other lane too short
+// for the stacked prompt: 1920x1200 with hud_scale 130 / text_size 150, 4:3 and 5:4 with 100 / 130, audit 263_ STATE 2),
+// the prompts placed again on the baseline rows only: the stacked one takes the next place (the corner, the other lane,
+// the rows above the panels - the maintainer's prompt rule). Taken where every prompt keeps a place, fewer words go and no
+// plate meets what keeps its place; else as they were. `plain` (when given) gets the placement before, where it changed.
+inline void PlaceContextLanesBest(const Frame& f, int n, float lineY, Out& L, Out* plain = nullptr, bool* changed = nullptr)
+{
+    PlaceContextLanesFit(f, n, lineY, L);
+    const int dropped = f.m.ctxMeasured ? CtxWordsDropped(f, L) : 0;
+    bool stacked = false;
+    for (int i = 0; i < L.nCtx && i < 3 && !L.ctxFallback; ++i)
+        stacked |= L.ctxPY[i] < L.ctxY - 0.5f;
+    if (dropped == 0 || !stacked)
+        return;
+    Out low = L;
+    PlaceContextLanesFit(f, n, lineY, low, true);
+    if (low.nCtx >= L.nCtx && CtxWordsDropped(f, low) < dropped && !CtxPlatesMeet(low, f.m.ctxWord, kAreasCloseRows))
+    {
+        if (plain && changed)
+            *plain = L, *changed = true;
+        L = low;
+    }
+}
+// The context prompts' fields of `from` into `to` (ComputeWith: the placement before PlaceContextLanesBest's, back).
+inline void CopyCtx(Out& to, const Out& from)
+{
+    to.nCtx = from.nCtx, to.ctxY = from.ctxY, to.ctxX0 = from.ctxX0, to.ctxX1 = from.ctxX1, to.ctxTop = from.ctxTop;
+    to.ctxPlan = from.ctxPlan, to.ctxTall = from.ctxTall, to.ctxFallback = from.ctxFallback;
+    for (int i = 0; i < 3; ++i)
+        to.ctxW[i] = from.ctxW[i], to.ctxX[i] = from.ctxX[i], to.ctxPY[i] = from.ctxPY[i], to.ctxSide[i] = from.ctxSide[i],
+        to.ctxWrap[i] = from.ctxWrap[i];
+}
+// The context prompts (PlaceContextLanesBest), and the room the subtitles give them (audit 263_ STATE 2, the maintainer 19 Nov
+// 2026: "Find room for both"). Two of their surfaces stand on what HUD 2 publishes, and the prompts keep off both:
+// - Their panel at the bottom (space_position 0) on the published context: its bottom at the context's top less a gap
+//   (subtitles display.cpp PlaceHud2). So whichever came first kept its place: the prompts first, the panel stood above
+//   their HOLD words; the panel first, it stood just above the prompts and a raised word (or a prompt) had no room under
+//   it (1920x1080 and 4K, pad, 130 / 150: CANCEL CRUISE lost HOLD while DOCK showed). Where the panel leaves a prompt or
+//   a HOLD word no place that the prompts have without it, the context's top is published as theirs without it; the
+//   panel moves above it and the next frame's prompts have it - the state the prompts-first order reaches.
+// - Their comm feed in HUD 2's chat band (chatFree, its bottom the band's: display.cpp DrawHud2Feed). Its card stood up
+//   to 3 px in a raised HOLD word's place (1280x800, 1280x1024, 1600x1200, pad, 100 / 100). While a card shows, the band's
+//   bottom ends at the top of the raised HOLD words the prompts have without it, where they stand the same with it under
+//   the card's columns on the baseline row (ComputeWith: chatFree); the feed stands that much higher. Only the words: the feed keeps its place for the prompts themselves (the maintainer, 13 Nov 2026).
+// Only what is published changes here (the prompts drawn this frame are the placement above); a panel or a feed that does
+// not stand there stays where it is. Returns the chat band's new bottom, 0: as it is. plain / changed: Best's.
+inline float PlaceContextLanes(const Frame& f, int n, float lineY, Out& L, Out* plain = nullptr, bool* changed = nullptr)
+{
+    PlaceContextLanesBest(f, n, lineY, L, plain, changed);
+    if (!f.m.ctxMeasured)
+        return 0;
+    // (the feed: decided on the prompts without the card, so that it holds once the card has moved - decided on the
+    // prompts with it, the band went back down as soon as the word stood, and the word and the card took turns)
+    float feedBottom = 0;
+    bool holds = false;
+    for (int i = 0; i < L.nCtx && i < 3; ++i)
+        holds |= f.m.hold[i];
+    if (L.res.Placed(AChat) && holds)
+    {
+        Out open = L; // without the feed's card
+        open.res.at[AChat] = Rect();
+        PlaceContextLanesBest(f, n, lineY, open);
+        const Rect& card = L.res.at[AChat];
+        const float pad = 0.012f * L.H * L.k;
+        // a raised word of a prompt on the baseline row, where it stands with the card (never a row above it: the feed
+        // never makes way for a row of prompts)
+        for (int i = 0; i < L.nCtx && i < open.nCtx && i < 3 && !L.ctxFallback; ++i)
+            if (f.m.hold[i] && promptfit::Raised(open.ctxPlan.at[i]) && L.ctxPY[i] >= L.ctxY - 0.5f && open.ctxX[i] == L.ctxX[i] &&
+                open.ctxPY[i] == L.ctxPY[i] && open.ctxSide[i] == L.ctxSide[i] && open.ctxWrap[i] == L.ctxWrap[i] &&
+                open.ctxX[i] - pad < card.x1 && open.ctxX[i] + open.ctxW[i] + pad > card.x0)
+            {
+                const float top = open.ctxPY[i] - 0.026f * L.H * L.k - (open.ctxWrap[i] ? open.ctxTall : 0.0f) -
+                                  0.001f * L.H - f.m.ctxWord; // (CtxPlatesMeet's rectangle)
+                feedBottom = feedBottom > 0 ? std::min(feedBottom, top) : top;
+            }
+    }
+    if (!L.res.Placed(ADialogue))
+        return feedBottom;
+    const int dropped = CtxWordsDropped(f, L);
+    if (L.nCtx >= n && dropped == 0)
+        return feedBottom;
+    Out open = L; // without the panel
+    open.res.at[ADialogue] = Rect();
+    PlaceContextLanesBest(f, n, lineY, open);
+    if (open.nCtx > L.nCtx || (open.nCtx == L.nCtx && CtxWordsDropped(f, open) < dropped))
+        L.ctxTop = std::min(L.ctxTop, open.ctxTop);
+    return feedBottom;
+}
 
 // ---- the flight notice (hud2_notice.h; GitHub issues 70 and 69: "the lower-left corner"): placed after everything else,
 // so it keeps off every part that draws (the reserved areas but the quiet ones: a panel held back is not on the screen -
 // should it wake, the next frame's place moves the notice), the subtitles' panel, the preset's clear fields
 // (the lint's CentreToCard zones, S1) and the lower centre. The places it tries, the first free one wins: the bottom-left
 // corner (where the ship panel stands when it shows); above that panel; beside it in the left prompt lane; then up the
-// left column a step at a time to the nav - never above the comm feed's cards' top (the owner, 13 Nov 2026, the lower
+// left column a step at a time to the nav - never above the comm feed's cards' top (the maintainer, 13 Nov 2026, the lower
 // band's sheet Q1 "wait below the cards": it may not climb above the side chat). None free for the one-line card: the
 // same places for its wrapped forms, widest first (its lines broken between words to kNoticeWrapH: a long name with its
 // FULL, issue 87; the panels grow first, a second line before any shortening). None free for any: it waits unplaced and
@@ -874,7 +1173,7 @@ inline void PlaceContextLanes(const Frame& f, int n, float lineY, Out& L)
 // panel frees. Registers its own area (ANotice).
 constexpr float kNoticeGap = 0.012f; // from what it stands beside, H x k (the lanes' and the alert cards' clearance)
 // The widths the notice's lines wrap to, widest first, x H (the screen's, not the HUD's scale: the room beside the panels
-// does not grow with the text; the widest card 0.16 H tall with a place in Standard's frame of tests\hud2_notice_test.cpp:
+// does not grow with the text; the widest card 0.16 H tall with a place in Standard's frame of tests\unit\hud2_notice_test.cpp:
 // 0.32 H at 1280x800, 0.40 H at 4K, the ship panel up or held back)
 constexpr float kNoticeWrapH[3] = {0.40f, 0.31f, 0.25f};
 inline void PlaceNotice(const Frame& f, const hp::Preset& p, Out& L)
@@ -966,7 +1265,7 @@ constexpr float kCardAir = 0.014f; // the air over the card's first row and unde
 constexpr float kCardMinW = 0.30f, kShipMinW = 0.12f, kLoadMinW = 0.20f, kContentHyst = uiease::kContentHyst;
 constexpr float kShipMinH = 0.09f, kLoadMinH = 0.05f; // the heights' floors (round 6): the ship icon 0.075 + its air;
                                                        //   a single gun row with its launcher's prompt room
-// A row label's real free room (0.2.1 round 4, the owner: a label scrolls only past the room its row keeps): from its
+// A row label's real free room (0.2.1 round 4, the maintainer: a label scrolls only past the room its row keeps): from its
 // left edge to the row's right edge, less the row's items that actually show (a right-aligned value `valueW` + its
 // gap, a tag column `tagW` + its gap only while `tag`). Pixels; never negative.
 inline float RowRoom(float nameX, float rowRight, float valueW, float valueGap, bool tag, float tagW, float tagGap)
@@ -974,7 +1273,7 @@ inline float RowRoom(float nameX, float rowRight, float valueW, float valueGap, 
     const float r = rowRight - (tag ? tagW + tagGap : 0.0f) - (valueW > 0 ? valueW + valueGap : 0.0f) - nameX;
     return r > 0 ? r : 0.0f;
 }
-// A too-long label's second line (0.2.1 round 5, the owner: a panel's spare height is used before a label scrolls):
+// A too-long label's second line (0.2.1 round 5, the maintainer: a panel's spare height is used before a label scrolls):
 // where line two starts in `s` - the first line takes the most whole parts (split at `sep`, at least one) that fit
 // `room1`; npos = one line (it fits `room1`, or has no `sep`: the caller marquees it). `width(text)` measures a text
 // (pixels). Line two may still be too long for its room: then it scrolls (TextMarquee). Pure.
@@ -1003,6 +1302,20 @@ constexpr float kNavMinH = 0.10f;
 // when the target is kContentHyst x H x k below - a value ticking a digit does not breathe the panel. cur 0 = snap.
 using uiease::EaseContent;
 
+// ---- what a frame's size and settings alone say, before anything is placed: the scale, the ring (the preset's reticle radius) and the
+// margins (hp::kMarginSideW / kMarginTop: 3 % W at the sides, 0.03 H top and bottom); the host asks it with nothing laid out (hud2.cpp)
+struct Basis
+{
+    float k = 0, R = 0, mx = 0, my = 0;
+};
+inline Basis BasisOf(const Frame& f, const hp::Preset& p)
+{
+    Basis b;
+    b.k = Scale(f), b.R = p.reticleR * f.H * b.k;
+    b.mx = deckmode::FlightSideOf(f.deck, hp::kMarginSideW) * f.W, b.my = deckmode::FlightTopBottomOf(f.deck, hp::kMarginTop) * f.H;
+    return b;
+}
+
 // ---- the layout
 // (the order of every float expression is today's hud2.cpp ComputeLayout's, so Standard's rectangles are bit-identical)
 inline Out ComputeWith(const Frame& f, const hp::Preset& p, const Rules& rules)
@@ -1014,12 +1327,10 @@ inline Out ComputeWith(const Frame& f, const hp::Preset& p, const Rules& rules)
         return L;
     // the aspect factor (for `hud2 state`; Hud2Scale applies it): the usable width (0.9 W) against 16:9's (1.6 H)
     L.aspect = Clampf(0.9f * W / (1.6f * H), 0.8f, 1.0f);
-    L.k = Scale(f);
-    const float k = L.k;
-    // the margins (PRESETS 1.1: 5 % W at the sides, 0.05 H top and bottom) and the ring (the preset's reticle radius)
-    L.mx = deckmode::FlightSideOf(f.deck, hp::kMarginSideW) * W, L.my = deckmode::FlightTopBottomOf(f.deck, hp::kMarginTop) * H,
-    L.cx = W / 2, L.cy = H / 2, L.R = p.reticleR * H * k;
-    L.clearY0 = L.cy + RingBottom(rules.corners == 1, L.R, H, k) + hp::kCentreGap * H; // (5.23: Focus draws split arcs)
+    const Basis basis = BasisOf(f, p);
+    const float k = L.k = basis.k;
+    L.mx = basis.mx, L.my = basis.my, L.cx = W / 2, L.cy = H / 2, L.R = basis.R;
+    L.clearY0 = L.cy + RingBottom(rules.corners == 1, L.R, H, k) + hp::kCentreGap * H; // (hud2_flight.md 1.5: Focus draws split arcs)
     const float myBottom = deckmode::FlightTopBottomOf(f.deck, hp::kMarginBottom) * H;
     if (rules.corners == 1)
         FocusCorners(f, p, rules, L);
@@ -1034,20 +1345,16 @@ inline Out ComputeWith(const Frame& f, const hp::Preset& p, const Rules& rules)
     L.navMaxX = std::max(L.mx + std_ov::kNavMinW * H * k,
                          std::min(L.mx + std_ov::kNavMaxW * H * k, L.card.x0 - std_ov::kNavDialogue * H));
     L.nav.x0 = L.mx - std_ov::kNavPadX * H, L.nav.y0 = L.my - std_ov::kNavPadY * H,
-    // its height sized to its content (0.2.1 round 4, UI_HUD2.md 5.27): the drawn bottom (hud2.cpp eases it) + the edge,
+    // its height sized to its content (0.2.1 round 4, hud2_flight.md 2): the drawn bottom (hud2.cpp eases it) + the edge,
     // floored at kNavMinH; today's 0.29 / 0.338 the maximum; 0 = unmeasured = the maximum (the pinned geometry)
     L.nav.y1 = L.my + ContentFit((f.kbm ? std_ov::kNavHKbm : std_ov::kNavH) * H * k,
                                  f.navBottom > 0 ? std::max(f.navBottom + std_ov::kNavEdge * H - L.my, kNavMinH * H * k)
                                                  : 0.0f);
     L.nav.x1 = f.navRight > 0 ? std::min(f.navRight + std_ov::kNavEdge * H, L.navMaxX) : L.navMaxX;
-    // the threat list: under the card, or where the card would be when no target shows (the keyboard form's header)
+    // the threat list: under the card, or where the card would be when no target shows (the keyboard form's header); its
+    // rows by the room above the loadout and its cross (PlaceListRows, below)
     L.thrY0 = f.target ? L.card.y1 : L.card.y0 - std_ov::kListLift * H * k;
-    const int rows = f.listRows;
-    L.thrY1 = L.thrY0 + std_ov::kListHead * H * k + std_ov::kListGap1 * H * k +
-              (std_ov::kListGap2 + std_ov::kListRow * rows) * H * k + (f.listMore ? std_ov::kListMore * H * k : 0.0f);
-    if (f.kbm && rows == 0)
-        L.thrY1 = L.thrY0 + std_ov::kListHeadOnly * H * k; // the header alone
-    // the ship (bottom-left) and the loadout (bottom-right; its height the fight form's: 5.16, its top at S1's bottom)
+    // the ship (bottom-left) and the loadout (bottom-right; its height the fight form's since 31 Oct 2026, its top at S1's bottom)
     L.ship.x0 = L.mx, L.ship.y1 = H - myBottom,
     L.ship.x1 = L.mx + (f.m.shipW > 0 ? std::min(f.m.shipW, std_ov::kShipGrowW * H * k) : std_ov::kShipW * H * k),
     L.ship.y0 = L.ship.y1 - ContentFit(std_ov::kShipH * H * k, f.m.shipH); // (round 6: heights to content too; A5's
@@ -1068,18 +1375,27 @@ inline Out ComputeWith(const Frame& f, const hp::Preset& p, const Rules& rules)
         const float cell = kConsCell * H * k, cross = kConsCrossCell * H * k;
         L.consCells = 4 * cell * cell + (f.kbm ? 0.0f : cross * cross);
     }
+    PlaceListRows(f, L);
     }
     ReserveCorners(f, L); // (what the placers below keep off)
     // the context prompts in two lanes hugging the bottom panels (PlaceContextLanes);
     // a preset with a pill cap (Focus: <= 1 calm, 2 combat) keeps its first ones
     const float lineY = hp::Num(p, "calm", "context", "y", 0.915f);
+    float feedBottom = 0; // (the chat band's bottom where the comm feed's card takes a HOLD word's place: PlaceContextLanes)
+    Out plain;            // (the prompts before a stacked one gave way for a HOLD word: PlaceContextLanesBest)
+    bool changed = false;
+    Out unlifted;         // (while an alert shows: what the prompts are placed on, for the alert's last resort below)
+    int nPlaced = 0;
     {
         int n = std::min(f.m.nCtx, 3);
-        if (rules.capPills && !f.m.answers)
+        if (rules.capPills)
             n = std::min(n, static_cast<int>(hp::Num(p, f.combat ? "combat" : "calm", "context", "pills_max", 3.0f)));
-        PlaceContextLanes(f, n, lineY, L);
+        if (f.alert)
+            unlifted = L;
+        nPlaced = n;
+        feedBottom = PlaceContextLanes(f, n, lineY, L, &plain, &changed);
     }
-    // the alert top-centre (its plate 0.05 H x k: PRESETS 1.5), below the subtitles' dialogue panel when one shows there
+    // the alert top-centre (its plate 0.05 H x k: UI_SPEC.json "hud2_presets" alerts), below the subtitles' dialogue panel when one shows there
     const float alertH = f.m.alertSide ? kAlertStackH : hp::kAlertPlateH;
     L.alertY = L.my;
     if (f.dlg.comm)
@@ -1173,21 +1489,42 @@ inline Out ComputeWith(const Frame& f, const hp::Preset& p, const Rules& rules)
     // the context prompts never under the alert: the lanes sit at the bottom corners, the alert top-centre or under the
     // ring, so they do not meet at any aspect; where they would (the fallback's line above the panels), the prompts step
     // aside while the (transient) alert shows - the centred line moved down under the alert before, the lanes have no
-    // room below them
+    // room below them. Where the prompts that gave a HOLD word its room (PlaceContextLanesBest: a stacked one moved above
+    // the panels) meet it and the placement before did not, that one stands while the alert shows (audit 263_ STATE 2);
+    // where that meets it too, the placement without the rows lifted over the subtitles' panel, the plates' pad and the
+    // baseline-only rows (main's before audit 263_: the lifted rows met the alert and every prompt stepped aside, 72
+    // layouts in the verifier's replay); only where that meets it as well, the prompts step aside.
     if (aw > 0 && L.nCtx)
     {
         const float ch = 0.026f * H * k, pad = 0.012f * H * k;
-        bool meet = false;
-        for (int i = 0; i < L.nCtx && i < 3; ++i)
+        auto meets = [&](const Out& Q)
         {
-            const float tall = L.ctxWrap[i] ? L.ctxTall : 0.0f;
-            const float top = promptfit::Raised(L.ctxPlan.at[i]) ? L.ctxPY[i] - ch - tall - 0.001f * H - f.m.ctxWord
-                                                                  : L.ctxPY[i] - ch - tall;
-            meet |= L.ctxX[i] - pad < L.alertX1 && L.ctxX[i] + L.ctxW[i] + pad > L.alertX0 && L.ctxPY[i] + ch > L.alertY &&
-                    top < L.alertY1;
+            bool meet = false;
+            for (int i = 0; i < Q.nCtx && i < 3; ++i)
+            {
+                const float tall = Q.ctxWrap[i] ? Q.ctxTall : 0.0f;
+                const float top = promptfit::Raised(Q.ctxPlan.at[i]) ? Q.ctxPY[i] - ch - tall - 0.001f * H - f.m.ctxWord
+                                                                      : Q.ctxPY[i] - ch - tall;
+                meet |= Q.ctxX[i] - pad < L.alertX1 && Q.ctxX[i] + Q.ctxW[i] + pad > L.alertX0 && Q.ctxPY[i] + ch > L.alertY &&
+                        top < L.alertY1;
+            }
+            return meet;
+        };
+        if (meets(L))
+        {
+            if (changed)
+                CopyCtx(L, plain);
+            if ((!changed || meets(L)) && f.alert)
+            {
+                CtxTry plainTry;
+                plainTry.lift = false;
+                PlaceContextLanesIn(f, nPlaced, lineY, unlifted, plainTry);
+                if (unlifted.nCtx > 0 && !meets(unlifted))
+                    CopyCtx(L, unlifted), feedBottom = 0; // (the feed's room was the other placement's words)
+            }
+            if (meets(L))
+                L.nCtx = 0;
         }
-        if (meet)
-            L.nCtx = 0;
     }
     ReservePromptsAndAlerts(f, f.m.ctxWord, L);
     // the HUD bus's rectangles (overrides: the spec names the comm feed's 16:9 place only)
@@ -1207,6 +1544,8 @@ inline Out ComputeWith(const Frame& f, const hp::Preset& p, const Rules& rules)
         L.topFree = {L.nav.x1, 0, L.card.x0, std_ov::kTopFreeH * H};
         L.chatFree = {L.mx, L.nav.y1 + std_ov::kChatGap * H, L.mx + std_ov::kChatW * W, L.ship.y0 - std_ov::kChatGap * H};
     }
+    if (feedBottom > 0 && feedBottom < L.chatFree.y1)
+        L.chatFree.y1 = feedBottom;
     // what the preset suppresses: the context's rule, then the budget's (whose case follows the card's form drawn)
     const u32 ctxOff = ContextSuppressed(rules, f.letterbox);
     L.budget = CapOf(p, f.combat, f.kbm, f.target, f.targetOff || f.alert || rules.cardOffForm);
@@ -1217,7 +1556,7 @@ inline Out ComputeWith(const Frame& f, const hp::Preset& p, const Rules& rules)
     ReserveQuiet((L.suppressed | L.held) & ~f.drawn, L); // (a part still fading out keeps its area until it is gone)
     // prompts faded out (hud_prompts ON CHANGE after its 4 s) are quiet too: only a prompt the player can see holds room
     // against the notice (it takes the corner; the prompt back, the notice waits or moves on - the lead's rule of 13 Nov
-    // 2026 on the owner's "the prompt keeps the corner"), and the lint and the notice's travel read them as not drawn
+    // 2026 on the maintainer's "the prompt keeps the corner"), and the lint and the notice's travel read them as not drawn
     if (!f.ctxSeen)
         L.res.quiet |= kAreasContext;
     PlaceNotice(f, p, L); // (last: it keeps off what stands, nothing moves for it)
@@ -1226,23 +1565,23 @@ inline Out ComputeWith(const Frame& f, const hp::Preset& p, const Rules& rules)
 // The drawn preset's layout (its data and rules).
 inline Out Compute(const Frame& f, const hp::Preset& p) { return ComputeWith(f, p, RulesOf(p.index)); }
 
-// ---- the reveal (PRESETS 1.6 "Reveal: how a quiet preset shows what it holds back"; Focus 2.2): what a quiet preset
+// ---- the reveal (hud2_presets.md 1.5 "Reveal, three ways back"; Focus 2.2): what a quiet preset
 // holds back in calm and its three ways back - (1) the context's auto-reveal of the changed element only (it wakes for
 // hud_wake_s, then fades with the panel ease), (2) the manual peek (everything held back, in place, for 3 s; a second
 // peek inside the window pins it until the next), (3) the always-full off-ramp (hud_reveal 0). Beside them the fight's
-// rules: opacity follows combat at once and lingers 2 s, the fight form lingers 6 s (1.2 Hysteresis), the form eases
-// with the panels' tau (1.2 Continuous motion); and the arcs' and the speed's visibility (2.2 Reticle). Pure and stateful:
+// rules: opacity follows combat at once and lingers 2 s, the fight form lingers 6 s (hud2_presets.md 1.1 Motion), the form
+// eases with the panels' tau (1.1 Motion); and the arcs' and the speed's visibility (2.2). Pure and stateful:
 // hud2.cpp Update steps it once a frame with that frame's readings (a signature that changes = a change),
-// tests\hud2_layout_test.cpp with made-up ones. Only Focus's layout uses it today.
+// tests\unit\hud2_layout_test.cpp with made-up ones. Only Focus's layout uses it today.
 struct RevealRules
 {
     int level = 1;               // hud_reveal: 0 always full, 1 context + peek, 2 peek only (nothing wakes by itself)
     bool autoPeek = true;        // hud_auto_peek: one peek at space entry, never in combat
     float wakeS = 4;             // hud_wake_s
-    float peekS = 3;             // PRESETS 1.6 2 "for 3 s"
+    float peekS = 3;             // hud2_presets.md 1.5 2 "for 3 s"
     float fightLingerS = 2;      // hud_combat_linger_ms / 1000
     float formLingerS = 6;       // hud_form_linger_s
-    float formTau = 0.25f;       // the panels' ease (1.2 Continuous motion: tau 0.25 s)
+    float formTau = 0.25f;       // the panels' ease (hud2_presets.md 1.1 Motion: tau 0.25 s)
     // the calm arcs, each meter on its own (B1 / B10-B12: "like recent AAA games: in calm show the
     // hull meter only when hull is not full and the shield meter only when the shield is not full, at reduced opacity; a
     // full meter is hidden completely"): a meter below full at this level, a full one 0 - a hit no longer wakes both to
@@ -1252,7 +1591,7 @@ struct RevealRules
     float speedShowS = 3, speedChangeFrac = 0.2f, speedChangeHoldS = 0.5f; // 2.2 "Speed shows"
     float speedFloor = 10;       // m/s: the 20 % is of at least this (a ship at rest is not "changed" by drift: a decision)
 };
-// The preset's numbers: its bundle's (PRESETS 5; ui_meta.h "bundle" rows) and its reticle's (2.2; "reticle" rows).
+// The preset's numbers: its bundle's (hud2_presets.md 5; ui_meta.h "bundle" rows) and its reticle's (2.2; "reticle" rows).
 inline RevealRules RevealRulesOf(const hp::Preset& p)
 {
     RevealRules r;
@@ -1275,7 +1614,7 @@ struct RevealIn
     bool letterbox = false;  // the game's cinematic bars
     bool spaceEntry = false; // HUD 2 has just reached full alpha after entering space, no letterbox (the auto-peek)
     // the changes that wake an element (a signature: a new value = a change; the first step only primes them). No hold
-    // strip since the owner's B9 (cargo / credits are not needed in flight); no arcs' wake on a hit since B1
+    // strip since the maintainer's B9 (cargo / credits are not needed in flight); no arcs' wake on a hit since B1
     long long loadSig = 0;   // the consumables' and the launcher's counts, the active group -> the fire strip
     long long escortSig = 0; // the escorts' hulls -> their rows
     bool escorts = false;    // there are escort rows to show

@@ -14,7 +14,7 @@ struct HudContext
     bool pad = false;       // the pad is the input device
     bool bot = false;       // the test bot flies
     presets::Table table;   // the effective bindings (flight or flight_ap)
-    bool autopilot = false; // the Advanced Autopilot flies
+    bool autopilot = false; // the Advanced Autopilot is on
     bool turret = false;    // turret view (the pad's toggle)
     int weaponGroup = 1;    // the active group as the pad last set it (1..3)
     bool apKnown = false;   // the autopilot's prompts may show (used once / ap_hints)

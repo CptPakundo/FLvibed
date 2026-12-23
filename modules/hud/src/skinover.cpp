@@ -1,6 +1,7 @@
 // HUD 2's cursor and tooltip - see skinover.h. The cursor's shapes are the sheet's, in fractions of its size.
 #include "skinover.h"
 
+#include "binds_screen.h"
 #include "extras/extras.h"
 #include "flexe.h"
 #include "game/baseinfo.h"
@@ -10,6 +11,9 @@
 #include "game/hostcalls.h"
 #include "game/hudwake.h"
 #include "game/render.h"
+#include "h2_ask.h"
+#include "h2_dock.h" // OverMap, MapVeil
+#include "h2_menus.h"
 #include "hook.h"
 #include "log.h"
 #include "navnew.h"
@@ -40,7 +44,7 @@ using namespace skinrules;
 using winplates::R32;
 using winplates::RBytes;
 
-// The game's two hover help controls as read before the UI pass (FREELANCER_RE "The hover help"): 0 the ToolTip box, 1 the Rollover line.
+// The game's two hover help controls as read before the UI pass (docs\game\ui.md "The hover help"): 0 the ToolTip box, 1 the Rollover line.
 struct Help
 {
     std::wstring text;
@@ -64,20 +68,12 @@ WordTip g_word;
 std::vector<TipRect> g_blocks; // what the help kept clear of, the last frame it stood (state report)
 std::set<std::string> g_unknown;
 const CursorRow* g_row = nullptr;
+Help g_goes;           // that tag as it last stood: drawn on in the light of the map's last picture as the map goes (h2_dock.h PictureNow)
 bool g_mapTag = false; // the last Draw stood the ToolTip as the full-screen map's name tag
-bool g_sheet = false; // debug `uiskin cursorsheet 1`: every flight reticle drawn in a row (the owner judges the set from one frame)
+bool g_sheet = false; // debug `uiskin cursorsheet 1`: every flight reticle drawn in a row (the maintainer judges the set from one frame)
+bool g_cursorOff = false; // TEST ONLY `uiskin cursorskin 0`: the skin draws no cursor, the game's own shows (a frame without HUD 2's reticle)
 
-u32 Tint(CursorTint t)
-{
-    switch (t)
-    {
-    case CursorTint::Neutral: return kNeutral;
-    case CursorTint::Hostile: return kHostile;
-    case CursorTint::Friend: return kFriend;
-    case CursorTint::Amber: return kAmber;
-    default: return kChrome;
-    }
-}
+u32 Tint(CursorTint t) { return skinkit::CursorRgb(t); }
 
 void DrawArrow(float x, float y, float s, u32 rgb)
 {
@@ -85,11 +81,13 @@ void DrawArrow(float x, float y, float s, u32 rgb)
     const float pts[8] = {x, y, x + 0.95f * s, y + 0.60f * s, x + 0.46f * s, y + 0.56f * s, x + 0.30f * s, y + 1.05f * s};
     Tri(pts[0], pts[1], pts[2], pts[3], pts[4], pts[5], Argb(kGlass, 0.9f));
     Tri(pts[0], pts[1], pts[4], pts[5], pts[6], pts[7], Argb(kGlass, 0.9f));
+    const KeepColours own; // (the pointer's line is the same in every house, on the look's ground)
     Outline(pts, 4, std::max(2.0f, s * 0.05f), Argb(rgb, 1));
 }
 
 void DrawStretch(float x, float y, float s, u32 rgb)
 {
+    const KeepColours own;
     const float h = s * 0.5f, a = s * 0.2f, w = std::max(2.0f, s * 0.05f);
     Line(x - h + a, y, x + h - a, y, w, Argb(rgb, 1));
     const float left[6] = {x - h, y, x - h + a, y - a, x - h + a, y + a};
@@ -98,7 +96,7 @@ void DrawStretch(float x, float y, float s, u32 rgb)
     Outline(right, 3, w, Argb(rgb, 1));
 }
 
-// The game's own `spin` of a cursor (DATA\mouse.ini, a mod's too), read once: the fire cursors turn, as on the classic HUD (the owner, 6 Nov 2026: HUD 2 no more static than it).
+// The game's own `spin` of a cursor (DATA\mouse.ini, a mod's too), read once: the fire cursors turn, as on the classic HUD (the maintainer, 6 Nov 2026: HUD 2 no more static than it).
 float GameSpin(const char* name)
 {
     static std::map<std::string, float> spin;
@@ -117,56 +115,12 @@ float GameSpin(const char* name)
     return it == spin.end() ? 0.0f : it->second;
 }
 // Degrees a second for one unit of it: the game's unit is radians a second (traced 7 Nov 2026: 0x41DAE0 sets the cursor's angle +0x58 = the frame clock's seconds x
-// spin +0x5C, and 0x41D9C0 feeds it to fsin / fcos), so the fire cursors' spin 10 is 573 degrees a second, 1.6 turns - as vanilla (the owner, 7 Nov 2026: "I want the
-// new cursor to rotate faster. How fast does vanilla cursor rotate?"). Was 18 (a guess: 3.2 times too slow). The four darts repeat at 6.4 Hz, over HUD 2's 3 Hz:
-// the owner's call for the game's own rate
+// spin +0x5C, and 0x41D9C0 feeds it to fsin / fcos), so the fire cursors' spin 10 is 573 degrees a second, 1.6 turns - as vanilla (the maintainer, 7 Nov 2026: "I want the
+// new cursor to rotate faster. How fast does vanilla cursor rotate?"). Was 18 (a guess: 3.2 times too slow). The four darts repeat at 6.4 Hz:
+// the maintainer's call for the game's own rate
 constexpr float kSpinDegPerUnit = 57.29578f;
 
-// One of the reticle's inward triangles at angle `deg`: its point at rTip from the centre, its base at rBase, `half` across. Its shape says the attitude as the
-// target's carets do (hud2_target.cpp CaretQuad): 0 hostile solid, 1 neutral hollow, 2 friendly open (the base left out); the navy keyline keeps it read on a bright sky
-void InTri(float x, float y, float deg, float rTip, float rBase, float half, int attitude, float w, u32 rgb)
-{
-    const float rad = deg * 3.14159265f / 180.0f, c = cosf(rad), n = sinf(rad);
-    const float t[2] = {x + c * rTip, y + n * rTip}, b[2] = {x + c * rBase, y + n * rBase};
-    const float l[2] = {b[0] - n * half, b[1] + c * half}, r[2] = {b[0] + n * half, b[1] - c * half};
-    const u32 col = Argb(rgb, 1), navy = Argb(kNavy, 0.7f);
-    Line(l[0], l[1], t[0], t[1], w + 2, navy);
-    Line(r[0], r[1], t[0], t[1], w + 2, navy);
-    if (attitude != 2)
-        Line(l[0], l[1], r[0], r[1], w + 2, navy);
-    if (attitude == 0)
-        Tri(l[0], l[1], r[0], r[1], t[0], t[1], col);
-    Line(l[0], l[1], t[0], t[1], w, col);
-    Line(r[0], r[1], t[0], t[1], w, col);
-    if (attitude != 2)
-        Line(l[0], l[1], r[0], r[1], w, col);
-}
-
-// The flight reticle, a bit closer to the game's own (DATA\screens\cursor.TXM: one thin ring, a dot, four darts on the diagonals pointing in; the owner, 7 Nov
-// 2026: "don't just make it spin, change it to include inwards-pointing triangles. Also, make the cursor look just a bit closer to vanilla FL"): four long arcs
-// on the axes that read as the ring, the dot, and over a ship four triangles in the diagonal gaps pointing at the middle, their shape the attitude (hostile
-// solid, neutral hollow, friendly open, as the target's carets); firing pushes them in and draws the ring bolder (the game's hostile_fire); cannot fire = the
-// bar across, no triangles. Free aim (`cross`) is the ring and the dot alone, as the game's. Everything turns with the game's spin.
-void DrawReticle(float x, float y, float s, u32 rgb, CursorTint tint, unsigned form, float turn)
-{
-    const bool firing = (form & FormSpokes) != 0, noFire = (form & FormBar) != 0;
-    const float r = s * 0.38f, w = std::max(2.0f, s * (firing ? 0.075f : 0.06f));
-    for (int q = 0; q < 4; ++q) // four arcs on the axes, the gaps on the diagonals
-        Arc(x, y, r, turn - 30.0f + 90.0f * static_cast<float>(q), turn + 30.0f + 90.0f * static_cast<float>(q), w, Argb(rgb, 1));
-    if (noFire) // cannot fire: one bar across
-    {
-        Line(x - r * 0.72f, y + r * 0.72f, x + r * 0.72f, y - r * 0.72f, w, Argb(rgb, 1));
-        return;
-    }
-    Disc(x, y, std::max(1.5f, s * 0.05f), Argb(rgb, 1));
-    const int attitude = tint == CursorTint::Hostile ? 0 : tint == CursorTint::Neutral ? 1 : tint == CursorTint::Friend ? 2 : -1;
-    if (attitude < 0)
-        return;
-    const float tip = firing ? r * 0.42f : r * 0.68f, base = firing ? r * 1.42f : r * 1.40f, half = s * (firing ? 0.072f : 0.058f); // (darts, as the game's: longer than wide)
-    const float tw = std::max(1.5f, s * 0.04f);
-    for (int q = 0; q < 4; ++q)
-        InTri(x, y, turn + 45.0f + 90.0f * static_cast<float>(q), tip, base, half, attitude, tw, rgb);
-}
+// (the flight reticle itself: skinkit::Reticle, beside the kit's other skin parts so the design bench draws it too)
 
 void DrawBubble(float x, float y, float s, u32 rgb, const wchar_t* word)
 {
@@ -176,8 +130,11 @@ void DrawBubble(float x, float y, float s, u32 rgb, const wchar_t* word)
     hud2kit::Plate(x0, y0, x0 + w, y1, s * 0.12f, kTL | kBR, 0.92f, kChrome, 0);
     skinkit::Rim(x0, y0, x0 + w, y1, s * 0.12f, kTL | kBR, 1);
     Tri(x, y, x - tail * 0.2f, y1, x + tail * 0.9f, y1, Argb(kGlass, 0.92f));
-    Line(x, y, x - tail * 0.2f, y1, std::max(2.0f, s * 0.05f), Argb(rgb, 1));
-    Line(x, y, x + tail * 0.9f, y1, std::max(2.0f, s * 0.05f), Argb(rgb, 1));
+    {
+        const KeepColours own;
+        Line(x, y, x - tail * 0.2f, y1, std::max(2.0f, s * 0.05f), Argb(rgb, 1));
+        Line(x, y, x + tail * 0.9f, y1, std::max(2.0f, s * 0.05f), Argb(rgb, 1));
+    }
     Text(x0 + w / 2, (y0 + y1) / 2, word, size, Argb(kInk, 1), Center);
 }
 
@@ -192,7 +149,7 @@ void DrawCursor(float W)
     case CursorShape::Reticle:
     {
         const float rate = hudrows::g.skinMotion == 2 ? 0.0f : GameSpin(g_row->name) * kSpinDegPerUnit;
-        DrawReticle(x, y, s, rgb, g_row->tint, g_row->form, fmodf(static_cast<float>(GetTickCount64() % 3600000) / 1000.0f * rate, 360.0f));
+        skinkit::Reticle(x, y, s, rgb, g_row->tint, g_row->form, fmodf(static_cast<float>(flclock::WallMs64() % 3600000) / 1000.0f * rate, 360.0f));
         break;
     }
     case CursorShape::Bubble: DrawBubble(x, y, s, rgb, g_row->word); break;
@@ -200,25 +157,25 @@ void DrawCursor(float W)
 }
 
 // The game's name of the moment: a known row, or the game's own cursor with one log line per name. A NeuroNet page up in flight reads the game's
-// flight cursor "cross" as the arrow (issue 91: a focused game renames the page's cursor so; hudwake::PageCursorName).
+// flight cursor "cross" as the arrow (issue 91: a focused game renames the page's cursor so; hudwake::PageCursorName), and so does a question's
+// box under the mouse: a ring hid its words.
 const CursorRow* CurrentRow()
 {
-    const char* name = hudwake::PageCursorName(fl::CursorName(), nnstrip::Wanted(), !fl::PlayerBase());
+    const float x = static_cast<float>(fl::MouseX()), y = static_cast<float>(fl::MouseY());
+    const bool ours = h2menus::Stands() || h2binds::IsOpen() || h2ask::Over(x, y) || h2menus::Over(x, y) || h2dock::OnPanel(); // (the pointer is on one of our windows)
+    const char* name = hudwake::PageCursorName(fl::CursorName(), nnstrip::Wanted() || ours, !fl::PlayerBase());
     if (!name || !*name)
         return nullptr;
     const CursorRow* row = CursorFor(name);
     if (!row && g_unknown.insert(name).second)
         Log("skin: cursor '%s' is not in the set: it stays the game's", name);
-    return row;
+    // (whoever the game finds under it: a person's card says the talk's word itself, which the bubble hid, and a box over the room is no person)
+    return row && row->shape == CursorShape::Bubble && ours ? CursorFor("arrow") : row;
 }
 } // namespace
 
-bool HelpRead(int which, u32 ctl)
+bool HelpNow(u32 ctl, std::wstring& out, float& x, float& y)
 {
-    if (which < 0 || which > 1)
-        return false;
-    Help& h = g_help[which];
-    h.live = false;
     u8 state = 0;
     u32 text = 0;
     float pos[3] = {};
@@ -237,11 +194,18 @@ bool HelpRead(int which, u32 ctl)
             return false; // not text: the field is not what the decompiler said
         s.push_back(c);
     }
-    if (s.empty() || !ui::Project(pos[0], pos[1], pos[2], h.x, h.y))
+    if (s.empty() || !ui::Project(pos[0], pos[1], pos[2], x, y))
         return false;
-    h.text.swap(s);
-    h.live = true;
+    out.swap(s);
     return true;
+}
+
+bool HelpRead(int which, u32 ctl)
+{
+    if (which < 0 || which > 1)
+        return false;
+    Help& h = g_help[which];
+    return h.live = HelpNow(ctl, h.text, h.x, h.y);
 }
 
 void HelpClear(int which)
@@ -280,7 +244,7 @@ bool OptionOn(const char* name)
     return o && RBytes(o + 0x14, &v, sizeof(v)) && v >= 0.999f;
 }
 
-// The ToolTip's text for a control, as 0x4BD880 makes it from what the control's help hands it (FREELANCER_RE "The hover help's fields"): the hint IDS +0xCC,
+// The ToolTip's text for a control, as 0x4BD880 makes it from what the control's help hands it (docs\game "The hover help's fields"): the hint IDS +0xCC,
 // and on an icon button (vt[0x88] 0x55BDE0 hands its command +0x34C too) " (<key>)" while a key is bound to the command - "Neural Net Log (F5)".
 std::wstring ShortTip(u32 ctl)
 {
@@ -392,13 +356,19 @@ std::vector<TipRect> Blocks(float W, float H)
 
 void Draw(void* device, bool on, bool pad)
 {
+    perf::Scope ps("skinover"); // (HUD 2's cursor and tooltips: a kit pass of its own while they show; log.h)
     extras::ForceCursor(); // (TEST ONLY: nothing unless `idlecursor force`)
     const bool cursorOn = on && exe::CursorShown.ok();
-    g_row = cursorOn ? CurrentRow() : nullptr;
+    g_row = cursorOn && !g_cursorOff ? CurrentRow() : nullptr;
     // (hidden the frame before it is drawn, and the game's shows at once for anything this pass cannot draw)
     hostcalls::CursorHide(hostcalls::kCursorHideSkin, g_row != nullptr);
-    const bool drawCursor = g_row && !hostcalls::CursorHiddenBesides(hostcalls::kCursorHideSkin) && Mem<u8>(exe::CursorShown) != 0;
-    const bool drawTip = on && (g_help[0].live || g_help[1].live || g_word.live);
+    // (the game's cursor option 14 off - HD Edition's HUDless's second step - hides the game's cursor at 0x41F350: this one goes with it; unread = drawn)
+    const bool drawCursor = g_row && !hostcalls::CursorHiddenBesides(hostcalls::kCursorHideSkin) && Mem<u8>(exe::CursorShown) != 0 && fl::GameOption(14) != 0;
+    // (the map goes: its name tag with it, from where it stood)
+    float at[4] = {}, light = 0;
+    const bool goes = g_goes.live && h2dock::PictureNow(at, light);
+    const bool drawTip = on && (g_help[0].live || g_help[1].live || g_word.live || goes);
+    g_goes.live = goes;
     g_mapTag = false;
     if (!device || (!drawCursor && !drawTip && !g_sheet))
         return;
@@ -419,6 +389,12 @@ void Draw(void* device, bool on, bool pad)
         {
             skinkit::TooltipLines t;
             h.moved = false;
+            if (&h == &g_help[0] && goes)
+            {
+                if (skinkit::TooltipFit(g_goes.text, t))
+                    SetAlpha(light), skinkit::TooltipAt(g_goes.drawn.x0, g_goes.drawn.y0, t), SetAlpha(1);
+                continue;
+            }
             if (!h.live || !skinkit::TooltipFit(h.text, t))
                 continue;
             float x = h.x, y = h.y;
@@ -435,9 +411,13 @@ void Draw(void* device, bool on, bool pad)
             TipRect want, at;
             want.x0 = x, want.y0 = y, want.x1 = x + t.w, want.y1 = y + t.h;
             skinrules::TipPlace(want, skinkit::SafeArea(), blocks.data(), static_cast<int>(blocks.size()), gap, at);
+            // (a name on the full-screen map comes with the map: h2_dock.h MapVeil)
+            SetAlpha(&h == &g_help[0] && navnew::Grown() && h2dock::OverMap() ? 1 - h2dock::MapVeil() : 1.0f);
             skinkit::TooltipAt(at.x0, at.y0, t);
+            SetAlpha(1);
             h.drawn = at, h.moved = fabsf(at.x0 - x) > 1 || fabsf(at.y0 - y) > 1;
-            g_mapTag |= &h == &g_help[0] && navnew::Grown();
+            if (&h == &g_help[0] && navnew::Grown())
+                g_mapTag = true, g_goes = h;
             blocks.push_back(at);
         }
         skinkit::TooltipLines t;
@@ -459,12 +439,12 @@ void Draw(void* device, bool on, bool pad)
         for (int i = 0; i < kCursorCount; ++i)
             n += rows[i].shape == CursorShape::Reticle ? 1 : 0;
         float x = W / 2 - step * (n - 1) / 2;
-        const float t = static_cast<float>(GetTickCount64() % 3600000) / 1000.0f;
+        const float t = static_cast<float>(flclock::WallMs64() % 3600000) / 1000.0f;
         for (int i = 0; i < kCursorCount; ++i)
             if (rows[i].shape == CursorShape::Reticle)
             {
                 const float rate = hudrows::g.skinMotion == 2 ? 0.0f : GameSpin(rows[i].name) * kSpinDegPerUnit;
-                DrawReticle(x, H * 0.42f, s, Tint(rows[i].tint), rows[i].tint, rows[i].form, fmodf(t * rate, 360.0f));
+                skinkit::Reticle(x, H * 0.42f, s, Tint(rows[i].tint), rows[i].tint, rows[i].form, fmodf(t * rate, 360.0f));
                 Text(x, H * 0.42f + s * 0.8f, std::wstring(rows[i].name, rows[i].name + strlen(rows[i].name)), std::max(TextFloor(), s * 0.22f), Argb(kInk, 1), Center);
                 x += step;
             }
@@ -473,6 +453,7 @@ void Draw(void* device, bool on, bool pad)
 }
 
 void Sheet(bool on) { g_sheet = on; }
+void CursorSkin(bool on) { g_cursorOff = !on; }
 
 void Shutdown()
 {
@@ -485,7 +466,7 @@ void Shutdown()
 std::string Status()
 {
     std::ostringstream o;
-    o << "skinover cursor=" << (g_row ? g_row->name : "game's") << " unknown=" << g_unknown.size() << " tip=" << (g_help[0].live ? 1 : 0)
+    o << "skinover cursor=" << (g_row ? g_row->name : "game's") << " game_cursor=" << fl::CursorName() << " cursorskin=" << (g_cursorOff ? 0 : 1) << " unknown=" << g_unknown.size() << " tip=" << (g_help[0].live ? 1 : 0)
       << " rollover=" << (g_help[1].live ? 1 : 0);
     static const char* const kName[2] = {"tooltip", "rollover"};
     for (int i = 0; i < 2; ++i)

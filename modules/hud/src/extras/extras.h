@@ -1,4 +1,4 @@
-// The extras that run under both interfaces (the owner's decision of 12 Nov 2026: kept, optional, on the classic HUD too): the shield and hull
+// The extras that run under both interfaces (the maintainer's decision of 12 Nov 2026: kept, optional, on the classic HUD too): the shield and hull
 // cue, the reticle cue, game_text_size and the idle cursor's hide. Part of the HUD module (with it off they are off, as always), but no file of
 // this folder includes HUD 2's: a change to HUD 2 cannot reach them. Their places in core's frame are views::extras (core\ui\views.h),
 // published at the module's Attach and called through core's door (core\ui\hud_door.h).
@@ -8,7 +8,7 @@
 namespace extras
 {
 // What the idle cursor's hide asks of HUD 2, which decides when its flight HUD rests (hudwake's CONTEXTUAL fade). HUD 2 sets it while it is selected
-// (the door's Enter to its Leave); unset, the classic HUD's rule: free flight with only the HUD up, no in-flight scene (the owner's decision 62).
+// (the door's Enter to its Leave); unset, the classic HUD's rule: free flight with only the HUD up, no in-flight scene (the maintainer's decision 62).
 struct CursorFeed
 {
     bool (*eligible)();      // HUD 2 shows and rests: the cursor may idle-hide
@@ -19,8 +19,8 @@ void SetCursorFeed(const CursorFeed& feed);
 // TEST ONLY (`idlecursor force`): puts the forced game cursor back before a read of it; nothing while not forced.
 void ForceCursor();
 
-// At the UI pass's entry, every frame on both interfaces: the game's hover help hidden in flight unless the mouse moved in the last 3 s (UI_HUD2.md "the
-// hover help"). `space`: free flight, no NeuroNet window on its way (the classic HUD's door passes it with the pad only); `menuOver`: a modal menu over
+// At the UI pass's entry, every frame on both interfaces: the game's hover help hidden in flight unless the mouse moved in the last 3 s.
+// `space`: free flight, no NeuroNet window on its way (the classic HUD's door passes it with the pad only); `menuOver`: a modal menu over
 // the flight keeps the game's own.
 void HoverHelp(bool space, bool menuOver);
 

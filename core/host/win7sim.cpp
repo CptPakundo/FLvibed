@@ -1,6 +1,6 @@
 // FLvibed - the Windows 7 simulation's run-time half (FLVIBED_SIM_WIN7, common.h): FLvibed.dll's own imports of GetProcAddress and
 // LoadLibrary answer as Windows 7 would, so every run-time look-up in the DLL takes its fallback here: FLvibed's, SDL's and the C
-// runtime's. tools\win7_check.ps1 fails when the binary names a Windows API that real Windows 7 lacks and kNewerThanWindows7 does not list.
+// runtime's. tools\build\win7_check.ps1 fails when the binary names a Windows API that real Windows 7 lacks and kNewerThanWindows7 does not list.
 // The C runtime's look-ups made before the DLL's entry reaches Install keep what they found. A release build: in a dev build the logic is a
 // DLL of its own, whose imports this does not patch.
 #include "all.h"
@@ -20,7 +20,9 @@ static const char* const kNewerThanWindows7[] = {
     "GetAwarenessFromDpiAwarenessContext",
     "GetDpiForWindow",
     "GetSystemTimePreciseAsFileTime",
+    "GetTempPath2W", // (the C runtime's: it takes GetTempPathW where the name is missing)
     "GetThreadDpiAwarenessContext",
+    "NtWaitForAlertByThreadId", // (faultwatch.cpp ResolveWaitStubs: left out of its list where the name is missing)
     "RtlGetDeviceFamilyInfoEnum",
     "RoGetActivationFactory",
     "RoInitialize",

@@ -1,12 +1,12 @@
-// FLvibed - which device takes the input, pad or keyboard and mouse: the pure rule behind device.cpp (docs\UI_PLAN.md 6.2).
-// Header only; unit test tests\device_rules_test.cpp.
+// FLvibed - which device takes the input, pad or keyboard and mouse: the pure rule behind device.cpp (docs\design\controller.md 6.2).
+// Header only; unit test tests\unit\device_rules_test.cpp.
 //
 // A held input never takes the device, only a new one: the pad takes it on a button or trigger going down this frame or
 // on a stick that moved from where it rested; keyboard and mouse on a key, a mouse button going down this frame or a
 // mouse move. The axis-only signals (the stick, the mouse move) wait out the grace after a switch; presses act at once.
 // (Was: a held pad button or trigger, and a held mouse button, took the device every frame they were down: holding the
 // afterburner trigger and the left mouse button together swapped the device each frame, each swap resetting the mouse
-// and restarting the grips' haptic stream, and the game slowed to a crawl - the owner's log, 14 Nov 2026.)
+// and restarting the grips' haptic stream, and the game slowed to a crawl - the maintainer's log, 14 Nov 2026.)
 //
 // The previous frame's inputs are kept every frame, whichever device is active and under an input_mode lock too, so an
 // input held across a switch is not a new press.

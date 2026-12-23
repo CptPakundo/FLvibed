@@ -1,0 +1,15 @@
+# HUD 2's windows (plan_050 unit 13, h2\h2_window.h): the docked pages, menus and pop-ups drawn from their description
+modules\hud\src\h2\h2_window.cpp
+modules\hud\src\h2\h2_winask.cpp
+modules\hud\src\h2\h2_winkeys.cpp
+modules\hud\src\h2\h2_groupedit.cpp
+modules\hud\src\h2\h2_wincol.cpp
+modules\hud\src\h2\h2_winparts.cpp
+modules\hud\src\h2\h2_winplace.cpp
+modules\hud\src\h2\h2_winsize.cpp
+modules\hud\src\h2\h2_keylist.cpp
+modules\hud\src\h2\h2_padpic.cpp
+modules\hud\src\h2\h2_list.cpp
+modules\hud\src\h2\h2_card.cpp
+modules\hud\src\h2\h2_winlook.cpp
+modules\hud\src\h2\h2_plate.cpp

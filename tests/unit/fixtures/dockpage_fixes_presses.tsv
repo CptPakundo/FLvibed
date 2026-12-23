@@ -1,0 +1,34 @@
+# The dealer page's fixes the maintainer chose (18 Dec 2026 07:12, docs\OWNER_WORDS.md:2137-2138), held by the bench: run by
+# tests\game\bench_press.ps1 (flbench core --dock-page dockpage_fixes_shop.tsv+dockpage_fixes_presses.tsv, tools\bench\dockpage.h says each line).
+# A miss fails the run naming the line. Drawn (one picture at the end): the chip, the plate and the "was > after" are painted by
+# h2_list.cpp, h2_card.cpp and h2_window.cpp from what these lines hold.
+keys	keys
+# nothing carted: the cart line says so, its CHECKOUT presses nothing
+expect	cart	0	0 IN CART
+# A takes the dealer's first gun to a place, A puts it there: in the cart
+press	A
+press	A
+# "3 One cart line": one fixed line at YOUR SHIP's foot, its count and its CHECKOUT
+expect	cart	0	1 IN CART
+# "4 Yellow = row in hand": a carted row keeps its white name, a chip says how many of it the cart holds
+expect	focus-tone	0
+expect	count	1	0	1
+# "1 Add-to-cart button": the mouse on a button lights it, pressed lights it more; a pad player's idle cursor lights nothing
+point	cart	0
+wait	0
+expect	lit	1
+point	cart	0	down
+wait	0
+expect	lit	2
+keys	pad
+wait	0
+expect	lit	0
+keys	keys
+point	none
+# the CHECKOUT clicked checks out as its key does: the pop-up
+expect	pop	0
+click	cart	0	0
+expect	pop	1
+# the checkout's credits "$500,000 > $499,250" (the critique's 6: "Before > after (Recommended)")
+expect	was	12,000
+shot	checkout

@@ -1,0 +1,380 @@
+# elements_map.tsv: where each DECIDED or GONE row of decided.tsv stands in `flbench core`, the one drawing of HUD 2's flight HUD
+# (tools/bench/flight/draw.cpp Judged reads it beside core_map.tsv; the format and its check: tools/bench/decided_map.h). Every decided / gone id
+# needs a line here and every line an id there, or the frame FAILS naming them (a new decision cannot be forgotten).
+# id <TAB> disposition [<TAB> when=<condition>[,...]] [<TAB> note]. drawn:<element>[+<element>...]: the elements of h2_elements.cpp
+# kRows that carry it; pending: decided, not drawn yet, the note names what is missing; off: gone; rule: a working rule, no element.
+# The other way round: the report's `element:` lines name each element drawn with the decisions that approved it, from the lines here
+# and in core_map.tsv. `@element <id> <TAB> <note>`: an element drawn on no decision yet, why (said as NOT APPROVED); one drawn that
+# neither a line nor an @element names FAILS the frame. The account is per element: what it drew of itself is its `drew:` / `pending:`.
+# Conditions: house, house:<id>, target, patterns (core_map.tsv); arch12 (the engine's words handed in: --arch12);
+# comm:game, comm:light (the form of the speaker's head); letters:window1 (that window is the pad's keyboard). A row of a look the caller neither handed in nor said it leaves out FAILS.
+@scope	states=decided,gone	named=pending
+rule.reapproval	rule
+rule.layoutfirst	rule
+rule.wholehud	rule
+rule.holo_language	rule
+rule.drawcalls	rule
+rule.drawonce	rule
+rule.mark_extras	rule
+rule.sheets	rule
+rule.anyres	rule
+rule.text20	rule
+rule.text_floor_house	rule
+rule.labels14	rule
+rule.hide_unknown	rule
+rule.hide_panel	rule
+rule.washout	rule
+rule.flash.nolimit	rule
+rule.words.short	rule
+rule.gaps_covered	rule
+rule.usage	rule
+rule.sizes_pass	rule
+rule.hudsize	rule		h2_elements.h LiftU, ElementDef::sized, Row::cap
+panels.fixed	rule		h2_elements.h ElementDef::fixture; h2_frame.cpp Place
+panels.symmetry	rule		measured from the pictures (left and right ink)
+rule.limits.ratchet	rule
+rule.limits.onlyyou	rule
+rule.cost_ms	rule
+rule.overlap_check	rule
+rule.drawonce.method	rule
+rule.gpu.moving	rule
+rule.wholehud.first	rule
+rule.flight_one_thing	rule
+rule.twoviews	rule
+rule.bench_scratch	rule
+rule.drift_guards	rule
+rule.screenshots	rule
+rule.digits	rule
+rule.pixelsteps	rule
+rule.mockups_current	rule
+rule.bench_judged_interior	rule
+rule.faction_patterns	drawn:bar.pattern	when=patterns,bars	the other ships' bars (h2_barlook.h); each house's and pattern's own rows: core_map.tsv
+preset.three	off		Shoulders and Quiet dropped (OW 2135): Corners alone
+preset.corners.only	rule
+type.role.modifiers	rule
+ctrl.ace.cruise	rule
+rule.guns_ready	off
+rule.corner_frames	off
+cursor.nofixed	off
+cursor.fourarcs	off
+cursor.lead	off
+cursor.cruise.mid	off
+cursor.hitflash.mid	off
+card.glassbacks	off
+look.redfamily	off
+look.colourpass	off
+look.warnings.design	off
+look.icons.shapes	off
+look.glass.lifeless	off
+look.liquidglass	off
+look.part.crosshairtags	off
+arch.lightning.gone	off
+house.corsairs.old	off
+house.NO.face.old	off
+house.CO.calm.rejected	off
+house.unknown.base	rule
+dock.page.sides	drawn:window0		h2_window.h, described by h2_dockfill_dealer.h
+dock.page.room	drawn:window0		looks\windows.tsv dim
+dock.page.rows	drawn:window0		seen as built (OW 1681-1683): of the page he changed the outlines alone (panel.sides)
+dock.page.cells	drawn:window0		h2_list.cpp PaintCell, h2_winparts.cpp WinPlateOf; looks\windows.tsv cell_gap, cell_edge, cell_line, cell_ground, hand_line; the pop-up's lists too
+dock.page.cures	drawn:window0		h2_list.cpp Socket, CellBox; h2_card.cpp (the foot, card_band); looks\windows.tsv cell_gap, cell_pad, rest, rest_head, quiet
+dock.page.purse	drawn:window0		h2_dockfill_dealer.h BasketCard, h2_card.cpp kCardPurse; looks\windows.tsv card_purse
+dock.page.compare	drawn:window0		h2_dockread.cpp CompareStats, h2_list.cpp, h2_card.cpp; looks\windows.tsv compare_mark
+dock.page.dim	drawn:window0		h2_window.cpp Veil (its rows and CHECKOUT kept out of the ink's veil), h2_list.cpp PaintListRows; looks\windows.tsv rest_veil, rest_words, rest_dim
+dock.page.grow	drawn:window0		h2_window.cpp HandStep, h2_winplace.cpp FoldCard; looks\windows.tsv hand_grow, hand_ms
+dock.page.place	drawn:window0		h2_dockplace.h (the places, the rule), h2_dockhand.h PlaceStep (the presses), h2_dockfill_dealer.h PlaceList; drawn from presses by flbench core --dock-page
+dock.page.words	drawn:window3		h2_dockwords.h, h2_dockfill_dealer.h AWord, XWord, GoWords
+dock.page.own	drawn:window3		h2_dockhand.h Where, Take
+dock.page.breath	drawn:window0		h2_window.h PlacingBreath, kMarkPlacing; h2_window.cpp Glow
+dock.page.button	drawn:window0		h2_card.cpp (the verb), h2_winparts.cpp ButtonPlate, CartButton (kPartCart), h2_dockhand.h ActBit, LightPointed; held by tests\unit\fixtures\dockpage_fixes_presses.tsv (bench_press.ps1)
+dock.page.ground	drawn:window0		h2_list.cpp PaintCell, PaintListRows; looks\windows.tsv cell_ground, rest_dim
+dock.page.cart	drawn:window0		h2_dockfill_dealer.h ShipFoot; h2_winparts.cpp CartRow, CartButton; held by tests\unit\fixtures\dockpage_fixes_presses.tsv
+dock.page.yellow	drawn:window0		h2_dockfill_dealer.h BasketRow (WinRow::count), h2_list.cpp (the chip); held by tests\unit\fixtures\dockpage_fixes_presses.tsv
+dock.page.was	drawn:window4		h2_dockfill_dealer.h PopOf (WinStat::was), h2_winparts.cpp FactsRow; held by tests\unit\fixtures\dockpage_fixes_presses.tsv
+dock.popup	drawn:window4		the design he said yes to, with its one change (one box: h2_window.h Window::top, h2_winplace.cpp BoxLay); its one-box drawing sent 11 Dec 03:44 with no question (OW 1770)
+dock.page.text	drawn:window0		h2_winsize.cpp; looks\windows.tsv
+dock.page.grow.middle	drawn:window0		as dock.page.grow
+dock.entries	drawn:window0		h2_list.cpp PaintRowCell, the one cell of every list (h2_keylist.cpp's too); the load page: menu.pause
+dock.notes	drawn:window0		h2_dockfill_nn.h, h2_dockfill_inv.h, h2_dockfill_info.h, h2_dockfill_chat.h, h2_dockfill_group.h; the scenes dock_live_status, dock_live_log, dock_live_inventory, dock_live_info, dock_live_chat, dock_live_group (a frame of a held world each; the last two with made players)
+dock.ships	drawn:window0		h2_dockfill_ships.h; the scene dock_ships
+dock.ships.frame	drawn:window0		h2_window.cpp, h2_winparts.cpp; the scene dock_ships
+dock.nohold	rule		the ship dealer's, the job board's and the older pages' presses ask in the question box (d3d33524c); no scene of the bench shows that question
+ask.box	drawn:window0		h2_winask.cpp, h2_askfill.h; the scenes with +demand
+ask.enter	rule		h2_askfill.h kDemand's row
+pad.keyboard	drawn:window1	when=letters:window1	h2_winkeys.cpp, h2_letters.h; the scene menu_form+letters. Decided is that it is of the new design; its own look has no words of the maintainer yet
+binds.page	pending		drawn in the game (pages\menus\binds_fill.h, h2_keylist.cpp); no scene of the bench shows it
+binds.pad	pending		drawn in the game (h2_padpic.cpp, h2_padshapes.h); no scene of the bench shows it
+menu.pause	pending		drawn in the game (h2_menus_columns.cpp, h2_menus_saves.cpp, h2_menufill.h); no scene of the bench shows it
+menu.load.ask	rule		h2_menus_saves.cpp AskFirst (LOAD SAVE?)
+hud.scale	off
+house.docked.owner	rule		who picks a docked page's house (h2_shiphouse.h PickFactionHouse: a row, else the house of most ships the faction flies), asked by archlook.cpp for h2_dock.cpp in the game; no frame part, so a stored scene cannot show it: tests/unit/h2_shiphouse_test.cpp
+house.CV.calm	drawn:arch	when=house:CV	the rim; its drawing: core_map.tsv
+house.PI.calm	drawn:arch	when=house:PI	the rim; its drawing: core_map.tsv
+house.BH.calm	drawn:arch	when=house:BH	the rim; its drawing: core_map.tsv
+house.NO.calm	drawn:arch	when=house:NO	the rim; its drawing: core_map.tsv
+house.CV.picture	drawn:arch	when=house:CV	the whole look
+house.LI.picture	drawn:arch	when=house:LI	the whole look
+house.BR.picture	drawn:arch	when=house:BR	the whole look
+house.KU.picture	drawn:arch	when=house:KU	the whole look
+house.RH.picture	drawn:arch	when=house:RH	the whole look
+house.OR.picture	drawn:arch	when=house:OR	the whole look
+house.PI.picture	drawn:arch	when=house:PI	the whole look
+house.BH.picture	drawn:arch	when=house:BH	the whole look
+house.NO.picture	drawn:arch	when=house:NO	the whole look
+house.docked.companies	rule		with house.docked.owner: the companies fly civilian ships; Interspace by its row (h2_shiphouse_table.h)
+house.docked.zoners	rule		with house.docked.owner: the Zoners' row (h2_shiphouse_table.h)
+hit.mid	off
+sphere.r7	off
+# the middle (h2_middle.h)
+centre.redesign	drawn:middle+travel
+cursor.core	drawn:middle
+cursor.controller	pending		the pad's snap onto a target is the game's input, not a drawing
+cursor.firenow	drawn:middle
+cursor.firenow.lights	drawn:middle
+cursor.tags	drawn:middle
+cursor.glow	drawn:middle
+cursor.rows	drawn:middle
+cursor.rows.small	drawn:middle
+cursor.rows.timing	drawn:middle
+cursor.rowsorder	drawn:middle
+cursor.readout	drawn:middle
+cursor.readout.bracketrule	drawn:middle
+cursor.groupnums	drawn:middle
+cursor.groupnums.reach	drawn:middle		h2_model.h GroupReaches, h2_middle.cpp; hollow: the scene fight+middle+out_of_reach
+cursor.launcher	drawn:middle
+cursor.launcher.separate	drawn:middle
+cursor.launcher.many	drawn:middle
+cursor.launcher.lockline	drawn:middle		its magenta is not read: pink stands in (h2_middle.cpp's pending line)
+cursor.launcher.lockflash	drawn:middle
+cursor.launcher.fired	drawn:middle
+cursor.launcher.red	drawn:middle
+cursor.launcher.destroyed	drawn:middle		its lines fly apart in red, its place stays empty so no other icon moves (h2_middle.cpp)
+cursor.launcher.reach	drawn:middle		its lines broken, dim: the target beyond its seeker's range (h2_model.h LauncherReaches)
+cursor.lowrounds	drawn:middle
+cursor.icons	drawn:middle
+cursor.energy	drawn:middle
+cursor.energy.size	drawn:middle
+cursor.energy.both	drawn:middle		the arch's option: cursor.energy.arch
+weap.mines	drawn:middle		a single dropper stays on the D-pad's sub-panel (his later word, OW 1438-1440)
+# the arch (h2_arch.cpp, h2_arch12.h)
+arch.home	drawn:arch
+arch.calm	drawn:arch		asleep in calm flight with the setting hud_fade on (h2_elements.h FadeOf; the fade itself in a timeline)
+arch.circle	drawn:arch
+arch.pattern.source	drawn:arch	when=patterns	core_map.tsv
+arch.pattern.colour	drawn:arch	when=patterns	core_map.tsv
+arch.pattern.glow	drawn:arch	when=patterns	core_map.tsv
+arch.circle.glow	drawn:arch
+arch.circle.cut	drawn:arch
+arch.ship	drawn:arch		h2_archnews.h ShipNow, h2_archship.cpp
+arch.ship.news	drawn:arch		h2_archnews.h ArchNews, kNewsForms: in a timeline (core_flight_life.tsv)
+arch.ship.seen	drawn:arch		h2_archship.cpp, h2_archrim.h; the generator's end: core_flight_life.tsv at 19 s
+arch.glitch	drawn:arch+card+list+weapons+pad		h2_life.h LifeNow::glitch: in a timeline (core_flight_life.tsv from 10 s)
+arch.lowflash	drawn:arch		h2_archnews.h ArchBeat, kRowWarn; that it flashes: hud2core\clips.tsv
+arch.lowflash.rate	drawn:arch		hud2_bars.h Rate
+arch.lowflash.energy	drawn:arch		h2_archnews.h kRowWarn: half the light, half the way to red
+look.meterglow	drawn:arch+card+list		looks\arch.tsv cell_glow, bar_glow; h2_paint.h SetMeterGlow
+look.light.deep	drawn:arch+card+list+weapons		h2_paint.h kGlow.deep (Painter::Deepened), core, top; the target list's bars: lowWide, lowOut
+look.word.light	drawn:arch+card+list+weapons		h2_paint.cpp Painter::Word (kGlow.word, wordReach, wordDark); held by tests\unit\h2_paint_test.cpp
+look.name.floor	drawn:card+list		h2_model.h NameFloor (kNameFloorL); held by tests\unit\h2_model_test.cpp
+look.hand	drawn:window0		h2_winparts.cpp InHand, h2_winkit.h HandWord; the lists (h2_list.cpp), a menu's column (h2_wincol.cpp), the bar's cards, the pad's keys (h2_winkeys.cpp); held by tools\bench\flight\plates.cpp
+sign.size	rule		core\game\signsize.h; Painter::SignH, no caller hands a size in; held in every scene by tools\bench\flight\draw.cpp Judged (ElementOut::signsKept), elsewhere by tools\test\module_lint.py sign_report
+sign.group	rule		h2_paint.h SceneType::sign; h2_iconcell.h GroupCell, h2_winkit.h WinSizes::act; tests\unit\h2_paint_test.cpp
+sign.drawer	pending		only while LB is held over a target: h2_panels_card.cpp DrawerRoom, h2_lb.cpp LayBand; tests\unit\h2_frame_test.cpp
+look.meterglow.more	drawn:arch+card+list+travel		h2_paint.h kGlow.meter (Painter::CellLight)
+look.glow.setting	pending		the setting is not in this tree: its builder has the maintainer's three names (OW 2366)
+arch.glass	drawn:arch
+arch.rim.wide	drawn:arch
+arch.rim.place	drawn:arch
+look.pic.rimdress	drawn:arch
+look.rolloff	rule
+arch.plate	drawn:arch
+arch.words.curve	drawn:arch
+arch.plate.clear	drawn:arch
+arch.speedrow	drawn:arch
+arch.speedrow.right	drawn:arch	when=arch12
+arch.engineword	drawn:arch	when=arch12
+arch.afterburner	drawn:arch	when=arch12
+arch.cruise	drawn:arch	when=arch12
+arch.cruise.place	drawn:arch	when=arch12
+arch.cruise.flash	drawn:arch	when=arch12
+arch.words.wrap	drawn:arch	when=arch12
+arch.hit	drawn:arch
+arch.rim.fire	drawn:arch
+arch.events.keep	drawn:arch
+cursor.energy.arch	drawn:arch		the setting energy_band, off by default (scene fight+comm+options_on; the report's `energy band` word)
+arch.energy.band.form	drawn:arch		as cursor.energy.arch
+# the target and travel (h2_travel.h)
+cursor.bracketrule	drawn:travel
+bracket.core	drawn:travel
+bracket.stack	drawn:travel
+bracket.speaks	drawn:travel
+bracket.nosides	drawn:travel
+bracket.bars	drawn:travel
+bracket.bars.rows	drawn:travel
+bracket.waypoint.once	rule		the diamond's distance left out while the bracket writes the target's (h2_travel.cpp MeasureTravel); scene fight+middle+waypoint_on_target
+bracket.readout.extra	pending		none chosen
+edge.arrow	drawn:travel
+edge.arrow.seek	drawn:travel
+edge.arrow.colour	drawn:travel
+edge.arrows.other	drawn:travel
+nav.line	drawn:navline
+nav.line.world	drawn:navline
+nav.line.shimmer	drawn:navline
+nav.line.path	drawn:navline
+man.oneline	rule		the maneuver row's room (h2_edges.cpp MeasureEdges); the element itself stays NOT APPROVED (@element maneuvers)
+man.keys	off		sign.size, sign.group (h2_edges_man.cpp MeasureRow)
+icons.key.place	rule		one rule for every row of icon cells (h2_iconcell.h IconRowKey; the mode bar and the pad's left-shoulder rows ask it)
+icons.names	rule		the names' one table (h2_buttonnames.h), their type role "Icon name" (h2_paint.h); the rooms' words are the game's
+icons.which	rule		the mouse's buttons, the docked tabs, the pad's left-shoulder words that have a button of the game's or ours (scan, hail, formation, the autopilot and its order: h2_lb.cpp LayRow) and the Neural Net's five (nn.windows)
+nn.windows	drawn:nn		with keyboard and mouse and the game's buttons read (nn_windows.txt; h2_edges_man.cpp BodyNnWindows)
+icons.window.tabs	rule		h2_winparts.cpp WinTabs (the docked windows' scenes: dock_live_equipment.txt); the picture's path the live button's (baseinfo.h ButtonPicture), not verified in game
+list.tabs	drawn:list		with keyboard and mouse and the filter read (tabs.txt; h2_panels_list.cpp ListTabs)
+list.tabs.icons	drawn:list		the tabs' icons, as list.tabs (the install's pictures 30-34, h2_picread.h kFilterIcons, read by its GameIcon)
+list.tabs.pick	drawn:list		the picked tab's yellow, as list.tabs (h2_panels_list.cpp ListWords)
+list.tabs.small	drawn:list		the tabs' names' size, as list.tabs (h2_panels_list.cpp TabNamePx; smaller at 800x600 in Liberty's face: fight+keyboard+tabs --house LI)
+list.tabs.calm	rule		the list hidden whole in calm: nothing drawn but a living cue's bare row (the calm layer: h2_sense.h CalmHides, h2_frame.cpp Place)
+list.tabs.calm.picked	rule		a picked filter's rows hidden in calm, as list.tabs.calm (h2_sense.h CalmHides)
+panels.grow	rule		every panel's outline on its way (h2_grow.h; h2_frame.cpp Build: Grow); not the arch, the marks, the docked pages; clip tests\unit\fixtures\hud2core\panels_grow_clip.tsv over fight+edges
+calm.reveal	rule		the pointer over a calm-hidden element's outline shows it (h2_sense.h CalmOver; h2_frame.cpp Place, Fade); scene fight+keyboard+tabs+hover --situation calm, clip tests\unit\fixtures\hud2core\calm_reveal_clip.tsv
+calm.reveal.steer	rule		the reveal only while Input::mouseFlightOn is read and off (h2_sense.h CalmPointer; h2_reads.cpp: core\game\fl.h MouseFlightOn)
+calm.reveal.free	rule		the mouse wakes the arch only while the game steers by it (hud2_frame.cpp, hudwake::Steer, FrameIn::flightHud); a held world shows it, no stored scene
+calm.chat.stays	rule		the list's place at its most rows is kept for what stands on it (h2_frame.h ElementOut::base, h2_kinds.h KindFns::most); scene fight+keyboard+tabs+talk+sense --situation calm; tests\unit\h2_frame_test.cpp
+nav.marks.colour	drawn:travel
+hit.flash.arc	drawn:sphere
+sphere.place	drawn:sphere+list		the scope in the top of the list's panel (SphereWorn panel 4; ScopeHigh the room the list keeps); AROUND SHIP: hud_parts orb:ship
+sphere.scope.show	drawn:sphere+list		ThreatsInRange; the room by Frame::Grow (h2_grow.h)
+sphere.scope.rows	drawn:list
+sphere.rate	drawn:sphere		SphereLook::rate chevrons (RateGlyph); a still shows them, their march wants a film
+look.hostilemarks	drawn:travel		MarkDraw::fires, heat; the wedges of those the fight reports on in a block of their own (PaintMarks lit)
+sphere.carries	drawn:sphere
+sphere.design	drawn:sphere
+sphere.darts	off
+sphere.models	pending		built in the game as sphere.live (the marks ask for live ships, h2_threatmark.h); the bench hands no ships (null), so its marks draw the threat's own small model in one colour, the fallback
+sphere.live	pending		built in the game (h2_threatmark.h Settle asks, FrameIn::ships); the bench hands no ships, so its marks draw the baked model
+sphere.live.flash	pending		the live mark's launch flash, as sphere.live: the game alone (ships.tsv pass launch; the baked mark's white on the bench)
+sphere.depth	drawn:sphere		far marks smaller (sphere.size.far), each on a stalk to its ring on the level, broken for a hostile; seen from the stage's eye (sphere.tsv depth, lift, flat, eye_each)
+sphere.size.far	drawn:sphere		FarLength on each mark's length (sphere.tsv size_near ..)
+sphere.size.edge	drawn:sphere		FarLength's far end: h2_sense.h SenseRange of the scanner's range (Situation::nearRange; unread: SenseRule::scanFull)
+sphere.size.stand	drawn:sphere		Spot::shrink (FarLength's share) on the stalk's and the foot ring's size and width (h2_sphere.cpp Shrunk)
+sphere.hoops	drawn:sphere		the level's two rings round the ship, third person only (the globe has its own equator and outline)
+# the panels (h2_panels_*.cpp)
+panel.space	drawn:card+list+weapons
+panel.sides	drawn:card+list+weapons		h2_elements.h PanelSideAt, Painter::Stand
+panel.generic	drawn:window0		the middle pane, always; each look's "generic" (houses\*.json), refused if not the same on both sides (h2_house.cpp)
+panel.edges	drawn:card+list+weapons		houses\BR, RH, BH, OR .json
+panel.tips	drawn:window0		the panes' gap (h2_winplace.cpp LayOf)
+card.bars.stacked	drawn:card
+card.words.onerow	drawn:card
+card.noshield.centre	drawn:card	when=target
+card.k1.trendbar	drawn:card
+card.status.spacing	drawn:card
+card.text.inside	drawn:card
+card.live	pending		built in the game (h2_livecells.h: the engine draws the ship, FrameIn::ships); the bench hands no ships (null), so its card draws the wire view, the fallback
+card.live.colour	pending		the live ship's glow, as card.live: the game alone (h2_shipcell.cpp SeatAsk's colour; the ships look's glow)
+type.base.italic	drawn:card
+list.order	drawn:list		the rows by Contact::place, the game's own list's (h2_panels_list.cpp ListOrder; core\game\contactlist.h)
+list.order.picker	rule		the picker's rows by the game's own list (modules\controller\src\impl\picker.cpp Rebuild; core\game\contactlist.h)
+list.names.case	drawn:list
+list.names.wrap	drawn:list
+list.held.yellow	drawn:list
+list.selected	drawn:list		the mark itself only with a focus (--pad)
+list.chev.hot	off
+list.fire.tiers	drawn:list		in a frame where a listed ship fires at us (h2_panels_list.cpp RowShot)
+list.meters	drawn:list
+list.hitflash	drawn:list		in a frame where a listed ship hits us (rowhit.txt; h2_panels_list.cpp RowFlash)
+list.rows.large	drawn:list		looks\layout.tsv list rows, h2_panels_list.cpp CapRows; at Large: the scene fight+rows+large
+list.meters.lines	drawn:list		h2_panels_list.cpp kMeterU, kMeterAir
+bar.patterns	drawn:card+list	when=patterns,bars	h2_barlook.h; each bar held to its own picture: core_map.tsv arch.pattern.recognise
+list.newhostile	drawn:list		in a timeline where one arrives (h2_newcomer.h): the list's row and the sphere's ship
+names.standing	drawn:list+card+chat		h2_kinds.h NameWord: one name colour rule
+weap.box.rows	drawn:weapons
+weap.box.compact	off
+weap.damage	drawn:weapons+pad		its movement in the timelines core_damage*.tsv
+weap.damage.settle	drawn:weapons		the same
+weap.damage.words	drawn:weapons+pad		the same (on the pad its picture red, a stroke through it)
+weap.damage.name	drawn:weapons
+weap.damage.health	drawn:weapons		its movement in the timelines core_damage*.tsv (h2_damage.h DamageGauge)
+weap.damage.room	drawn:weapons		the box's width on a ship of guns only, before and after a hit (h2_panels_weapons.cpp RowsNeed)
+weap.dpad	drawn:pad
+weap.dpad.bound	drawn:pad
+weap.dpad.spare	drawn:pad
+weap.keys.chips	drawn:pad
+item.pics.outline	drawn:pad+window0
+weap.icons.holo	drawn:arch+warnings
+# the head of who speaks (h2_comm.h): `head`, drawn by whichever element carries it (the spoken line's box), or alone in `comm`
+comm.talkinghead	drawn:comm+head
+comm.look.conservative	drawn:comm+head	when=comm:game
+comm.look.bold	drawn:comm+head	when=comm:light
+comm.place	drawn:comm+head
+comm.place.always	drawn:comm+head
+comm.head.soft	drawn:comm+head
+comm.turn	drawn:comm+head		the way of its going and coming: the clips (tests\unit\h2_comm_test.cpp)
+comm.head.medium	drawn:comm+head
+comm.head.own	drawn:comm+head	when=comm:game
+# the top left and the edges (h2_edges.h)
+nav.block	drawn:nn
+nav.hint	drawn:nn
+chat.place	drawn:chat
+chat.rail	drawn:chat
+spoken.box	drawn:spoken
+# the subtitles (h2_subs.h): the Subtitles module's lines in the HUD's look, bare unless the player's box setting is on
+subs.own	drawn:subs
+subs.look	drawn:subs
+subs.withhud	drawn:subs		the game's adapter fills them only with the new flight HUD on (hud2.cpp SubsPass, CorePass)
+subs.word	drawn:subs		the module's word pop posts each spoken word's strength (display.cpp PopOf); h2_subs.cpp brightens it
+subs.word.look	drawn:subs		h2_subs.h kSubLitWhite, kSubLitGlow, kSubLitReach
+alert.keep	drawn:warnings+pad		the answer alone, on the D-pad cluster; its "one column" is over (alert.gauge)
+alert.red	drawn:arch+sphere+nn+warnings+pad
+alert.gauge	drawn:arch+sphere+nn+warnings+pad		A, gauges only (OW 1617); the states with --model (edges.gauge, threats.shots)
+layout.warnings.column	off		his later words over it: the warnings stand at the gauges (alert.gauge), that room is the side chat's (chat.place)
+layout.helpers	drawn:notice+prompts+list+ownship		the allies are the contact list's last rows (h2_panels_list.cpp PlanRows), no element of their own
+tooltip.backing	drawn:tooltip
+layout.centre	drawn:middle+travel+tooltip		the ship's picture: look.wireframes.holo
+notice.flight	drawn:notice
+notice.plate	drawn:notice
+notice.shine	drawn:notice		h2_edges.cpp kPlateRim, kPlateEdge
+prompt.context	drawn:prompts
+prompt.home	drawn:prompts
+prompt.mirror	drawn:prompts+moves
+prompt.rest	drawn:prompts+moves		h2_rules.h PromptsRest, the setting hud_prompts; its fade: core_prompts_rest.tsv
+@element	maneuvers	the maneuver row for the mouse at the top centre, his pick (card of 11 Dec 03:36: "Top centre")
+@element	letters	the pad's letter block's room at the right while he types (core\ui\typeblock.h draws it): an outline only, nothing of its own
+# the docked pages (plan_050 unit 13, h2_window.h): row k draws the model's window k
+@element	window1	the docked place card: seen with the page as built (OW 1681-1683), no words of his about it (the page: TEST ONLY `hud2 core dock`)
+@element	window2	the docked rooms and tabs, as window1
+@element	window3	the docked prompts, as window1
+@element	window4	the docked pages' pop-up (the dealers' basket: the maintainer, 11 Dec 02:43), as window1
+@element	window5	the map's page alone has so many (its two panels, what is selected), as window1
+@element	window6	a question over the map's page, as window4
+# the LB layer (h2_lb.h)
+prompt.lb	drawn:picker+lbhints+goals+lbtop
+prompt.lb.overlist	drawn:picker		the side chat's feed pushed up: not yet (h2_lb.cpp's pending line)
+prompt.lb.each	rule
+prompt.lb.look	drawn:lbhints
+prompt.lb.hold	drawn:lbhints
+prompt.lb.scan	drawn:card
+prompt.lb.weapons	drawn:weapons
+prompt.lb.formation	drawn:card
+prompt.lb.comms	drawn:card
+prompt.lb.filter	drawn:lbhints
+prompt.lb.hudfade	drawn:nn
+prompt.lb.order	drawn:card
+goal.arrival	drawn:objective+nn
+typing.box	drawn:typing
+clock.speedrun	drawn:nn
+prompt.lb.autopilot	drawn:goals		its frame wears the autopilot's wheel (h2_life.h LifeBox::wheel)
+enemies.nearby	drawn:nearest
+sense.bracket	drawn:sense
+# the whole
+look.life	drawn:arch+card+list+weapons+pad		h2_life.h: in a timeline (--timeline, --middle-clip); a still frame has one moment of it
+look.spectra	drawn:arch+card+list+weapons+pad		the situation's colour by the one rule, h2_situation.h
+look.spectra.new	drawn:arch+card+list+weapons+pad		violet (scanned): a navy's or the police's scan and the cargo demand (core/game/patrolscan.h)
+look.autopilot	drawn:arch+card+list+weapons+pad		h2_life.h: the wheel on each element by itself
+look.autopilot.own	drawn:arch+card+list+weapons+pad		Situation::autopilot is views::ApActive: our mode or objective run (autopilot.cpp Active)
+look.sweep	drawn:arch+card+list+weapons+pad		h2_life.h: in a timeline; the arch's rim and the pictures take their element's colour as the wave reaches it
+look.sweep.down	drawn:arch+card+list+weapons+pad		h2_life.h: in a timeline
+look.life.strength	drawn:arch+card+list+weapons+pad		h2_hectic.h, h2_life.h LifeNow: in a flight (hud2 core trace: its column hectic) or a timeline
+look.button.shape	drawn:prompts+lbhints		every other chip too
+look.assets.holo	rule
+letterbox.subtitles	rule		no element stands under the bars (h2_frame.cpp Place, Given::bars); no scene of its own: it would draw what `unknown` draws, nothing
+look.wireframes.holo	drawn:arch+card		the own ship's outline in the arch's circle (h2_picread.h Ship; a model naming no ship: the arch's pending line "ship outline"); the target's at the card's left end (h2_wire.h; a model naming no target.shape: no view; in the game only while its live ship loads: card.live)

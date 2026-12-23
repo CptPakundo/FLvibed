@@ -3,11 +3,12 @@
 // gates, the destination) is the skeleton; for each lane on it the planner decides deterministically, from the ship's
 // flight model (core\game\flight) and the game's lane ride law, whether riding beats flying, which ring to enter at
 // and where to leave the lane early (free flight) when the next point lies along it. One system at a time: after a
-// jump the route is planned again in the new system. Facts: docs\FREELANCER_RE.md "Lane ride timing", "Lane entry
+// jump the route is planned again in the new system. Facts: docs\game "Lane ride timing", "Lane entry
 // geometry and the fast entry", "Leaving a lane early", "Best path". Shared by every module (core\game).
 #pragma once
 #include "common.h"
 #include "game/flight.h"
+#include "game/lane_law.h"
 #include "game/space.h"
 
 #include <string>
@@ -15,19 +16,7 @@
 
 namespace route
 {
-// The lane ride law: Common.dll's LaneAction constants (found by signature in its code; the measured values when not
-// found) and the measured overheads.
-struct LaneLaw
-{
-    float speed = 2500;      // ride speed (m/s)
-    float accel = 312.5f;    // entry ramp (m/s^2): 0.125 of the speed per second
-    float endSpeed = 400;    // the last segment slows linearly with distance to this (m/s)
-    float exitRate = 2500;   // leaving by free flight: linear slowdown (m/s^2; 2500 -> 0 in 1.0 s, ~1.25 km)
-    float endDwell = 0.87f;  // after the last ring until free flight (s) ...
-    float endCarry = 213;    // ... and how far past the ring (m)
-    float entryDelay = 0.8f; // fast entry: request -> ride (s)
-    bool fromGame = false;   // speed / ramp / end speed read from Common.dll
-};
+using LaneLaw = lanelaw::Law; // the lane ride law
 const LaneLaw& Law();
 
 // The rings of one lane from `from` to `to` in ride order (following the game's next / prev ring links), their
@@ -40,6 +29,9 @@ struct Lane
     float speed = 0;            // this lane's ride speed, measured on a ride (0: the game's law - LaneLaw::speed)
     float length() const { return at.empty() ? 0 : at.back(); }
     void PointAt(float s, float out[3]) const; // the point s metres along (clamped to the lane)
+    // How far along the lane a point is (metres from the first ring): its projection on the nearest segment, before
+    // the first ring and past the last one extrapolated (negative / beyond length()). 0 for a lane of one ring.
+    float Along(const float p[3]) const;
 };
 bool LaneBetween(u32 from, u32 to, Lane& out);
 // What a ride really ran at (the autopilot measures every ride: lane mods such as adoxa's Lane Speed set a speed per
@@ -51,6 +43,10 @@ float LearnedLaneSpeed(u32 ring);
 // fromS (ramp), the lane's last segment slows to endSpeed.
 float RideTime(const LaneLaw& law, const Lane& lane, float fromS, float toS);
 float RideSpeed(const LaneLaw& law, const Lane& lane, float fromS, float s);
+// A ride under way: the seconds left from `atS` (the ship's place, Lane::Along) to the ride's end at the lane's last
+// ring and its end phase to free flight (endDwell over endCarry metres), the ramp counted from `fromS` (where the ride
+// started). The same law and steps as RideTime: RideTimeLeft(law, lane, fromS, fromS) = RideTime to the end + endDwell.
+float RideTimeLeft(const LaneLaw& law, const Lane& lane, float fromS, float atS);
 
 enum class Kind
 {
@@ -58,7 +54,7 @@ enum class Kind
     Jump,   // fast approach and dock with the gate / hole `object` (then plan again in the new system)
     Dock,   // fast dock with `object` (the destination)
     Arrive, // fly to `pos` and stop
-    Via,    // fly through `pos` without stopping: a player's waypoint before the last (the owner, 7 Nov 2026: TRAVEL went to the last nav point)
+    Via,    // fly through `pos` without stopping: a player's waypoint before the last (the maintainer, 7 Nov 2026: TRAVEL went to the last nav point)
 };
 struct Step
 {
@@ -94,8 +90,6 @@ struct Params
     // the walk out of a costly zone (space::StrictAt) toward the start: `strictStep` m steps, at most `strictSteps` (20 km)
     float strictStep = 100;
     int strictSteps = 200;
-    // a travel at a planet goes to its docking ring unless the ring's faction is hostile: attitude above this
-    float ringAttitude = -0.6f;
 };
 
 // The fastest way through the waypoints of `system` (the list as the game has it; entries in other systems are

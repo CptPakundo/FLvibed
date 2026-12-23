@@ -1,0 +1,36 @@
+{
+  "_about": "Rheinland, the CLOSED row (house.RH.row; personas_r3 houses RHd, the round the maintainer chose: personas_r4\\type\\hou\\arch2.py geom, the last branch :326-345): a battlement of cast blocks, a merlon (Y -35 .. -8, through the rim on the shoulders: +15 px from 13 to 17 degrees) and a low block (Y -35 .. -16.5) in turn, corners cut 4 px, gaps 5 px of the 36.6 px pitch; the hull: blocks Y -62 .. -40.5, corners cut 3.5 px. Units as bretonia_lancets_traced.json's. The merlon is drawn at its shoulder height and held under the crown's envelope (vMax 1.17) that rises 15 px from 13 to 17 degrees (growPx): flat tops as cast blocks, so the clip keeps the shape. The hull blocks' lug notch is drawn (the HoloHUD cuts a concave outline into convex parts, h2_arch.cpp ConvexParts). Not drawn: the rim stepping over each merlon and the hull blocks' half-pitch offset. Hold: the Houses' edge band (house.RH.hold, decided.tsv 516). Cells' colours and motifs: order_keystones_traced.json's.",
+  "name": "Rheinland, battlement (RHd), motifs traced",
+  "hold": {"gate": "fire", "bandPx": 3, "alpha": 0.85, "rgb": [94, 140, 234], "edgeWhite": 0.30, "lumMin": 0.75,
+           "body": [159, 47, 111], "bodyShare": 1.0},
+  "rows": [
+    {
+      "meter": "shield",
+      "_shape": "a merlon (v -1.17 .. 2.48 at full growth, held under 1.17 at the crown) and a low block (v -1.17 .. 0.43), half width 0.43 of the pitch, cut 0.11 x 0.35",
+      "shapes": [[-0.32, -1.17, 0.32, -1.17, 0.43, -0.82, 0.43, 2.13, 0.32, 2.48, -0.32, 2.48, -0.43, 2.13, -0.43, -0.82],
+                 [-0.32, -1.17, 0.32, -1.17, 0.43, -0.82, 0.43, 0.08, 0.32, 0.43, -0.32, 0.43, -0.43, 0.08, -0.43, -0.82]],
+      "gapPx": 0, "vMax": 1.17, "growPx": 15, "growFromDeg": 13, "growDeg": 4,
+      "body": [94, 140, 234], "bodyAlpha": 0.95, "shadeIn": 0.62, "shadeOut": 0.95, "bodyLight": 0.06,
+      "unlit": [16, 20, 48], "unlitAlpha": 0.92, "outline": [94, 140, 234], "outlineAlpha": 0.35,
+      "rimPx": 1.6, "rimWhite": 0.30, "rimAlpha": 0.85, "glowPx": 0, "glowAlpha": 0,
+      "motifs": [
+        {"_": "every picture: traced; a compact one twice a cell (personas_r4 arch2.py pattern 'ring': two at +- 0.22 of the pitch, R 0.62 of the cell's half height)", "trace": true, "alpha": 1.0, "white": 0.45, "unlit": 0.12, "holoClear": 0.55,
+         "copies": 2, "spread": 0.22, "copySize": 1.6},
+        {"_": "D: traced as a material, drawn as today's picture", "tex": "smokecard", "trace": true, "count": 0, "pitchPx": 46, "alpha": 0.85, "white": 0.30, "gain": 1.6, "holoClear": 0.55}
+      ]
+    },
+    {
+      "meter": "hull",
+      "_shape": "a LUGGED cast block (a 'U': arch2.py :336-344, the notch |x| < 3.6 px from Y -47 to the top), half width 0.43 of the pitch, v -1.10 .. 0.95, cut 0.10 x 0.33, the notch +- 0.10 down to v 0.33",
+      "shapes": [[-0.33, -1.10, 0.33, -1.10, 0.43, -0.77, 0.43, 0.62, 0.33, 0.95, 0.10, 0.95, 0.10, 0.33, -0.10, 0.33, -0.10, 0.95, -0.33, 0.95, -0.43, 0.62, -0.43, -0.77]],
+      "gapPx": 0,
+      "body": [205, 68, 72], "bodyAlpha": 0.95, "shadeIn": 0.62, "shadeOut": 0.95, "bodyLight": 0.06,
+      "unlit": [30, 14, 24], "unlitAlpha": 0.92, "outline": [205, 80, 82], "outlineAlpha": 0.35,
+      "rimPx": 1.6, "rimWhite": 0.30, "rimAlpha": 0.85, "glowPx": 0, "glowAlpha": 0,
+      "motifs": [
+        {"_": "the hull's picture traced; a compact one once a cell, 1.45 long, R 0.34 of the half height, 2.2 px under the middle (arch2.py pattern 'ring', hring)", "trace": true, "alpha": 0.75, "white": 0.30, "unlit": 0.12, "holoClear": 0.55,
+         "copies": 1, "copySize": 0.87, "stretch": 1.45, "copyV": -0.2}
+      ]
+    }
+  ]
+}

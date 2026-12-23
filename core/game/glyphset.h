@@ -1,6 +1,6 @@
 // The characters FLvibed's fonts hold, and the one table of what stands in for a character a font cannot show. Pure: no
-// game, no device (tests\glyphset_test.cpp). Every atlas of render::BuildFont starts from Base(); render::GlyphFor walks
-// Resolve() for each character it draws, and adds what was missing to render::Unmet() for the next build.
+// game, no device (tests\unit\glyphset_test.cpp). Every atlas of render::BuildFont starts from Base(); render::GlyphFor walks
+// Resolve() for each character it draws, and asks for what was missing (fontraster.h Font::asks).
 //
 // Why a wide set: the game's names are not ASCII. The string tables of HDE 0.7.1 hold U+2019 in 1343 strings (the guns
 // Death's Hand, Gaia's Savior, Thor's Hammer), then the dashes, the double quotes, the bullet, the ellipsis, and German,
@@ -72,9 +72,43 @@ inline wchar_t Nearest(wchar_t c)
         return static_cast<wchar_t>(kLatinA[c - 0x0100]);
     if (c >= 0x2074 && c <= 0x2079)
         return static_cast<wchar_t>(L'4' + (c - 0x2074));
+    if (c >= 0x2080 && c <= 0x2089) // the subscripts (HD Edition's H-Fuel: "H" U+2082)
+        return static_cast<wchar_t>(L'0' + (c - 0x2080));
     for (const auto& n : kNear)
         if (c >= n.from && c <= n.to)
             return n.sub;
+    return 0;
+}
+
+// As wide as it is tall: Chinese, Japanese and Korean. One not made yet keeps that room.
+inline bool Square(wchar_t c)
+{
+    return (c >= 0x1100 && c <= 0x11FF) || (c >= 0x2E80 && c <= 0xD7AF && c != 0x303F) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFF01 && c <= 0xFF60);
+}
+// ... beside which a line may break (linebreak.h Rows): those of a script with no spaces, so not Korean
+inline bool BreaksBeside(wchar_t c)
+{
+    return Square(c) && !((c >= 0x1100 && c <= 0x11FF) || (c >= 0x3130 && c <= 0x318F) || (c >= 0xA960 && c <= 0xA97F) || c >= 0xFFA0 || (c >= 0xAC00 && c <= 0xD7AF));
+}
+// ... but no line starts with one of these: their stops, commas and closing marks
+inline bool SquareEnd(wchar_t c)
+{
+    return c == 0x3001 || c == 0x3002 || c == 0x3009 || c == 0x300B || c == 0x300D || c == 0x300F || c == 0x3011 || c == 0x30FC || c == 0xFF01 || c == 0xFF09 ||
+           c == 0xFF0C || c == 0xFF0E || c == 0xFF1A || c == 0xFF1B || c == 0xFF1F;
+}
+
+// A superscript digit (the planets' "10\x00B2\x2074 kg": U+00B9, U+00B2, U+00B3, U+2070, U+2074..U+2079) as its plain
+// digit, 0 for any other character: no face holds them all, so a page draws them small and raised.
+inline wchar_t SuperDigit(wchar_t c)
+{
+    if (c == 0x00B9)
+        return L'1';
+    if (c == 0x00B2 || c == 0x00B3)
+        return static_cast<wchar_t>(L'2' + (c - 0x00B2));
+    if (c == 0x2070)
+        return L'0';
+    if (c >= 0x2074 && c <= 0x2079)
+        return static_cast<wchar_t>(L'4' + (c - 0x2074));
     return 0;
 }
 

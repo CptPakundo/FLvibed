@@ -26,6 +26,7 @@ namespace newgame
 using uikit::Widen;
 
 static bool g_prompt = false;
+static bool g_fresh = false; // opened and not looked at yet: the press that opened it (HUD 2's main menu) picks nothing in it
 static int g_pick = 0;
 static std::string g_lastWhat; // the last New Game click's reply
 static int g_tagsDrawn = 0;
@@ -51,7 +52,7 @@ template <typename T> static T RdOr(u32 addr, T def)
 // ------------------------------------------------------------------ the prompt
 void OpenPrompt()
 {
-    g_prompt = true;
+    g_prompt = g_fresh = true;
     g_pick = 0;
     Log("newgame: prompt open");
 }
@@ -68,6 +69,10 @@ void PromptInput(const uikit::UiInput& in, const uikit::Input::PadExtra&)
 {
     if (!g_prompt)
         return;
+    static const promptbar::Prompt prompts[] = {{glyphs::A, L"START"}, {glyphs::B, L"BACK"}};
+    promptbar::Set("mainmenu.newgame", prompts, 2, true, 10);
+    if (g_fresh)
+        return void(g_fresh = false);
     if (in.up)
         do
             g_pick = (g_pick + 2) % 3;
@@ -80,8 +85,6 @@ void PromptInput(const uikit::UiInput& in, const uikit::Input::PadExtra&)
         Start(g_pick);
     else if (in.back)
         ClosePrompt();
-    static const promptbar::Prompt prompts[] = {{glyphs::A, L"START"}, {glyphs::B, L"BACK"}};
-    promptbar::Set("mainmenu.newgame", prompts, 2, true, 10);
 }
 
 static std::vector<std::wstring> Wrap(const render::Font& f, const std::wstring& s, float width)
@@ -111,7 +114,7 @@ static void DrawPrompt(const uikit::Fonts& f, float W, float H)
     const float h = H * 0.03f + f.title.lineHeight * 1.6f + 3 * rowH + H * 0.015f + desc.size() * f.body.lineHeight * 1.15f +
                     H * 0.03f;
     const float x0 = (W - w) * 0.5f, y0 = H * 0.5f - h * 0.5f;
-    const double now = GetTickCount64() / 1000.0;
+    const double now = flclock::WallMs64() / 1000.0;
     uidraw::HudPanel(x0, y0, w, h, 0.96f, H, now);
     float y = y0 + H * 0.03f;
     render::SetFont(f.title);
@@ -209,7 +212,7 @@ static void DrawTags(const uikit::Fonts& f, float H)
 
 void Draw()
 {
-    const bool loadScreen = session::CharSelect() || menu::LoadScreen(); // (the in-game one opens from the pause menu, docked or in space)
+    const bool loadScreen = !views::HudMenuHeld() && (session::CharSelect() || menu::LoadScreen()); // (HUD 2's own list says them; the in-game one opens from the pause menu, docked or in space)
     if (!g_prompt && !loadScreen)
         return;
     void* device = g_host && g_host->GetD3DDevice ? g_host->GetD3DDevice() : nullptr;

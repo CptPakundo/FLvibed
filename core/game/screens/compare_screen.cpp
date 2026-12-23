@@ -4,18 +4,17 @@
 #include "game/equip_rules.h"
 #include "game/gamedata.h"
 #include "game/hudinfo.h"
+#include "str.h"
 #include "ui/hud2_kit.h"
 
 namespace screens
 {
 static std::wstring Upper(std::wstring s)
 {
-    for (wchar_t& c : s)
-        c = towupper(c);
-    return s;
+    return str::Upper(std::move(s));
 }
 
-CompareBlock ReadCompare(u32 arch, bool mounted)
+CompareBlock ReadCompare(u32 arch, bool mounted, u32 with)
 {
     using namespace hud2kit;
     CompareBlock b;
@@ -25,11 +24,13 @@ CompareBlock ReadCompare(u32 arch, bool mounted)
     using namespace equiprules;
     // a mounted item compares only with the tagged one, where that sits on a hardpoint this one could go on (Shockwave, 7 Nov: with an empty hold the tag showed nothing)
     gamedata::Versus v = gamedata::Against(arch);
-    if (mounted && (!v.tagged || v.arch == arch))
+    if (with) // (the player named the place: what stands there, whatever the game would pick; nothing there: against nothing)
+        v.arch = with == kAgainstNothing ? 0 : with, v.tagged = false, v.fits = true, v.freeHp = false; // (nothing: NUMBERS)
+    else if (mounted && (!v.tagged || v.arch == arch))
         v = gamedata::Versus();
     const Spec* other = v.arch ? gamedata::Equip(v.arch) : nullptr;
     b.ok = true, b.headRgb = kChrome, b.versus = other != nullptr;
-    if (mounted && !(v.tagged && other))
+    if (mounted && !with && !(v.tagged && other))
         b.head = L"MOUNTED"; // (else VS ITS NAME (TAGGED) below: the row says MOUNTED, and the middle column is narrow at 1280x800)
     else if (v.hasSlot && !v.fits)
         b.head = L"NO HARDPOINT ON THIS SHIP TAKES IT", b.headRgb = kAmber;

@@ -3,7 +3,7 @@
 // survive by MOTION - mean 89-128 m/s, afterburner pulses 70 <-> 200 m/s every 1-2 s, lengthwise passes along its axis,
 // turns beyond its ends, ~12 s a cycle - while every still or slow-sliding hold at a covered site died,
 // the same notes' consensus). This is its pure half: geometry in, verdicts out - no game call, no statics - so
-// tests\strafe_test.cpp runs the same code as the game. The impure adapter (the pose, the game's ray test, the turret
+// tests\unit\strafe_test.cpp runs the same code as the game. The impure adapter (the pose, the game's ray test, the turret
 // count, the outputs and the logs) is StrafeFly in autopilot_combat.cpp. No system headers here (core\pre.h / common.h).
 //
 // Frames: everything below is in the TARGET's own frame (its rotation's columns = its local x / y / z, the pose of
@@ -36,7 +36,7 @@ constexpr float kTurnBeyond = 400.0f, kTurnMin = 1000.0f;
 constexpr float kBurnOn = 1.0f, kBurnOff = 0.6f, kFloor = 20.0f;
 // The nose on the hull ahead: the aim point lies kAimDeg off the pass direction at our gap (its lead = gap / tan); a
 // point more than kAimMaxDeg off (the hull's far end close by) is not aimed at - the nose flies the line instead.
-// (18 deg: at 200 m/s the nose's closing 62 m/s nearly cancels against the slide's ~50 - the strafe speed, FREELANCER_RE
+// (18 deg: at 200 m/s the nose's closing 62 m/s nearly cancels against the slide's ~50 - the strafe speed, docs\game
 // "DrasticEvade" - so the aim holds; the point lies ~gap / sin 18 = ~650 m ahead at a 200 m gap, ~530 m at 165)
 constexpr float kAimDeg = 18.0f, kAimMaxDeg = 35.0f;
 // ...and once the gap fell under kGapLo, the nose goes back on the hull only at kReaimGap (no chatter at the band's floor).

@@ -1,0 +1,12 @@
+# The target card's drawer full: a ship with parts, all five of its LB actions offered (order, scan, hail, formation, next part). Over lb_map1.txt.
+# over: its facts in place of the others'
+pad.entries[8].act = 4
+pad.entries[8].button = 0
+pad.entries[8].ready = true
+pad.entries[8].word = "FORMATION"
+pad.entries[8].icon = "DATA\\interface\\HUD\\MNVR_formation.3db"
+pad.entries[9].act = 12
+pad.entries[9].button = 1
+pad.entries[9].ready = true
+pad.entries[9].word = "NEXT PART"
+pad.entries[9].icon = none

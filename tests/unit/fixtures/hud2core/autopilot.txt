@@ -1,0 +1,3 @@
+# The autopilot flies: every panel wears the colour wheel (OW 1089, 1677; h2_life.h), over a whole model.
+# over: its facts in place of the others'
+situation.autopilot = true

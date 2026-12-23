@@ -1,24 +1,31 @@
 // Subtitles logic entry points (in FLvibedLogic.dll in the dev build, linked into FLvibed.dll in the release
 // build): turns game sound events into subtitles, plus the debug commands used by tools\flsub.ps1.
 #include "../api.h"
+#include "clock.h"
 #include "common.h"
 #include "flexe.h"
 #include "log.h"
 #include "settings_bus.h"
 #include "str.h"
+#include "bars.h"
 #include "chat.h"
 #include "data.h"
 #include "display.h"
+#include "edition.h"
 #include "feed.h"
 #include "mixcues.h"
 #include "movie.h"
 #include "names.h"
+#include "scenes.h"
 #include "speakers.h"
+#include "game/attitude.h"
 #include "game/fl.h"
+#include "game/prof.h"
 #include "game/render.h"
 #include "game/room.h"
 #include "game/space.h"
 #include "game/tractorfail.h"
+#include "ui/talk.h"
 
 #include <sstream>
 #include <unordered_map>
@@ -40,33 +47,6 @@ static bool g_trace = true;
 static std::string IniPath() { return std::string(g_host->dllDir) + "FLSubtitles.ini"; }
 static std::string DataPath() { return std::string(g_host->dllDir) + "FLSubtitles\\subtitles.tsv"; }
 
-// Every character the font atlases must hold, so no line rebuilds them mid-game (display::SeedGlyphs): the data's speakers
-// and texts, the speaker names (the movie lines are seeded where they load: ImplInit), and the punctuation the
-// runtime itself produces: the middle dot in "name · faction" (OnComm here, names.cpp BarLabel), the en dash that
-// JoinPieces writes for a spoken dash, the em dash and the ellipsis (chat.cpp / display.cpp break on them). A character
-// still unseen (a name the game supplies) rebuilds the atlases on its first line, as before.
-static void SeedGlyphs()
-{
-    std::vector<bool> seen(0x10000, false);
-    std::wstring distinct;
-    auto add = [&](const std::wstring& s)
-    {
-        for (const wchar_t c : s)
-            if (c >= 32 && !seen[c])
-                seen[c] = true, distinct += c;
-    };
-    add(L"\x00B7\x2013\x2014\x2026");
-    for (const data::Line& ln : data::Lines())
-        add(ln.speaker), add(ln.text);
-    add(speakers::Names());
-    add(mixcues::Text());
-    display::SeedGlyphs(distinct);
-    size_t beyond = 0;
-    for (const wchar_t c : distinct)
-        beyond += c > 126;
-    Log("glyphs: %zu distinct characters seeded, %zu beyond ASCII", distinct.size(), beyond);
-}
-
 // The subtitle data and the characters' name colours (checked against it).
 static bool LoadData()
 {
@@ -75,7 +55,6 @@ static bool LoadData()
         data::LoadWordTimes(std::string(g_host->dllDir) + "FLSubtitles\\word_times.tsv");
     speakers::Load(std::string(g_host->dllDir) + "FLSubtitles\\speaker_colors.tsv");
     mixcues::Load(std::string(g_host->dllDir) + "FLSubtitles\\mixes.tsv"); // the scene mixes' lines (+ their word times)
-    SeedGlyphs();
     return ok;
 }
 
@@ -154,7 +133,7 @@ static std::unordered_map<u32, DWORD> g_recent;
 
 static bool SeenRecently(u32 msg)
 {
-    const DWORD now = GetTickCount();
+    const DWORD now = flclock::WallMs();
     auto it = g_recent.find(msg);
     const bool seen = it != g_recent.end() && now - it->second < 1500;
     g_recent[msg] = now;
@@ -211,8 +190,10 @@ static void OnComm(const CommInfo& c)
             c.voice, CommWord(c, 0x08), CommWord(c, 0x0C), c.count, trace.str().c_str());
     if (lines.empty())
         return;
+    if (display::DubbedOff())
+        return; // a dubbed copy: none of its voices' English text, the chat's copies included (english_over_dubbed)
     if (anyNn && display::Hud2ShowsAlert(lines[0]->id))
-        return; // HUD 2's alert card shows this event (one place per event)
+        return; // the new HUD shows this event itself (one place per event: display.cpp Hud2ShowsAlert)
     if (SeenRecently(c.lines[0]))
         return;
 
@@ -251,17 +232,17 @@ static void OnComm(const CommInfo& c)
                                                                : name + L" \x00B7 " + who.faction;
     }
 
-    // Relation to Trent: the attitude the HUD uses (hostile <= -0.6, friendly >= 0.6), named story characters as
+    // Relation to Trent: the band the game's HUD uses (attitude.h), named story characters as
     // allies, taunts as hostile, the Neural Net as the computer. The name colour is the relation's only for speakers
     // the data does not name (display.cpp SpeakerColor: Trent amber, story characters their own colour).
     display::Relation rel = display::Relation::Neutral;
     if (anyNn)
         rel = display::Relation::Computer;
-    else if (who.known && who.attitude <= -0.6f)
+    else if (who.known && attitude::Hostile(who.attitude))
         rel = display::Relation::Hostile;
     else if (_strnicmp(lines[0]->id.c_str(), "rms_", 4) == 0)
         rel = display::Relation::Hostile;
-    else if ((anyUnique && !speaker.empty()) || (who.known && who.attitude >= 0.6f))
+    else if ((anyUnique && !speaker.empty()) || (who.known && attitude::Friendly(who.attitude)))
         rel = display::Relation::Ally;
     // the story's stance for this speaker in this mission (the Order ship in M01: its reputation does not say it)
     if (!anyNn && speakers::Hostile(speaker, lines[0]->id))
@@ -283,6 +264,39 @@ static void OnComm(const CommInfo& c)
     display::Category cat = anyNn                   ? display::Category::Nn
                             : anyUnique || portrait ? display::Category::Comms
                                                     : display::Category::Chatter;
+    // its class (S10, core\ui\talk.h): who may displace whom where one speaker stands, HUD 2's top slot and the subtitles' own
+    const int cls = anyUnique ? talk::kStory : portrait ? talk::kDirected : talk::kChatter;
+    // HUD 2's renderer draws who is talking (its flight HUD; core\ui\talk.h): the line is posted
+    // with its facts apart (the speaker's object, name, faction, standing, own colour, class), not drawn here; the Neural
+    // Net's lines go through display::Show (its Neural Net panel's while that stands, talk.h Box::nnCore). Chatter still goes into the game's chat log (nothing lost); chatter off posts none.
+    if (talk::box.core && cat != display::Category::Nn && display::SpokenOn() &&
+        !(cat == display::Category::Chatter && display::Get().chatter == 2))
+    {
+        if (display::Logged(cat))
+            chat::Print(speaker, display::SpeakerRgb(speaker, rel), text);
+        talk::Line t;
+        t.from = c.from;
+        const std::wstring own = space::SpeakerName(c.from);
+        t.name = anyUnique && !speaker.empty() ? speaker : !own.empty() ? own : who.faction;
+        t.faction = who.faction == t.name ? std::wstring() : who.faction;
+        // its standing as the game's HUD colours it (attitude.h;
+        // HUD 2's names, h2_model.h NameRgb): the speaker's own attitude to the player, never the story's guess; a speaker
+        // the game gives no object neutral (a character with a colour of its own keeps that: `own`)
+        t.rel = !who.known ? talk::kNeutral : attitude::Hostile(who.attitude) ? talk::kHostile : attitude::Friendly(who.attitude) ? talk::kFriendly : talk::kNeutral;
+        // (the colour by the name the line is shown under: a character's chatter comes as "King . Liberty Security Force",
+        // which the speaker table does not list - King's own purple was lost to the relation's green, 9 Dec M02 frames)
+        t.rgb = display::SpeakerRgb(t.name, rel);
+        t.own = display::SpeakerOwn(t.name, rel);
+        t.cls = cls;
+        t.text = text;
+        t.live = talk::LiveSec(sec, text);
+        t.voice = sec;
+        if (timed && display::Get().wordTiming)
+            t.starts = talk::Starts(wordStarts);
+        t.portrait = portrait;
+        talk::Post(talk::box, t);
+        return;
+    }
     if (cat == display::Category::Chatter && display::Get().chatter == 0)
     {
         // Every chatter line goes into the game's chat log (nothing lost: a rolling history the chat input shows even
@@ -294,7 +308,7 @@ static void OnComm(const CommInfo& c)
     }
     if (toPlayer)
         g_grab.armed = false; // `grab ... comm` starts recording now
-    display::Show(cat, speaker, rel, text, sec, severity, portrait, timed ? &wordStarts : nullptr);
+    display::Show(cat, speaker, rel, text, sec, severity, portrait, timed ? &wordStarts : nullptr, cls);
 }
 
 // The bar character speaking with this voice (bar NPC lines had no names). The base's list
@@ -335,7 +349,7 @@ static const void* RoomPartner()
     return nullptr;
 }
 
-// One bar conversation: its first line names the character with the faction ("Name · Faction"),
+// One bar conversation: its first line names the character with the faction ("Name \x00B7 Faction"),
 // the rest by name alone; a new conversation clears the previous one's lines at once (the bartender's last line stood
 // in the next character's scene). Followed every frame by the partner byte (TrackBarConversation).
 static struct
@@ -387,7 +401,7 @@ static std::wstring BarSpeakerInRoom(u32 voice)
             std::wstring label = isPartner ? partnerMatch : match;
             if (isPartner)
             {
-                // after the introduction the name alone ("Name · Faction" -> "Name")
+                // after the introduction the name alone ("Name \x00B7 Faction" -> "Name")
                 const size_t dot = label.find(L" \x00B7 ");
                 if (g_barConv.introduced && dot != std::wstring::npos)
                     label.erase(dot);
@@ -406,11 +420,14 @@ static u32 g_unknownStarts = 0;
 // remember which voice each msg came from, since bar lines exist once per voice (different takes).
 static std::unordered_map<u32, u32> g_sceneVoice;
 
-static void OnSoundStart(u32 id, const void*, u32 caller)
+// A sound the game started (its archetype's id; the caller's return address): the line it says, entered where it goes. True:
+// entered, `said` where (the subtitles, HUD 2's spoken line, a scene mix's cues); false: not shown, `said` why (debug
+// `soundstart` replies it; the ImplApi slot OnSoundStart below drops it)
+static bool SoundStart(u32 id, u32 caller, const char*& said)
 {
     TrackGameLoad();
     if (mixcues::OnSound(id)) // a scene mix: its lines follow on the mix's clock (mixcues.cpp)
-        return;
+        return said = "a scene mix: its lines on the mix's clock (mixcues.cpp)", true;
     const bool scene = exe::RetSceneSound.is(caller); // THN SOUND entity start (cutscenes, room and bar scenes)
     u32 voice = 0;
     if (scene)
@@ -423,24 +440,24 @@ static void OnSoundStart(u32 id, const void*, u32 caller)
     if (!ln)
     {
         ++g_unknownStarts; // sound effects, music, ambience
-        return;
+        return said = "no line of that id (and voice) in the data: a sound effect, music, ambience", false;
     }
     if (g_trace)
         Log("sound-start %s (%s) caller=%08X", ln->id.c_str(), ln->voice.c_str(), caller);
     // Bank lines played by the comm player (RetCommFirst first piece, RetCommNext the following pieces) are
     // shown by OnComm as one message; here only story and Neural Net lines.
     if (exe::RetCommFirst.is(caller) || exe::RetCommNext.is(caller))
-        return;
+        return said = "a piece the comm player plays: OnComm shows its message", false;
     if (!scene && ln->kind != data::Kind::Story && ln->kind != data::Kind::Nn)
-        return;
+        return said = "outside a scene only story and Neural Net lines", false;
     if (SeenRecently(id))
-        return;
+        return said = "the same line started within 1.5 s (SeenRecently)", false;
     const bool nn = ln->kind == data::Kind::Nn;
     if (nn && display::Hud2ShowsAlert(ln->id))
-        return; // HUD 2's alert card shows this event (one place per event)
+        return said = "HUD 2 shows this event itself (talk::box.shows)", false; // (one place per event)
     const std::wstring why = nn ? display::TractorWhy(ln->id) : std::wstring();
     if (!why.empty() && display::Hud2Cards())
-        return; // HUD 2's card says the line and its reason
+        return said = "HUD 2's card says the line and its reason", false;
     const bool withWhy = !why.empty() && display::Get().nnReason;
     const bool bar = _strnicmp(ln->id.c_str(), "gcs_", 4) == 0;
     std::wstring text = withWhy ? tractorfail::Caption(ln->text, why) : ln->text;
@@ -459,8 +476,41 @@ static void OnSoundStart(u32 id, const void*, u32 caller)
     std::wstring speaker = ln->speaker;
     if (speaker.empty() && bar && !ln->voice.empty())
         speaker = BarSpeakerInRoom(data::CreateID(ln->voice.c_str()));
-    display::Show(cat, speaker, rel, text, ln->sec, nn ? display::NnSeverity(ln->id) : 0, false,
-                  ln->wordStarts.empty() || withWhy ? nullptr : &ln->wordStarts);
+    // HUD 2's renderer draws who is talking (its flight HUD): a story line played as a sound (a scene's, the
+    // launch's "This is Planet Manhattan") is posted as OnComm's are, its speaker "Name . Faction" apart (9 Dec launch frame:
+    // it stood in the old top panel beside HUD 2's spoken line)
+    if (talk::box.core && cat == display::Category::Story && display::SpokenOn())
+    {
+        if (display::Logged(cat))
+            chat::Print(speaker, display::SpeakerRgb(speaker, rel), text);
+        talk::Line t;
+        const size_t dot = speaker.find(L" \x00B7 ");
+        t.name = dot == std::wstring::npos ? speaker : speaker.substr(0, dot);
+        t.faction = dot == std::wstring::npos ? std::wstring() : speaker.substr(dot + 3);
+        // (a sound has no speaker object: no standing the game gives, neutral - a character's own colour kept, `own`)
+        t.rel = rel == display::Relation::Player ? talk::kYou : talk::kNeutral;
+        t.rgb = display::SpeakerRgb(t.name, rel);
+        t.own = display::SpeakerOwn(t.name, rel);
+        t.cls = talk::kStory;
+        t.text = text;
+        t.live = talk::LiveSec(ln->sec, text);
+        t.voice = ln->sec, t.scene = scene ? scenes::Now() : 0;
+        if (display::Get().wordTiming)
+            t.starts = talk::Starts(ln->wordStarts);
+        t.portrait = true; // (a head only while the game has one: HUD 2 reads that apart, h2_head.h)
+        talk::Post(talk::box, t);
+        return said = "HUD 2's spoken line (talk::Post)", true;
+    }
+    display::FromScene(scene ? scenes::Now() : 0);
+    said = display::Show(cat, speaker, rel, text, ln->sec, nn ? display::NnSeverity(ln->id) : 0, false,
+                         ln->wordStarts.empty() || withWhy ? nullptr : &ln->wordStarts);
+    display::FromScene(0);
+    return said ? false : (said = nn && talk::box.nnCore ? "HUD 2's Neural Net panel (talk::PostNn)" : "the subtitles", true);
+}
+static void OnSoundStart(u32 id, const void*, u32 caller)
+{
+    const char* said = nullptr;
+    SoundStart(id, caller, said);
 }
 
 static void OnVoiceLookup(u32 voice, u32 msg, void* sound, u32 caller)
@@ -620,8 +670,7 @@ static std::string Command(const std::string& line)
     {
         if (rest == "save")
         {
-            display::SaveSettings(IniPath());
-            return "saved " + IniPath();
+            return (display::SaveSettings(IniPath()) ? "saved " : "not written: ") + IniPath();
         }
         if (rest == "load")
         {
@@ -727,15 +776,50 @@ static std::string Command(const std::string& line)
         const int r = send(from, PlayerShip(), part(voice), costume, caption, &lineId, 1, 0, 0.0f, false);
         return "sent " + id + " r=" + std::to_string(r);
     }
-    if (cmd == "say") // say <line id> [voice] [as <speaker>]: show a line from the data as if it played (another name:
-    {                 // the fit tests' long speakers; " . " in it stands for the " · " of "name · faction")
+    // soundstart <line id>: the line's sound as if the game had just started it (PlayArchetype, the host's GuardedSoundStart):
+    // from here the game's own path - the Neural Net's lines (docs\game\audio.md "Neural Net voice": QueueNN's player starts
+    // them through PlayArchetype) and story sounds. For worlds with no sound (the bench's held worlds), where no line starts.
+    // Replies "started <id> (<where it went>)" or "dropped (<why>)" (SoundStart's own word).
+    if (cmd == "soundstart")
+    {
+        std::istringstream a(rest);
+        std::string id;
+        a >> id;
+        if (id.empty())
+            return "usage: soundstart <line id>";
+        const u32 msg = data::CreateID(id.c_str());
+        if (!data::Find(0, msg))
+            return "unknown line " + id;
+        const char* said = nullptr;
+        if (!SoundStart(msg, 0, said))
+            return "dropped (" + std::string(said) + ")";
+        return "started " + id + " (" + said + "); on screen: " + display::ActiveText();
+    }
+    if (cmd == "say") // say <line id> [voice] [hostile] [as <speaker>]: show a line from the data as if it played (another name:
+    {                 // the fit tests' long speakers; " . " in it stands for the " \x00B7 " of "name \x00B7 faction"; hostile:
+                      // a hostile speaker's, its marker's test)
         std::string args = rest, as;
         const size_t at = args.find(" as ");
         if (at != std::string::npos)
             as = args.substr(at + 4), args.resize(at);
         std::istringstream a(args);
-        std::string id, voice;
-        a >> id >> voice;
+        std::string id, voice, word;
+        bool hostile = false;
+        int cls = -1; // story | directed | chatter: the line's class (S10; core\ui\talk.h), else by its category (comms)
+        a >> id;
+        while (a >> word)
+        {
+            if (word == "hostile")
+                hostile = true;
+            else if (word == "story")
+                cls = talk::kStory;
+            else if (word == "directed")
+                cls = talk::kDirected;
+            else if (word == "chatter")
+                cls = talk::kChatter;
+            else
+                voice = word;
+        }
         const data::Line* ln =
             data::Find(voice.empty() ? 0 : data::CreateID(voice.c_str()), data::CreateID(id.c_str()));
         if (!ln)
@@ -747,10 +831,20 @@ static std::string Command(const std::string& line)
             for (size_t p; (p = speaker.find(L" . ")) != std::wstring::npos;)
                 speaker[p + 1] = 0x00B7;
         }
-        display::Show(display::Category::Comms, speaker, display::Relation::Ally, ln->text, ln->sec, 0, false,
-                      ln->wordStarts.empty() ? nullptr : &ln->wordStarts);
-        return data::Narrow(speaker) + ": " + data::Narrow(ln->text);
+        const char* why = display::Show(display::Category::Comms, speaker, hostile ? display::Relation::Hostile : display::Relation::Ally,
+                                        ln->text, ln->sec, 0, false, ln->wordStarts.empty() ? nullptr : &ln->wordStarts, cls);
+        return data::Narrow(speaker) + ": " + data::Narrow(ln->text) + (why ? std::string(" [not shown: ") + why + "]" : "");
     }
+    if (cmd == "edition") // edition [<md5> | -]: the copy's edition (english_over_dubbed); TEST: taken as that md5's, "-" detected again
+    {
+        if (!rest.empty())
+            edition::Force(rest);
+        const edition::Found& f = edition::This();
+        return "edition " + std::string(f.language) + (f.dubbed ? " (dubbed voices)" : "") + ", md5 " +
+               (f.md5.empty() ? "(not read)" : f.md5) + "; spoken lines " + (display::SpokenOn() ? "shown" : "NOT shown");
+    }
+    if (cmd == "bars") // the cutscene bars' state (cutscene_bars; bars.h)
+        return std::string("cutscene_bars ") + (display::Get().cutsceneBars ? "1" : "0") + ": " + bars::Report();
     if (cmd == "grab") // grab <frames> <x> <y> <w> <h> [step] [comm]: record a back-buffer region for the next frames
     {                  // (comm: from the next comm to the player on - the comm portrait's opening)
         std::istringstream a(rest);
@@ -811,7 +905,7 @@ static std::string Command(const std::string& line)
     if (cmd == "colors") // colors [name]: the speaker palette, each character's colour and its closest neighbours
         return speakers::Report(rest);
     return "commands: state, config [save|load], set <key> <value>, trace 0|1, test <rel> <sec> <name>|<text>, "
-           "say <id> [voice] [as <speaker>], chat <name>|<text>, clear, reloaddata (data + mbases.ini), jointest, colors [name]";
+           "say <id> [voice] [as <speaker>], soundstart <id>, chat <name>|<text>, clear, reloaddata (data + mbases.ini), jointest, colors [name]";
 }
 
 // ------------------------------------------------------------------ the settings bus (the UI build, 25 Oct 2026)
@@ -821,7 +915,7 @@ static std::string Command(const std::string& line)
 static int g_busSection = 0;
 static SettingsBusSection g_busDesc;
 static void BusApplied(void*, const settings::Def* d) { display::OnSettingApplied(d); }
-static void BusSave(void*) { display::SaveSettings(IniPath()); }
+static bool BusSave(void*) { return display::SaveSettings(IniPath()); }
 
 static void RegisterBus()
 {
@@ -845,6 +939,16 @@ static void UnregisterBus()
     g_busSection = 0;
 }
 
+// a character's identifying colour for HUD 2's names (core\ui\talk.h ownColour): the side chat's rule, by the name alone
+static bool OwnColour(const std::wstring& name, bool hostile, uint32_t& rgb)
+{
+    const display::Relation rel = hostile ? display::Relation::Hostile : display::Relation::Neutral;
+    if (!display::SpeakerOwn(name, rel))
+        return false;
+    rgb = display::SpeakerRgb(name, rel);
+    return true;
+}
+
 // ------------------------------------------------------------------ entry points
 static void ImplInit(const HostApi* host)
 {
@@ -857,15 +961,18 @@ static void ImplInit(const HostApi* host)
     display::LoadSettings(IniPath());
     movie::Attach();
     LoadData();
+    edition::This(); // which edition (dubbed voices or not: english_over_dubbed), logged once at the start
     movie::Load(std::string(host->dllDir) + "FLSubtitles\\movies.tsv");
-    display::SeedGlyphs(movie::Text());
     render::SetDevice(host->GetD3DDevice());
+    ::talk::ownColour = OwnColour;
 }
 
 static void ImplShutdown()
 {
+    ::talk::ownColour = nullptr; // (this logic's code: a reload must not leave HUD 2 calling into it)
     // the movie's sampler and windows are this logic's code, freed in the dev build (a reload during the intro killed the game)
     movie::Shutdown();
+    bars::Restore(g_host ? g_host->CinemaRefit : nullptr); // the cinematic aspect back to its owner (a reload, the logic going)
     UnregisterBus();
     display::RestoreHud(); // the next logic must find the HUD as the game built it
     render::OnDeviceLost();
@@ -934,6 +1041,8 @@ static void ImplOnFrame(double dt)
     TrackGameLoad();
     TrackBarConversation();
     mixcues::Tick();
+    display::EndScenes();
+    bars::Step(display::Get().cutsceneBars, g_host->CinemaRefit); // (before the letterbox's next step reads it: bars.h)
     display::Update(dt);
 }
 
@@ -959,7 +1068,7 @@ static void ImplOnMovie(int event, void* hwnd, const char* path)
         movie::OnStart(static_cast<HWND>(hwnd), path);
     }
     else if (event == 1)
-        movie::OnUpdate();
+        render::TakeLetters(), movie::OnUpdate(); // (no frame of the game's while a movie plays)
     else
         movie::OnStop();
 }
@@ -968,7 +1077,9 @@ static bool g_drawnInUi = false;
 
 static void ImplOnRenderUi()
 {
+    prof::Scope pf("ui.subtitles", prof::kRoot); // (a root of the HUD 2 profile, core\game\prof.h; TEST ONLY)
     render::SetDevice(g_host->GetD3DDevice());
+    render::TakeLetters(); // (the subtitles may be the only module on)
     display::Draw(false);
     g_drawnInUi = true;
 }
@@ -999,6 +1110,17 @@ static void GrabWrite()
     }
     if (t)
         fclose(t);
+    // each frame's performance-counter tick at its Present, absolute: the UI trace (core\game\uitrace.h) stamps its frames on the same counter,
+    // so the bench's watcher pairs a picture with the traced frame it shows (times.txt stays as it was: its readers take the last column)
+    LARGE_INTEGER fq;
+    QueryPerformanceFrequency(&fq);
+    if (fopen_s(&t, (dir + "qpc.txt").c_str(), "w") == 0 && t)
+    {
+        fprintf(t, "qpcfreq=%lld\n", fq.QuadPart);
+        for (size_t i = 0; i < g_grab.times.size(); ++i)
+            fprintf(t, "%zu %lld\n", i, static_cast<long long>(g_grab.times[i] * static_cast<double>(fq.QuadPart) + 0.5));
+        fclose(t);
+    }
     Log("grab: %zu frames written to %s", g_grab.frames.size(), dir.c_str());
     g_grab.frames.clear();
     g_grab.times.clear();
@@ -1060,7 +1182,8 @@ static bool ImplOnHudPart(u32 callerEbp, const void* part, const float* pos, flo
 static const ImplApi g_api = {
     kImplApiVersion, ImplInit,      ImplShutdown,     ImplOnFrame,       ImplCommand,
     ImplOnRenderUi,  ImplOnPresent, ImplOnDeviceLost, ImplOnDeviceReset, OnComm,
-    OnVoiceLookup,   OnSoundStart,  ImplOnMovie,      ImplOnHudPart,     display::OnManeuverLayout};
+    OnVoiceLookup,   OnSoundStart,  ImplOnMovie,      ImplOnHudPart,     display::OnManeuverLayout,
+    scenes::Skipped};
 
 // The module's table for the logic's entry (core\logic\entry.cpp).
 extern "C" const void* flv_subtitles_impl_api() { return &g_api; }

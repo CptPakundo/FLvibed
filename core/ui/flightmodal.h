@@ -1,4 +1,4 @@
-// What the flight modals of phase D share (docs\UI_SPEC.json `hud` states picker / wheel / goals; the UI build record, private):
+// What the flight modals of phase D share (docs\data\UI_SPEC.json `hud` states picker / wheel / goals; the UI build record, private):
 // the pad's button edges with D-pad repeat, the game commands as taps, the names and distances of contacts, the colours
 // (the HUD's red / white / green attitudes, its chrome), the prompt bar bottom right (confirm first, at most five
 // glyphs, `prompt_bar`: the shared promptbar.* draws it since the integration of 25 Oct 2026), and the fonts
@@ -14,6 +14,7 @@
 #include "game/space.h"
 #include "game/uidraw.h"
 #include "ui/glyphs.h"
+#include "ui/hudplaces.h"
 #include "ui/views.h"
 #include "str.h"
 #include "text.h"
@@ -25,6 +26,9 @@
 
 namespace flightmodal
 {
+// The flight modals' priority on the shared prompt bar (PromptBar below), theirs alone: the bar knows a flight modal's row by it
+// (modules\controller\src\impl\promptbar.cpp Wanted: BUTTON HINTS off in the HUD parts list takes it)
+constexpr int kBarPriority = 5;
 constexpr u32 kHud = 0x82C9F3;      // the HUD's chrome (130, 201, 243)
 constexpr u32 kDim = 0x6E8EA8;      // secondary text
 constexpr u32 kWhite = 0xF0F4F8;    // neutral
@@ -43,10 +47,10 @@ inline u32 Argb(u32 rgb, float a)
 // while held (0.4 s, then every 0.1 s). One per modal (each keeps its own previous frame).
 struct Edges
 {
-    bool pressed[glyphs::COUNT] = {};
-    bool down[glyphs::COUNT] = {};
-    bool prev[glyphs::COUNT] = {};
-    float repeat[glyphs::COUNT] = {};
+    bool pressed[glyphs::kAllCount] = {};
+    bool down[glyphs::kAllCount] = {};
+    bool prev[glyphs::kAllCount] = {};
+    float repeat[glyphs::kAllCount] = {};
     bool fresh = true; // the first Update after Reset primes: the press that opened the modal is no edge inside it
     void Reset()
     {
@@ -56,14 +60,15 @@ struct Edges
         fresh = true;
     }
     // `in` = the pad's buttons this frame; after it, pressed[] holds the edges (and the repeats of the D-pad).
-    void Update(float dt, const bool in[glyphs::COUNT])
+    void Update(float dt, const bool in[glyphs::kAllCount])
     {
         if (fresh)
         {
             memcpy(prev, in, sizeof(prev));
+            std::fill(std::begin(repeat), std::end(repeat), 0.4f); // (nor does it repeat at once: LB + down opened the groups' editor on its third gun)
             fresh = false;
         }
-        for (int i = 0; i < glyphs::COUNT; ++i)
+        for (int i = 0; i < glyphs::kAllCount; ++i)
         {
             down[i] = in[i];
             pressed[i] = in[i] && !prev[i];
@@ -84,15 +89,7 @@ struct Edges
     }
 };
 
-// A game command as a bound key's press and release would send it (its keymap event mask; controller.cpp's Tap).
-inline void Tap(int cmd)
-{
-    const u32 flags = fl::CommandFlags(cmd);
-    if (flags & fl::CMDF_KEYDOWN)
-        fl::FireCommand(cmd, true);
-    if (flags & fl::CMDF_KEYUP)
-        fl::FireCommand(cmd, false);
-}
+inline void Tap(int cmd) { fl::TapCommand(cmd); }
 
 inline std::wstring Upper(std::wstring s) { return str::Upper(std::move(s)); }
 
@@ -128,14 +125,14 @@ inline std::wstring ContactName(const space::Contact& c)
     return Upper(n);
 }
 
-// The HUD's attitude colour: hostile red, friendly green, else white (attitude::kHostile and its mirror).
+// The HUD's attitude colour: hostile red, friendly green, else white (attitude.h).
 inline u32 AttitudeColour(float att, bool known)
 {
     if (!known)
         return kWhite;
-    if (att <= attitude::kHostile)
+    if (attitude::Hostile(att))
         return kHostile;
-    if (att >= -attitude::kHostile)
+    if (attitude::Friendly(att))
         return kFriendly;
     return kWhite;
 }
@@ -179,8 +176,9 @@ inline bool BeginScreen(void* device, Screen& s)
     return s.f->ok && render::Begin(s.f->label);
 }
 
-// The prompt bar bottom right (UI_PLAN 6.5: confirm first, at most five glyphs): items as "{A} TARGET" ("{LB}{RB}
-// CATEGORY" = two glyphs for one label). Since 25 Oct 2026 (the integration) nothing is drawn here: the items go to the
+// The prompt bar (once bottom right, at most five glyphs; today one lane at the bottom of every screen: controller.md 6.5):
+// items as "{A} TARGET" ("{LB}{RB} CATEGORY" = two glyphs for one label). Since 25 Oct 2026 (the integration) nothing is
+// drawn here: the items go to the
 // shared bar (promptbar::Set, priority 5, pending = a modal awaits a choice, so the contextual rule keeps it up while
 // the modal is open; `prompt_bar` OFF is its business), which draws them in the overlay pass after the modals. Returns
 // the bar's top edge (the panel above keeps clear of it). `screen` = the modal's id for the bar's contextual memory.
@@ -226,9 +224,12 @@ inline float PromptBar(const Screen& s, const std::vector<Prompt>& items, const 
         ++n;
     }
     if (n)
-        views::SetPrompts(screen, out, n, true, 5);
+        views::SetPrompts(screen, out, n, true, kBarPriority);
     return top;
 }
+
+// Where a modal's panel stands on the game's own HUD, for who gives way to it (hudplaces.h)
+inline void Stands(float x0, float y0, float x1, float y1) { hudplaces::Say(hudplaces::Who::Pad, {{x0, y0, x1, y1}}, flclock::WallMs64()); }
 
 // Text trimmed with an ellipsis to fit `maxW` in the current font.
 inline std::wstring Fit(const render::Font& font, std::wstring s, float maxW)

@@ -1,5 +1,5 @@
 // FLvibed - a window's panels fitted to what they hold. Pure: the numbers come from the game's own controls as they stand (winplates.cpp measures them), so a text that wraps, a
-// list that is short, a slider the game hides or a button that appears moves the panel's foot by itself, with no number per state. Rules (the owner, 6 Nov 2026): no empty room
+// list that is short, a slider the game hides or a button that appears moves the panel's foot by itself, with no number per state. Rules (the maintainer, 6 Nov 2026): no empty room
 // but a small even margin, nothing outside its panel, panels side by side end level, a panel under them takes the room they leave.
 #pragma once
 

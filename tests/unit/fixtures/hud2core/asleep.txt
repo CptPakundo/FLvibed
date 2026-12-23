@@ -1,0 +1,3 @@
+# Asleep: calm flight with the panels and the arch faded out (hud_fade on; h2_elements.h FadeOf): nothing is drawn.
+# draws: nothing
+given.wake = 0

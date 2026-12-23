@@ -1,0 +1,6 @@
+# The D-pad bound otherwise: one direction another action, one nothing (weap.dpad.bound, weap.dpad.spare: the supplies left off it), over fight.txt.
+# over: its facts in place of the others'
+input.dpad[0].action = 3
+input.dpad[0].word = "Formation"
+input.dpad[1].action = none
+input.dpad[1].word = none

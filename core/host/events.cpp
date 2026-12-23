@@ -1,5 +1,6 @@
 // Game event ring and the hooks on Content.dll that record mission, objective, comm and dock state for every module.
 #include "all.h"
+#include "clock.h"
 
 #include "hud_bus.h"
 
@@ -45,7 +46,7 @@ void Push(const char* fmt, ...)
     EnterCriticalSection(&g_lock);
     const u32 seq = ++g_seq;
     char line[600];
-    sprintf_s(line, "%u %u %s", seq, GetTickCount(), text);
+    sprintf_s(line, "%u %u %s", seq, flclock::WallMs(), text);
     g_ring.push_back({seq, line});
     if (g_ring.size() > kMaxEvents)
         g_ring.pop_front();
@@ -337,6 +338,12 @@ static u32 g_objTitle = 0; // the mission's title string id with the last SetObj
 static u32 g_resultSeq = 0, g_resultType = 0; // v20 MissionResult (MissionMsgHook below)
 static float g_objNav[3] = {};
 static bool g_objHasNav = false;
+// v52 ObjectiveSince: every step's text id by its sequence (slot seq % kObjHistory), written at each ++g_objSeq under the
+// lock. A mission script sets a checkpoint's objective and replaces it with 21660 "Awaiting Mission Objective" in one
+// call chain (M04 589.242 s 22670 then 21660, M10 23885, M12 24260; audit 193_), so a once-a-frame read of the current
+// step never sees the first: the speedrun's split detector reads every step from here.
+constexpr u32 kObjHistory = 32;
+static u32 g_objHistText[kObjHistory] = {};
 static std::vector<u32> g_objRefs0;
 static std::vector<ObjectiveStep> g_objSteps; // every entry (v15 ObjectiveSteps)
 static std::wstring g_objFormatted;           // entry 0 as the game formats it (v24 ObjectiveText)
@@ -450,6 +457,25 @@ u32 ObjectiveNow(ObjectiveStep* out)
     return seq;
 }
 
+u32 ObjectiveSince(u32 after, u32* textIds, int max, int* count)
+{
+    AcquireSRWLockShared(&g_missionLock);
+    const u32 seq = g_objSeq;
+    u32 n = seq > after ? seq - after : 0;
+    if (n > kObjHistory)
+        n = kObjHistory; // (older steps are gone: the newest kept)
+    if (max < 0 || !textIds)
+        max = 0;
+    if (n > static_cast<u32>(max))
+        n = static_cast<u32>(max);
+    for (u32 i = 0; i < n; ++i)
+        textIds[i] = g_objHistText[(seq - n + 1 + i) % kObjHistory];
+    ReleaseSRWLockShared(&g_missionLock);
+    if (count)
+        *count = static_cast<int>(n);
+    return seq;
+}
+
 u32 ObjectiveTitle()
 {
     AcquireSRWLockShared(&g_missionLock);
@@ -547,6 +573,7 @@ static u32 Reread(bool readNav)
         else
             memset(g_objNav, 0, sizeof(g_objNav));
         ++g_objSeq;
+        g_objHistText[g_objSeq % kObjHistory] = g_objText;
     }
     const u32 seq = g_objSeq;
     ReleaseSRWLockExclusive(&g_missionLock);
@@ -639,6 +666,7 @@ static int __cdecl SetObjectivesHook(const u32& client, const u32& a, const void
         memcpy(g_objNav, nav, sizeof(nav));
         g_objNavSystem = navSystem;
         ++g_objSeq;
+        g_objHistText[g_objSeq % kObjHistory] = g_objText;
         ReleaseSRWLockExclusive(&g_missionLock);
     }
     // title / text: the mission's (the NN log header, e.g. 22000 "MISSION 1"); obj: the step objective - the string
@@ -766,7 +794,7 @@ static int __cdecl SendCommHook(u32 from, u32 to, u32 voice, const void* costume
     Push("comm from=%u to=%u lines=%d first=0x%08X ids=%s delay=%.2f", from, to, count, n > 0 ? line[0] : 0, ids,
          delay);
     {
-        const ULONGLONG now = GetTickCount64();
+        const ULONGLONG now = flclock::WallMs64();
         AcquireSRWLockExclusive(&g_missionLock);
         for (int i = 0; i < n; ++i)
             if (g_commHeard.size() < 8192 || g_commHeard.count(line[i]))
@@ -872,7 +900,7 @@ static bool __fastcall ClientMarkHook(void* self, void* edx, u32 client, u32 obj
 
 // The server's answer to a player request (FLHookSDK IClient slot 83 Send_FLPACKET_SERVER_REQUEST_RETURNED(client,
 // ship, kind, response, x); in the exe the slot leads to the ship's reply handler 0x546D00, which voices it: kind 0
-// response 3 = "dock in use - entering queue" (waiting_to_dock), 4 granted; docs\FREELANCER_RE.md "Dock replies").
+// response 3 = "dock in use - entering queue" (waiting_to_dock), 4 granted; docs\game\flight.md "Dock replies").
 // Same client object and patch as the mark hook.
 typedef bool(__fastcall* ClientReplyFn)(void* self, void* edx, u32 client, u32 ship, u32 kind, u32 response, u32 x);
 static ClientReplyFn g_origClientReply = nullptr;
@@ -899,6 +927,84 @@ u32 DockReply(u32* ship, u32* kind, u32* response)
         *response = g_replyResponse;
     const u32 seq = g_replySeq;
     ReleaseSRWLockShared(&g_missionLock);
+    return seq;
+}
+
+// How a maneuver of the player's ship ended, as the game itself voices it (exe::ManeuverResult, a virtual of the
+// ship's IObj + 4 reached through one vtable slot of the exe's .rdata): 1 = the trade lane was disrupted. Listens only:
+// the game's own handler runs first and unchanged. The slot is the one place in the image that holds the function (one
+// match, else the listener stays out and ManeuverResult reports it absent).
+typedef u32(__fastcall* ManeuverResultFn)(void* self, void* edx, int code, int x);
+static ManeuverResultFn g_origManeuverResult = nullptr;
+static volatile LONG g_maneuverSeq = 0, g_maneuverCode = -1;
+static volatile LONG g_maneuverDisrupted = 0; // the count of code-1 results (trade lane disrupted): later codes keep it
+
+static u32 __fastcall ManeuverResultHook(void* self, void* edx, int code, int x)
+{
+    const u32 r = g_origManeuverResult(self, edx, code, x);
+    // the game's own test: the result is the player ship's when its IObj is this - 4
+    const uintptr_t player = reinterpret_cast<uintptr_t>(hk::Call<void*(__cdecl*)()>(exe::GetPlayerIObj));
+    if (player && player == reinterpret_cast<uintptr_t>(self) - 4)
+    {
+        const LONG before = InterlockedExchange(&g_maneuverCode, code);
+        if (code == 1)
+            InterlockedIncrement(&g_maneuverDisrupted);
+        InterlockedIncrement(&g_maneuverSeq);
+        // one event per change of code: code 4 (no NN line) came every frame for 1.1 s after a formation lost (17 Nov
+        // 2026, 188 results); a repeat of the same code is logged again only after 2 s
+        static ULONGLONG lastPush = 0;
+        const ULONGLONG now = flclock::WallMs64();
+        if (before != code || now - lastPush >= 2000)
+        {
+            Push("maneuver-result code=%d x=%d", code, x);
+            lastPush = now;
+        }
+    }
+    return r;
+}
+
+static void HookManeuverResult()
+{
+    static bool tried = false;
+    if (tried)
+        return;
+    tried = true;
+    const uintptr_t fn = exe::ManeuverResult.get();
+    const hk::Image& im = hk::GetImage();
+    void** slot = nullptr;
+    int found = 0;
+    const u32 textEnd = im.textVa - im.base + im.textSize; // (textVa is a VA; mem maps the image from base)
+    if (fn && im.mem && im.size > textEnd)
+    {
+        __try
+        {
+            // after the code section: the vtables (.rdata), 4-byte aligned
+            for (u32 off = (textEnd + 3) & ~3u; off + 4 <= im.size; off += 4)
+                if (*reinterpret_cast<const u32*>(im.mem + off) == static_cast<u32>(fn))
+                {
+                    slot = reinterpret_cast<void**>(const_cast<u8*>(im.mem + off));
+                    ++found;
+                }
+        }
+        __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
+        {
+            found = 0; // (an unmapped page in the image: no listener)
+        }
+    }
+    if (found == 1)
+        g_origManeuverResult = reinterpret_cast<ManeuverResultFn>(hk::PatchVtable(slot, 0, reinterpret_cast<void*>(ManeuverResultHook)));
+    Log("events: maneuver-result listener %s (%d slot(s) hold exe::ManeuverResult)", g_origManeuverResult ? "installed" : "off", found);
+}
+
+u32 ManeuverResult(int* code, u32* disrupted)
+{
+    if (!g_origManeuverResult)
+        return 0xFFFFFFFFu;
+    const u32 seq = static_cast<u32>(g_maneuverSeq);
+    if (code)
+        *code = static_cast<int>(g_maneuverCode);
+    if (disrupted)
+        *disrupted = static_cast<u32>(g_maneuverDisrupted);
     return seq;
 }
 
@@ -964,7 +1070,7 @@ static VOID CALLBACK ClientModuleLoaded(ULONG reason, const LdrNotifyData* d, vo
     }
 }
 
-// Every game load (a save, New Game, the load after a death) loads a fresh Content.dll (docs\FREELANCER_RE.md "The
+// Every game load (a save, New Game, the load after a death) loads a fresh Content.dll (docs\game\world\bretonia_part2.md "The
 // client's copy of the objectives and save loads"), so its loader notification is the start of a new game, before the
 // new mission marks anything or sets an objective. What the host keeps per game starts over there (A37 S1:
 // the title and the marks survived a load - SaveS182 after SaveS208 kept M07's title 23200, so the by-title stand-in
@@ -974,6 +1080,7 @@ static VOID CALLBACK ClientModuleLoaded(ULONG reason, const LdrNotifyData* d, vo
 static volatile LONG g_gameLoads = 0;       // v34 GameLoads
 static volatile LONG g_rereadAfterLoad = 0; // the hooks went in at the load: Update re-reads the objective once
 static int InstallContentHooks(HMODULE content);
+static std::vector<u8> g_stats; // the server's last stats answer (slot 94, PlayerStats below; under g_missionLock)
 static void ContentLoaded(HMODULE content)
 {
     hk::Owner own(router::OwnerOf(router::kController));
@@ -982,6 +1089,7 @@ static void ContentLoaded(HMODULE content)
     g_marked.clear();
     g_objTitle = 0;
     g_commHeard.clear();
+    g_stats.clear(); // (the last game's stats answer is not this one's: STATUS waits for an answer of its own, PlayerStats)
     ReleaseSRWLockExclusive(&g_missionLock);
     const LONG n = InterlockedIncrement(&g_gameLoads);
     // its server.dll imports bound already at this notification? (1 = the import points into server.dll's image; 0 / -1:
@@ -1105,7 +1213,7 @@ static bool __fastcall ClientMissionMsgHook(void* self, void* edx, u32 client, c
 
 // Slot 64 ITEMTRACTORED (exe::ClientItemTractored): a ship's tractor took loot into its hold - the server's word, after
 // the item is in, in single player and multiplayer alike; nothing else sends it (a purchase, a mount, a mission's cargo,
-// a load do not). The packet: +0 the loot's id, +4 the ship's, +0xA the units taken (u16); docs\FREELANCER_RE.md "Loot
+// a load do not). The packet: +0 the loot's id, +4 the ship's, +0xA the units taken (u16); docs\game "Loot
 // into the hold". Recorded on the HUD bus (version 7) for HUD 2's loot notice, which keeps the player's own.
 typedef bool(__fastcall* ClientTractoredFn)(void* self, void* edx, u32 client, const void* packet);
 static ClientTractoredFn g_origClientTractored = nullptr;
@@ -1118,6 +1226,74 @@ static bool __fastcall ClientTractoredHook(void* self, void* edx, u32 client, co
         flv_hud_bus()->NoteLoot(loot, ship, units);
     }
     return g_origClientTractored(self, edx, client, packet);
+}
+
+// Slot 94 REQUEST_PLAYER_STATS (exe::ClientPlayerStats): the server's answer to IServer RequestPlayerStats, sent once a
+// second by the STATUS window's draw (NnPlayerInfo::Draw 0x4A8200) and by HUD 2's STATUS page in its place. The block is
+// copied whole (the pointer dies on return: its 0x34 bytes, then the kill rows and the reputation rows, 8 bytes each), with a
+// sequence; the game's own handler runs after, unchanged (with no window it updates the dealer's feelings: traces.md 9).
+typedef void(__fastcall* ClientPlayerStatsFn)(void* self, void* edx, u32 client, const u8* block, int size);
+static ClientPlayerStatsFn g_origClientPlayerStats = nullptr;
+static u32 g_statsSeq = 0; // (g_stats, the answer itself: above ContentLoaded, which clears it at a load)
+// (the answer's size from its two counts, 0 a block no game sends; -1 a fault)
+static int StatsSize(const u8* block)
+{
+    __try
+    {
+        const int kills = *reinterpret_cast<const int*>(block + 0x20), reps = *reinterpret_cast<const int*>(block + 0x30);
+        return kills < 0 || reps < 0 || kills > 8192 || reps > 2048 ? 0 : 0x34 + (kills + reps) * 8;
+    }
+    __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
+    {
+        return -1;
+    }
+}
+static bool CopyBytes(u8* to, const u8* from, size_t n)
+{
+    __try
+    {
+        memcpy(to, from, n);
+        return true;
+    }
+    __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
+    {
+        return false;
+    }
+}
+static void CopyStats(const u8* block)
+{
+    const int n = StatsSize(block);
+    std::vector<u8> copy(n > 0 ? static_cast<size_t>(n) : 0);
+    if (n <= 0 || !CopyBytes(copy.data(), block, copy.size()))
+    {
+        static bool said = false;
+        if (!said)
+            said = true, Log("events: the player's stats answer did not read (%s): not kept", n == 0 ? "counts out of bounds" : "a fault");
+        return;
+    }
+    AcquireSRWLockExclusive(&g_missionLock);
+    g_stats.swap(copy);
+    ++g_statsSeq;
+    ReleaseSRWLockExclusive(&g_missionLock);
+}
+static void __fastcall ClientPlayerStatsHook(void* self, void* edx, u32 client, const u8* block, int size)
+{
+    if (block)
+        CopyStats(block);
+    g_origClientPlayerStats(self, edx, client, block, size);
+}
+
+u32 PlayerStats(u8* out, int max, int* size)
+{
+    AcquireSRWLockShared(&g_missionLock);
+    const u32 seq = g_origClientPlayerStats ? g_statsSeq : 0xFFFFFFFFu;
+    const int n = static_cast<int>(g_stats.size());
+    if (size)
+        *size = n;
+    if (out && max >= n && n > 0)
+        memcpy(out, g_stats.data(), static_cast<size_t>(n));
+    ReleaseSRWLockShared(&g_missionLock);
+    return seq;
 }
 
 static bool HookExeClient()
@@ -1163,6 +1339,10 @@ static bool HookExeClient()
         g_origClientTractored =
             reinterpret_cast<ClientTractoredFn>(hk::PatchVtable(vt, 64, reinterpret_cast<void*>(ClientTractoredHook)));
     Log("events: tractored-loot hook %s", g_origClientTractored ? "installed" : "off (slot 64 is not exe::ClientItemTractored)");
+    if (exe::ClientPlayerStats.is(reinterpret_cast<uintptr_t>(vt[94])))
+        g_origClientPlayerStats =
+            reinterpret_cast<ClientPlayerStatsFn>(hk::PatchVtable(vt, 94, reinterpret_cast<void*>(ClientPlayerStatsHook)));
+    Log("events: player stats hook %s", g_origClientPlayerStats ? "installed" : "off (slot 94 is not exe::ClientPlayerStats): HUD 2's STATUS page gives way to the game's window");
     g_exeClient = true;
     Log("events: Freelancer.exe's Client object hooked (objectives, marks, replies: single player and multiplayer)");
     return true;
@@ -1383,12 +1563,13 @@ static int InstallContentHooks(HMODULE content)
 void Update()
 {
     static u32 nextCheck = 0;
-    if (GetTickCount() < nextCheck)
+    if (flclock::WallMs() < nextCheck)
         return;
-    nextCheck = GetTickCount() + 1000;
+    nextCheck = flclock::WallMs() + 1000;
     hk::Owner own(router::OwnerOf(router::kController));
     WatchContentModule();
     HookClientMark();
+    HookManeuverResult();
     HookServerCalls();
     HMODULE content = GetModuleHandleA("content.dll");
     void** probe = hk::ImportSlot(content, "server.dll", "?SendComm@SpaceObj@pub@@YAHIIIPBUCostume@@IPAIHIM_N@Z");

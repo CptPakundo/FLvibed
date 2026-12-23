@@ -1,0 +1,15 @@
+{
+  "_about": "audit 311_ / 309a_ finding 2 (fixed by 41aa4257, first 601daa49): a fight inside a damaging zone. The zone's damage steps the hull down by just over 1 % every 0.1 s with no hit report (Server.dll Ship::tick_zone_damage), while shots hit the standing shield 4 times a second, each with its report. Every shield fall is a hit; every hull step is the zone's drain, also inside a shield hit's 0.5 s window. The rule before the fix counted those steps as hull hits.",
+  "about": "drainhit: zone steps on the hull under shield hits are drains",
+  "subject": "reticle",
+  "dt": 0.0166666667,
+  "seconds": 2.0,
+  "base": {"flying": 1, "hull": 1, "shield": 1, "power": 1, "speed": 80, "boost": 1, "ship": 101, "shieldArch": 202,
+           "hullMax": 2000, "shieldMax": 1000, "reportSide": 1, "reportBearing": 90, "zone": 1},
+  "events": [
+    {"t": 0.25, "every": 0.25, "until": 2.0, "label": "a shot hits the shield", "set": {"report": 1}, "add": {"shield": -0.05},
+     "expect": {"shield": "hit"}},
+    {"t": 0.0166666667, "every": 0.1, "until": 2.0, "label": "the zone's step on the hull", "add": {"hull": -0.0102},
+     "expect": {"hull": "drain"}}
+  ]
+}

@@ -1,6 +1,6 @@
 // Failing bars (modules\hud\docs\UI_HUD2_SKIN.md 6.11; docs\research\bar-critical-feedback.md): the breath of a bar running low and the bloom of a bar that
 // breaks, for the ring's arcs, the target's bars and the escorts' pips. A bar never changes colour: both effects stay in its own. Pure, no game call: the
-// parts feed it each frame's value and read a glow, tests\hud2_bars_test.cpp holds the rate under the 3 Hz limit. `skin_motion` (0 full, 1 fades, 2 none)
+// parts feed it each frame's value and read a glow, tests\unit\hud2_bars_test.cpp holds the rate's steps. `skin_motion` (0 full, 1 fades, 2 none)
 // takes the motion out; pips, numbers and the alert card carry the state in all three.
 #pragma once
 #include <cmath>
@@ -8,14 +8,15 @@
 namespace hud2bars
 {
 constexpr float kOnAt = 0.25f, kOffAt = 0.30f;       // breathing starts at, and stops above: a recharging bar does not flicker
-constexpr float kRateTop = 1.25f, kRateMax = 2.9f;   // Hz at 25 % and at nothing: 2.9 stands just under the 3 Hz limit
+constexpr float kHitHold = 3.0f;                     // hud_numbers "when low": a value's number also stands this long (s) after a hit took of it
+constexpr float kRateTop = 1.5f;                     // Hz from 25 % down: the first step of Rate
 constexpr float kRateTau = 0.2f;                     // the rate's low-pass: a change must not jump the glow
 constexpr float kQuietAfter = 6.0f, kQuietFall = 1.0f, kQuietDepth = 0.4f; // no further loss: depth falls, the rate stays
 constexpr float kEscortDepth = 0.5f;
 constexpr float kRollOff = 0.10f;                    // the glow's short roll-off at both ends of what is left, of the bar's length
 constexpr float kBloomSec = 0.6f;
 constexpr float kBloomCatch = 0.05f, kBloomBurst = 0.13f, kBloomSpread = 0.45f; // its stages end here (seconds)
-// (larger and brighter than first drawn: Shockwave saw no bloom on a Steam Deck's 1280x800, the owner asked for more scale, 7 Nov 2026)
+// (larger and brighter than first drawn: Shockwave saw no bloom on a Steam Deck's 1280x800, the maintainer asked for more scale, 7 Nov 2026)
 constexpr float kBloomReachH = 0.08f, kBloomInwardH = 0.03f, kBloomCreep = 0.20f;
 constexpr float kBloomHaloA = 0.10f;                 // each of the halo's four layers: 0.40 at the bar (0.22 before)
 constexpr float kGlowLayerA = 0.40f;                 // the breath's two wide layers under the arc (0.28 before)
@@ -24,11 +25,96 @@ constexpr int kMaxBlooms = 2;
 constexpr float kBloomEvery = 1.0f;                  // the same bar at most once a second
 constexpr float kPi = 3.14159265f;
 
-// The rate at value v (0..1): f = 1.25 * (2.9 / 1.25) ^ (1 - v / 0.25): 1.25 at 25 %, 1.75 at 15 %, 2.45 at 5 %, 2.9 at nothing.
-inline float Rate(float v)
+// Flashes a second at value v (0..1), for every low bar: the maintainer's pick "Faster" (OW 2361: 1.5 at 24 %, 2 at 17 %, 3 at 10 %,
+// 4 at 5 %, 6 at 2 %), in steps whose rates are simple fractions of each other.
+inline float Rate(float v) { return v > 0.20f ? kRateTop : v > 0.13f ? 2.0f : v > 0.07f ? 3.0f : v > 0.03f ? 4.0f : 6.0f; }
+
+// A LOW BAR: one rule for every shield and hull bar of HUD 2, the own ship's rows (h2\h2_archnews.h) as another ship's, wherever it is
+// shown (h2\h2_life.h LowBars). The maintainer, 23 Dec 2026: "Let's get consistent here, and keep it as our low bar behaves now".
+// - It beats at Rate of what is left, all its light for kQuietAfter s after its last loss, then goes on at kQuietDepth of it; every new
+//   loss starts the full beat again. A hit starts the beat anew, lit at once: steady red under steady fire, a beat in a lull.
+// - One that fills does not warn. With less motion, or Hit effects off: a steady light; Hit effects Soft: halfway.
+inline bool Low(bool was, float v) { return was ? v <= kOffAt : v < kOnAt; } // (`was`: its last answer)
+constexpr float kBeatHeld = 0.6f;                        // a low bar's steady light (less motion, no flashes, the generator's first seconds)
+constexpr float kBeatUp = 0.035f, kBeatOut = 0.09f;      // a beat comes up, goes out (s); lit half its time, and this long by a hit
+constexpr float kHitLit = 0.2f;
+constexpr float kFillingS = 1.0f;                        // a bar that rose this short ago and lost nothing for as long is filling
+constexpr float kBandHit = 0.002f, kLossS = 0.9f;        // a hit: this much of a bar lost, in however many frames; what is lost leaks away over kLossS
+
+struct BandHits // a bar's hits, told from its value
 {
-    const float c = v < 0 ? 0 : v > kOnAt ? kOnAt : v;
-    return kRateTop * powf(kRateMax / kRateTop, 1 - c / kOnAt);
+    float part = 0;
+    bool Step(float was, float is, float dt) // (under 0: not known)
+    {
+        part = part * expf(-dt / kLossS) + (was >= 0 && is >= 0 && was > is ? was - is : 0.0f);
+        return part > kBandHit && (part = 0, true);
+    }
+};
+struct LowBar // whether a bar is low, warns, and how loudly
+{
+    bool low = false;
+    float last = -1, quiet = 0; // (quiet: s since its last loss)
+    double roseAt = -1e300, lostAt = -1e300;
+    // `v` 0 .. 1; under 0: it does not count now
+    void Step(float v, double t, float dt)
+    {
+        if (v < 0)
+        {
+            *this = LowBar();
+            return;
+        }
+        if (last >= 0 && v > last + 1e-4f)
+            roseAt = t;
+        const bool lost = last >= 0 && v < last - 1e-4f;
+        if (lost)
+            lostAt = t;
+        quiet = lost || last < 0 ? 0.0f : quiet + dt; // (seen for the first time: as a loss)
+        low = Low(low, v), last = v;
+    }
+    // (under fire a shield fills a little between two hits: that is no filling)
+    bool Warns(double t) const { return low && (t - roseAt >= kFillingS || t - lostAt < kFillingS); }
+    float Depth(bool atOnce) const // (`atOnce`: no motion at all, from one frame to the next)
+    {
+        const float q = quiet - kQuietAfter;
+        return q <= 0 ? 1.0f : 1 - (1 - kQuietDepth) * (atOnce || q >= kQuietFall ? 1.0f : q / kQuietFall);
+    }
+};
+struct LowBeat // the beat itself
+{
+    float phase = 0, light = 0;
+    bool on = false;
+    double holdTo = -1e300; // (lit until then)
+    int count = 0;          // the beats so far
+    // `rate` a second, 0: none; `runs`: its phase goes on (not: the caller set it)
+    void Step(float rate, double t, float dt, bool hit, bool runs = true)
+    {
+        if (!(rate > 0))
+        {
+            on = false, light = 0, phase = 0;
+            return;
+        }
+        if (runs)
+            phase += rate * dt, phase -= floorf(phase);
+        if (hit)
+            phase = 0, holdTo = holdTo > t + kHitLit ? holdTo : t + kHitLit;
+        const bool want = t < holdTo || phase < 0.5f;
+        count += want && !on;
+        on = want;
+        const float to = on ? light + dt / kBeatUp : light - dt / kBeatOut;
+        light = to < 0 ? 0.0f : to > 1 ? 1.0f : to;
+    }
+};
+// (several bars of one ship on ONE BEAT, so that they do not jitter: at the rate of the nearest to empty; a bar far less low flashes with
+// every so many of its beats)
+inline int EveryBeat(float rate, float v)
+{
+    const int n = static_cast<int>(rate / Rate(v) + 0.4f);
+    return n > 1 ? n : 1;
+}
+// a low bar's light: its beat now at `whole` (its own strength, its Depth), its steady form with `still`, `fx` the flashes' share
+inline float LowLight(float beat, float whole, bool still, float fx)
+{
+    return whole * (still ? kBeatHeld : fx >= 1 ? beat : kBeatHeld + fx * (beat - kBeatHeld));
 }
 
 // The steady glow of FADES and NONE: rising as the value falls, 0.10 at 25 % to 0.28 at nothing.

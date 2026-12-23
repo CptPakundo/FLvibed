@@ -1,6 +1,6 @@
 // FLvibed - the crash recorder's pure half (core\host\crashlog.cpp): a text block built in a fixed buffer with no allocation
 // and no C runtime formatting, which exceptions it leaves to the game, and the test that a stack value is a return address.
-// Host-free: tests\crashlog_test.cpp.
+// Host-free: tests\unit\crashlog_test.cpp.
 #pragma once
 #include <cstddef>
 #include <cstdint>
@@ -58,7 +58,7 @@ struct Text
     Text& Dec2(uint32_t v) { return Char(static_cast<char>('0' + v / 10 % 10)).Char(static_cast<char>('0' + v % 10)); }
 };
 
-// The game's own filter (Freelancer.exe 0x5A54E0, docs\FREELANCER_RE.md "The crash filter") passes a breakpoint and a single
+// The game's own filter (Freelancer.exe 0x5A54E0, docs\game\engine.md "The crash filter") passes a breakpoint and a single
 // step on (EXCEPTION_CONTINUE_SEARCH): a debugger's, not a crash. The recorder does the same.
 inline bool PassedOn(uint32_t code) { return code == 0x80000003u || code == 0x80000004u; }
 
@@ -70,6 +70,22 @@ inline bool PassedOn(uint32_t code) { return code == 0x80000003u || code == 0x80
 inline bool FatalFirstChance(uint32_t code)
 {
     return code == 0xC0000029u || code == 0xC00000FDu || code == 0xC0000374u || code == 0xC0000409u;
+}
+
+// The link time stamp in a PE image's file header (IMAGE_FILE_HEADER::TimeDateStamp), from its first `n` bytes; 0 when they
+// are not a PE header. The crash block prints it so tools\build\crashsym.ps1 can tell which build's symbols name its addresses:
+// the linker writes the same value into the build's .map ("Timestamp is ...").
+inline uint32_t ImageStamp(const uint8_t* image, size_t n)
+{
+    auto u32 = [&](size_t at) {
+        return uint32_t(image[at]) | uint32_t(image[at + 1]) << 8 | uint32_t(image[at + 2]) << 16 | uint32_t(image[at + 3]) << 24;
+    };
+    if (!image || n < 0x40 || image[0] != 'M' || image[1] != 'Z')
+        return 0;
+    const uint32_t pe = u32(0x3C);
+    if (pe > n || n - pe < 12 || u32(pe) != 0x00004550u) // "PE\0\0", then Machine (2), NumberOfSections (2), TimeDateStamp
+        return 0;
+    return u32(pe + 8);
 }
 
 // What an access violation's first parameter says (EXCEPTION_RECORD::ExceptionInformation[0]).

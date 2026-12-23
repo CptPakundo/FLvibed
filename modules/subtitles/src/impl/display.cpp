@@ -7,24 +7,39 @@
 #include "settings.h"
 #include "text.h"
 #include "chat.h"
+#include "clock.h"
 #include "data.h"
+#include "edition.h"
 #include "feed.h"
 #include "speakers.h"
 #include "game/commwin.h"
+#include "game/screens/mpchat_own.h" // the game's chat lines at a load (Clear)
+#include "game/coreframe.h" // (the new flight HUD's setting: PlaceManeuverBar)
 #include "game/gamefont.h"
+#include "game/glyphset.h"
+#include "game/hostcalls.h"
+#include "mprules_tag.h"
 #include "game/render.h"
 #include "game/room.h"
 #include "game/textfit.h"
 #include "game/tractorfail.h"
 #include "game/uidraw.h"
 #include "ui/options_page.h"
-#include "linebreak.h"
+#include "ui/subsbox.h"
+#include "ui/talk.h"
+#include "ui/ease.h"
+#include "ui/hudplaces.h" // the game's own flight HUD: who stands where
+#include "ui/hud_door.h" // (HUD 2 selected, as the door decided: PlaceManeuverBar)
+#include "ui/linebreak.h"
+#include "scenes.h"
+#include "name_lines.h"
 #include "stack_fit.h"
 #include "chat_size.h"
 
 #include "../api.h"
 #include "hud_bus.h"
 
+#include <algorithm>
 #include <deque>
 #include <sstream>
 #include <vector>
@@ -45,10 +60,9 @@ static render::Font g_nameFont; // speaker names on their own row
 // has no brighter state than its white, so size is the cue; the yellow text colour (text_color 1) also lifts toward white.
 static constexpr float kPopScale = 1.08f, kPopIn = 0.12f, kPopOut = 0.20f;
 static render::Font g_popFont; // the text font at kPopScale
-static std::wstring g_chars;   // every character the font must hold
 
 // Font em height as a share of the screen height per size option (docs/DISPLAY_PLAN.md).
-static const float kSizes[] = {0.030f, 0.036f, 0.044f, 0.054f, 0.072f};
+static constexpr const auto& kSizes = subsbox::kSizes; // (core\ui\subsbox.h: HUD 2 makes the letters ahead at these too)
 static const char* kSizeNames[] = {"small", "medium", "large", "extra-large", "huge"};
 static const int kMaxChars = 42; // line length limit (XAG 104: ~40; BBC 37-38)
 
@@ -68,6 +82,7 @@ static const settings::Def kDefs[] = {
     {"background_style", Int, &g_set.bgStyle, 0, 1,
      "in flight: 1 the space HUD's panel look, 0 the soft navy panel (used everywhere else)"},
     {"shadow", Bool, &g_set.shadow, 0, 0, "text shadow"},
+    {"box_behind", Bool, &g_set.boxBehind, 0, 0, "the new flight HUD's panel behind them"},
     {"text_color", Int, &g_set.textColor, 0, 1, "0 white, 1 yellow"},
     {"speaker_names", Int, &g_set.nameMode, 0, 2, "0 the name on its own row, 1 inline 'Name: text', 2 off"},
     {"story", Bool, &g_set.story, 0, 0, "story cutscene lines"},
@@ -76,8 +91,7 @@ static const settings::Def kDefs[] = {
     {"bar", Bool, &g_set.bar, 0, 0, "bar and base conversations"},
     {"neural_net", Bool, &g_set.nn, 0, 0, "Neural Net lines"},
     {"chatter", Int, &g_set.chatter, 0, 2,
-     "NPC lines without their comm portrait (chatter, broadcasts): 0 to the chat window, 1 as subtitles where the dialogue "
-     "leaves room, 2 off"},
+     "NPC lines without a comm portrait: 0 to the chat window, 1 as subtitles where the dialogue leaves room, 2 off"},
     {"chat_all_dialogue", Bool, &g_set.chatAll, 0, 0,
      "also copy every story / mission / Neural Net line into the chat window (its log holds every spoken line)"},
     {"bottom_base", Float, &g_set.bottomBase, 0, 0.9f,
@@ -85,10 +99,8 @@ static const settings::Def kDefs[] = {
     {"bottom_space", Float, &g_set.bottomSpace, 0, 0.9f,
      "in space (space_position 0): the same, above the HUD's bottom panels"},
     {"bottom_cutscene", Float, &g_set.bottomCutscene, 0, 0.9f, "cutscenes: the same, inside the lower letterbox bar"},
-    {"space_position", Int, &g_set.spacePosition, 0, 2,
-     "in flight: 2 a HUD panel at the top centre (the game's maneuver bar moves left, the comm window below it, the "
-     "objective banner below the panel), 1 the top third, 0 between the bottom panels (1 and 0 leave the bar and the "
-     "banner where the game puts them)"},
+    {"space_position", Int, &g_set.spacePosition, 0, 3,
+     "in flight: 2 a panel at the top centre (the maneuver bar moves left), 1 the top third, 0 between the bottom panels, 3 among the chat's lines and in its log"},
     {"font", Int, &g_set.font, 0, 2,
      "0 the game's own fonts, 1 Segoe UI, 2 HUD 2's font (Agency FB) everywhere: cutscenes, rooms, movies and flight"},
     {"motion", Bool, &g_set.motion, 0, 0, "lines fade in / out and the stack glides; 0 = instant"},
@@ -106,32 +118,41 @@ static const settings::Def kDefs[] = {
     {"letterbox_mode", Int, &g_set.letterboxMode, 0, 1,
      "letterboxed scenes: 0 inside the lower bar (inline name, no backing), 1 on the bar's top edge in the picture"},
     {"cinematic_single_speaker", Bool, &g_set.cinematicSingle, 0, 0, "letterboxed scenes show one speaker at a time"},
+    {"space_single_speaker", Bool, &g_set.spaceSingle, 0, 0,
+     "in flight one speaker at a time: a more important line is never displaced, the line that gives way goes to the chat "
+     "log; 0 = two speakers stacked (the new flight HUD's spoken line always holds one: core\\ui\\talk.h)"},
+    {"cutscene_bars", Bool, &g_set.cutsceneBars, 0, 0,
+     "the black bars of cutscenes, room scenes, launches and docks; 0 = none (the picture keeps the screen's shape; from "
+     "the next scene)"},
+    {"english_over_dubbed", Bool, &g_set.englishOverDubbed, 0, 0,
+     "a German, French or Russian copy (dubbed voices) shows the English subtitles too; an English or unknown copy always "
+     "shows them"},
     {"hostile_marker", Bool, &g_set.hostileMarker, 0, 0,
      "a hostile speaker gets the HUD's red triangle before the name"},
     {"hud_arrows", Bool, &g_set.hudArrows, 0, 0,
      "in flight the off-screen target arrows are kept clear of the HUD panels and the subtitles"},
     {"space_narrow", Int, &g_set.spaceNarrow, 0, 5,
-     "narrow screens (4:3, 5:4) with the top panel: 0-5 layouts, 5 = the name tab with the rows below the top HUD row"},
+     "narrow screens (4:3, 5:4), top panel: layouts 0-5; 5 the name tab, the rows below the top HUD row"},
     {"comm_portrait", Bool, &g_set.commPortrait, 0, 0,
-     "in flight the game's comm window sits in a slot inside the subtitle panel; 0 its own place (with the top panel "
-     "below the moved maneuver bar)"},
+     "in flight the game's comm window sits in a slot inside the subtitle panel; 0 its own place"},
+    {"portrait_gpu", Bool, &g_set.portraitGpu, 0, 0,
+     "TEST: the comm portrait held after its window closes is copied on the graphics card (no read-back), on the renderers "
+     "it is proven on (Microsoft's Direct3D 8, HD Edition's DxWrapper); 0 = read back on the system's own Direct3D 8 only"},
     {"fade_with_channel", Bool, &g_set.fadeWithChannel, 0, 0,
      "a comm's line fades right after the game closes its comm window (never before its reading minimum)"},
-    {"word_pop", Bool, &g_set.wordPop, 0, 0, "the word being spoken grows slightly (lines with word timings)"},
+    {"word_pop", Bool, &g_set.wordPop, 0, 0, "the spoken word grows (new HUD: brightens; needs word timings)"},
     {"word_timing", Bool, &g_set.wordTiming, 0, 0,
      "pages turn on the speaker's words (forced alignment); 0 = spread over the time on screen"},
     {"stack_fit", Float, &g_set.stackFit, 0.5f, 1,
-     "stacked speakers' lines shrink together (down to this size) so the stack keeps about one line's height; 1 = off"},
-    {"chat_layout_narrow", Int, &g_set.chatLayoutNarrow, 0, 1,
-     "chat log NPC lines on narrow screens: 1 a header row with name and faction, 0 the column layout"},
-    {"chat_layout_wide", Int, &g_set.chatLayoutWide, 0, 1, "the same on wider screens"},
+     "stacked speakers' lines shrink together (down to this size) to keep about one line's height; 1 = off"},
+    {"chat_layout", Int, &g_set.chatLayout, 0, 1,
+     "chat log NPC lines: 1 a name and faction row over the full-width dialogue; 0 columns"},
     {"chat_size", Int, &g_set.chatSize, 0, 1,
      "HUD 2's side chat text size: 0 normal (a little larger than the game's chat text), 1 large"},
-    // The UI build's rows (docs\UI_SPEC.json SUBTITLES / MOVIES; the page shows them with their words, core\ui_meta.h)
+    // The UI build's rows (docs\data\UI_SPEC.json SUBTITLES / MOVIES; the page shows them with their words, core\ui_meta.h)
     {"speaker_colors", Bool, &g_set.speakerColors, 0, 0,
      "story speakers' names in their own colours; 0 = every name by the speaker's relation to you"},
     FLV_ROW_MOVIE_FIT(&g_set.movieFit)
-    FLV_ROW_MOVIE_SKIP(&g_set.movieSkip)
     {"movie_subtitles", Bool, &g_set.movieSubtitles, 0, 0, "subtitles over the intros and startup movies"},
 };
 static const size_t kDefCount = sizeof(kDefs) / sizeof(kDefs[0]);
@@ -149,6 +170,8 @@ static const settings::Carry kCarry[] = {
     // 0.4.6 (issue 82): HUD 2's font became the default; a saved 0 was the old default (only 1, Segoe UI, could be picked)
     {1, "font", "0", "2"},
 };
+// (chat_layout_narrow and chat_layout_wide's merge into chat_layout, a file of 0.4.x's, went with 0.5.0's settings reset,
+// core\settings_reset.h: no file of before is read)
 
 void LoadSettings(const std::string& ini)
 {
@@ -156,7 +179,7 @@ void LoadSettings(const std::string& ini)
     settings::Load("Subtitles", ini, kDefs, kDefCount, kCarry, sizeof(kCarry) / sizeof(kCarry[0]));
 }
 
-void SaveSettings(const std::string& ini) { settings::Save("Subtitles", ini, kDefs, kDefCount, kRev); }
+bool SaveSettings(const std::string& ini) { return settings::Save("Subtitles", ini, kDefs, kDefCount, kRev); }
 
 std::string Describe()
 {
@@ -205,6 +228,7 @@ struct Block
     int layoutPx = 0;
     bool nn = false;       // a Neural Net line: its own corner stack in flight
     double leaving = -1;   // when it began to fade out (-1: still on); it keeps its slot until gone
+    bool over = false;     // ... to go over to HUD 2's panel (core\ui\talk.h GoesOver): there once it is out
     double retireAt = -1;  // pushed out by a newer speaker: fades at this time (-1: not pushed out; retire_delay)
     double readMin = 1.25; // its reading minimum (s)
     double audioEnd = 0;   // when its audio ends if played through
@@ -219,12 +243,30 @@ struct Block
         wordStarts;    // per word of `text`, seconds from start (forced alignment; < 0 unknown); empty: estimated
     bool comm = false; // came through the comm player (comms may overlap: the game plays them at once)
     bool chatter = false; // ambient chatter shown as a subtitle (chatter 1): never displaces a dialogue line
+    int cls = ::talk::kStory; // its class (core\ui\talk.h; S10): who may displace whom where one speaker stands
     float movieBox = 1; // a movie line's backing (0 none .. 1 the full box): SetMovieBox, eased (movie.cpp decides)
     float fit = 1;      // the stack fit's eased scale (stack_fit.h: the newest main-stack block 1, older ones shrink)
+    // its look, chosen once as it comes and kept to its end: HUD 2's when HUD 2 drew the board it was first posted on
+    // (core\ui\subsbox.h), else the module's own; open for that one frame. The one exception: a HUD 2 line whose board HUD 2
+    // did not draw (a refused frame) is drawn in the module's look for that frame - a flicker, never a lost line (fails closed).
+    // The module's own look is no leftover: it stays for as long as the classic HUD does (the classic HUD,
+    // movies, the Neural Net column, the top panel, HUD 2 not ready)
+    enum Look : uint8_t
+    {
+        kLookOpen,
+        kLookHud2,
+        kLookOwn
+    } look = kLookOpen;
+    uint32_t board = 0; // the board it was first posted on (0: none yet)
+    u32 scene = 0;      // the game's scene script that says it (scenes.h; 0 none): it goes with that scene, EndScenes
+    bool sceneOver = false; // ... that script was seen over (its log line said)
 };
+static u32 g_scene = 0; // the lines entered now are this scene's (FromScene)
 
 static std::deque<Block> g_blocks;
-static void Insert(Block&& b); // a line onto the stack (the speaker cap)
+static bool Insert(Block&& b); // a line onto the stack (the speaker cap); false: it gave way (to the chat log)
+static bool Enter(Category cat, const std::wstring& speaker, Relation rel, const std::wstring& text, float seconds, double shown,
+                  int severity, bool portrait, const std::vector<float>* wordStarts, int cls); // (Show's block, below)
 
 // Motion (studied 19 Oct 2026 at 5 fps in The Last of Us Part II and Star Wars Outlaws, docs/DISPLAY_PLAN.md "Look
 // and motion"): a line fades in over ~0.2 s, an ended one fades out over ~0.3 s while keeping its slot, then the rest
@@ -232,8 +274,8 @@ static void Insert(Block&& b); // a line onto the stack (the speaker cap)
 // Every timing in 250 ms steps ("I'd rather we do timings in 250ms increments, so round everything up";
 // fade-in 0.18 and fade-out 0.30 before).
 static const double kFadeIn = 0.125, kFadeOut = 0.50; // fade-in 125 ms: the channel's opening
-static double Quarter(double s) { return std::ceil(s * 4.0 - 1e-9) / 4.0; } // rounded up to the next 0.25 s
-static const float kGlideTau = 0.07f; // exponential ease time constant (s): ~95 % in 0.2 s
+static double Quarter(double s) { return linebreak::Quarter(s); } // rounded up to the next 0.25 s
+// (the glide itself: core\ui\ease.h GlideShare, HUD 2's panels' too)
 
 static void Retire(Block& b, double now)
 {
@@ -241,15 +283,10 @@ static void Retire(Block& b, double now)
         b.leaving = g_set.motion ? now : now - b.fadeOut;
 }
 
-static double Now()
-{
-    static LARGE_INTEGER freq = {};
-    if (!freq.QuadPart)
-        QueryPerformanceFrequency(&freq);
-    LARGE_INTEGER t;
-    QueryPerformanceCounter(&t);
-    return static_cast<double>(t.QuadPart) / freq.QuadPart;
-}
+// the lines' clock (their start, fades, glides, pages, word pops): wall time through core\clock.h, so a held world's frames move
+// them one 1/60 s step each (the bench's virtual clock) as they move the rest of FLvibed; a player's game reads the same counter.
+// Still while a pause holds the voices (gameclock.h HoldSpeech): a line goes on with its voice
+static double Now() { return flclock::SpeechSec(); }
 
 // The module's own CPU time per frame (debug `perf`; "what are the game performance ramifications?"):
 // seconds spent in each entry point since the last report, and the frames counted by Update.
@@ -264,17 +301,17 @@ struct PerfScope
 {
     double& acc;
     double t0;
-    explicit PerfScope(double& a) : acc(a), t0(Now()) {}
+    explicit PerfScope(double& a) : acc(a), t0(flclock::WallSec()) {}
     ~PerfScope()
     {
-        const double d = Now() - t0;
+        const double d = flclock::WallSec() - t0;
         acc += d, g_perf.frameAcc += d;
     }
 };
 
 std::string PerfReport()
 {
-    const double span = Now() - g_perf.since, f = std::max<long>(1, g_perf.frames);
+    const double span = flclock::WallSec() - g_perf.since, f = std::max<long>(1, g_perf.frames);
     char s[400];
     sprintf_s(s,
               "frames %ld over %.1f s (%.0f fps)\nper frame (us): update %.1f, draw %.1f, arrows %.1f (%ld calls), bar "
@@ -283,7 +320,7 @@ std::string PerfReport()
               g_perf.frames, span, g_perf.frames / std::max(0.001, span), g_perf.update / f * 1e6,
               g_perf.draw / f * 1e6, g_perf.arrows / f * 1e6, g_perf.arrowCalls, g_perf.layout / f * 1e6,
               (g_perf.update + g_perf.draw + g_perf.arrows + g_perf.layout) / f * 1e6, g_perf.worstFrame * 1e6);
-    const double now = Now();
+    const double now = flclock::WallSec();
     g_perf = {};
     g_perf.since = now;
     return s;
@@ -337,6 +374,13 @@ static u32 SpeakerColor(const std::wstring& speaker, Relation rel)
 
 u32 SpeakerRgb(const std::wstring& speaker, Relation rel) { return SpeakerColor(speaker, rel) & 0xFFFFFF; }
 
+bool SpeakerOwn(const std::wstring& speaker, Relation rel)
+{
+    if (!g_set.speakerColors || rel == Relation::Computer)
+        return false;
+    return speaker == L"Trent" || (speakers::Identifies(speaker) && speakers::Rgb(speaker, rel == Relation::Hostile) != 0);
+}
+
 // Neural Net severity by the line's id tokens (user, 19 Oct 2026 - HUD principles: pre-attentive cues, one meaning each,
 // never colour alone): danger = threats to the ship or the mission now; warning = refusals and things to correct;
 // info = everything else (navigation, dealers, confirmations). Ids are the same in every language.
@@ -374,21 +418,23 @@ int NnSeverity(const std::string& raw)
 static bool Cinematic();        // placement section below
 static void PlaceManeuverBar(); // the top panel's room, below
 
-void SeedGlyphs(const std::wstring& chars)
-{
-    bool added = false;
-    for (const wchar_t c : chars)
-        if (c >= 32 && g_chars.find(c) == std::wstring::npos)
-            g_chars += c, added = true;
-    if (added)
-        g_font.px = -1; // (the next frame builds the atlases with them)
-}
+bool DubbedOff() { return !g_set.englishOverDubbed && edition::This().dubbed; }
+bool SpokenOn() { return g_set.enabled && !DubbedOff(); }
+bool Logged(Category cat) { return cat == Category::Chatter || g_set.chatAll || g_set.spacePosition == 3; }
 
-void Show(Category cat, const std::wstring& speaker, Relation rel, const std::wstring& text, float seconds,
-          int severity, bool portrait, const std::vector<float>* wordStarts)
+// S10: how many dialogue speakers stand at once: one in a letterboxed scene (cinematic_single_speaker) and elsewhere
+// (space_single_speaker), else two (Expanded). The Neural Net's own column keeps two.
+static size_t DialogueCap() { return (Cinematic() ? g_set.cinematicSingle : g_set.spaceSingle) ? 1 : 2; }
+
+const char* Show(Category cat, const std::wstring& speaker, Relation rel, const std::wstring& text, float seconds,
+                 int severity, bool portrait, const std::vector<float>* wordStarts, int cls, bool voiceEnglish)
 {
-    if (!g_set.enabled || text.empty())
-        return;
+    if (!g_set.enabled)
+        return "the subtitles are off (enabled 0)";
+    if (!voiceEnglish && DubbedOff())
+        return "a dubbed copy: English subtitles over its voices are off (english_over_dubbed 0)";
+    if (text.empty())
+        return "no text";
     const bool on = cat == Category::Story   ? g_set.story
                     : cat == Category::Comms ? g_set.comms
                     : cat == Category::Bar   ? g_set.bar
@@ -404,7 +450,7 @@ void Show(Category cat, const std::wstring& speaker, Relation rel, const std::ws
             Hud2Feed(speaker, SpeakerRgb(speaker, rel), text, seconds);
     }
     if (!on)
-        return;
+        return "its category is off (story, comms, bar, nn or chatter)";
     if (cat == Category::Chatter)
     {
         // chatter as subtitles (chatter 1) takes only free room (chatter never replaces or covers
@@ -412,20 +458,35 @@ void Show(Category cat, const std::wstring& speaker, Relation rel, const std::ws
         size_t dialogue = 0;
         for (const Block& x : g_blocks)
             dialogue += !x.nn && !x.chatter && x.leaving < 0 ? 1 : 0;
-        if (dialogue >= (g_set.cinematicSingle && Cinematic() ? 1u : 2u))
+        if (dialogue >= DialogueCap())
         {
             chat::Print(speaker, SpeakerRgb(speaker, rel), text);
-            return;
+            return "chatter with the dialogue stack full: to the chat window";
         }
     }
     static const char* kCat[] = {"story", "comms", "bar", "nn", "chatter"};
     feed::Push("sub", kCat[static_cast<int>(cat)], speaker, text);
-    for (wchar_t c : speaker + text)
-        if (g_chars.find(c) == std::wstring::npos)
-        {
-            g_chars += c;
-            g_font.px = -1; // rebuild with the new character
-        }
+    // (HUD 2's Neural Net panel draws it: talk.h Box::nnCore)
+    if (cat == Category::Nn && ::talk::box.nnCore)
+    {
+        ::talk::Said s;
+        s.text = text;
+        s.severity = g_set.nnSeverity ? std::clamp(severity, 0, 2) : 0;
+        s.live = static_cast<float>(linebreak::OnScreen(seconds, g_set.linger, Words(text)));
+        ::talk::PostNn(::talk::box, s);
+        return nullptr;
+    }
+    // On screen for the audio plus a short linger, but at least 0.3 s per word (BBC reading speed).
+    if (!Enter(cat, speaker, rel, text, seconds, linebreak::OnScreen(seconds, g_set.linger, Words(text)), severity, portrait,
+               wordStarts, cls))
+        return "a more important speaker holds the one place (S10): to the chat log";
+    return nullptr;
+}
+
+// a line into the column for `shown` s (Show's, logged; Update's from the Neural Net panel); false: it gave way
+static bool Enter(Category cat, const std::wstring& speaker, Relation rel, const std::wstring& text, float seconds, double shown,
+                  int severity, bool portrait, const std::vector<float>* wordStarts, int cls)
+{
     Block b;
     b.speaker = speaker;
     b.rel = rel;
@@ -433,10 +494,8 @@ void Show(Category cat, const std::wstring& speaker, Relation rel, const std::ws
     b.hostile = g_set.hostileMarker && rel == Relation::Hostile && !speaker.empty();
     b.text = text;
     b.start = Now();
-    // On screen for the audio plus a short linger, but at least 0.3 s per word (BBC reading speed).
-    const double shown = std::max<double>(seconds + g_set.linger, 0.3 * Words(text));
-    b.end = b.start + Quarter(std::max(1.25, shown));
-    b.readMin = Quarter(std::max(1.25, 0.3 * Words(text)));
+    b.end = b.start + shown;
+    b.readMin = linebreak::ReadMin(Words(text));
     b.audioEnd = b.start + seconds;
     b.nn = cat == Category::Nn;
     b.severity = b.nn ? std::clamp(severity, 0, 2) : 0;
@@ -445,18 +504,45 @@ void Show(Category cat, const std::wstring& speaker, Relation rel, const std::ws
         b.wordStarts = *wordStarts;
     b.comm = cat == Category::Comms || cat == Category::Nn;
     b.chatter = cat == Category::Chatter;
-    Insert(std::move(b));
+    b.cls = cls >= 0                      ? cls
+            : cat == Category::Chatter    ? ::talk::kChatter
+            : cat == Category::Comms      ? ::talk::kDirected
+                                          : ::talk::kStory;
+    b.scene = b.nn ? 0 : g_scene;
+    return Insert(std::move(b));
 }
 
-static void Insert(Block&& nb)
+// A line that gives way, or is displaced, where one speaker stands (S10 (3), (4)): into the chat's log in full, never shown
+// later out of sync with its voice (with chat_all_dialogue on, Show put every dialogue line there already)
+static void ToLog(const Block& b)
+{
+    if (!(g_set.chatAll && !b.chatter))
+        chat::Print(b.speaker, b.nameArgb & 0xFFFFFF, b.text);
+}
+
+static bool Insert(Block&& nb)
 {
     const bool nn = nb.nn;
+    // One speaker at a time (DialogueCap 1; S10, core\ui\talk.h Takes - HUD 2's top slot keeps the same rule): a line never
+    // displaces a more important one still live (a story line against a dock reply): it gives way, to the log. The same
+    // speaker going on replaces their line as below (S10 (6)).
+    auto who = [](const std::wstring& s) { return s.substr(0, s.find(L" \x00B7 ")); };
+    if (!nn && DialogueCap() == 1)
+    {
+        const double at = Now();
+        for (const Block& x : g_blocks)
+            if (!x.nn && x.leaving < 0 && at < x.end && (x.retireAt < 0 || at < x.audioEnd - 0.15) &&
+                !::talk::Takes(nb.cls, x.cls) && who(x.speaker) != who(nb.speaker))
+            {
+                ToLog(nb);
+                return false;
+            }
+    }
     // The same speaker going on replaces their previous line in place at once (from a recorded
     // session: "when the same character says another line ... the new line is delayed because of the previous line,
     // and does not show up immediately" - a leaving line keeps its slot while it fades, so the new one sat under it):
     // no grace, no fade, no held slot; different speakers keep the push-out below. The same speaker = the same name
-    // before " · " (a bar character is introduced as "Name · Faction", then named alone).
-    auto who = [](const std::wstring& s) { return s.substr(0, s.find(L" \x00B7 ")); };
+    // before " \x00B7 " (a bar character is introduced as "Name \x00B7 Faction", then named alone; `who` above).
     // Chatter never replaces a dialogue line of the same name (a story character's own chatter voice), and a comm whose
     // voice is still heard is not replaced either - it holds its place until its audio ends,
     // then the push-out below treats it as any other line.
@@ -482,7 +568,7 @@ static void Insert(Block&& nb)
     // starts, and never before its reading minimum (over the picture: DrawImpl).
     const double now = Now();
     const bool cinematic = Cinematic();
-    const size_t keep = !nn && g_set.cinematicSingle && cinematic ? 1 : 2;
+    const size_t keep = nn ? 2 : DialogueCap();
     const double grace = !nn && cinematic ? g_set.retireDelayCinematic : g_set.retireDelay;
     size_t onScreen = 0;
     for (const Block& x : g_blocks)
@@ -495,11 +581,22 @@ static void Insert(Block&& nb)
             for (Block& y : g_blocks)
                 if (y.leaving < 0 && y.retireAt >= 0 && y.nn == nn && !(y.comm && now < y.audioEnd - 0.15))
                     Retire(y, now);
+            const bool overlapping = now < x.audioEnd - 0.15;
+            // one speaker in flight (space_single_speaker; S10 (4), core\ui\talk.h Takes): the newer wins at once and the
+            // line it displaces fades in place - no second block kicked up, no grace - into the log in full while its
+            // voice still plays or it has not been readable yet (a line already read and only lingering just goes)
+            if (!nn && !cinematic && keep == 1)
+            {
+                if (overlapping || now < x.start + x.readMin)
+                    ToLog(x);
+                Retire(x, now);
+                --onScreen;
+                continue;
+            }
             // a line whose audio still plays: the player skipped ahead (a scene line - the next one stops it), or the game
             // plays two comms at once (the Donau's fall: Newark Station's "Red Alert" to King under the
             // Donau's own line - removed at once, its second page never shown). A comm stays, kicked up, while its voice
             // is heard (pages and all), then fades.
-            const bool overlapping = now < x.audioEnd - 0.15;
             if (overlapping && x.comm)
             {
                 x.retireAt = x.audioEnd + 0.25;
@@ -532,14 +629,76 @@ static void Insert(Block&& nb)
                 x.retireAt = at;
             --onScreen;
         }
+    return true;
+}
+
+// THE LINES A PAGE OF HUD 2'S HAS FROM HERE (talk::Box::page): posted into the box as every line is, by its one rule of who displaces whom; a
+// copy kept while they stand or wait there, so the page gone they go on here where they were
+struct Lent
+{
+    uint32_t serial = 0;
+    Block block;
+};
+static std::vector<Lent> g_lent;
+// THE ONE WAY A LINE ENDS BEFORE ITS TIME, here or lent to a page: `ends(block, standing)` for each says how. `standing`: here always; lent, while
+// it is being said there or waits (one that was done is the history's)
+enum class Ends
+{
+    kNot,
+    kFades,    // now, with its fade
+    kWithClip, // with its voice, at the latest when it would have
+    kGone      // at once, without a trace
+};
+template <class How> static void EndLines(How&& ends)
+{
+    const double now = Now();
+    for (auto it = g_blocks.begin(); it != g_blocks.end();)
+    {
+        const Ends how = ends(*it, true);
+        if (how == Ends::kGone)
+        {
+            it = g_blocks.erase(it);
+            continue;
+        }
+        if (how == Ends::kFades && it->leaving < 0)
+            Retire(*it, now);
+        else if (how == Ends::kWithClip && it->leaving < 0)
+            it->end = std::min(it->end, std::max(now, it->audioEnd));
+        ++it;
+    }
+    ::talk::Box& box = ::talk::box;
+    for (auto it = g_lent.begin(); it != g_lent.end();)
+    {
+        const bool top = box.hasTop && box.top.serial == it->serial;
+        const Ends how = ends(it->block, top ? ::talk::Live(box.top, now) : it->block.nn);
+        if (how == Ends::kFades || how == Ends::kWithClip)
+            ::talk::End(box, it->serial, how == Ends::kWithClip);
+        if (how == Ends::kGone)
+            ::talk::Drop(box, it->serial), it = g_lent.erase(it);
+        else
+            ++it;
+    }
 }
 
 // Every block goes; the next draw also starts the top panel, the stack fit and the anchor's glide afresh (a game load,
 // the menu: nothing of the old stack slides or shrinks the new game's first line).
 static bool g_freshStack = false;
+// How the lines stood in the last frame that placed them (Place, DrawImpl): on a screen of sw x sh, as a scene's (SceneNow) or not. `goes`: this frame they stand
+// so again (GoAsStood)
+static struct Stood
+{
+    bool lines = false;
+    int sw = 0, sh = 0;
+    float scale = 1;
+    bool agency = false, scene = false, goes = false;
+} g_stood;
 void Clear()
 {
-    g_blocks.clear();
+    if (!huddoor::FlightHud())
+        mpchat::ForgetShown(); // (the game's own side chat: HUD 2's starts anew by itself, h2_reads.cpp CoreForget)
+    EndLines([](Block&, bool) { return Ends::kGone; });
+    g_stood.lines = false;
+    ::talk::ClearNn(::talk::box); // (the line it posted to HUD 2's Neural Net panel too)
     g_freshStack = true;
 }
 
@@ -547,10 +706,7 @@ void Clear()
 // no caption is worse than a caption in a base: each line stands to its clip's end at most, never for its reading time past that.
 void EndWithClip()
 {
-    const double now = Now();
-    for (Block& b : g_blocks)
-        if (b.leaving < 0)
-            b.end = std::min(b.end, std::max(now, b.audioEnd));
+    EndLines([](Block&, bool) { return Ends::kWithClip; });
 }
 
 std::string PagesReport()
@@ -573,22 +729,106 @@ std::string PagesReport()
             o << "\n";
         }
     }
+    if (::talk::box.hasNn) // (the line HUD 2's Neural Net panel draws: its age on that clock)
+        o << "Neural Net panel age=" << ::talk::box.Now() - ::talk::box.nn.start << " span=" << ::talk::box.nn.live
+          << " severity=" << ::talk::box.nn.severity << " | " << data::Narrow(::talk::box.nn.text) << "\n";
     return o.str();
 }
 
 void EndScene()
 {
+    EndLines([](Block& b, bool) { return b.nn ? Ends::kNot : Ends::kFades; });
+}
+
+void FromScene(u32 script) { g_scene = script; }
+
+void EndScenes()
+{
     const double now = Now();
-    for (Block& b : g_blocks)
-        if (!b.nn && b.leaving < 0)
-            Retire(b, now);
+    EndLines([&](Block& b, bool standing) {
+        const scenes::State s = b.scene && standing ? scenes::Of(b.scene) : scenes::kPlays;
+        if (s == scenes::kSkipped || (s == scenes::kOver && !b.sceneOver))
+            Log("the line's scene is %s at %.2f of %.2f s, %.2f s of its voice left", s == scenes::kSkipped ? "skipped: it goes" : "over: it keeps its reading time",
+                now - b.start, b.end - b.start, std::max(0.0, b.audioEnd - now));
+        b.sceneOver = s == scenes::kOver;
+        return scenes::EndsLine(s) ? Ends::kGone : Ends::kNot;
+    });
+    ::talk::EndScenes(::talk::box, [](u32 script) { return scenes::EndsLine(scenes::Of(script)); });
+    scenes::Settled();
 }
 
 static void UpdateBanner();    // the top panel's room, below
 static void PlaceCommWindow(); // the comm portrait in the top panel, below
 static void ReleaseHeldPortrait();
 static void Hud2Update();  // HUD 2 on the bus: read once per frame (and the hud2sim publisher), below
+static void DockedChatLines(); // the game's received chat lines into the docked feed (Hud2Update's last step), below
 static void Hud2Publish(); // where the dialogue panel and the chat column landed, back onto the bus, below
+
+// a line of this module's as HUD 2 draws who speaks, from `at` on
+static ::talk::Line LineOf(const Block& b, double at)
+{
+    ::talk::Line t;
+    const size_t dot = b.speaker.find(L" \x00B7 ");
+    t.name = dot == std::wstring::npos ? b.speaker : b.speaker.substr(0, dot);
+    t.faction = dot == std::wstring::npos ? std::wstring() : b.speaker.substr(dot + 3);
+    t.rel = b.rel == Relation::Hostile ? ::talk::kHostile : b.rel == Relation::Player ? ::talk::kYou : b.rel == Relation::Ally ? ::talk::kFriendly : ::talk::kNeutral;
+    t.rgb = SpeakerRgb(t.name, b.rel); // (by the name alone: the table lists "King", not "King . faction")
+    t.own = b.nn || SpeakerOwn(t.name, b.rel);
+    t.cls = b.cls; // (the class it came with: a story comm with a portrait stays a story line)
+    t.text = b.text;
+    t.live = static_cast<float>(b.end - at);
+    t.voice = static_cast<float>(std::max(0.0, b.audioEnd - at)), t.scene = b.scene;
+    t.starts = ::talk::Starts(b.wordStarts, static_cast<float>(at - b.start));
+    t.portrait = b.portrait || !b.chatter;
+    return t;
+}
+static void Lend(const Block& b, double now)
+{
+    if (b.nn && ::talk::WasRead(b.text, now - b.start)) // (read here: not once more there)
+        return;
+    ::talk::Box& box = ::talk::box;
+    const uint32_t before = box.hasTop ? box.top.serial : 0;
+    ::talk::Line t = LineOf(b, now);
+    t.lent = true, t.net = b.nn, t.severity = g_set.nnSeverity ? b.severity : 0;
+    const ::talk::Gave gave = ::talk::Post(box, t);
+    if (gave == ::talk::kTheNew) // (S10 (3), (4): no side chat on a page to read it in - the game's log has it)
+        ToLog(b);
+    for (const Lent& l : g_lent)
+        if (gave == ::talk::kTheOld && l.serial == before)
+            ToLog(l.block);
+    g_lent.push_back({box.serial, b});
+}
+// ... back from the box with the page gone: a speaker's unless HUD 2's flight goes on with it, the Neural Net's unless its panel does
+static void TakeBack(double now)
+{
+    ::talk::Box& box = ::talk::box;
+    for (size_t i = 0; i < g_lent.size();)
+    {
+        Block& b = g_lent[i].block;
+        const uint32_t serial = g_lent[i].serial;
+        bool there = box.hasTop && box.top.serial == serial;
+        for (const ::talk::Line& w : box.waits)
+            there = there || w.serial == serial;
+        ::talk::Line l;
+        if (there && !box.page && !(b.nn ? box.nnCore : box.core))
+        {
+            there = false;
+            if (::talk::TakeOut(box, serial, l))
+            {
+                if (b.nn) // (its time was not the page's: whole, from now)
+                    b.start = now, b.end = b.audioEnd = now + l.live, b.wordStarts.clear(); // (a docking cuts it no shorter: EndWithClip)
+                else
+                    b.end = l.start + l.live; // (EndLines may have cut it there)
+                b.pages.clear(), b.layoutPx = 0, b.placed = false, b.look = Block::kLookOpen, b.board = 0;
+                g_blocks.push_back(b);
+            }
+        }
+        if (there)
+            ++i;
+        else
+            g_lent.erase(g_lent.begin() + static_cast<std::ptrdiff_t>(i));
+    }
+}
 
 void Update(double)
 {
@@ -606,8 +846,90 @@ void Update(double)
     for (Block& b : g_blocks)
         if (b.end < now || (b.retireAt >= 0 && b.retireAt <= now))
             Retire(b, now);
+    // HUD 2's renderer draws who is talking (its flight HUD; core\ui\talk.h): a line this panel took while it
+    // did not (the launch's "This is Planet Manhattan", said before HUD 2's flight HUD is up) is handed over with the time it
+    // has left and leaves this panel - never two places for one line (9 Dec launch frame), and never a cut: one that was seen goes with its fade as soon as
+    // the scene is over (subsbox::Board::held), and is HUD 2's once it is out
+    ::talk::box.inChat = g_set.spacePosition == 3;
+    TakeBack(now);
+    float& crosses = subsbox::board.crosses;
+    crosses = 0;
+    const bool core = ::talk::box.core, held = subsbox::board.held;
+    if (core || held || ::talk::box.page || std::any_of(g_blocks.begin(), g_blocks.end(), [](const Block& b) { return b.over; }))
+        for (auto it = g_blocks.begin(); it != g_blocks.end();)
+        {
+            if (::talk::box.page && (it->nn || !::talk::box.core)) // (on a page: the Neural Net's too, and in a base every line)
+            {
+                if ((it->leaving < 0 || it->over) && it->end > now) // (one on its way to HUD 2's panel too)
+                    Lend(*it, now);
+                it = g_blocks.erase(it);
+                continue;
+            }
+            const double out = it->look == Block::kLookHud2 ? subsbox::board.out : it->fadeOut, gone = it->leaving < 0 ? -1 : now - it->leaving;
+            if (it->nn || (it->leaving >= 0 && !it->over)) // (one that goes for good: by its own fade)
+            {
+                if (!it->nn && (core || held))
+                    crosses = std::max(crosses, static_cast<float>(out - gone));
+                ++it;
+                continue;
+            }
+            const ::talk::Over to = ::talk::GoesOver(it->placed, core, held, gone, out);
+            if (it->over && gone >= out && it->end <= now) // (said to its end while it went: nobody's any more)
+            {
+                it = g_blocks.erase(it);
+                continue;
+            }
+            if (to == ::talk::Over::kGoes)
+                Retire(*it, now), it->over = true;
+            else if (to == ::talk::Over::kBack)
+                it->leaving = -1, it->over = false, it->placed = false, it->look = Block::kLookOpen, it->board = 0;
+            if (it->over)
+                crosses = std::max(crosses, static_cast<float>(out - (now - it->leaving)));
+            if (to != ::talk::Over::kThere)
+            {
+                ++it;
+                continue;
+            }
+            if (it->end > now)
+            {
+                if (::talk::box.inChat && !::talk::box.page && (it->chatter || !g_set.chatAll)) // (Show put all but the chatter into the log with chat_all_dialogue)
+                    chat::Print(it->speaker, SpeakerRgb(it->speaker, it->rel), it->text);
+                it->over ? ::talk::PostOver(::talk::box, LineOf(*it, now), gone) : void(::talk::Post(::talk::box, LineOf(*it, now)));
+            }
+            it = g_blocks.erase(it);
+        }
+    // the Neural Net panel up: the column's live Neural Net lines go to it (the newest last)
+    if (::talk::box.nnCore)
+        for (auto it = g_blocks.begin(); it != g_blocks.end();)
+        {
+            if (!it->nn)
+            {
+                ++it;
+                continue;
+            }
+            if (it->leaving < 0 && it->end > now)
+            {
+                ::talk::Said s;
+                s.text = it->text;
+                s.severity = g_set.nnSeverity ? it->severity : 0;
+                s.live = static_cast<float>(it->end - now);
+                ::talk::PostNn(::talk::box, s);
+            }
+            it = g_blocks.erase(it);
+        }
+    // and back: the panel gone, its live line ends in the column (Enter: not logged again)
+    if (!::talk::box.nnCore && ::talk::box.hasNn)
+    {
+        const ::talk::Said s = ::talk::box.nn;
+        ::talk::ClearPanelNn(::talk::box);
+        // (for a page: whole, unless it was read in the panel)
+        const double gone = ::talk::box.Now() - s.start, left = !::talk::box.page ? s.live - gone : ::talk::WasRead(s.text, gone) ? 0 : s.live;
+        if (left > 0.25 && g_set.enabled && g_set.nn)
+            Enter(Category::Nn, L"Neural Net", Relation::Computer, s.text, static_cast<float>(left), left, s.severity, false, nullptr, -1);
+    }
+    ::talk::Next(::talk::box);
     for (auto it = g_blocks.begin(); it != g_blocks.end();)
-        it = it->leaving >= 0 && now - it->leaving >= it->fadeOut ? g_blocks.erase(it) : it + 1;
+        it = it->leaving >= 0 && !it->over && now - it->leaving >= it->fadeOut ? g_blocks.erase(it) : it + 1;
     if (g_blocks.empty()) // a held portrait's line is gone (the draw no longer runs to notice)
         ReleaseHeldPortrait();
 }
@@ -651,13 +973,9 @@ static void Layout(Block& b, int maxW, bool inlineName)
     // Pages follow sentences: whole sentences share a page while they fit in two rows; a sentence too
     // long for one page is cut into even parts at clause boundaries.
     const std::vector<std::pair<size_t, size_t>> spans = linebreak::PageSpans(FitOf(maxW), w);
-    // Pages are spread over the time on screen (audio + linger) in proportion to their characters. (Timed over the audio
-    // alone for a few hours on 22 Oct 2026: the next page then came before the speaker had finished the last one, and a
-    // short first page - "Hello." - flashed by; the user preferred this. Exact page times would come from the clip's
-    // pauses: HANDOFF open item.)
     const float span = static_cast<float>(b.end - b.start);
     const float total = static_cast<float>(std::max<size_t>(1, all.size()));
-    float t = 0;
+    std::vector<float> pageChars; // each page's rows' characters + 1 each (linebreak::PageTimes)
     // every page of an inline-named line starts with the name (keep the speaker on each part); a
     // later page that no longer fits two rows with it keeps its rows without it
     const std::vector<std::wstring> nameWords(w.begin(), w.begin() + s_nameWords);
@@ -711,40 +1029,19 @@ static void Layout(Block& b, int maxW, bool inlineName)
         float chars = 0;
         for (const std::wstring& x : p.rows)
             chars += static_cast<float>(x.size() + 1);
-        p.t0 = t;
-        t += span * chars / total;
-        p.t1 = t;
+        pageChars.push_back(chars);
         b.pages.push_back(std::move(p));
     }
-    if (!b.pages.empty())
-        b.pages.back().t1 = span;
-    // With the line's word timings (the review's forced alignment, user 22 Oct 2026: "a forced alignment model we could
-    // run on the sound files"), a page turns when its first word is spoken: King's 15 s briefing turns on his pauses.
-    // The first page shows from the line's start, the last holds through the linger; a page that would last under
-    // 0.25 s keeps the estimate's timing (a timing that does not fit the line is not used).
-    if (b.pages.size() > 1 && b.wordStarts.size() + s_nameWords == w.size())
-    {
-        std::vector<float> t0(spans.size(), 0.0f);
-        bool ok = true;
-        for (size_t k = 1; k < spans.size() && ok; ++k)
-        {
-            const size_t i = std::max(spans[k].first, s_nameWords) - s_nameWords;
-            t0[k] =
-                b.wordStarts[i] >= 0 ? b.wordStarts[i] : b.pages[k].t0; // a word the aligner could not place: estimate
-            ok = t0[k] >= t0[k - 1] + 0.25f && t0[k] <= span - 0.25f;
-        }
-        if (ok)
-            for (size_t k = 0; k < spans.size(); ++k)
-            {
-                b.pages[k].t0 = t0[k];
-                b.pages[k].t1 = k + 1 < spans.size() ? t0[k + 1] : span;
-            }
-    }
+    // the page times: by characters, or on the line's word timings (linebreak::PageTimes)
+    const auto times = linebreak::PageTimes(pageChars, total, span, spans, s_nameWords, w.size(), b.wordStarts);
+    for (size_t k = 0; k < b.pages.size(); ++k)
+        b.pages[k].t0 = times[k].first, b.pages[k].t1 = times[k].second;
 }
 
 // ------------------------------------------------------------------ drawing
 
-void OnDeviceLost() {}
+static void DropCardPortrait(); // (the held portrait's card textures: below, with it)
+void OnDeviceLost() { DropCardPortrait(); }
 
 // The space HUD's panel look (background_style 1) lives in core\game\uidraw.* (the UI build: the
 // options page shares it); its measurements stayed with it.
@@ -753,7 +1050,7 @@ static void HudPanel(float x0, float y0, float w, float h, float alpha, float sh
     uidraw::HudPanel(x0, y0, w, h, alpha, sh, now);
 }
 
-// Where the subtitles go, from game state (docs/FREELANCER_RE.md "Frame / game state").
+// Where the subtitles go, from game state (docs/game/engine.md "Frame / game state").
 struct Placement
 {
     float bottom;          // bottom edge of the lowest row, pixels from the top (or the top edge, see fromTop)
@@ -798,7 +1095,7 @@ static const HudBus* Bus(); // (Place reads the windows' floor, bus v3)
 static bool LastDockedExtent(int sh, float padX, float& h, float& x0, float& x1, float& lineH);
 
 // The game is in a letterboxed scene: the cutscene camera (space story scenes) or the cinematic letterbox amount
-// above zero (room scenes run with the base camera, FREELANCER_RE "Base rooms").
+// above zero (room scenes run with the base camera, docs\game\bases.md "Base rooms").
 static bool Cinematic()
 {
     const u32 camera = Mem<u32>(exe::CurrentCamera);
@@ -823,6 +1120,25 @@ static int LetterboxBar(int sw, int sh)
         return 0;
     const int bar = static_cast<int>(std::floor((sh - sw / framed) * 0.5f + 0.5f));
     return std::clamp(bar, 0, sh / 2);
+}
+
+// the line stands as a scene's (core\ui\subsbox.h InScene)
+static bool SceneNow(int sw, int sh)
+{
+    const u32 camera = Mem<u32>(exe::CurrentCamera);
+    return subsbox::InScene(exe::CamCutscene.is(camera), exe::CamDocking.is(camera), LetterboxBar(sw, sh), huddoor::FlightHud());
+}
+
+// Whether the lines keep the place, the size and the letters they had: in a flight's first frames (subsbox::Board::held), while a scene's go over to HUD 2's panel
+// (they fade where they stood - a jump's in the lower bar, that bar gone), and in the frame its bars end in, before HUD 2 has said that it speaks now
+static bool GoAsStood(int sw, int sh)
+{
+    if (subsbox::board.held)
+        return true;
+    if (!g_stood.lines || g_stood.sw != sw || g_stood.sh != sh)
+        return false;
+    const bool ends = g_stood.scene && huddoor::FlightHud() && !SceneNow(sw, sh);
+    return subsbox::board.crosses > 0 || (ends && !std::exchange(g_stood.goes, true));
 }
 
 // The game's objective banner is up: its text control exists only while it shows (found 19 Oct 2026: created at
@@ -850,10 +1166,12 @@ static float g_mbScale = 1.0f;           // the bar's scale in effect (space_nar
 static const float kNnFrameOut = 0.020f; // the NeuroNet box beyond its leftmost button's left side (44 px)
 static const float kNnBottom = 0.032f;   // the NeuroNet box's lower edge (69 px)
 static const float kPanelGap = 0.012f;   // between the panel and its neighbours
-// The panel's frame, as the HUD panels draw theirs (FREELANCER_RE "HUD panels"): a ~4 px pale steel-blue line, a dark
+// The panel's frame, as the HUD panels draw theirs (docs\game\hud.md "HUD panels"): a ~4 px pale steel-blue line, a dark
 // rim outside it, a bevel fading inwards over ~18 px; corners cut 22 x 45 px (wide x tall) where the panel faces the
 // screen (the bottom panels' top corners; ours hang from the top edge: the bottom corners).
 static const float kFrameLine = 0.00185f, kBevel = 0.0083f, kChamW = 0.0102f, kChamH = 0.0208f;
+// the rows' room inside the panel's side: clear of its corners
+static float PanelSide(float padX, int sh) { return std::max(padX, sh * (kChamW + kPanelGap)); }
 static const float kPanelTop = 0.016f;                  // the first row's top (the frame's top edge is off screen)
 static const float kPanelBottom = 0.016f;               // below the last row, inside the frame line
 static const float kPanelMinW = 0.30f;                  // never narrower (a HUD panel, not a tag)
@@ -918,7 +1236,7 @@ static bool ControlRect(const char* name, float& cx, float& cy, float& hw, float
 // not yet moved - the shift applies when the HUD is built - all give the true room), less a gap each side. 0 = no
 // room (the bar still at the centre). Looked up at most every 250 ms.
 // The maneuver bar's live right edge (-1: not shown - auto-hidden, or no HUD): the frame beyond its rightmost shown button
-// (the game lays out only the buttons it shows, centred: FREELANCER_RE "maneuver bar"), and FLvibed's own fifth button
+// (the game lays out only the buttons it shows, centred: docs\game "maneuver bar"), and FLvibed's own fifth button
 // (the controller's FLvibedAutopilotButton, after Formation) where it reaches further (fix-text 4: the comm
 // portrait in the top panel overlapped it - the room was measured from ManeuverButton3 alone).
 // The frame's top right ear reaches 0.023 H beyond the fifth button's control box (fix-text 5: measured
@@ -1022,7 +1340,12 @@ static void PlaceCommWindow()
         g_comm = {}, g_comm.recv = recv; // a new HUD: its own natives (the old receiver is gone)
     if (!recv || !exe::UiCamera.ok())
         return;
-    const bool want = g_set.enabled && g_set.commPortrait && commwin::IsOpen(recv) && g_slot.s > 0 && GetTickCount64() - g_slot.at < 150;
+    // (HUD 2's renderer draws who is talking, core\ui\talk.h, and the head beside the line, h2_head.h: the window is hidden)
+    // (no head under the star map: no slot in the panel; the window is held a pixel large, its caption hidden, until the head is back or it closes)
+    if (g_set.TopAsked() && !Hud2Layout() && commwin::HeadKeptOff(recv))
+        CommSlotRequest(1, 1, 1);
+    const bool want = g_set.enabled && g_set.commPortrait && commwin::IsOpen(recv) && g_slot.s > 0 && GetTickCount64() - g_slot.at < 150 &&
+                      !talk::box.core;
     if (!want)
     {
         if (g_comm.moved)
@@ -1059,7 +1382,23 @@ static struct
     bool holding = false;
     double block = -1; // the line it belongs to (its start time)
     double since = 0;  // the hold's start (Now)
+    bool cardOk = false; // portrait_gpu: g_cardCapture holds the last capture (px stays empty)
 } g_held;
+// portrait_gpu: the capture copied on the card (render::CopyRegion, a render-target Image: DEFAULT pool); when a hold starts it
+// becomes g_held.img (no copy) and the next capture makes a new one. Both freed before every device Reset (DropCardPortrait):
+// a Reset ends a hold on the card (fail closed: the slot goes, as when no picture was captured).
+static render::Image g_cardCapture;
+
+static void DropCardPortrait()
+{
+    render::FreeImage(g_cardCapture);
+    g_held.cardOk = false;
+    if (g_held.img.target)
+        render::FreeImage(g_held.img), g_held.holding = false;
+}
+
+// A capture the hold can start from (portrait_gpu's on the card, else the read-back's pixels)
+static bool HaveCapture() { return g_set.portraitGpu ? g_held.cardOk && g_cardCapture.texture : !g_held.px.empty(); }
 static double g_liveBlock = -1; // the live portrait's line (its start time), -1 none
 // The channel's animations (s): closing = the picture folds into a line (0.12) that shrinks away (0.2); opening = its
 // mirror, a line grows from the centre (0.2) and the live window unfolds from it (0.12).
@@ -1081,7 +1420,7 @@ void CapturePortrait()
 {
     if (!g_comm.moved || g_comm.s < 8 || g_comm.w < g_comm.s - 0.5f || g_comm.h < g_comm.s - 0.5f || !CommWindowOpen())
         return; // (not while it opens: the picture is not whole yet)
-    if (!render::ReadbackSafe())
+    if (!g_set.portraitGpu && !render::ReadbackSafe())
         return; // (under a D3D9 wrapper the readback breaks every later device Reset: no held picture there)
     const ULONGLONG now = GetTickCount64();
     if (now - g_held.at < 100)
@@ -1091,12 +1430,19 @@ void CapturePortrait()
               y = static_cast<int>(g_comm.y + 0.5f);
     if (!render::ScreenSize(sw, sh) || x < 0 || y < 0 || x + s > sw || y + s > sh)
         return;
+    if (g_set.portraitGpu) // on the card, never read back (render_copy.h); a refusal leaves no capture to hold
+    {
+        g_held.cardOk = render::CopyRegion(g_cardCapture, x, y, s, s);
+        if (g_held.cardOk)
+            g_held.px.clear(), g_held.w = s, g_held.at = now;
+        return;
+    }
     std::vector<u32> px;
     if (!render::GrabRegion(x, y, s, s, px))
         return;
     for (u32& p : px)
         p |= 0xFF000000; // the back buffer's alpha is not the picture's
-    g_held.px = std::move(px), g_held.w = s, g_held.at = now;
+    g_held.px = std::move(px), g_held.w = s, g_held.at = now, g_held.cardOk = false;
 }
 
 // The objective banner under the top panel: its native place (the "MissionObjectiveText" control, typed at 0.18-0.215 H)
@@ -1166,9 +1512,19 @@ static void PlaceManeuverBar()
     // menus) and the value that counts is the one present when the HUD is built.
     // Narrow screens (NarrowScreen) move it too unless space_narrow 0 (then the bar stays centred, the subtitles below
     // it: the room at the top is ~0.18 H there, rows of one or two words - display-subtitles).
+    // HUD 2's flight HUD says the flight's lines itself (core\ui\talk.h): no top panel takes the top
+    // centre, so the bar keeps the game's place there - the new HUD's maneuver row stands in it, and the game's bar comes back
+    // to it when that row fails (moved, it came back under the new HUD's Neural Net panel). Decided in a base or a menu
+    // alone: the frame's and the region's x are read when the HUD is built, the buttons' every frame (docs\game\hud.md
+    // "Positions"), so a switch in flight would part them; it takes effect at the next launch, or a load from the menu (a load
+    // from flight runs no frame outside it).
+    static bool newHud = false; // (the frame's mode, debounced: Menu for the first frames of a logic just loaded, so a reload
+                                // in flight takes the settings again, as the HUD was built with them)
+    if (coreframe::g_mode == gamemode::Mode::Menu || coreframe::g_mode == gamemode::Mode::Docked)
+        newHud = huddoor::FlightHud();
     float dx = 0;
     const int sw = Mem<int>(exe::ScreenW), sh = Mem<int>(exe::ScreenH);
-    if (g_set.enabled && g_set.spacePosition == 2 && sw > 0 && sh > 0 &&
+    if (g_set.enabled && g_set.TopAsked() && !newHud && sw > 0 && sh > 0 &&
         (g_set.spaceNarrow != 0 || !NarrowScreen(sw, sh)))
         dx = (sh * (kMbMargin + kMbHalf) - sw * 0.5f) / (sh * 1.2963f);
     g_mbShifted = g_host->ShiftManeuverBar(dx) && dx != 0;
@@ -1280,7 +1636,7 @@ void OnManeuverLayout()
 {
     PerfScope perf(g_perf.layout);
     const int sw = Mem<int>(exe::ScreenW), sh = Mem<int>(exe::ScreenH);
-    const bool want = g_set.enabled && g_set.spacePosition == 2 && g_set.spaceNarrow == 4 && sw > 0 && sh > 0 &&
+    const bool want = g_set.enabled && g_set.TopAsked() && g_set.spaceNarrow == 4 && sw > 0 && sh > 0 &&
                       NarrowScreen(sw, sh) && g_mbShifted;
     const float s = want ? kMbScale : 1.0f;
     g_mbScaleWhy = want ? "applied" : "not wanted";
@@ -1612,17 +1968,17 @@ static Placement Letterboxed(int sw, int sh, int maxW)
     return p;
 }
 
-static Placement PlaceBase(int sw, int sh, int maxW, int avgChar, float padX)
+static Placement PlaceNow(int sw, int sh, int maxW, int avgChar, float padX)
 {
     const u32 camera = Mem<u32>(exe::CurrentCamera);
-    if (exe::CamCutscene.is(camera)) // cutscene camera: letterboxed
+    if (SceneNow(sw, sh)) // letterboxed
         return Letterboxed(sw, sh, maxW);
     if (camera && hk::Call<void*(__cdecl*)()>(exe::GetPlayerIObj)) // flying, HUD shown
     {
         // HUD 2 replaces the game's HUD: its room (section "HUD 2"); held for up to 0.3 s after it goes while the game's
         // HUD is not readable yet (the switch: one re-place, no detour through the fallback below)
         const HudLayout* h2 = Hud2Layout();
-        if (!h2 && Hud2Recent() && g_set.spacePosition == 2)
+        if (!h2 && Hud2Recent() && g_set.TopAsked())
         {
             g_topRoomAt = 0; // read the game's HUD every frame until it is back
             if (TopRoom(sw, sh) <= 0)
@@ -1637,10 +1993,10 @@ static Placement PlaceBase(int sw, int sh, int maxW, int avgChar, float padX)
         // at 0.17-0.225 H, e.g. "FLY TO RESEARCH STATION WILLARD") the stack moves below it and back after (it
         // glides: DrawImpl). The comm portrait sits top left, clear of the centre.
         // space_position 2: the top panel, when the bar has moved out of the way (else as 1 below)
-        if (g_set.spacePosition == 2)
+        if (g_set.TopAsked())
         {
             const float room = TopRoom(sw, sh);
-            const float side = std::max(padX, sh * (kChamW + kPanelGap)); // text clear of the chamfers
+            const float side = PanelSide(padX, sh); // text clear of the chamfers
             const int w = static_cast<int>(2 * (room - side));
             // readable rows; narrow screens per space_narrow (1 / 2: in the room at the top, 2 with the small font -
             // DrawImpl - down to 12 characters; 3 below); room 0 = the bar has not moved (yet, or space_narrow 0)
@@ -1692,7 +2048,7 @@ static Placement PlaceBase(int sw, int sh, int maxW, int avgChar, float padX)
         if (g_set.spacePosition >= 1)
         {
             Placement p{sh * (BannerShown() ? kBelowBanner : kBelowBar), sw * 0.5f, maxW, true, true};
-            p.handOver = g_set.spacePosition == 2; // the top panel's room is not there yet (the HUD is coming up)
+            p.handOver = g_set.TopAsked(); // the top panel's room is not there yet (the HUD is coming up)
             return p;
         }
         const float left = sh * kLowPanelsLeft, right = sw - sh * kLowPanelsRight;
@@ -1706,7 +2062,7 @@ static Placement PlaceBase(int sw, int sh, int maxW, int avgChar, float padX)
     Placement p = Letterboxed(sw, sh, maxW);
     if (p.bar <= 0)
         p.bottom = sh * (1.0f - g_set.bottomBase);
-    // the pad's prompt lane (modules\hud\docs\UI_HUD2_EXTENDED.md 13; core\hud_bus.h v2): on a docked screen whose prompt pills sit
+    // the pad's prompt lane (docs\design\hud2_skin.md 5 rule 6; core\hud_bus.h v2): on a docked screen whose prompt pills sit
     // at the bottom, the lowest row ends 0.010 H above the lane - the bottom row always (one bottom band, the subtitles
     // over the pills), a column right of a window only where the block can reach its x range (a block inside the
     // letterbox bar that the lane cuts into rests above it instead). Stable per screen: the controller publishes the
@@ -1813,8 +2169,9 @@ bool GameFonts() { return gamefont::Load(); }
 // core\game\gamefont.*, not the HUD module's); when the game's fonts do not resolve, Segoe UI, as font 0 then.
 static int g_fontsPx = 0;          // the em px the fonts were last built for (Agency FB is built larger)
 static bool g_fontsAgency = false; // built with Agency FB text (HUD 2 showed, or font 2)
-static bool BuildFonts(int px, const std::wstring& chars, bool agency = false)
+static bool BuildFonts(int px, bool agency = false)
 {
+    const std::wstring& chars = glyphset::Base(); // (each grows by the letters a line asks of it: render.h TakeLetters)
     const bool game = (g_set.font == 0 || g_set.font == 2) && GameFonts();
     agency = agency || g_set.font == 2;
     g_fontsPx = px, g_fontsAgency = agency; // (what was asked for: a missing face does not rebuild every frame)
@@ -1858,6 +2215,7 @@ struct LayoutBlock
 static struct
 {
     int sw = 0, sh = 0, px = 0, maxW = 0;
+    float cornerTop = 0; // the Neural Net lines' own place: its top
     int vpX = 0, vpY = 0, vpW = 0, vpH = 0; // the device viewport at draw time (UI pass / Present)
     int bar = 0;                            // the game's letterbox bar (px) and whether the block sits inside it
     bool inBar = false;
@@ -1923,6 +2281,12 @@ static struct
     u32 laneBusFrame = 0, laneSeenAt = 0;
     bool laneOn = false;
     HudLane lane{};
+    // docked with HUD 2 wanted (hud_bus.h HudLayout::feed, audit 310_): only the comm feed's band, `on` stays false
+    bool dockFeed = false;
+    bool dockHold = false; // ... held (feed 2): the cards wait unseen
+    bool dockFitOnly = false; // ... the player types: a card that does not fit the band waits (HudLayout::fitOnly)
+    HudRect dockBand{};
+    float dockAlpha = 1;
 } g_hud2;
 
 static const HudBus* Bus()
@@ -1948,20 +2312,27 @@ static bool PadLane(HudRect& r, bool& column)
 
 bool Hud2ShowsAlert(const std::string& raw)
 {
-    if (!g_hud2.on || !g_hud2.l.active || !g_hud2.l.alerts)
+    const uint32_t shows = ::talk::box.shows;
+    if (!shows)
         return false;
     std::string id = raw;
     std::transform(id.begin(), id.end(), id.begin(), [](unsigned char c) { return static_cast<char>(tolower(c)); });
-    // the ids of the events HUD 2's alert cards show (hud2.cpp Slow: SHIELD FAILING, HULL CRITICAL, MISSILE INCOMING,
-    // CRUISE DISRUPTED); ids are the same in every language
-    static const char* kIds[] = {"nnv_shield_failed", "nnv_shield_destroyed", "shield_destroyed", "hull_breach_imminent",
-                                 "incoming_missile",  "incoming_torpedo",     "nnv_cruise_disrupted"};
-    for (const char* k : kIds)
-        if (id == k)
-            return true;
+    // each event's lines and what of HUD 2 shows it (hud2.cpp ShowsNow); ids are the same in every language
+    static const struct
+    {
+        const char* id;
+        uint32_t shows;
+    } kIds[] = {{"nnv_shield_failed", ::talk::kShowsShield}, {"nnv_shield_destroyed", ::talk::kShowsShield},
+                {"shield_destroyed", ::talk::kShowsShield},  {"hull_breach_imminent", ::talk::kShowsHull},
+                {"incoming_missile", ::talk::kShowsMissile}, {"incoming_torpedo", ::talk::kShowsMissile},
+                {"nnv_cruise_disrupted", ::talk::kShowsDisrupted}, {"radiation_damage_detected", ::talk::kShowsRadiation},
+                {"tractor_activated", ::talk::kShowsTractorActive}, {"shield_deactivated", ::talk::kShowsShieldDown}};
+    for (const auto& k : kIds)
+        if (id == k.id)
+            return (shows & k.shows) != 0;
     return false;
 }
-bool Hud2Cards() { return g_hud2.on && g_hud2.l.active && g_hud2.l.alerts; }
+bool Hud2Cards() { return (::talk::box.shows & ::talk::kShowsTractor) != 0; }
 std::wstring TractorWhy(const std::string& id)
 {
     static u32 seen = 0;
@@ -1981,7 +2352,7 @@ std::wstring TractorWhy(const std::string& id)
 static bool Hud2Recent() { return !g_hud2.on && g_hud2.offAt >= 0 && Now() - g_hud2.offAt < 0.3; }
 static const HudLayout* Hud2Last() { return &g_hud2.l; }
 
-// The mock-up's layout (modules\hud\docs\UI_HUD2.md, iteration 3; fractions of the screen): the ring 0.13 H around the centre.
+// The mock-up's layout (iteration 3; fractions of the screen): the ring 0.13 H around the centre.
 static HudLayout SimLayout()
 {
     HudLayout s{};
@@ -2027,8 +2398,15 @@ static void Hud2Update()
             g_hud2.busFrame = f, g_hud2.seenAt = g_hud2.frame;
         HudLayout l;
         // (an in-flight cutscene publishes active 0: only the subtitles show there, never the comm feed - issues 12 and 92)
-        if (g_hud2.frame - g_hud2.seenAt <= 2 && bus->ReadLayout(&l) && l.active)
-            g_hud2.l = l, g_hud2.on = g_set.enabled;
+        g_hud2.dockFeed = g_hud2.dockHold = false;
+        if (g_hud2.frame - g_hud2.seenAt <= 2 && bus->ReadLayout(&l))
+        {
+            if (l.active)
+                g_hud2.l = l, g_hud2.on = g_set.enabled;
+            else if (l.feed && Shown(l.chatFree)) // (docked: the feed's band alone, audit 310_; 2 held)
+                g_hud2.dockBand = l.chatFree, g_hud2.dockAlpha = l.alpha, g_hud2.dockFeed = g_set.enabled, g_hud2.dockHold = l.feed == 2,
+                g_hud2.dockFitOnly = l.fitOnly != 0;
+        }
         // the prompt lane (bus v2; an older bus has none): fresh = published within our last 2 frames
         g_hud2.laneOn = false;
         if (bus->LaneFrame && bus->ReadLane)
@@ -2042,11 +2420,12 @@ static void Hud2Update()
         }
     }
     else
-        g_hud2.laneOn = false;
+        g_hud2.laneOn = false, g_hud2.dockFeed = false;
     if (g_hud2.on)
         g_hud2.offAt = -1;
     else if (was)
         g_hud2.offAt = Now(), g_topRoomAt = g_keepOutsAt = 0; // the game's HUD is back: read it afresh
+    DockedChatLines();
 }
 
 // ---------------------------------------------------------------- FLUF's windows (HUD bus v4, core\fluf.h)
@@ -2073,11 +2452,51 @@ static void FlufRead()
 // The block's anchor moved clear of FLUF's windows that cover its column: a block hanging from the top goes below them
 // (the top panel with it: its frame and the comm portrait follow panelTop), a block standing on its bottom edge goes
 // above a window over that edge while that leaves it room (else it stays: readable over a window beats hidden under it).
+// On the game's own HUD the dialogue gives way to an open window and to the goal panel (hudplaces.h): beside it or below it, narrower where that
+// is nearer. No free place: it stays, readable over the window.
+static Placement GiveWay(Placement p, int sw, int sh, int avgChar, float padX)
+{
+    if (p.hud2 || !p.flight || !p.fromTop || p.inBar)
+        return p;
+    const float W = static_cast<float>(sw), H = static_cast<float>(sh), side = PanelSide(padX, sh), gap = H * kPanelGap * 0.5f;
+    const float top = p.topPanel ? p.panelTop : p.bottom;
+    static hudplaces::Kept kept; // (his place stands while he speaks and nothing about it changes)
+    std::wstring subject;
+    for (const Block& b : g_blocks)
+        if (!b.nn && b.leaving < 0)
+            subject = b.speaker;
+    const float w = p.maxW + 2 * side;
+    const float h = hudplaces::KeptHeight(kept, subject, std::max(H * 0.17f, g_panel.sized ? g_panel.h - g_panel.top : 0.0f)); // (a name and three rows, or what stands now)
+    const std::vector<hudplaces::Box> taken = hudplaces::Ask(hudplaces::Who::Speech, W, H);
+    const hudplaces::Box now{p.centerX - w / 2, top, p.centerX + w / 2, top + h};
+    const ULONGLONG t = flclock::WallMs64();
+    bool meets = false;
+    for (const hudplaces::Who who : {hudplaces::Who::Windows, hudplaces::Who::Goals, hudplaces::Who::Pad})
+        for (const hudplaces::Box& b : hudplaces::Of(who, t))
+            meets = meets || hudplaces::Meets(now, b);
+    hudplaces::Box at;
+    if (!meets)
+        return kept = hudplaces::Kept(), p;
+    if (!hudplaces::FreeKept(kept, taken, w, avgChar * 12 + 2 * side, h, p.centerX, top, {gap, 0, W - gap, H * 0.62f}, gap, at))
+        return p;
+    const bool panel = p.topPanel;
+    const float y = at.y0;
+    p.centerX = (at.x0 + at.x1) / 2, p.maxW = static_cast<int>(at.x1 - at.x0 - 2 * side);
+    p.bodyTop = p.tabHalf = p.tabLeft = p.tabRight = p.bodyMinX = p.bodyMaxX = 0; // (no tab between the bar and the box: a panel of its own)
+    p.panelTop = panel ? y : 0, p.bottom = panel ? y + H * kPanelTop : y, p.limit = std::max(p.limit, y + H * 0.40f);
+    return p;
+}
+
 static Placement Place(int sw, int sh, int maxW, int avgChar, float padX)
 {
-    Placement p = PlaceBase(sw, sh, maxW, avgChar, padX);
+    // A scene runs on into flight - a story's, a launch's with the docking ring's words -: until HUD 2 takes its lines (subsbox::Board::held)
+    // they stay as they stood, so no word is lost and none stands in the older look in between (GoAsStood)
+    static Placement stood{};
+    if (!g_stood.goes)
+        stood = GiveWay(PlaceNow(sw, sh, maxW, avgChar, padX), sw, sh, avgChar, padX);
+    Placement p = stood;
     FlufRead();
-    if (!g_fluf.count || p.inBar)
+    if (!g_fluf.count || p.inBar || (!p.hud2 && p.flight && p.fromTop)) // (on the game's own HUD in flight they are windows like any: GiveWay)
         return p;
     const float W = static_cast<float>(sw), H = static_cast<float>(sh), gap = H * kPanelGap;
     const float x0 = p.centerX - p.maxW * 0.5f, x1 = p.centerX + p.maxW * 0.5f;
@@ -2172,7 +2591,7 @@ static Placement PlaceHud2(const HudLayout& l, int sw, int sh, int maxW, int avg
     if (Shown(l.alert) && l.alert.x0 * W < p.nnRight && l.alert.x1 * W > p.nnLeft && l.alert.y1 * H > p.nnTop &&
         l.alert.y0 * H < p.nnTop + H * 0.15f)
         p.nnTop = std::max(p.nnTop, l.alert.y1 * H + gap);
-    if (g_set.spacePosition == 2)
+    if (g_set.TopAsked())
     {
         const float side = std::max(padX, H * (kChamW + kPanelGap)); // text clear of the chamfers
         // never under 20 characters a row: a band narrower than that (HUD 2's layout at 4:3) is spilled over
@@ -2249,6 +2668,17 @@ static void Hud2Publish()
         if (x1 > x0)
             s.dialogue = {x0 / sw, y0 / sh, x1 / sw, y1 / sh};
     }
+    if (!Hud2Layout()) // (the game's own HUD: who draws beside them keeps clear)
+    {
+        const ULONGLONG t = flclock::WallMs64();
+        std::vector<hudplaces::Box> speech, warnings;
+        if (Shown(s.dialogue))
+            speech.push_back({s.dialogue.x0 * sw, s.dialogue.y0 * sh, s.dialogue.x1 * sw, s.dialogue.y1 * sh});
+        for (const LayoutBlock& b : g_layout.blocks)
+            if (drawn && b.corner)
+                warnings.push_back({b.x - sh * 0.01f, b.y - sh * 0.006f, b.x + b.w + sh * 0.01f, b.y + b.h + sh * 0.006f});
+        hudplaces::Say(hudplaces::Who::Speech, std::move(speech), t), hudplaces::Say(hudplaces::Who::Warnings, std::move(warnings), t);
+    }
     if (g_set.enabled && (g_set.chatter == 0 || g_set.chatAll))
     {
         const HudLayout* l = Hud2Layout();
@@ -2288,19 +2718,67 @@ static u32 g_feedShown = 0, g_feedDropped = 0;
 
 bool Hud2Feed(const std::wstring& speaker, u32 rgb, const std::wstring& text, float seconds)
 {
-    const bool feedUp = g_hud2.on && g_hud2.l.active;
-    if (!g_set.enabled || !feedUp || !Shown(g_hud2.l.chatFree) || text.empty())
+    const bool feedUp = (g_hud2.on && g_hud2.l.active && Shown(g_hud2.l.chatFree)) || g_hud2.dockFeed;
+    if (!g_set.enabled || !feedUp || text.empty())
         return false;
     FeedLine f;
     const size_t dot = speaker.find(L" \x00B7 ");
     f.name = dot == std::wstring::npos ? speaker : speaker.substr(0, dot);
     f.faction = dot == std::wstring::npos ? L"" : speaker.substr(dot + 3);
     f.text = text, f.rgb = rgb & 0xFFFFFF, f.sec = seconds, f.arrived = Now();
-    SeedGlyphs(speaker + text);
     g_feed.push_back(std::move(f));
     while (g_feed.size() > 6)
         g_feed.pop_front(), ++g_feedDropped;
     return true;
+}
+
+// The chat lines the game received (core's ring of ChatFlush's lines, hostcalls ChatLineAt: the console's replies, a server's and the
+// players' lines in multiplayer) into the docked feed (audit 310_, the maintainer: chatter and console replies at the feed's flight spot).
+// FLvibed's own chatter goes through the same flush (chat::Print) but reaches the feed by Hud2Feed with its colours: those serials are
+// marked (MarkOwnChatLine) and skipped. Outside the docked feed the cursor follows the ring, so a dock never replays older lines.
+static u32 g_ringSeen = 0, g_ownLines[8] = {}, g_ringFed = 0;
+void MarkOwnChatLine()
+{
+    static u32 at = 0;
+    if (hostcalls::g.ChatLineAt)
+        g_ownLines[at++ % 8] = hostcalls::g.ChatLineAt(0, nullptr, nullptr, 0);
+}
+static void DockedChatLines()
+{
+    // flight to the base or back (each frame, Hud2Update): the feed's surface went, as when HUD 2 goes (DrawHud2Feed) - a flight line
+    // does not stand on in the base after a load or a dock, nor a docked one in space after the launch (310_ VERIFIER 2 a)
+    static bool wasDocked = false;
+    if (g_hud2.dockFeed != wasDocked && (g_hud2.on || g_hud2.dockFeed))
+        wasDocked = g_hud2.dockFeed, g_feed.clear();
+    if (!hostcalls::g.ChatLineAt)
+        return;
+    const u32 total = hostcalls::g.ChatLineAt(0, nullptr, nullptr, 0);
+    if (!g_hud2.dockFeed || total < g_ringSeen || total - g_ringSeen > 32)
+    {
+        g_ringSeen = total;
+        return;
+    }
+    for (u32 n = g_ringSeen + 1; n <= total; ++n)
+    {
+        if (std::find(std::begin(g_ownLines), std::end(g_ownLines), n) != std::end(g_ownLines))
+            continue;
+        u32 sender = 0;
+        wchar_t buf[256] = {};
+        hostcalls::g.ChatLineAt(n, &sender, buf, 256);
+        std::wstring s(buf);
+        while (!s.empty() && (s.back() == L'\n' || s.back() == L' '))
+            s.pop_back();
+        // (the plugin's tag-only line is never shown: chatlines.cpp; nor the group channel's raw events, sender [0x66DA34] = 0x10004,
+        // which the game composes into its own lines in its group handler: docs\game\multiplayer.md "The chat log's store" ChatFlush)
+        if (s.empty() || IsMpTagLine(sender, buf) || sender == 0x10004)
+            continue;
+        // "Name: text" (a player's or a server's line, the console's "Godmode: on"): the name above the line as the feed's cards have it
+        const size_t colon = s.find(L": ");
+        const bool named = colon != std::wstring::npos && colon > 0 && colon <= 32;
+        if (Hud2Feed(named ? s.substr(0, colon) : L"", 0xF2E3B3, named ? s.substr(colon + 2) : s, 3.0f))
+            ++g_ringFed;
+    }
+    g_ringSeen = total;
 }
 
 static void DrawHud2Feed(int sw, int sh, bool ownScene)
@@ -2308,11 +2786,13 @@ static void DrawHud2Feed(int sw, int sh, bool ownScene)
     if (g_feed.empty())
         return;
     const double now = Now();
-    if (!g_hud2.on || !g_set.enabled)
+    // (HUD 2's renderer draws who is talking, core\ui\talk.h: a card fed before it took over goes - never two chats)
+    if ((!g_hud2.on && !g_hud2.dockFeed) || !g_set.enabled || talk::box.core)
     {
         g_feed.clear(); // HUD 2 went: the chat window takes the next lines (impl.cpp)
         return;
     }
+    const bool docked = !g_hud2.on && g_hud2.dockFeed; // (audit 310_: the feed's flight band in a base, nothing else of HUD 2's layout)
     while (!g_feed.empty() && ((g_feed.front().shown < 0 && now - g_feed.front().arrived > 6.0) ||
                                (g_feed.front().shown >= 0 && now > g_feed.front().end + 0.3)))
     {
@@ -2324,34 +2804,37 @@ static void DrawHud2Feed(int sw, int sh, bool ownScene)
     const u32 cam = Mem<u32>(exe::CurrentCamera);
     // (nor while the game's letterbox is up - a jump's tunnel: HUD 2 collapses to its nav chip and ring then, and the
     // band would straddle the bar; the lines wait). Nor over FLvibed's options page: a full page, and the band's cards are flight's
-    if (g_feed.empty() || g_panel.alpha > 0.01f || g_panel.s > 0 || !cam || options_page::IsOpen() ||
-        !hk::Call<void*(__cdecl*)()>(exe::GetPlayerIObj) || exe::CamCutscene.is(cam) || LetterboxBar(sw, sh) > 0)
+    // Docked: the same waits but the flight's own (a base has no ship and camera 0); the dialogue's lines there are its blocks, so the
+    // feed waits while one shows (one comm surface at a time, as under the top panel in flight)
+    if (g_feed.empty() || g_panel.alpha > 0.01f || g_panel.s > 0 || options_page::IsOpen() || LetterboxBar(sw, sh) > 0 ||
+        (docked ? !g_blocks.empty() || g_hud2.dockHold : (!cam || !hk::Call<void*(__cdecl*)()>(exe::GetPlayerIObj) || exe::CamCutscene.is(cam))))
         return;
-    const HudLayout& l = g_hud2.l;
+    HudLayout dockL{};
+    if (docked)
+        dockL.chatFree = g_hud2.dockBand, dockL.alpha = g_hud2.dockAlpha, dockL.fitOnly = g_hud2.dockFitOnly ? 1 : 0; // (no alert cards docked)
+    const HudLayout& l = docked ? dockL : g_hud2.l;
+    // While the player types the band stands between the game's chat rows and the line (HUD 2's TypingBand): a card that does not fit
+    // waits, the newest too, its time not started (a two-row card rose over the rows' last row: 310_ VERIFIER 4 T1)
+    const bool fitOnly = l.fitOnly != 0;
+    auto start = [&](FeedLine& f) {
+        f.shown = now, ++g_feedShown;
+        f.end = now + Quarter(std::max({1.25, static_cast<double>(f.sec) + g_set.linger, 0.3 * Words(f.text)}));
+    };
     // (a line up: its size stands. The feed's own, 10 % over the top panel's, rebuilt all the fonts twice a frame, 40 ms at 4K, for as long as both showed)
-    const int px = !g_blocks.empty() && g_fontsPx > 0 ? g_fontsPx : std::max(8, static_cast<int>(sh * kSizes[g_set.size] + 0.5f));
+    const int px = !g_blocks.empty() && g_fontsPx > 0 ? g_fontsPx : subsbox::PxOf(static_cast<float>(sh), kSizes[g_set.size]);
     if (g_font.px < 0 || g_fontsPx != px || (!g_fontsAgency && (g_hud2.on || g_blocks.empty())) || !g_font.texture)
     {
-        std::wstring chars = g_chars;
-        for (wchar_t c = 32; c < 127; ++c)
-            if (chars.find(c) == std::wstring::npos)
-                chars += c;
-        g_chars = chars;
-        if (!BuildFonts(px, chars, true))
+        if (!BuildFonts(px, true))
             return;
         for (Block& b : g_blocks)
             b.layoutPx = 0;
     }
     const render::Font& nameFont = g_nameFont.texture ? g_nameFont : g_font;
-    // the newest three; their time starts now if it has not
+    // the newest three; their time starts now if it has not (while typing: once drawn, below)
     const size_t first = g_feed.size() > 3 ? g_feed.size() - 3 : 0;
     for (size_t i = first; i < g_feed.size(); ++i)
-        if (g_feed[i].shown < 0)
-        {
-            FeedLine& f = g_feed[i];
-            f.shown = now, ++g_feedShown;
-            f.end = now + Quarter(std::max({1.25, static_cast<double>(f.sec) + g_set.linger, 0.3 * Words(f.text)}));
-        }
+        if (g_feed[i].shown < 0 && !fitOnly)
+            start(g_feed[i]);
     const float x0 = l.chatFree.x0 * sw, bandW = (l.chatFree.x1 - l.chatFree.x0) * sw;
     const float accent = std::max(2.0f, sh * 0.003f), pad = sh * 0.012f, fe = sh * 0.02f, gap = sh * 0.012f;
     float maxW = std::max(sh * 0.25f, std::min(bandW, sw * 0.30f) - accent - 2 * pad);
@@ -2384,14 +2867,14 @@ static void DrawHud2Feed(int sw, int sh, bool ownScene)
     const float nameH = nameFont.lineHeight * 1.02f * ns, lineH = g_font.lineHeight * 1.04f * ts;
     struct Laid
     {
-        const FeedLine* f;
+        FeedLine* f;
         std::vector<std::wstring> rows;
         float w, h;
     };
     std::vector<Laid> laid;
     for (size_t i = first; i < g_feed.size(); ++i)
     {
-        const FeedLine& f = g_feed[i];
+        FeedLine& f = g_feed[i];
         Laid L{&f, {}, 0, 0};
         std::wstring row;
         for (const std::wstring& w : SplitWords(f.text))
@@ -2419,10 +2902,12 @@ static void DrawHud2Feed(int sw, int sh, bool ownScene)
     for (size_t i = laid.size(); i-- > 0;)
     {
         const Laid& L = laid[i];
-        const FeedLine& f = *L.f;
+        FeedLine& f = *L.f;
         y -= L.h + 2 * pad * 0.5f;
-        if (i + 1 < laid.size() && y - pad * 0.5f < l.chatFree.y0 * sh)
-            break; // (the newest always shows; an older one over the band's top waits)
+        if ((fitOnly || i + 1 < laid.size()) && y - pad * 0.5f < l.chatFree.y0 * sh)
+            break; // (the newest always shows but while typing; an older one over the band's top waits)
+        if (f.shown < 0)
+            start(f);
         const float a = static_cast<float>(std::clamp((now - f.shown) / kFadeIn, 0.0, 1.0) *
                                            std::clamp((f.end + 0.3 - now) / 0.3, 0.0, 1.0)) *
                         std::clamp(l.alpha, 0.0f, 1.0f);
@@ -2498,6 +2983,8 @@ static std::string Hud2Report()
     if (g_hud2.laneOn)
         o << " lane_rect=" << g_hud2.lane.rect.x0 << "," << g_hud2.lane.rect.y0 << "-" << g_hud2.lane.rect.x1 << ","
           << g_hud2.lane.rect.y1;
+    if (g_hud2.dockFeed) // (docked: the comm feed's band alone)
+        o << " dock_feed=" << (g_hud2.dockHold ? "held" : "up"), r("band", g_hud2.dockBand);
     if (g_hud2.on)
     {
         o << " alpha=" << g_hud2.l.alpha;
@@ -2793,7 +3280,8 @@ std::string LayoutReport()
         o << "portrait slot=" << g_layout.portraitX << "," << g_layout.portraitY << " s=" << g_layout.portraitS
           << " window-open=" << (open ? 1 : 0) << " moved=" << (g_comm.moved ? 1 : 0) << " native=" << nativePx
           << " held=" << (g_held.holding ? 1 : 0)
-          << " capture-age-ms=" << (g_held.at ? GetTickCount64() - g_held.at : 0) << "\n";
+          << " capture-age-ms=" << (g_held.at ? GetTickCount64() - g_held.at : 0) << " card-capture=" << (g_held.cardOk ? 1 : 0)
+          << " held-on-card=" << (g_held.img.target ? 1 : 0) << "\n";
     }
     o << "bar-scale " << g_mbScale << " (" << g_mbScaleWhy << ") shifted " << (g_mbShifted ? 1 : 0) << "\n";
     o << "arrows moved " << g_arrowsMoved << " (hud parts " << g_partCalls << ", indicator " << g_partIndicator
@@ -2841,6 +3329,63 @@ static bool g_movieTranslucent = true;
 static std::vector<std::pair<double, float>> g_movieBoxTarget;
 static float g_movieBoxDefault = 0; // a line inside the picture without a target: no box
 
+// HUD 2 drew the last board posted (core\ui\subsbox.h Begin, from Draw): its standing lines are its to draw this frame too
+static bool g_hud2Took = false;
+
+// The spoken-word pop's strength (word_pop) of each word of a row: up over kPopIn from its start, down over kPopOut once the
+// next word starts (the last: once the audio ends), smoothstep. `words`: the row's words in the line's text (-1: the name's);
+// out: each word's letters in `text` and its strength. False: none pops. The one timing of both looks: the module's grows the
+// word, HUD 2's brightens it (the board's Row::lit; OW 13 Dec 00:29 "Brighten only")
+static bool PopOf(const Block& b, const std::wstring& text, const std::vector<int>* words, double now,
+                  std::vector<std::pair<size_t, size_t>>& spans, std::vector<float>& pop)
+{
+    spans.clear(), pop.clear();
+    if (!g_set.wordPop || !words || b.wordStarts.empty() || b.leaving >= 0)
+        return false;
+    for (size_t c = 0; c < text.size();)
+    {
+        while (c < text.size() && text[c] == L' ')
+            ++c;
+        size_t e = c;
+        while (e < text.size() && text[e] != L' ')
+            ++e;
+        if (e > c)
+            spans.push_back({c, e});
+        c = e;
+    }
+    if (spans.size() != words->size())
+        return false;
+    const float age = static_cast<float>(now - b.start);
+    const float audio = static_cast<float>(b.audioEnd - b.start);
+    bool popping = false;
+    for (const int wi : *words)
+    {
+        float pk = 0;
+        if (wi >= 0 && static_cast<size_t>(wi) < b.wordStarts.size() && b.wordStarts[wi] >= 0)
+        {
+            // its time: until the next placed word starts (the last: until the audio ends)
+            const float s = b.wordStarts[wi];
+            float e = audio;
+            for (size_t n = static_cast<size_t>(wi) + 1; n < b.wordStarts.size(); ++n)
+                if (b.wordStarts[n] >= 0)
+                {
+                    e = b.wordStarts[n];
+                    break;
+                }
+            if (static_cast<size_t>(wi) + 1 < b.wordStarts.size() && b.wordStarts[wi + 1] < 0)
+                e = std::min(e, s + 0.5f); // unplaced words follow: not over all of them
+            if (e > s && age >= s)
+            {
+                pk = std::clamp((age - s) / kPopIn, 0.0f, 1.0f) * std::clamp(1.0f - (age - e) / kPopOut, 0.0f, 1.0f);
+                pk = pk * pk * (3 - 2 * pk); // smoothstep: eases in and out
+            }
+        }
+        pop.push_back(pk);
+        popping |= pk > 0;
+    }
+    return popping;
+}
+
 static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
 {
     // (an empty stack still draws while the top panel slides out)
@@ -2848,29 +3393,27 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
         return;
     // space_narrow 2: one font size smaller for the top panel's short room on narrow screens (flight only)
     float fontScale = 1.0f;
-    if (!soft && g_set.spacePosition == 2 && g_set.spaceNarrow == 2 && NarrowScreen(sw, sh) &&
+    const bool flown = !soft && !SceneNow(sw, sh); // (a story scene's lines have the table's size)
+    if (flown && g_set.TopAsked() && g_set.spaceNarrow == 2 && NarrowScreen(sw, sh) &&
         (Hud2Layout() || TopRoom(sw, sh) > 0) &&
         Mem<u32>(exe::CurrentCamera) && hk::Call<void*(__cdecl*)()>(exe::GetPlayerIObj))
         fontScale = g_set.size > 0 ? kSizes[g_set.size - 1] / kSizes[g_set.size] : 0.85f;
-    // the flight top panel (space_position 2, not a cutscene): 10 % under the size table - the owner, 2 Nov 2026 (0.2.1):
+    // the flight top panel (space_position 2, not a cutscene): 10 % under the size table - the maintainer, 2 Nov 2026 (0.2.1):
     // "mostly right, just a bit too big"; rooms, story scenes and movies keep the table's size
-    else if (!soft && g_set.spacePosition == 2 && (Hud2Layout() || TopRoom(sw, sh) > 0))
+    else if (flown && g_set.TopAsked() && (Hud2Layout() || TopRoom(sw, sh) > 0))
         if (const u32 cam = Mem<u32>(exe::CurrentCamera))
-            if (!exe::CamCutscene.is(cam) && hk::Call<void*(__cdecl*)()>(exe::GetPlayerIObj))
+            if (hk::Call<void*(__cdecl*)()>(exe::GetPlayerIObj))
                 fontScale = 0.9f;
-    const int px = std::max(8, static_cast<int>(sh * kSizes[g_set.size] * fontScale + 0.5f));
     // (Agency FB text while HUD 2 shows, in flight - not over a movie; with font 2 always)
-    const bool agency = g_set.font == 2 || (!soft && Hud2Layout() != nullptr);
+    bool agency = g_set.font == 2 || (!soft && Hud2Layout() != nullptr);
+    if (const bool goes = !soft && GoAsStood(sw, sh); goes) // (Place too)
+        g_stood.goes = true, fontScale = g_stood.scale, agency = g_stood.agency;
+    else if (!soft)
+        g_stood = {true, sw, sh, fontScale, agency, SceneNow(sw, sh), false};
+    const int px = subsbox::PxOf(static_cast<float>(sh), kSizes[g_set.size] * fontScale);
     if (g_font.px < 0 || g_fontsPx != px || g_fontsAgency != agency || !g_font.texture)
     {
-        std::wstring chars = g_chars;
-        for (wchar_t c = 32; c < 127; ++c)
-            if (chars.find(c) == std::wstring::npos)
-                chars += c;
-        if (chars.find(textfit::kEllipsis) == std::wstring::npos) // (the fit rule's cut names)
-            chars += textfit::kEllipsis;
-        g_chars = chars;
-        if (!BuildFonts(px, chars, agency))
+        if (!BuildFonts(px, agency))
             return;
         for (Block& b : g_blocks)
             b.layoutPx = 0;
@@ -2926,7 +3469,7 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
     const render::Font& nameFont = g_nameFont.texture || !g_nameFont.coverage.empty() ? g_nameFont : g_font;
     const float nameH = nameFont.lineHeight * 1.02f, gap = lineH * 0.35f;
     // A name row through the one fit rule (core\game\textfit.h; fix-text 4: a long comm name such as
-    // "Manhattan Docking Ring · Police" ran past the top panel's edges): measured, shrunk down to the legibility floor,
+    // "Manhattan Docking Ring \x00B7 Police" ran past the top panel's edges): measured, shrunk down to the legibility floor,
     // then cut with an ellipsis, inside `room` (less the hostile marker); cached per string / size / room
     // (uidraw::FitText). The movie overlay (software target) draws at the font's size: cut only there.
     const float nameFloor = soft ? static_cast<float>(nameFont.px) : textfit::MinSize(static_cast<float>(sh));
@@ -2938,6 +3481,21 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
         row.scale = nameFont.px > 0 ? std::min(1.0f, f.size / static_cast<float>(nameFont.px)) : 1.0f;
         return row;
     };
+    // who speaks as rows (name_lines.h: never cut), one size for all of them, the smallest any needs
+    auto nameRows = [&](const Block& b, float room, bool apart)
+    {
+        const float mk = b.hostile ? MarkerWidth(nameH) : 0.0f;
+        std::vector<Row> rows;
+        float scale = 1;
+        for (const std::wstring& r : namelines::Rows(b.speaker, apart, [&](const std::wstring& t) { return uidraw::FitText(nameFont, t, std::max(0.0f, room - mk), nameFloor).text == t; }))
+            rows.push_back(nameRow(r, b.nameArgb, rows.empty() ? room : room - mk, b.hostile && rows.empty())), scale = std::min(scale, rows.back().scale);
+        for (size_t i = 0; i < rows.size(); ++i)
+        {
+            const float m = i ? 0.0f : mk;
+            rows[i].w = (rows[i].w - m) * scale / rows[i].scale + m, rows[i].scale = scale;
+        }
+        return rows;
+    };
     g_layout.nameH = nameH, g_layout.gap = gap;
     // Neural Net lines in flight: their own stack in the top-right corner (the dialogue got busy when
     // the Neural Net chimed in), under the HUD's top-right button strip (ends ~0.05 H), right-aligned, in the Neural
@@ -2948,28 +3506,41 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
     // just past the widest dialogue row plus a gap, left-aligned, clear of the centred objective banner. Its place
     // follows the dialogue's width, so it adapts to the aspect ratio; with little room the column narrows.
     // With the top panel: right of the panel's widest extent, top-aligned under the NeuroNet box (top right).
-    const float panelSide = std::max(padX, sh * (kChamW + kPanelGap));
+    const float panelSide = PanelSide(padX, sh);
     // (the top panel moved right for its tab - space_narrow 5 - takes the column with it: last frame's offset)
     const float panelShift = place.topPanel && g_panel.sized ? std::max(0.0f, g_panel.x - place.centerX) : 0.0f;
     // With HUD 2: under its target card (PlaceHud2), whatever the dialogue's place.
-    const float cornerLeft = place.hud2 ? place.nnLeft
+    float cornerLeft = place.hud2 ? place.nnLeft
                              : place.topPanel
                                  ? sw * 0.5f + place.maxW * 0.5f + panelSide + sh * kPanelGap * 2 + panelShift
                                  : sw * 0.5f + widthCap * 0.5f + sh * 0.03f;
-    const float cornerTop = place.hud2       ? place.nnTop
+    float cornerTop = place.hud2       ? place.nnTop
                             : place.topPanel ? sh * (kNnBottom + kPanelGap * 1.5f)
                                              : sh * kBelowBar;
     const int cornerMaxW =
         std::max(avg * 12, std::min(avg * 30, static_cast<int>(place.hud2 ? place.nnRight - place.nnLeft - 2 * padX
                                                                           : sw - sh * 0.045f - cornerLeft)));
     auto inCorner = [&](const Block& b) { return cornerOn && b.nn; };
+    if (cornerOn && !place.hud2 && std::any_of(g_blocks.begin(), g_blocks.end(), inCorner)) // (its place on the game's HUD: clear of what stands before it)
+    {
+        float cw = 0, ch = nameH * 2;
+        for (const LayoutBlock& b : g_layout.blocks) // (as it stood last; before it stands, its room)
+            if (b.corner)
+                cw = std::max(cw, b.w), ch = std::max(ch, b.y + b.h - g_layout.cornerTop);
+        cw = (cw > 0 ? cw : cornerMaxW) + 2 * padX;
+        const float W = static_cast<float>(sw), H = static_cast<float>(sh);
+        float x = 0, y = 0;
+        if (hudplaces::Free(hudplaces::Ask(hudplaces::Who::Warnings, W, H), cw, ch, cornerLeft - padX, cornerTop, {0, 0, W, H * 0.62f}, H * 0.004f, x, y))
+            cornerLeft = x + padX, cornerTop = y;
+    }
+    g_layout.cornerTop = cornerTop;
     // The comm portrait's slot (comm_portrait): while the game's comm window is open, the window sits
     // in a square at the top panel's left, the rows to its right (at most its native size, 0.11 H); in the tab layout
     // (space_narrow 5) beside the name in the tab, which widens and deepens for it (sized below, from the name's width).
     float nativePortrait = 0, slotS = 0, slotW = 0;
     const bool tabLayout = place.bodyTop > 0;
     const bool panelPortrait = place.topPanel && !soft && g_set.commPortrait;
-    const bool live = panelPortrait && CommWindowOpen(&nativePortrait) && nativePortrait > 1.0f;
+    const bool live = panelPortrait && CommWindowOpen(&nativePortrait) && nativePortrait > 1.0f && !commwin::HeadKeptOff(CommReceiver());
     // fade_with_channel ("dialogue can actually fade out right after the portrait fades out ... make
     // it work like that for all space dialogue"): when the game closes its window, the line it opened it for fades out
     // right after the channel-closed animation - never before its reading minimum
@@ -2984,10 +3555,17 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
     // the held picture (g_held): starts when the window closes under a line still showing, ends with that line
     if (live)
         g_held.holding = false;
-    else if (panelPortrait && !g_held.holding && g_liveBlock >= 0 && !g_held.px.empty() &&
+    else if (panelPortrait && !g_held.holding && g_liveBlock >= 0 && HaveCapture() &&
              GetTickCount64() - g_held.at < 400)
     {
-        g_held.holding = render::BuildImage(g_held.img, g_held.px, g_held.w, g_held.w);
+        if (g_set.portraitGpu) // the card's capture becomes the held picture as it is (no copy, no upload)
+        {
+            render::FreeImage(g_held.img);
+            g_held.img = g_cardCapture, g_cardCapture = render::Image(), g_held.cardOk = false;
+            g_held.holding = g_held.img.texture != nullptr;
+        }
+        else
+            g_held.holding = render::BuildImage(g_held.img, g_held.px, g_held.w, g_held.w);
         g_held.block = g_liveBlock, g_held.since = now;
     }
     g_liveBlock = -1;
@@ -3031,7 +3609,7 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
     const bool portraitInTab = tabLayout && portraitBlock >= 0 && portraitBlock == firstMain &&
                                !g_blocks[firstMain].speaker.empty() && g_set.nameMode == 0;
     // Rows too narrow beside it (under 20 characters: HUD 2's panel at 4:3, a narrow top panel): the portrait sits above its
-    // line in the panel, centred, the rows full width below (fix-text 5, 25 Oct 2026, the owner on vanilla's Donau fight
+    // line in the panel, centred, the rows full width below (fix-text 5, 25 Oct 2026, the maintainer on vanilla's Donau fight
     // at 1280x960: "the comm portrait was stuck at the left" - it went under HUD 2's nav, away from its dialogue)
     bool portraitTop = false;
     if (portraitOn && portraitBlock >= 0 && !portraitInTab)
@@ -3044,6 +3622,10 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
     std::vector<std::vector<Row>> blockRows;
     std::vector<float> heights;
     const bool inlineName = place.inBar && g_set.nameMode == 0; // inside the bar the name joins the first row
+    static u32 s_letters = 0; // (a letter that has come: the rows were laid out round its blank)
+    if (std::exchange(s_letters, render::LettersTaken()) != render::LettersTaken())
+        for (Block& b : g_blocks)
+            b.layoutPx = 0;
     for (Block& b : g_blocks)
     {
         // a line laid out beside the portrait keeps that width after the slot goes (it never re-wraps while read)
@@ -3082,8 +3664,8 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
         const bool corner = inCorner(b);
         if (g_set.nameMode == 0 && !inlineName && !b.speaker.empty() && !corner)
         {
-            rows.push_back(nameRow(b.speaker, b.nameArgb, static_cast<float>(bw), b.hostile));
-            h += nameH;
+            rows = nameRows(b, static_cast<float>(bw), false);
+            h += nameH * rows.size();
         }
         for (size_t ri = 0; ri < page->rows.size(); ++ri)
         {
@@ -3095,7 +3677,7 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
                 static const u32 kSeverity[] = {0xFF6CFF8A, 0xFFFFC24A, 0xFFFF6A4A};
                 const int sev = g_set.nnSeverity ? b.severity : 0;
                 u32 argb = kSeverity[sev];
-                // pulses toward white: one (warning) or two (danger) at 2 Hz from the line's start (< 3 Hz)
+                // pulses toward white: one (warning) or two (danger) at 2 Hz from the line's start
                 const float age = static_cast<float>(now - b.start);
                 if (sev > 0 && age < 0.5f * sev)
                 {
@@ -3125,7 +3707,7 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
     // ... if you expand the name part of the rectangle a bit"): as wide as the room between the bar and the NeuroNet box
     // allows, the portrait shrunk to fit beside the name (not below 0.05 H: then it stays where the game puts it), and as
     // deep as the portrait; the body starts below it.
-    // A "name · faction" speaker beside the portrait takes two rows, the name over the faction, as the game's own comm
+    // A "name \x00B7 faction" speaker beside the portrait takes two rows, the name over the faction, as the game's own comm
     // caption does (pilot name, then group): the tab stays narrow enough for the portrait at 4:3.
     int tabBlock = -1, tabNames = 1;
     float tabJump = 0, bodyTop = place.bodyTop, tabNameW = 0, tabNameH = 0;
@@ -3143,23 +3725,11 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
                 const bool withPortrait = portraitOn && portraitInTab;
                 const float room =
                     TabRoom(place) - 2 * panelSide - (withPortrait ? sh * (0.05f + kPanelGap) + 1.0f : 0.0f);
-                const size_t dot = tb.speaker.find(L" \x00B7 ");
-                if (withPortrait && dot != std::wstring::npos)
-                {
-                    Row second = nameRow(tb.speaker.substr(dot + 3), rows[0].argb, room, false);
-                    rows[0] = nameRow(tb.speaker.substr(0, dot), rows[0].argb, room, tb.hostile);
-                    // one size for both rows: the smaller (the other then fits too)
-                    const float mk = tb.hostile ? MarkerWidth(nameH) : 0.0f;
-                    if (second.scale > rows[0].scale)
-                        second.w *= rows[0].scale / second.scale, second.scale = rows[0].scale;
-                    else if (rows[0].scale > second.scale)
-                        rows[0].w = (rows[0].w - mk) * second.scale / rows[0].scale + mk, rows[0].scale = second.scale;
-                    rows.insert(rows.begin() + 1, second);
-                    heights[i] += second.h;
-                    tabNames = 2;
-                }
-                else
-                    rows[0] = nameRow(tb.speaker, rows[0].argb, room, tb.hostile);
+                const std::vector<Row> names = nameRows(tb, room, withPortrait);
+                const auto end = std::find_if(rows.begin(), rows.end(), [](const Row& r) { return !r.name; });
+                heights[i] += nameH * (static_cast<float>(names.size()) - static_cast<float>(end - rows.begin()));
+                rows.insert(rows.erase(rows.begin(), end), names.begin(), names.end());
+                tabNames = static_cast<int>(names.size());
                 for (int r = 0; r < tabNames; ++r)
                     tabNameW = std::max(tabNameW, rows[r].w), tabNameH += rows[r].h;
                 if (portraitOn && portraitInTab)
@@ -3268,7 +3838,7 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
     lastDraw = now, lastTop = place.fromTop;
     if (g_freshStack) // after Clear: the panel starts hidden (it slides in with the new game's first line)
         g_panel.s = 0, g_panel.sized = false, g_panel.alpha = 0, g_panel.tabNoRoom = false, g_freshStack = false;
-    const float k = fresh ? 1.0f : 1.0f - std::exp(-dt / kGlideTau);
+    const float k = fresh ? 1.0f : uiease::GlideShare(dt);
     anchor += (place.bottom - anchor) * k;
     // Stack fit (stack_fit; at 4:3 and in letterboxed story scenes a two-speaker stack covered a
     // large part of the picture; 2 Nov 2026 after playing it: "too fast and sudden", shrink the older lines and never the
@@ -3386,7 +3956,7 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
             {
                 const float maxPanel = place.maxW + 2 * panelSide;   // the placement's room (top or below the top row)
                 const float sideSlot = portraitInTab ? 0.0f : slotW; // the portrait's column beside the rows
-                const float tw = std::min(std::max(rowsW + sideSlot + 2 * panelSide, sh * kPanelMinW), maxPanel);
+                float tw = std::min(std::max(rowsW + sideSlot + 2 * panelSide, sh * kPanelMinW), maxPanel);
                 g_panel.top = place.panelTop;
                 // the tab around the first name (space_narrow 5), within the room between the bar and the NeuroNet box;
                 // with the portrait it holds both. That room is wider on the right (the NeuroNet box is narrower than the
@@ -3395,13 +3965,13 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
                 // the portrait")
                 const float tabRoom = TabRoom(place);
                 const float tabSlot = portraitInTab ? slotW : 0.0f;
-                float tabTarget =
-                    tabBlock >= 0 ? std::min(std::max(tabNameW + tabSlot + 2 * panelSide, sh * 0.16f), tabRoom) : 0.0f;
-                // a body hardly wider than the tab (no room for the step's chamfers): one rectangle when it fits the room
-                // between the bar and the NeuroNet box (it must not reach under the bar at the top), else a narrower tab
+                float tabTarget = 0;
+                if (tabBlock >= 0)
+                {
+                    const namelines::Widths fit = namelines::Panel(tw, std::max(tabNameW + tabSlot + 2 * panelSide, sh * 0.16f), tabRoom, maxPanel, sh * kChamW);
+                    tw = fit.body, tabTarget = fit.tab;
+                }
                 const float bodyW = tw;
-                if (tabBlock >= 0 && tw < tabTarget + 2 * sh * kChamW + 1)
-                    tabTarget = tw <= tabRoom ? tw : tw - 2 * sh * kChamW - 1;
                 // the panel's centre: the screen's, or as far right as the tab needs (the body kept on screen and clear of
                 // the cruise box); the tab stays centred on the body
                 panelCx = place.centerX;
@@ -3444,7 +4014,7 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
                     g_panel.sized = true;
                 else
                 {
-                    const float pk = 1.0f - std::exp(-pdt / kGlideTau);
+                    const float pk = uiease::GlideShare(pdt);
                     g_panel.x += (panelCx - g_panel.x) * pk;
                     g_panel.w += (bodyW - g_panel.w) * pk;
                     g_panel.h += (th - g_panel.h) * pk;
@@ -3533,6 +4103,60 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
         if (soft) // a movie: a transition runs while a block fades or glides (movie.cpp redraws at the display's rate)
             g_movie.animating = g_movie.animating || b.leaving >= 0 || (a > 0.01f && a < 0.995f) ||
                                 std::fabs(slot[bi] - b.y) > 0.5f;
+        // HUD 2's board (core\ui\subsbox.h): the main stack's lines as laid out here - their page's rows, each row's middle,
+        // the centre, the size, the stack fit's scale on them (as ZoomEnd scales the drawing round its pivot) and their times;
+        // the inline "Name:" with the space after it in the speaker's colour. The Neural Net's column, the top panel and the
+        // movies stay the module's alone
+        const bool posts = !soft && !corner && !inPanel;
+        // its look, once (Block::look): the module's own where HUD 2 draws no subtitles (the classic HUD, the new HUD off, the
+        // movies, the Neural Net's column, the top panel); else HUD 2's if HUD 2 drew the board it was first posted on - read the
+        // frame after, HUD 2 drawing the board of the frame before -, the module's own if not (HUD 2 not ready yet: from the next line)
+        if (b.look == Block::kLookOpen)
+        {
+            if (!posts || !huddoor::FlightHud())
+                b.look = Block::kLookOwn;
+            else if (b.board)
+                b.look = subsbox::board.drew == b.board ? Block::kLookHud2 : Block::kLookOwn;
+        }
+        if (posts && b.look != Block::kLookOwn && (b.leaving < 0 || now - b.leaving < b.fadeOut))
+        {
+            if (!b.board)
+                b.board = subsbox::board.serial;
+            const float s = fitS[bi], py = pivY[bi];
+            auto zoom = [&](float y) { return py + (y - py) * s; };
+            subsbox::Line l;
+            l.rgb = b.nameArgb & 0xFFFFFFu, l.x = textCx, l.px = static_cast<float>(px) * s;
+            l.text = (textArgb & 0xFFFFFFu) == 0xFFFFFFu ? 0 : textArgb & 0xFFFFFFu, l.hostile = b.hostile; // (white: HUD 2's own)
+            l.age = static_cast<float>(now - b.start), l.gone = b.leaving < 0 ? -1.0f : static_cast<float>(now - b.leaving);
+            float ry = b.y + (static_cast<int>(bi) == portraitBlock ? portraitDrop : 0.0f);
+            l.top = zoom(ry);
+            const auto& rs = blockRows[bi];
+            for (size_t i = 0; i < rs.size(); ++i)
+            {
+                const Row& r = rs[i];
+                int name = 0;
+                if (r.name)
+                    name = static_cast<int>(r.text.size());
+                else if ((g_set.nameMode == 1 || inlineName) && i == 0 && !b.speaker.empty() &&
+                         r.text.compare(0, b.speaker.size(), b.speaker) == 0)
+                {
+                    size_t n = b.speaker.size() + 1;
+                    while (n < r.text.size() && r.text[n] == L' ')
+                        ++n;
+                    name = static_cast<int>(std::min(n, r.text.size()));
+                }
+                l.rows.push_back({r.text, name, zoom(ry + r.h * 0.5f)});
+                std::vector<std::pair<size_t, size_t>> spans;
+                std::vector<float> pop;
+                if (!r.name && PopOf(b, r.text, r.words, now, spans, pop)) // (the spoken word: HUD 2 brightens it)
+                    for (size_t m = 0; m < spans.size(); ++m)
+                        if (pop[m] > 0)
+                            l.rows.back().lit.push_back({static_cast<int>(spans[m].first), static_cast<int>(spans[m].second), pop[m]});
+                ry += r.h;
+            }
+            l.bottom = zoom(ry);
+            subsbox::board.lines.push_back(std::move(l));
+        }
         if (a <= 0.01f)
             return;
         const auto& rows = blockRows[bi];
@@ -3632,6 +4256,11 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
             commBoxL = rowX(w) - padX, commBoxR = commBoxL + w + 2 * padX, commBoxT = by - padY;
             commBlock = static_cast<int>(bi);
         }
+        // HUD 2's lines are HUD 2's to draw: not in their first frame (their look still open), nor while HUD 2 draws them, nor as
+        // they go. One standing whose board HUD 2 did not draw (a refused or failed frame of it) is drawn in the module's own
+        // look: fails closed, a line is never lost
+        if (b.look == Block::kLookOpen || (b.look == Block::kLookHud2 && (g_hud2Took || b.leaving >= 0)))
+            return;
         // backing: one soft panel per speaker in the HUD's dark blue (its panels are translucent navy), feathered
         // over a few pixels instead of hard boxes per row
         // (none inside the letterbox bar - the black bar is the backing - nor inside the top panel)
@@ -3691,56 +4320,10 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
             const float tailX = x + render::TextWidth(g_font, head);
             if (split && b.hostile) // inline: the marker hangs left of the row (no backing inside the bar)
                 HostileMarker(x - MarkerWidth(r.h), ry + padY, r.h, a);
-            // the spoken-word pop (word_pop): each word's strength from its timing - up over kPopIn from its start, down
-            // over kPopOut once the next word starts (the last: once the audio ends)
+            // the spoken-word pop (word_pop): each word's strength from its timing (PopOf)
             std::vector<std::pair<size_t, size_t>> spans; // the row's words in r.text (begin, end)
             std::vector<float> pop;
-            bool popping = false;
-            if (g_set.wordPop && g_popFont.texture && !soft && r.words && !b.wordStarts.empty() && b.leaving < 0)
-            {
-                for (size_t c = 0; c < r.text.size();)
-                {
-                    while (c < r.text.size() && r.text[c] == L' ')
-                        ++c;
-                    size_t e = c;
-                    while (e < r.text.size() && r.text[e] != L' ')
-                        ++e;
-                    if (e > c)
-                        spans.push_back({c, e});
-                    c = e;
-                }
-                if (spans.size() == r.words->size())
-                {
-                    const float age = static_cast<float>(now - b.start);
-                    const float audio = static_cast<float>(b.audioEnd - b.start);
-                    for (const int wi : *r.words)
-                    {
-                        float pk = 0;
-                        if (wi >= 0 && static_cast<size_t>(wi) < b.wordStarts.size() && b.wordStarts[wi] >= 0)
-                        {
-                            // its time: until the next placed word starts (the last: until the audio ends)
-                            const float s = b.wordStarts[wi];
-                            float e = audio;
-                            for (size_t n = static_cast<size_t>(wi) + 1; n < b.wordStarts.size(); ++n)
-                                if (b.wordStarts[n] >= 0)
-                                {
-                                    e = b.wordStarts[n];
-                                    break;
-                                }
-                            if (static_cast<size_t>(wi) + 1 < b.wordStarts.size() && b.wordStarts[wi + 1] < 0)
-                                e = std::min(e, s + 0.5f); // unplaced words follow: not over all of them
-                            if (e > s && age >= s)
-                            {
-                                pk = std::clamp((age - s) / kPopIn, 0.0f, 1.0f) *
-                                     std::clamp(1.0f - (age - e) / kPopOut, 0.0f, 1.0f);
-                                pk = pk * pk * (3 - 2 * pk); // smoothstep: eases in and out
-                            }
-                        }
-                        pop.push_back(pk);
-                        popping |= pk > 0;
-                    }
-                }
-            }
+            const bool popping = g_popFont.texture && !soft && PopOf(b, r.text, r.words, now, spans, pop);
             if (!popping)
             {
                 under(x, ry + padY, head), under(tailX, ry + padY, tail);
@@ -3817,6 +4400,8 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
     // appears in place.
     g_layout.portraitS = 0;
     static float gx = 0, gy = 0, gs = 0;
+    static float gOff = 0;      // the way left to its place beside the rows, when that changed (into the tab): along the panel it rides at once,
+    static bool gTab = false;   // for the panel glides itself, and a glide after it stood in the name while the panel narrowed
     static bool wasLive = false; // the window was in the slot last frame (else it opens with the animation)
     static double openSince = 0;
     if (slotS > 0 && g_panel.alpha > 0.01f)
@@ -3826,9 +4411,10 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
                                            : g_panel.x - g_panel.w * 0.5f + panelSide;
         const float y = portraitInTab ? anchor : slot[portraitBlock]; // the slide offset added after the glide
         if (gs <= 0 || fresh)
-            gx = x, gy = y, gs = slotS;
+            gOff = 0, gx = x, gy = y, gs = slotS;
         else
-            gx += (x - gx) * k, gy += (y - gy) * k, gs += (slotS - gs) * k;
+            gOff = (gTab != portraitInTab ? gx - x : gOff) * (1 - k), gx = x + gOff, gy += (y - gy) * k, gs += (slotS - gs) * k;
+        gTab = portraitInTab;
         const float shownY = std::max(1.0f, gy + g_panel.yoff);
         // The channel opening and closing (a frozen last picture "did not look good"; "an animation
         // ... that signifies 'channel closed' in a way that fits Freelancer's HUD language"; then "if you have a fade
@@ -3969,7 +4555,7 @@ static void DrawImpl(int sw, int sh, bool ownScene, u32* soft)
 }
 
 // A game menu over the scene: the pause menu, the in-game load / save screens, Options, the yes / no dialog, the front
-// end's load screen (by their verified control names, docs\FREELANCER_RE.md "Main menu, load screens, pause menu") or
+// end's load screen (by their verified control names, docs\game\menus.md "Main menu, load screens, pause menu") or
 // the main menu (a shown control whose click handler is the main menu's, exe::MainMenuButtonClick - its buttons are
 // unnamed). The panel, the chatter feed and the HUD 2 preview step aside meanwhile (the comm panel drew over the pause
 // plate's title and the main menu: Extended HUD 2 verify, 25 Oct 2026, both ui_style values) and come back with the
@@ -4023,7 +4609,11 @@ static bool MenuOver()
 void Draw(bool ownScene)
 {
     PerfScope perf(g_perf.draw);
+    // HUD 2's board of the lines (core\ui\subsbox.h): begun every frame the lines are drawn, posted to by DrawImpl; HUD 2 drew
+    // the last one: its standing lines stay its own this frame (g_hud2Took; DrawImpl's Block::look)
+    g_hud2Took = subsbox::Begin(subsbox::board, Now(), g_set.boxBehind, g_set.enabled ? kSizes[g_set.size] : 0.0f);
     int sw = 0, sh = 0;
+    g_stood.lines = g_stood.lines && !g_blocks.empty();
     // nothing to draw (no line, the panel gone, no HUD 2 feed or sim): skip the menu poll too - it walks up to 8,000
     // control nodes 4 times a second (audit A3-8)
     if (g_blocks.empty() && g_panel.s <= 0 && g_feed.empty() && !g_hud2.sim)
@@ -4032,8 +4622,12 @@ void Draw(bool ownScene)
         return;
     if (render::ScreenSize(sw, sh))
     {
+        // (a flight's first frames: the lines of the scene before it stand on; with none there, one that comes waits for HUD 2)
+        if (subsbox::board.held && (!g_stood.lines || g_stood.sw != sw || g_stood.sh != sh))
+            return;
         DrawHud2Sim(ownScene, sw, sh);
-        DrawImpl(sw, sh, ownScene, nullptr);
+        if (!::talk::box.page) // (its drawer says them)
+            DrawImpl(sw, sh, ownScene, nullptr);
         DrawHud2Feed(sw, sh, ownScene);
     }
 }

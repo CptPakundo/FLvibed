@@ -1,0 +1,26 @@
+# Ten guns of six kinds in two groups, one damaged, one destroyed (weap.box.rows, weap.box.compact), over fight.txt.
+# over: its facts in place of the others'
+weapons.guns[0].name = "Scrambler I"
+weapons.guns[0].health = 0.35
+weapons.guns[1].name = "Scrambler I"
+weapons.guns[2].name = "Justice Mk II"
+weapons.guns[3].name = "Justice Mk II"
+weapons.guns[4].name = "Starbeam"
+weapons.guns[4].group = 1
+weapons.guns[4].ready = true
+weapons.guns[5].name = "Starbeam"
+weapons.guns[5].group = 1
+weapons.guns[5].ready = true
+weapons.guns[6].name = "Flashpoint"
+weapons.guns[6].group = 2
+weapons.guns[6].ready = false
+weapons.guns[7].name = "Flashpoint"
+weapons.guns[7].group = 2
+weapons.guns[7].ready = true
+weapons.guns[8].name = "Advanced Debilitator"
+weapons.guns[8].group = 2
+weapons.guns[8].ready = true
+weapons.gone[0].launcher = false
+weapons.gone[0].at = 9
+weapons.gone[0].name = "Buckshot Turret"
+weapons.gone[0].group = 2

@@ -1,4 +1,4 @@
-// Scene mix cues (pure; tests\mix_cues_test.cpp). A scene mix (gf_sounds.ini mix_*: a whole room scene's dialogue as
+// Scene mix cues (pure; tests\unit\mix_cues_test.cpp). A scene mix (gf_sounds.ini mix_*: a whole room scene's dialogue as
 // one track, started by the scene's THN SOUND entity) has its lines in data/mixes.tsv, each a window on the mix's own
 // clock (seconds from the sound's start). mixcues.cpp starts a mix's track when the game starts that sound and calls
 // these each frame: which lines are due, and whether the track is over.

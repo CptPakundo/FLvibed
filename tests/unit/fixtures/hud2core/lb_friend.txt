@@ -1,0 +1,14 @@
+# A friendly ship as the target, over lb_fight.txt+lb_map1.txt: the autopilot's order on it escorts (its hint's word and
+# the formation button's picture).
+# over: its facts in place of the others'
+target.name = "Liberty Navy Patrol"
+target.faction = "NAVY"
+target.attitude = 2
+target.range = 640
+target.closing = none
+contacts[3].name = "LIBERTY NAVY PATROL"
+contacts[3].range = 640
+contacts[3].closing = none
+contacts[3].attitude = 2
+pad.entries[7].word = "ESCORT"
+pad.entries[7].icon = "DATA\\interface\\HUD\\MNVR_formation.3db"

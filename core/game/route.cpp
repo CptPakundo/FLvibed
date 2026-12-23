@@ -1,6 +1,7 @@
 // Route planning for travel: the lane ride law, lane geometry and the planner that mixes flight and trade lanes.
 #include "game/route.h"
 
+#include "game/attitude.h"
 #include "game/avoid.h"
 #include "game/geom.h"
 #include "hook.h"
@@ -15,65 +16,12 @@ namespace route
 // ------------------------------------------------------------------ the lane ride law
 const LaneLaw& Law()
 {
-    static LaneLaw law;
-    static bool read = false;
-    if (read || !GetModuleHandleA("common.dll"))
-        return law;
-    read = true;
-    // Common.dll's LaneAction update (RVA 0x619D0): the end phase computes 1 - (1 - END / SPEED) x progress -
-    // `fld [SPEED]; fdivr [END]; fsubr [1.0]; fmul [esp+40]; fsubr [1.0]`; the entry ramp adds dt x RAMP to the speed
-    // fraction - `fmul [RAMP]; fadd [ebp+EC]; fst [ebp+EC]`. HDE 0.7.1: 2500 (float), 400 and 0.125 (doubles).
-    static const char kEndSig[] = "D9 05 ?? ?? ?? ?? DC 3D ?? ?? ?? ?? D8 2D ?? ?? ?? ?? D8 4C 24 40 D8 2D";
-    uintptr_t end = hk::FindModuleData("common.dll", kEndSig, 2);
-    uintptr_t endConst = hk::FindModuleData("common.dll", kEndSig, 8);
-    if (!end)
-    {
-        // FLUF's AllowAdjustableTradelaneSpeed (always on; FLUF Source\Common\Fixes\AllowAdjustableTradelaneSpeed.cpp
-        // 98-108) replaces `fld [SPEED]` with a jump into FLUF that loads the speed from its equipment manipulator -
-        // AbstractEquipmentManipulator::GetTradelaneSpeed returns 2500, the game's constant, unless a FLUF module
-        // overrides it (none shipped with the nightly does). The law is read from the original code (the module's
-        // file) only when the patched instruction is that jump into restore-style code (FLUF); anything else = the
-        // defaults (fails closed).
-        const uintptr_t at = hk::FindInModuleOriginal("common.dll", kEndSig, 0);
-        uintptr_t to = 0;
-        __try
-        {
-            if (at && Mem<u8>(at) == 0xE9)
-                to = at + 5 + Mem<i32>(at + 1);
-        }
-        __except (EXCEPTION_EXECUTE_HANDLER)
-        {
-            to = 0;
-        }
-        uintptr_t speedAt = 0, endAt = 0;
-        if (to && hk::IsRestoreStyle(to) && hk::OriginalPointer(at + 2, &speedAt) && hk::OriginalPointer(at + 8, &endAt))
-        {
-            end = speedAt;
-            endConst = endAt;
-            Log("lane law: common.dll's lane speed is FLUF's (adjustable tradelane speed; its base = the game's "
-                "constant): the law read from the original code");
-        }
-    }
-    const uintptr_t ramp = hk::FindModuleData("common.dll", "DC 0D ?? ?? ?? ?? D8 85 EC 00 00 00 D9 95 EC 00 00 00", 2);
-    if (end && endConst && ramp)
-    {
-        __try
-        {
-            const float speed = Mem<float>(end);
-            const double endSpeed = Mem<double>(endConst), rate = Mem<double>(ramp);
-            if (speed > 100 && speed < 100000 && endSpeed > 0 && endSpeed < speed && rate > 0 && rate < 10)
-            {
-                law.speed = speed;
-                law.endSpeed = static_cast<float>(endSpeed);
-                law.accel = static_cast<float>(rate) * speed;
-                law.exitRate = speed; // measured: from full speed to rest in 1.0 s
-                law.fromGame = true;
-            }
-        }
-        __except (EXCEPTION_EXECUTE_HANDLER)
-        {
-        }
-    }
+    const LaneLaw& law = lanelaw::Read();
+    static bool said = false;
+    if (law.viaFluf && !said)
+        Log("lane law: common.dll's lane speed is FLUF's (adjustable tradelane speed; its base = the game's "
+            "constant): the law read from the original code");
+    said = law.viaFluf;
     return law;
 }
 
@@ -218,16 +166,57 @@ float RideSpeed(const LaneLaw& law, const Lane& lane, float fromS, float s)
     return std::max(v, v0);
 }
 
-float RideTime(const LaneLaw& law, const Lane& lane, float fromS, float toS)
+// The law integrated from `a` to `b` in 50 m steps by the midpoint, the ramp counted from fromS.
+static float RideIntegral(const LaneLaw& law, const Lane& lane, float fromS, float a, float b)
 {
     const float ds = 50;
     float t = 0;
-    for (float s = fromS; s < toS; s += ds)
+    for (float s = a; s < b; s += ds)
     {
-        const float step = std::min(ds, toS - s);
+        const float step = std::min(ds, b - s);
         t += step / RideSpeed(law, lane, fromS, s + step * 0.5f);
     }
     return t;
+}
+
+float RideTime(const LaneLaw& law, const Lane& lane, float fromS, float toS)
+{
+    return RideIntegral(law, lane, fromS, fromS, toS);
+}
+
+float RideTimeLeft(const LaneLaw& law, const Lane& lane, float fromS, float atS)
+{
+    const float len = lane.length();
+    if (lane.at.size() < 2)
+        return -1;
+    if (atS >= len) // past the last ring: the end phase's rest, by the distance it carries the ship
+        return law.endCarry > 0 ? law.endDwell * std::max(0.0f, 1 - (atS - len) / law.endCarry) : 0;
+    return RideIntegral(law, lane, fromS, std::max(atS, fromS), len) + law.endDwell;
+}
+
+float Lane::Along(const float p[3]) const
+{
+    const size_t n = at.size();
+    if (n < 2)
+        return 0;
+    float best = -1, bestS = 0;
+    for (size_t i = 1; i < n; ++i)
+    {
+        const float sx = x[i] - x[i - 1], sy = y[i] - y[i - 1], sz = z[i] - z[i - 1];
+        const float len2 = sx * sx + sy * sy + sz * sz;
+        if (len2 <= 0)
+            continue;
+        float f = ((p[0] - x[i - 1]) * sx + (p[1] - y[i - 1]) * sy + (p[2] - z[i - 1]) * sz) / len2;
+        if (i > 1)
+            f = std::max(f, 0.0f); // before the first ring only on the first segment
+        if (i < n - 1)
+            f = std::min(f, 1.0f); // past the last ring only on the last
+        const float dx = x[i - 1] + sx * f - p[0], dy = y[i - 1] + sy * f - p[1], dz = z[i - 1] + sz * f - p[2];
+        const float d2 = dx * dx + dy * dy + dz * dz;
+        if (best < 0 || d2 < best)
+            best = d2, bestS = at[i - 1] + f * (at[i] - at[i - 1]);
+    }
+    return bestS;
 }
 
 // ------------------------------------------------------------------ planning
@@ -619,7 +608,7 @@ Plan Make(const flight::Model& m, const float pos[3], float speed, const std::ve
                 const u32 ring = space::PlanetDockRing(planet);
                 const auto r = objects.find(ring);
                 float att = 0;
-                if (ring && r != objects.end() && (!space::AttitudeToPlayer(ring, att) || att > prm.ringAttitude))
+                if (ring && r != objects.end() && (!space::AttitudeToPlayer(ring, att) || !attitude::Hostile(att))) // (a hostile ring refuses the dock)
                 {
                     // to the ring, stopping beside it: the dock itself waits for the instruction to dock (a mission's
                     // "Fly to Planet X" comes before its "Dock with Planet X", with dialogue between)
@@ -634,7 +623,7 @@ Plan Make(const flight::Model& m, const float pos[3], float speed, const std::ve
             pl.items.push_back(it);
         }
         // any other entry before the last - a waypoint the player set (the nav map's X; a best path never has one) - is flown through in order:
-        // left out, TRAVEL flew straight to the list's last point (the owner, 7 Nov 2026)
+        // left out, TRAVEL flew straight to the list's last point (the maintainer, 7 Nov 2026)
         else
         {
             it.kind = Kind::Via;

@@ -1,0 +1,35 @@
+# The autopilot's goal panel with keyboard and mouse: the SETTINGS tab, nine rows where seven stand, the second the first one shown
+# (the arrows over and under), its keys in the foot; every piece is a place to press (h2_lb.h GoalPiece).
+# over: its facts in place of the others'
+pad.goals.open = true
+pad.goals.tab = 2
+pad.goals.focus = 4
+pad.goals.first = 1
+pad.goals.title = "Never leave a fight early; leave when clearly outmatched below 60 % hull; or leave sooner."
+pad.goals.rows[0].word = "ROLE"
+pad.goals.rows[0].line = "FLY AND FIGHT"
+pad.goals.rows[0].ready = true
+pad.goals.rows[1].word = "ENGAGE"
+pad.goals.rows[1].line = "ANY HOSTILE"
+pad.goals.rows[1].ready = true
+pad.goals.rows[2].word = "MISSILES"
+pad.goals.rows[2].line = "ON"
+pad.goals.rows[2].ready = true
+pad.goals.rows[3].word = "COUNTERMEASURES"
+pad.goals.rows[3].line = "ON"
+pad.goals.rows[3].ready = true
+pad.goals.rows[4].word = "REPAIR"
+pad.goals.rows[4].line = "UNDER HALF THE HULL"
+pad.goals.rows[4].ready = true
+pad.goals.rows[5].word = "LOOT"
+pad.goals.rows[5].line = "OFF"
+pad.goals.rows[5].ready = true
+pad.goals.rows[6].word = "CAUTION"
+pad.goals.rows[6].line = "NOT AVAILABLE"
+pad.goals.rows[6].ready = false
+pad.goals.rows[7].word = "A ROW MORE"
+pad.goals.rows[7].line = "ON"
+pad.goals.rows[7].ready = true
+pad.goals.rows[8].word = "AND THE LAST"
+pad.goals.rows[8].line = "ON"
+pad.goals.rows[8].ready = true

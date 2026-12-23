@@ -1,10 +1,13 @@
 // FLvibed - the game's own text, larger ("very legible and readable in all windows, all HUD elements,
 // all modals - EVERYTHING"). The game keeps two font tables, both from DATA\FONTS: fonts.ini (a fraction of the screen's height
 // per nickname, every text control) and rich_fonts.ini (pixels at 768 lines per id, the rich text: infocards, job and news
-// text). docs\FREELANCER_RE.md "The game's text size is its font's". Pure: the files' reading and the sizes; gametext.cpp writes.
+// text). docs\game\windows.md "The game's text size is its font's". Pure: the files' reading and the sizes; gametext.cpp writes.
 // The sizes always come from the files, so applying twice, or after a hot reload, never compounds.
 #pragma once
+#include "game/ini.h"
+
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -89,7 +92,7 @@ inline std::vector<Rich> ParseRich(const std::string& text)
           {
               std::string k, v;
               if (!line.empty() && line[0] == '[')
-                  trueType = line == "[TrueType]";
+                  trueType = _stricmp(line.c_str(), "[TrueType]") == 0; // (case-blind as the game's own reader: a decoded BINI file's names come lower case)
               else if (trueType && KeyValue(line, k, v) && k == "font")
               {
                   const size_t a = v.find(','), b = a == std::string::npos ? a : v.find(',', a + 1);
@@ -98,5 +101,22 @@ inline std::vector<Rich> ParseRich(const std::string& text)
               }
           });
     return out;
+}
+
+// A font file's bytes as the text the two parsers read. Vanilla 1.1 ships fonts.ini and rich_fonts.ini as binary BINI (HD Edition
+// as text): read raw, they parsed as empty and the text size refused on 1.1, and with it windowtext's whole layout (audit 266_).
+// Core's ini reader decodes BINI into sections, written out here as "[section]" and "key = value" lines.
+inline std::string Text(const std::vector<char>& bytes)
+{
+    if (bytes.size() < 4 || memcmp(bytes.data(), "BINI", 4) != 0)
+        return std::string(bytes.begin(), bytes.end());
+    std::string text;
+    for (const ini::Section& s : ini::Parse(bytes))
+    {
+        text += "[" + s.type + "]\n";
+        for (const auto& kv : s.kv)
+            text += kv.first + " = " + kv.second + "\n";
+    }
+    return text;
 }
 } // namespace fontscale

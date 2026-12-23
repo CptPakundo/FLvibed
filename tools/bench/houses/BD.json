@@ -1,0 +1,59 @@
+{
+  "_about": "Blood Dragons (house.BD.*), the HoloHUD's house file (h2_house.h HouseRead). The approved round's look is personas_r4's BD: r4.py fam('BD') (personas_r4\\type\\scripts\\r4.py :824-858) draws the families' chain fam.py make('BD', state, 'medium'). Its values, paths under build\\package\\centre_rnd\\phase2\\holo_rnd\\personas_r4\\type\\fam\\: fam.py FAMS['BD'] (laced lacquer armour, personas_r2: :702-719), shape sh_bd (:97-102), CHIPS 'step' (:109), its extras ex_bd2 (:298-312) and ku_second (:283-285); its arch cells arch2.py s_bd (:152-158). Decided: house.BD.calm, .face, .row, .hold (decided.tsv 489, 467, 512, 518).",
+  "id": "BD",
+  "name": "Blood Dragons",
+  "game_name": "fc_bd_grp",
+  "_game_name": "the faction's own name (initialworld.ini [Group] ids_name)",
+  "dress": "blooddragons_scales_traced.json",
+  "_dress": "house.BD.row: scales square at the rim and round toward the ship (arch2.py s_bd)",
+  "drawn": "house.BD.calm house.BD.face house.BD.row arch.house.rim; designer values never asked: the sample counts (the crest's outer ring 8 points and its inner ring drawn as a 4-point disc, the mock-up's 36 each; the scales' round 4 points), the foot's steps drawn as cuts, the crest's middle ring left out (all three cut for the kept bar), the arch cells' colours and motifs (the Order's, order_keystones_traced.json); the ribs (raster 'ribs') drawn through the arch's lit cells with the patterns only (the dress's raster 'rows', its depth fitted to BD_calm_1920); the red lacquer body drawn under the arch's rows only (blooddragons_scales_traced.json: field); not drawn: that wash and its ribs over the panels, the rule and lace knots round the status word (tab 'laced'), the card's scale cells (cells 'scale'), the scales' gold edge (it waits for the scale's own shape to match the approved round; the knot is drawn, the row's mark), the hold (the HoloHUD arch takes no Hold yet)",
+  "type": "BD",
+  "_type": "house.BD.face: Antonio (tools\\bench\\type_scheme.tsv BD)",
+  "fams": {"trim": [[226, 190, 112], [204, 168, 96]]},
+  "_fams": "fam.py FAMS['BD'] trim (226,190,112)-(204,168,96) (:703): the crest's and the lace's gold",
+  "look": {"second": 0.0, "cornerHot": 0.0, "emitter": 0.4, "gap": 0.30, "wordGlow": 0.15},
+  "_look": "fam.py FAMS['BD'] var (:718): second 0, cornerhot 0, emitter 0.4, gap 0.30, wglow 0.15",
+  "reach": [7, 24, 7, 7],
+  "life": {"line": 0.3, "glass": 0.9, "wide": 70, "every": 6.5, "way": -90, "swell": 0.2, "band": 0.5},
+  "_life": "its calm motion (LifeHabit): a soft band climbing each panel; its numbers designer values, not asked",
+  "_reach": "the crest's outer ring 12.5 + 10 u over the top (+0.75); in danger and damage the second line 6 u round the panel (+0.7)",
+  "situations": {
+    "calm": [[238, 219, 180], [243, 229, 199]],
+    "danger": [[255, 112, 20], [255, 80, 28]],
+    "combat": [[236, 72, 156], [220, 66, 184]],
+    "damage": [[255, 124, 84], [255, 76, 48]]
+  },
+  "_situations": "house.BD.calm pale gold (238,219,180)-(243,229,199) (decided.tsv 489; fam.py FAMS['BD'] medium :716); its danger, combat and damage the same row's; the other situations the base's (fam.py states_of :730-736)",
+  "panel": {
+    "_": "fam.py sh_bd (:97-102): an armour plate, every corner a square step, 9 u on top, 5 u at the foot; under 40 u of height (CvF.box) four 2 u cuts",
+    "corners": [["step", 9], ["step", 9], ["cut", 5, 5], ["cut", 5, 5]],
+    "_corners": "the foot's 5 u steps drawn as 5 u cuts (designer value, not asked): with four steps and the crest the danger frame drew over the 40,000 kept bar at 1920 (all four steps, no crest: 39,741; the top steps, foot cuts and the crest: 39,543)",
+    "smallH": 40, "small": [["cut", 2, 2], ["cut", 2, 2], ["cut", 2, 2], ["cut", 2, 2]]
+  },
+  "chip": {"_": "fam.py CHIPS 'step' (:109): the two top corners stepped 3 u", "corners": [["step", 3], ["step", 3], "square", "square"]},
+  "ornaments": [
+    {"_": "the crest (ku_blood_dragon's emblem) wholly over the top right corner: its centre 12 u in, 12.5 u up; the outer ring 10 u, 1.5 u, 0.95 (ex_bd2 :303-305)", "kind": "circle", "fam": "trim", "r": 10, "w": 1.5, "v": 0.95, "seg": 8, "minH": 60,
+     "pts": [{"x": [2, 0, -12], "y": [0, 0, -12.5]}]},
+    {"_": "... (the middle ring 6.4 u, 1.1 u, 0.8 not drawn: 540 kept vertices at 6 points put the danger frame over the 40,000 bar) the inner ring 2.8 u, 2.2 u wide, 1.0 (ex_bd2 :305): drawn as its disc, 3.9 u (its outer edge), 4 points (designer value, not asked: the kept bar)", "kind": "disc", "fam": "trim", "r": 3.9, "v": 1.0, "seg": 4, "minH": 60,
+     "pts": [{"x": [2, 0, -12], "y": [0, 0, -12.5]}]},
+    {"_": "a row of lace knots over the top edge: floor((W - 60 u) / 16 u) squares 3.2 u, every 16 u from 16 u in, 7 .. 3.8 u up, 0.9 (ex_bd2 :308-310)", "kind": "fill", "fam": "trim", "v": 0.9, "minH": 60,
+     "repEvery": 16, "repSub": 60, "repFloor": true, "repMin": 0, "repDx": 16,
+     "pts": [{"x": [0, 0, 14.4], "y": [0, 0, -7]}, {"x": [0, 0, 17.6], "y": [0, 0, -7]}, {"x": [0, 0, 17.6], "y": [0, 0, -3.8]}, {"x": [0, 0, 14.4], "y": [0, 0, -3.8]}]},
+    {"_": "danger and damage: a second line round the panel 6 u out, 1.4 u, 0.9 (ku_second :283-285, ex_bd2 :311-312)", "kind": "rail", "fam": "frame", "r": 6, "w": 1.4, "v": 0.9, "seg": 1, "minH": 60,
+     "_seg": "its steps one segment each (designer value, not asked: the kept bar)", "sits": ["danger", "damage"]}
+  ],
+  "generic": {
+    "_": "the crest over the middle of the armour plate, the lace running to it from both shoulders (the maintainer, 10 Dec 16:06: \"Yes, all of them.\")",
+    "reach": [7, 24, 7, 7],
+    "panel": {"corners": [["step", 9], ["step", 9], ["cut", 5, 5], ["cut", 5, 5]], "smallH": 40, "small": [["cut", 2, 2], ["cut", 2, 2], ["cut", 2, 2], ["cut", 2, 2]]},
+    "ornaments": [
+      {"_": "the crest's ring", "kind": "circle", "fam": "trim", "r": 10, "w": 1.5, "v": 0.95, "seg": 8, "minH": 60,
+       "pts": [{"x": [1, 0, 0], "y": [0, 0, -12.5]}]},
+      {"_": "... its heart", "kind": "disc", "fam": "trim", "r": 3.9, "v": 1.0, "seg": 4, "minH": 60,
+       "pts": [{"x": [1, 0, 0], "y": [0, 0, -12.5]}]},
+      {"_": "the lace knots from both ends to it", "kind": "fill", "fam": "trim", "v": 0.9, "minH": 60, "repEvery": 32, "repSub": 40, "repFloor": true, "repMin": 0, "repDx": 16, "both": true,
+       "pts": [{"x": [0, 0, 14.4], "y": [0, 0, -7]}, {"x": [0, 0, 17.6], "y": [0, 0, -7]}, {"x": [0, 0, 17.6], "y": [0, 0, -3.8]}, {"x": [0, 0, 14.4], "y": [0, 0, -3.8]}]},
+      {"_": "danger and damage: the second line", "kind": "rail", "fam": "frame", "r": 6, "w": 1.4, "v": 0.9, "seg": 1, "minH": 60, "sits": ["danger", "damage"]}
+    ]
+  }
+}

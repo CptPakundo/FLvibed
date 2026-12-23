@@ -1,0 +1,7 @@
+# The aim on a lead in range (cursor.firenow), the guns firing, over fight.txt+middle.txt.
+# over: its facts in place of the others'
+aim.x = 0.595
+aim.y = 0.385
+aim.fire_now = true
+weapons.guns[0].firing = true
+weapons.guns[1].firing = true

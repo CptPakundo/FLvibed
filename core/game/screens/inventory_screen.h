@@ -15,10 +15,10 @@ struct Sym; // core\hook.h: a signed game symbol
 
 namespace inventoryscreen
 {
-// A new model (the runtime's open): it points at the one Kept.
-void Open(Model& m);
-// The one Kept (the shell's verb `nnpage` and its ship view read it on every page).
+// The one Kept (the shell's verb `nnpage` and its ship view read it on every page); Edit for the page's input, which moves its
+// focus. A model holds a copy of its view's part (Shown): Prepare makes it, Drawn takes back what the view laid out.
 const Kept& State();
+Kept& Edit();
 // The reset of a page change (the shell's, as the old one: on every change of page or window, the INVENTORY or another).
 void Reset();
 // Every frame of the shell, whichever page stands: the walk's deferral clocks (SyncDue) go on.
@@ -28,8 +28,12 @@ void Clock(float dt);
 // selection catches up with a walk when due, the game's list follows the page's shown rows (SyncList), the rows read every
 // 0.5 s (at once on the open; 0.12 s after a mount) with the filters' words, the game's selection put back on the focus.
 void Update(Model& m, u32 root, float dt);
-// What the page read as it drew, right before its view (after the shell's baseinfo::Refresh and its placing).
+// What the page read as it drew, right before its view (after the shell's baseinfo::Refresh and its placing), and the view's
+// part of the Kept copied in (Shown).
 void Prepare(Model& m, u32 root);
+// Right after the view (pagerun.h PageInput::Drawn): what it laid out (the list's room, the cells it cut, the ship view's
+// place) back in the Kept.
+void Drawn(const Model& m);
 
 // Live answers for the prompts and the shell (read when asked, as the old page did).
 int FilterOf(u32 root);

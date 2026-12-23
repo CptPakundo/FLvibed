@@ -1,7 +1,7 @@
 // The INFO page's text (audit R3, docs\NEURONET_PLAN.md "INFO"): the pure half. nnhelp_screen.cpp lets the game's own appenders
-// fill a RenderDisplayList the mod owns, in the order the game's NN_Help window fills its own (docs\FREELANCER_RE.md "The
+// fill a RenderDisplayList the mod owns, in the order the game's NN_Help window fills its own (docs\game\world\bretonia_part2.md "The
 // INFO page's composers"), and Common.dll's BinaryRDLWriter writes it out as records. This file reads those records into
-// paragraphs of runs and lays them out into lines for a width. No game call, no system headers: tests\infobody_test.cpp
+// paragraphs of runs and lays them out into lines for a width. No game call, no system headers: tests\unit\infobody_test.cpp
 // runs the same code.
 //
 // The records (BinaryRDLWriter::write_buffer, read in Common.dll 12 Nov 2026): u32 type, u32 length, the payload, the next
@@ -11,6 +11,7 @@
 // set mask (the writer drops the default flag: audit 84_), so colour 0 is the style's own colour.
 #pragma once
 #include "common.h"
+#include "../glyphset.h"
 
 #include <algorithm>
 #include <utility>
@@ -19,7 +20,8 @@ namespace inforules
 {
 constexpr u32 kTra = 1, kText = 2, kPara = 5, kStyle = 6;
 constexpr u16 kStyleHeading = 0xF64; // STYLE_NN_BOLD: the market's headings ("Ships For Sale" ...)
-constexpr u16 kStyleBody = 0x9CA4;   // STYLE_NN: everything else
+constexpr u16 kStyleFront = 0x4433;  // the multiplayer front end's headings (Freelancer-Decomp page_character_create.cpp ShowSelection)
+constexpr u16 kStyleBody = 0x9CA4;  // STYLE_NN: everything else
 constexpr u32 kBold = 1, kItalic = 2, kUnderline = 4;
 
 struct Run
@@ -94,7 +96,7 @@ inline std::vector<Para> Parse(const unsigned char* buf, size_t size)
         {
             u16 id;
             memcpy(&id, p, 2);
-            heading = id == kStyleHeading;
+            heading = id == kStyleHeading || id == kStyleFront;
         }
         at += 8 + len;
     }
@@ -153,22 +155,9 @@ inline std::wstring StyleLine(const Para& p)
     return styled ? L"~" + s : std::wstring();
 }
 
-// A superscript digit (the planets' "10\x00B2\x2074 kg": U+00B9, U+00B2, U+00B3, U+2070, U+2074..U+2079) as its plain
-// digit, 0 for any other character: the page's font has none of U+2070..U+2079, so it draws them small and raised.
-inline wchar_t SuperDigit(wchar_t c)
-{
-    if (c == 0x00B9)
-        return L'1';
-    if (c == 0x00B2 || c == 0x00B3)
-        return static_cast<wchar_t>(L'2' + (c - 0x00B2));
-    if (c == 0x2070)
-        return L'0';
-    if (c >= 0x2074 && c <= 0x2079)
-        return static_cast<wchar_t>(L'4' + (c - 0x2074));
-    return 0;
-}
+using glyphset::SuperDigit; // (the one table of the raised digits)
 
-// ---- the market's lists (the owner, 12 Nov 2026: "aligned, price column"). The game writes each section as a heading
+// ---- the market's lists (the maintainer, 12 Nov 2026: "aligned, price column"). The game writes each section as a heading
 // paragraph (STYLE_NN_BOLD: "Ships For Sale ") and then one paragraph per item, indented with spaces - four before the
 // first, five before the rest ("    Boron $155", "     Consumer Goods $66") - the price, where the section has one, after
 // the item's last space; a paragraph of spaces closes the section. HUD 2 lays them out in its own grid: every name at the

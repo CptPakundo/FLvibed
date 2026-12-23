@@ -2,24 +2,34 @@
 // core\flexe.h "HUD 2 readers"), Common.dll's exported accessors (CShip, CEEngine, CETractor, CEGun, Universe,
 // Archetype, Reputation::Vibe), server.dll's pub:: functions, the system files for the zone and lane names. Cheap: names
 // cached by id, lists refreshed at most 10 Hz, every object read guarded (__try, in small POD-only helpers) and
-// class-checked against Common.dll's exported vtables; anything unknown reads as unknown. Facts: docs\FREELANCER_RE.md
+// class-checked against Common.dll's exported vtables; anything unknown reads as unknown. Facts: docs\game\README.md
 // "HUD 2 readers".
 #include "hudinfo.h"
 
 #include "fldll.h"
+#include "clock.h"
 #include "flexe.h"
 #include "game/ai.h"
+#include "game/arrival.h"
+#include "game/dockqueue.h"
 #include "game/fl.h"
 #include "game/flhash.h"
 #include "game/geom.h"
 #include "game/hostcalls.h"
 #include "game/ini.h"
 #include "game/navview_rules.h"
+#include "game/flight.h"
+#include "game/gameclock.h"
+#include "game/route.h"
 #include "game/space.h"
+#include "game/surfacerange.h"
 #include "log.h"
+#include "safemem.h"
 #include "str.h"
 #include "text.h"
+#include "ui/winplates.h"
 
+#include <cmath>
 #include <fstream>
 #include <sstream>
 #include <unordered_map>
@@ -42,6 +52,8 @@ struct Fns
     u32(__thiscall* rootId)(const void*) = nullptr;            // Archetype::Root::get_id
     bool(__thiscall* anyThrusters)(const void*) = nullptr;     // CShip::any_thrusters_on
     float(__thiscall* thrustRatio)(const void*) = nullptr;     // CShip::get_thrust_power_ratio
+    bool(__thiscall* usingLane)(const void*) = nullptr;        // CShip::is_using_tradelane
+    float(__thiscall* laneSpeed)(void*) = nullptr;             // CShip::get_tradelane_speed (a lane ride's speed)
     void*(__thiscall* equipFirst)(void*, u32) = nullptr;       // CEquipManager::FindFirst(EquipmentClass)
     void*(__thiscall* equipById)(void*, u16) = nullptr;        // CEquipManager::FindByID(sub-object id)
     bool(__thiscall* equipActive)(const void*) = nullptr;      // CEquip::IsActive
@@ -99,6 +111,8 @@ const Fns& F()
     Get(f.rootId, c, "?get_id@Root@Archetype@@QBEIXZ");
     Get(f.anyThrusters, c, "?any_thrusters_on@CShip@@QBE_NXZ");
     Get(f.thrustRatio, c, "?get_thrust_power_ratio@CShip@@QBEMXZ");
+    Get(f.usingLane, c, "?is_using_tradelane@CShip@@QBE_NXZ");
+    Get(f.laneSpeed, c, "?get_tradelane_speed@CShip@@QAEMXZ");
     Get(f.equipFirst, c, "?FindFirst@CEquipManager@@QAEPAVCEquip@@I@Z");
     Get(f.equipById, c, "?FindByID@CEquipManager@@QAEPAVCEquip@@G@Z");
     Get(f.equipActive, c, "?IsActive@CEquip@@UBE_NXZ");
@@ -146,7 +160,7 @@ bool IsTractor(const void* o) { return hk::IsExportedClass(o, "common.dll", "??_
 bool IsGun(const void* o) { return hk::IsExportedClass(o, "common.dll", "??_7CEGun@@6B@"); }
 
 constexpr u32 kClassSolar = 0x303, kClassShip = 0x503, kClassLoot = 0x803;
-constexpr u32 kEquipManager = 0xE4; // CEqObj +0xE4 (FLHookSDK CEqObj; core\game\space_internal.h, ai.cpp)
+constexpr u32 kEquipManager = 0xE4; // CEqObj +0xE4 (FLHookSDK CEqObj; core\game\world_objects.h, ai.cpp)
 constexpr u32 kEquipEngine = 1u << 17, kEquipTractor = 1u << 20;
 
 // ---- guarded reads (POD only: __try cannot sit in a function that unwinds objects)
@@ -545,7 +559,7 @@ float GunLock(void* eq, uintptr_t munition)
     }
 }
 
-// ---- the weapon groups (Freelancer.exe's manager exe::WeaponGroups, docs\FREELANCER_RE.md "HUD 2 readers"): the
+// ---- the weapon groups (Freelancer.exe's manager exe::WeaponGroups, docs\game\hud.md "HUD 2 readers"): the
 // current group (0-based) at +0x28 (its getter exe::WeaponGroupCurrent); the stored groups as a vector of pointers
 // (begin +0xC, end +0x10); each group {vector<std::string> first +4 / last +8 / end +0xC; int index +0x10}; each
 // entry a VC6 std::string of the hardpoint name, 0x10 bytes (+0 allocator, +4 char*, +8 length, +0xC capacity). The
@@ -776,41 +790,36 @@ struct LaneCache
 };
 LaneCache g_lane;
 
-// A speed from position deltas between calls (the lane ride moves the ship by position: get_velocity reads ~2 m/s)
-float PositionSpeed(const float pos[3])
+// ---- the ride as the lane law sees it (route::Lane): the entry ring to the lane's last ring in the ride's direction,
+// for the time left (route::RideTimeLeft); rebuilt per ride
+struct RideLane
 {
-    static float last[3];
-    static double lastT = 0, speed = 0;
-    const double t = Now();
-    if (lastT > 0 && t - lastT <= 0.02)
-        return static_cast<float>(speed); // same frame / too soon: keep the estimate
-    if (lastT > 0 && t - lastT < 1.0)
-    {
-        const double v = Dist(pos, last) / (t - lastT);
-        speed = speed > 0 ? speed * 0.6 + v * 0.4 : v;
-    }
-    else
-        speed = 0;
-    memcpy(last, pos, sizeof(last));
-    lastT = t;
-    return static_cast<float>(speed);
-}
+    u32 entry = 0, last = 0;
+    route::Lane lane;
+    float fromS = 0; // where the ride started along it (the ramp's start)
+    bool ok = false;
+};
+RideLane g_ride;
 
 // ---- the moments the game state changed (sampled whenever a reader runs; HUD 2 reads them every frame)
 struct Edges
 {
     bool jumping = false; // a jump seen from its docking sequence on
-    double jumpStart = 0;
+    double jumpStart = 0; // the game clock (gameclock.h), as jumpArrived: the jump runs on game time
     u32 jumpGate = 0;
     float jumpTotal = 0;
+    float jumpFlight = -1;   // a jump hole's flight into the hole at the start (arrival::HoleFlight; -1 a gate)
+    u32 jumpFrom = 0;        // the system the jump started in
+    double jumpArrived = 0;  // when the system changed (0: not yet)
+    bool jumpInSeen = false; // CShip::is_jumping read since the system changed (the jump-in)
     std::wstring jumpToward;
     bool jumpTail = false; // the arrival's dock maneuver at the far gate (not a dock of the player's)
     bool lane = false;
     u32 laneLast = 0;
-    float laneVmax = 0;   // the ride's top speed (the lane's own; the ship slows only into the last ring)
     float laneTotal = 0;  // metres from the entry ring to the last ring (this ride)
     int laneRings = 0;    // rings from the one after the entry to the last (this ride)
-    double laneStart = 0; // when this ride began
+    float laneFrom[3] = {}; // the ship's server position at the ride's start (its first read)
+    int laneWay = 0;        // the ride's direction from the entry ring: 1 next_ring, -1 prev_ring, 0 not known yet
     double laneEnded = -1; // a ride that ended short of its last ring
 };
 Edges g_edges;
@@ -859,13 +868,14 @@ std::vector<WeaponInfo> Weapons()
     {
         WeaponInfo i;
         // the archetype id from the mounted equipment itself (CEquip::EquipArch -> Root::get_id; space::Weapon::archId
-        // reads Root +4, which is not the nickname hash - docs\FREELANCER_RE.md "HUD 2 readers")
+        // reads Root +4, which is not the nickname hash - docs\game\hud.md "HUD 2 readers")
         i.arch = EquipArchId(EquipById(ship, w.subObj));
         i.name = EquipName(i.arch);
         i.launcher = w.homing;
         i.ammo = w.ammo;
         i.on = w.active;
         i.slot = space::FireSlotsAreTheGames() ? w.fireSlot : 0;
+        i.sub = w.subObj;
         if (n >= 0 && cur >= 0)
         {
             u32 bits = 0;
@@ -897,7 +907,7 @@ std::wstring EquipName(u32 arch)
 }
 
 // ================================================================================================ names
-static std::wstring SystemNameOf(u32 system)
+std::wstring SystemNameOf(u32 system)
 {
     static std::unordered_map<u32, std::wstring> cache;
     if (!system)
@@ -1107,6 +1117,254 @@ std::wstring RepName(u32 repId)
 }
 
 float ObjectRadius(u32 id) { return RadiusOf(id); }
+
+// ---- the surface range (surfacerange.h): the game's label's own reads, through the object's own vtable (as 0x4ED180 and
+// 0x4EF030 call them; the slots from CObject's exported vtable, an override in CSimple / CShip kept)
+static hk::Virtual g_objCom{"common.dll", "??_7CObject@@6B@", "?get_center_of_mass@CObject@@UBE?AVVector@@XZ"};
+static hk::Virtual g_objRadius{"common.dll", "??_7CObject@@6B@", "?get_physical_radius_r@CObject@@UBEMAAVVector@@@Z"};
+static hk::Virtual g_objVelocity{"common.dll", "??_7CObject@@6B@", "?get_velocity@CObject@@UBE?AVVector@@XZ"};
+
+struct BodyRead
+{
+    float com[3], vel[3], sphere[3], radius;
+    bool velOk;
+    bool lane;        // a ship riding a trade lane (CShip::is_using_tradelane): `vel` is then the lane speed along its step + physVel
+    float physVel[3]; // its physics velocity (get_velocity; on a lane a part of `vel`; the probe's closing_phys)
+    bool physVelOk;
+    float laneSpeed;  // CShip::get_tradelane_speed (m/s; -1 unread): a lane ride's speed
+    float stepSpeed;  // its track's step / game time (TEST ONLY probe: equals |vel| under fixeddt; -1 none)
+};
+// A ship's lane state (CShip, by the class CObject::Find was asked for; SEH: POD only).
+static void ReadLane(void* o, u32 cls, BodyRead& b)
+{
+    b.lane = false, b.laneSpeed = -1;
+    const Fns& f = F();
+    if (cls != kClassShip || !f.usingLane)
+        return;
+    __try
+    {
+        b.lane = f.usingLane(o);
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        b.lane = false;
+    }
+    if (!b.lane || !f.laneSpeed)
+        return;
+    __try // apart: a lane whose speed does not read stays a lane (its velocity unread), never the physics' ~2 m/s
+    {
+        b.laneSpeed = f.laneSpeed(o);
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        b.laneSpeed = -1;
+    }
+}
+// The object's centre of mass, physical radius (and that sphere's centre) and velocity (SEH: POD only). False when the
+// centre or the radius does not read.
+static bool ReadBody(const void* o, BodyRead& b)
+{
+    typedef float*(__fastcall * VecFn)(const void*, void*, float*); // (a Vector by value: the hidden pointer)
+    typedef float(__fastcall * RadiusFn)(const void*, void*, float*);
+    const VecFn com = g_objCom.get<VecFn>(o), vel = g_objVelocity.get<VecFn>(o);
+    const RadiusFn radius = g_objRadius.get<RadiusFn>(o);
+    if (!com || !radius)
+        return false;
+    __try
+    {
+        com(o, nullptr, b.com);
+        b.radius = radius(o, nullptr, b.sphere);
+        b.velOk = vel && vel(o, nullptr, b.vel) && rangerate::Finite3(b.vel);
+        return rangerate::Finite3(b.com) && std::isfinite(b.radius);
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return false;
+    }
+}
+
+// ---- a lane ride's velocity: the game's lane update (Common.dll 0x062C19D0) moves the ship by position and leaves its physics
+// velocity at ~2 m/s (docs\game\flight.md "Lane ride timing"), so the closing speed read -3..-27 m/s on a 2500 m/s ride (lane
+// range1, 2 Dec 2026). Every ship the reader reads (the player's, a target's) leaves its position here once per frame on the game
+// clock; while it rides a lane its velocity is the game's lane speed along that position's step plus its physics velocity
+// (rangerate::LaneVelocity: the step gives the direction only, the game clock not being world time below 10 fps: w3; the
+// physics velocity still moves it: w4), else the physics' own.
+static std::unordered_map<u32, rangerate::PositionVelocity> g_tracks;
+
+// The ship's position this frame into its track; on a lane `b.vel` = its lane speed along the track's step plus its physics
+// velocity (`b.velOk` false until it has a step, or with the speed or the physics velocity unread).
+static void LaneVelocity(u32 id, const float pos[3], BodyRead& b)
+{
+    memcpy(b.physVel, b.vel, sizeof b.physVel), b.physVelOk = b.velOk;
+    b.stepSpeed = -1;
+    if (!id)
+    {
+        if (b.lane)
+            b.velOk = false;
+        return;
+    }
+    const double now = gameclock::NowSec();
+    if (g_tracks.size() > 64) // the ships not read for 2 s go
+        for (auto it = g_tracks.begin(); it != g_tracks.end();)
+            it = now - it->second.LastT() > 2.0 ? g_tracks.erase(it) : std::next(it);
+    rangerate::PositionVelocity& track = g_tracks[id];
+    track.Add(now, pos);
+    float v[3], step[3];
+    if (track.Velocity(v))
+        b.stepSpeed = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    if (b.lane)
+        b.velOk = b.physVelOk && track.Step(step) && rangerate::LaneVelocity(step, b.laneSpeed, b.physVel, b.vel);
+}
+
+// The object by id among the client's ships, solars and loot (CObject::Find; released by the caller), its class in `cls`.
+static void* FindBody(u32 id, u32& cls)
+{
+    const Fns& f = F();
+    if (!id || !f.findObj || !f.releaseObj)
+        return nullptr;
+    static const u32 classes[] = {kClassShip, kClassSolar, kClassLoot};
+    __try
+    {
+        for (u32 c : classes)
+            if (void* o = f.findObj(id, c))
+            {
+                cls = c;
+                return o;
+            }
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+    }
+    return nullptr;
+}
+
+static bool BodyOf(u32 id, BodyRead& b, u32* clsOut = nullptr)
+{
+    u32 cls = 0;
+    void* o = FindBody(id, cls);
+    if (!o)
+        return false;
+    const bool ok = ReadBody(o, b);
+    ReadLane(o, cls, b);
+    F().releaseObj(o);
+    if (clsOut)
+        *clsOut = cls;
+    if (ok && cls == kClassShip)
+        LaneVelocity(id, b.com, b);
+    else
+        memcpy(b.physVel, b.vel, sizeof b.physVel), b.physVelOk = b.velOk;
+    return ok;
+}
+
+bool ObjectBody(u32 id, float center[3], float& radius)
+{
+    u32 cls = 0;
+    BodyRead b = {};
+    void* o = FindBody(id, cls);
+    const bool ok = o && ReadBody(o, b);
+    if (o)
+        F().releaseObj(o);
+    if (ok)
+        memcpy(center, b.com, sizeof b.com), radius = b.radius;
+    return ok;
+}
+
+// The player's ship: its position and velocity as the IObj reads them (the range's own position), the velocity from its track
+// on a lane (`me.velOk` false until the track has one). False when the player is not read.
+struct MeRead
+{
+    fl::Kinematics k;
+    BodyRead b; // vel / velOk / lane / physVel / laneSpeed: the player's
+};
+static bool ReadMe(MeRead& m)
+{
+    m.b = BodyRead();
+    if (!fl::PlayerKinematics(m.k))
+        return false;
+    memcpy(m.b.vel, m.k.vel, sizeof m.b.vel);
+    m.b.velOk = rangerate::Finite3(m.k.vel);
+    m.b.laneSpeed = -1;
+    const u32 meId = space::PlayerShipId();
+    u32 cls = 0;
+    if (void* o = meId ? FindBody(meId, cls) : nullptr)
+    {
+        ReadLane(o, cls, m.b);
+        F().releaseObj(o);
+    }
+    LaneVelocity(meId, m.k.pos, m.b);
+    memcpy(m.k.vel, m.b.vel, sizeof m.k.vel);
+    return true;
+}
+
+bool SurfaceRange(u32 id, surfacerange::Range& out)
+{
+    out = surfacerange::Range();
+    out.id = id;
+    MeRead me;
+    BodyRead b = {};
+    if (!id || !ReadMe(me) || !BodyOf(id, b))
+        return false;
+    out = surfacerange::From(id, me.k.pos, b.com, b.radius, b.velOk && me.b.velOk, me.k.vel, b.vel);
+    return out.ok;
+}
+
+std::string SurfaceProbe(u32 id)
+{
+    char s[1024];
+    MeRead mr;
+    BodyRead b = {};
+    u32 cls = 0;
+    const bool meOk = ReadMe(mr);
+    const fl::Kinematics& me = mr.k;
+    if (!id || !meOk || !BodyOf(id, b, &cls))
+    {
+        snprintf(s, sizeof s, "range probe id=%u: unread (player %d)", id, meOk ? 1 : 0);
+        return s;
+    }
+    const surfacerange::Range r = surfacerange::From(id, me.pos, b.com, b.radius, b.velOk && mr.b.velOk, me.vel, b.vel);
+    // the closing from the two physics velocities (what the reader showed before the lane's step: lane range1 w3)
+    const surfacerange::Range phys =
+        surfacerange::From(id, me.pos, b.com, b.radius, b.physVelOk && mr.b.physVelOk, mr.b.physVel, b.physVel);
+    auto len = [](const float v[3]) { return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); };
+    // the other radius sources: CSimple's export called directly (RadiusOf), the target's IObjInspect get_physical_radius
+    float iobjR = -1;
+    if (id == fl::TargetId() && !fl::TargetRadius(iobjR))
+        iobjR = -1;
+    // the object's origin, the client's (the target's IObj) and the server's (pub::SpaceObj::GetLocation)
+    // (and the player's own two: the client's lags on a lane ride, docs\game\hud.md "Lane ride timing")
+    float server[3] = {}, origin[3] = {}, meServer[3] = {};
+    const bool serverOk = space::ObjectPos(id, server);
+    const u32 meId = space::PlayerShipId();
+    const bool meServerOk = meId && space::ObjectPos(meId, meServer);
+    fl::Kinematics t = {};
+    const bool originOk = id == fl::TargetId() && fl::TargetKinematics(t);
+    if (originOk)
+        memcpy(origin, t.pos, sizeof origin);
+    auto dist = [](const float a[3], const float c[3]) {
+        const float d[3] = {a[0] - c[0], a[1] - c[1], a[2] - c[2]};
+        return std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    };
+    snprintf(s, sizeof s,
+             "range probe id=%u cls=0x%X: surface=%.2f centre=%.2f radius=%.3f closing=%s%.2f trend=%.2f | radius csimple_export=%.3f "
+             "iobj=%.3f | sphere_off_com=%.2f | com_off_origin=%s%.2f centre_by_origin=%.2f | centre_by_server=%s%.2f "
+             "| servers_com_range=%s%.2f me_client_off_server=%s%.2f",
+             id, cls, r.surface, r.centre, r.radius, r.closingOk ? "" : "unread:", r.closing, surfacerange::Trend(r), RadiusOf(id),
+             iobjR, dist(b.sphere, b.com), originOk ? "" : "unread:", originOk ? dist(origin, b.com) : 0.0f,
+             originOk ? dist(origin, me.pos) : 0.0f, serverOk ? "" : "unread:", serverOk ? dist(server, me.pos) : 0.0f,
+             meServerOk ? "" : "unread:", meServerOk ? dist(b.com, meServer) : 0.0f, meServerOk ? "" : "unread:",
+             meServerOk ? dist(me.pos, meServer) : 0.0f);
+    // the game clock of this read and the velocities behind the closing: the player's and the object's lane state, the speed
+    // used (the lane speed on a lane), the physics' own, the game's lane speed and the track's step rate (game clock); the
+    // closing from the physics velocities
+    const size_t used = strlen(s);
+    snprintf(s + used, sizeof s - used,
+             " | t=%.4f me_lane=%d me_speed=%s%.2f me_phys_speed=%.2f me_lane_speed=%.2f me_step_speed=%.2f obj_lane=%d "
+             "obj_speed=%s%.2f obj_phys_speed=%.2f obj_lane_speed=%.2f obj_step_speed=%.2f closing_phys=%s%.2f",
+             gameclock::NowSec(), mr.b.lane ? 1 : 0, mr.b.velOk ? "" : "unread:", len(me.vel), len(mr.b.physVel),
+             mr.b.laneSpeed, mr.b.stepSpeed, b.lane ? 1 : 0, b.velOk ? "" : "unread:", len(b.vel), len(b.physVel), b.laneSpeed,
+             b.stepSpeed, phys.closingOk ? "" : "unread:", phys.closing);
+    return s;
+}
 
 std::wstring ClassName(u32 objId)
 {
@@ -1343,6 +1601,64 @@ int LootInReach()
 }
 
 // ================================================================================================ travel
+// The first leg's direction (the exit ring still reads the entry ring): the entry ring's neighbour the ship has moved
+// toward since the ride started, by more than 30 m (the ramp covers it in ~0.45 s); 0 not yet.
+static int FirstLegWay(u32 entry, const float from[3], const float me[3])
+{
+    u32 next = 0, prev = 0;
+    float e[3];
+    if (!space::LaneLinks(entry, next, prev) || !space::ObjectPos(entry, e))
+        return 0;
+    for (int way = 1; way >= -1; way -= 2)
+    {
+        float n[3];
+        const u32 ring = way > 0 ? next : prev;
+        if (!ring || !space::ObjectPos(ring, n))
+            continue;
+        const float len = Dist(e, n);
+        const float moved = len > 1 ? ((n[0] - e[0]) * (me[0] - from[0]) + (n[1] - e[1]) * (me[1] - from[1]) +
+                                       (n[2] - e[2]) * (me[2] - from[2])) / len
+                                    : 0;
+        if (moved > 30)
+            return way;
+    }
+    return 0;
+}
+
+// The ride for the lane law: the entry ring to the last ring the ride's way (the game's ring links), the lane speed
+// learned on an earlier ride if any (lane mods), where the ride started along it.
+static void BuildRide(u32 entry, u32 last, int way, const float from[3])
+{
+    g_ride = RideLane();
+    g_ride.entry = entry, g_ride.last = last;
+    route::Lane& L = g_ride.lane;
+    for (u32 cur = entry; cur && L.rings.size() < 64;)
+    {
+        float pos[3];
+        u32 next = 0, prev = 0;
+        if (!space::ObjectPos(cur, pos) || !space::LaneLinks(cur, next, prev))
+            return;
+        if (L.rings.empty())
+            L.at.push_back(0);
+        else
+        {
+            const float b[3] = {L.x.back(), L.y.back(), L.z.back()};
+            L.at.push_back(L.at.back() + Dist(b, pos));
+        }
+        L.rings.push_back(cur);
+        L.x.push_back(pos[0]), L.y.push_back(pos[1]), L.z.push_back(pos[2]);
+        if (cur == last)
+            break;
+        cur = way > 0 ? next : prev;
+    }
+    if (L.rings.size() < 2 || L.rings.back() != last)
+        return;
+    L.speed = route::LearnedLaneSpeed(entry);
+    g_ride.fromS = std::min(0.0f, L.Along(from)); // a start behind the entry ring's plane: the ramp from there
+    g_ride.ok = true;
+}
+
+static void RecordRide(const float me[3], float eta); // the recorder's ride rows (below ArrivalRecord)
 bool Lane(LaneRun& out)
 {
     out = LaneRun();
@@ -1356,8 +1672,17 @@ bool Lane(LaneRun& out)
         if (space::ObjectPos(g_edges.laneLast, last) && Dist(p.pos, last) > 2000)
             g_edges.laneEnded = Now();
     }
-    if (on && !g_edges.lane)
-        g_edges.laneVmax = 0, g_edges.laneTotal = 0, g_edges.laneRings = 0, g_edges.laneStart = Now(); // a new ride
+    // the ship's server position: on a lane the client's copy (Pilot::pos) lags and jumps (the progress read 0.10 ->
+    // 0.05 -> 0.20 -> 0.15 and the ETA half the ride's real length); the server moves it smoothly
+    float me[3] = {};
+    if (on && !space::ObjectPos(space::PlayerShipId(), me))
+        memcpy(me, p.pos, sizeof(me));
+    if (on && !g_edges.lane) // a new ride
+    {
+        g_edges.laneTotal = 0, g_edges.laneRings = 0, g_edges.laneWay = 0;
+        memcpy(g_edges.laneFrom, me, sizeof(me));
+        g_ride = RideLane();
+    }
     g_edges.lane = on;
     if (!on)
     {
@@ -1370,8 +1695,9 @@ bool Lane(LaneRun& out)
         perf::Scope scope("hudinfo lane");
         lc = LaneCache();
         lc.entry = p.laneEntry, lc.exit = p.laneExit;
-        // the direction: from the entry ring toward the exit ring (the exit = the next ring ahead; it reads the entry
-        // ring itself in the first frames: then the side the ride starts to - unknown until it advances)
+        // the direction: from the entry ring toward the exit ring (the exit = the ring last passed; it reads the entry
+        // ring itself for the whole first leg: then the way the ship has moved since the ride started, FirstLegWay;
+        // until it has, HUD 2 counts by itself, hud2_data.cpp; docs\FREELANCER_RE.md "The trade lane run")
         u32 next = 0, prev = 0;
         int dir = 0; // 1 via next_ring, -1 via prev_ring
         // (the entry ring stays the ring entered while the exit advances: walk each way from it to the exit)
@@ -1385,8 +1711,11 @@ bool Lane(LaneRun& out)
                     break;
                 }
             }
+        if (!dir && p.laneEntry == p.laneExit)
+            dir = g_edges.laneWay ? g_edges.laneWay : FirstLegWay(p.laneEntry, g_edges.laneFrom, me);
         if (!dir)
             return false; // the first frames of a ride (or an unexpected chain): no run yet
+        g_edges.laneWay = dir;
         for (u32 cur = p.laneExit; cur && lc.rings.size() < 64;)
         {
             float pos[3];
@@ -1422,18 +1751,13 @@ bool Lane(LaneRun& out)
     const auto it = sd.laneNames.find(lc.last);
     if (it != sd.laneNames.end())
         out.toward = IdsText(it->second);
-    // the ship's server position: on a lane the client's copy (Pilot::pos) lags and jumps (the progress read 0.10 ->
-    // 0.05 -> 0.20 -> 0.15 and the ETA half the ride's real length); the server moves it smoothly
-    float me[3];
-    if (!space::ObjectPos(space::PlayerShipId(), me))
-        memcpy(me, p.pos, sizeof(me));
-    // along the lane, not straight to the exit ring: the game advances the exit ring a little after the ship has passed
-    // it (a straight distance then grew: the progress stepped back 0.33 -> 0.25 at every ring); a ring behind the ship
-    // no longer counts
+    // along the lane, not straight to the exit ring: the exit ring is the one the ship last passed (a straight distance
+    // then grew: the progress stepped back 0.33 -> 0.25 at every ring); a ring behind the ship no longer counts
     const float* r0 = lc.pos[0].v;
     const float along = (r0[0] - me[0]) * lc.dir[0] + (r0[1] - me[1]) * lc.dir[1] + (r0[2] - me[2]) * lc.dir[2];
     const float left = std::max(0.0f, along + lc.tail);
-    if (along < 0 && out.ringsLeft > 1)
+    // (on the first leg the ring behind is the entry ring, whichever side of its plane the ride started on)
+    if ((along < 0 || lc.exit == lc.entry) && out.ringsLeft > 1)
         --out.ringsLeft;
     // the ride's length and ring count, fixed at its first full read (the entry ring to the last)
     if (g_edges.laneRings <= 0)
@@ -1445,22 +1769,422 @@ bool Lane(LaneRun& out)
     out.ringsTotal = std::max(g_edges.laneRings, out.ringsLeft);
     if (g_edges.laneTotal > 0)
         out.progress = std::clamp(1.0f - left / g_edges.laneTotal, 0.0f, 1.0f);
-    // the ETA on the ride's top speed: the lane moves the ship at one speed (2498 m/s measured) and slows it only into
-    // the last ring, where the position-delta speed falls and an ETA from it jumps up (read 8 s -> 20 s -> 2 s). The
-    // first second of a ride is left out of the top speed (an entry by teleport would read as a jump in position).
-    const float speed = PositionSpeed(me);
-    if (Now() - g_edges.laneStart > 1.0)
-        g_edges.laneVmax = std::max(g_edges.laneVmax, speed);
-    const float v = g_edges.laneVmax > 0 ? g_edges.laneVmax : speed;
-    out.eta = v > 50 ? left / v : -1;
+    // the time left by the game's lane law (route::Law: Common.dll's LaneAction constants - the ramp from the ride's
+    // start, the lane speed, the last segment slowing to the exit speed, the end phase to free flight) at the ship's
+    // place along the ride. GitHub 96: the ride's top position-delta speed read ~3,100 m/s against 2,500 and the ramp
+    // and the slow last leg were left out (the ETA showed 60-70 % of the time left).
+    if (!g_ride.ok || g_ride.entry != lc.entry || g_ride.last != lc.last)
+        BuildRide(lc.entry, lc.last, g_edges.laneWay, g_edges.laneFrom);
+    if (g_ride.ok)
+        out.eta = route::RideTimeLeft(route::Law(), g_ride.lane, g_ride.fromS, g_ride.lane.Along(me));
+    RecordRide(me, out.eta);
     return true;
 }
+const route::Lane* Ride() { return g_edges.lane && g_ride.ok ? &g_ride.lane : nullptr; }
 
 // A jump gate's or hole's object (CSimple::get_type JumpGate 1 << 6, JumpHole 1 << 11)
 static bool IsJumpObject(u32 id)
 {
     u32 type = 0, cls = 0;
     return id && ObjectType(id, type, cls) && (type & ((1u << 6) | (1u << 11))) != 0;
+}
+// A solar's box in its own axes: CObject::get_surface_extents (IObjInspectImpl::get_archetype_extents reads it, Freelancer-
+// Decomp common_iobjinspectimpl.cpp 206). The slot from CObject's exported vtable (CSolar's names no such method), called
+// through the object's own vtable.
+static hk::Virtual g_objExtents{"common.dll", "??_7CObject@@6B@", "?get_surface_extents@CObject@@UBE_NAAVVector@@0@Z"};
+static bool SolarExtents(u32 id, float mn[3], float mx[3])
+{
+    typedef bool(__fastcall * Fn)(void*, void*, float*, float*);
+    const Fns& f = F();
+    if (!id || !f.findObj || !f.releaseObj)
+        return false;
+    bool ok = false;
+    __try
+    {
+        if (void* o = f.findObj(id, kClassSolar))
+        {
+            if (const Fn fn = g_objExtents.get<Fn>(o))
+                ok = fn(o, nullptr, mn, mx) && std::isfinite(mn[0]) && std::isfinite(mx[0]) && mx[0] > mn[0] &&
+                     mx[1] > mn[1] && mx[2] > mn[2];
+            f.releaseObj(o);
+        }
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        ok = false;
+    }
+    return ok;
+}
+
+// Debug (GitHub 96, the dock ETA's measure): the parts of ArrivalEta's last answer, printed by the `hudinfo` verb as
+// `arrival`. Read only by the debug reply; the answer does not depend on it.
+static arrival::Parts g_arr;
+static arrival::Memo g_arrMemo;
+static arrival::In g_arrLast; // ArrivalEta's last reads (a jump hole's flight at its sequence's start: Jumping)
+
+// The recorder (`hudinfo etarec <file>` / `hudinfo etarec end`; audit 157_ E, tests\unit\arrival_replay_test.cpp): every
+// refresh's reads and answer as arrival::Row, HUD 2's shown value (ArrivalShown), the first jump read, the real end
+// (the harness's `end`). Nothing of it runs while it is not armed.
+static struct ArrivalRec
+{
+    FILE* f = nullptr;
+    arrival::In prev;
+    bool havePrev = false, jumpSeen = false;
+    double t0 = 0; // the file's clock: seconds since arming (the rows' `now` and every time in it)
+    double g0 = 0; // the game clock at arming (gameclock.h): `G` rows and the `S` / `E` rows' last cell, beside the wall time
+    u32 rideEntry = 0, rideLast = 0; // the ride whose lane went out as `L` (0: none yet)
+    float rideFrom = -1;
+    std::string raw; // the last `R` row's cells (written when they change)
+} g_rec;
+
+// The ride's inputs (route::RideTimeLeft's): `L fromS speed n` + per ring `x y z at` once per ride, then per read
+// `l now atS eta` (eta -1: not built)
+static void RecordRide(const float me[3], float eta)
+{
+    if (!g_rec.f)
+        return;
+    const double now = Now();
+    if (g_ride.ok && (g_ride.entry != g_rec.rideEntry || g_ride.last != g_rec.rideLast || g_ride.fromS != g_rec.rideFrom))
+    {
+        g_rec.rideEntry = g_ride.entry, g_rec.rideLast = g_ride.last, g_rec.rideFrom = g_ride.fromS;
+        const route::Lane& l = g_ride.lane;
+        fprintf(g_rec.f, "L\t%.6f\t%.9g\t%.9g\t%u", now - g_rec.t0, g_ride.fromS, l.speed, static_cast<unsigned>(l.at.size()));
+        for (size_t i = 0; i < l.at.size() && i < l.x.size(); ++i)
+            fprintf(g_rec.f, "\t%.9g\t%.9g\t%.9g\t%.9g", l.x[i], l.y[i], l.z[i], l.at[i]);
+        fputc('\n', g_rec.f);
+    }
+    fprintf(g_rec.f, "l\t%.6f\t%.9g\t%.9g\n", now - g_rec.t0, g_ride.ok ? g_ride.lane.Along(me) : -1.0f, eta);
+    fflush(g_rec.f);
+}
+
+// The dock behaviour as read, nothing judged (`R now ok state flags facing dest intercept saved`, when it changes): what
+// ai::DockPath refused, for the replay to see (GitHub 96: a fresh lane dock's goto read nothing)
+static void RecordRaw(double now)
+{
+    ai::DockPathRead r;
+    const bool ok = ai::DockPathRaw(r);
+    char b[400];
+    sprintf_s(b, "%d\t%d\t0x%X\t%.9g\t%.9g\t%.9g\t%.9g\t%.9g\t%.9g\t%.9g\t%.9g\t%.9g\t%.9g\t%.9g\t%.9g", ok ? 1 : 0, r.state,
+              r.flags, r.facing[0], r.facing[1], r.facing[2], r.dest[0], r.dest[1], r.dest[2], r.intercept[0],
+              r.intercept[1], r.intercept[2], r.saved[0], r.saved[1], r.saved[2]);
+    if (g_rec.raw == b)
+        return;
+    g_rec.raw = b;
+    fprintf(g_rec.f, "R\t%.6f\t%s\n", now - g_rec.t0, b), fflush(g_rec.f);
+}
+static void RecLine(const char* tag, double now)
+{
+    if (g_rec.f)
+        fprintf(g_rec.f, "%s\t%.6f\t%.6f\n", tag, now - g_rec.t0, gameclock::NowSec() - g_rec.g0), fflush(g_rec.f);
+}
+
+// Fills arrival::In from the game (each read as ArrivalEta made it before its move to arrival.cpp; the berth's port and
+// bays, the box and the type only where the function can use them)
+static void ReadArrival(u32 target, bool dock, arrival::In& in)
+{
+    in.now = Now(), in.target = target, in.dock = dock;
+    in.meOk = target && space::ObjectPos(space::PlayerShipId(), in.me);
+    if (!in.meOk)
+        return;
+    fl::Kinematics k = {};
+    in.modelOk = flight::ReadModel(in.m) && fl::PlayerKinematics(k);
+    memcpy(in.vel, k.vel, sizeof(in.vel));
+    in.back[0] = k.rot[2], in.back[1] = k.rot[5], in.back[2] = k.rot[8];
+    ai::DockPathRead dp;
+    in.read = dock && fl::TargetId() == target && ai::DockPath(dp);
+    if (in.read)
+    {
+        arrival::Dock& d = in.dp;
+        d.state = dp.state, d.flags = dp.flags, d.lane = dp.lane, d.bay = dp.bay, d.points = dp.points, d.spline = dp.spline;
+        d.radius = dp.radius, d.cap = dp.cap;
+        memcpy(d.dest, dp.dest, sizeof(d.dest)), memcpy(d.facing, dp.facing, sizeof(d.facing));
+        memcpy(d.intercept, dp.intercept, sizeof(d.intercept)), memcpy(d.saved, dp.saved, sizeof(d.saved));
+        memcpy(d.sp, dp.sp, sizeof(d.sp));
+    }
+    in.poseOk = space::ObjectPose(target, in.c, in.rot);
+    in.posOk = space::ObjectPos(target, in.pos);
+    in.targetRadius = RadiusOf(target), in.shipRadius = RadiusOf(space::PlayerShipId());
+    const bool lane = in.read && (in.dp.lane || in.dp.bay);
+    if (in.read && !lane)
+        in.extOk = SolarExtents(target, in.mn, in.mx);
+    if (!in.read)
+    {
+        u32 cls = 0;
+        in.typeOk = ObjectType(target, in.type, cls);
+    }
+    if (in.read && !lane && !(in.dp.flags & 0x800))
+    {
+        in.portIndex = -1;
+        in.portOk = ai::DockPort(in.port, in.portIndex);
+        for (const space::DockBay& b : space::TargetDockBays())
+        {
+            arrival::Bay y;
+            y.index = b.index, y.type = b.type, y.radius = b.radius;
+            memcpy(y.mount, b.mount, sizeof(y.mount)), memcpy(y.p1, b.p1, sizeof(y.p1)), memcpy(y.p2, b.p2, sizeof(y.p2));
+            in.bays.push_back(y);
+        }
+    }
+}
+
+// The countdown itself: arrival::Eta (core\game\arrival.cpp) on this refresh's reads
+float ArrivalEta(u32 target, bool dock)
+{
+    arrival::In in;
+    ReadArrival(target, dock, in);
+    arrival::Parts parts;
+    const float eta = arrival::Eta(in, g_arrMemo, parts);
+    if (eta >= 0)
+        g_arr = parts;
+    g_arrLast = in;
+    if (g_rec.f && target)
+    {
+        arrival::In rel = in; // the file's clock
+        rel.now -= g_rec.t0;
+        if (dock)
+            RecordRaw(in.now);
+        fputs(arrival::Row(rel, g_rec.havePrev ? &g_rec.prev : nullptr, eta).c_str(), g_rec.f);
+        g_rec.prev = rel, g_rec.havePrev = true;
+        // `G wall game dist`: this read's game clock beside its wall time, and the distance ship - target (-1: unread)
+        const float dist = in.meOk && in.posOk ? geom::Dist(in.me, in.pos) : -1.0f;
+        fprintf(g_rec.f, "G\t%.6f\t%.6f\t%.9g\n", rel.now, gameclock::NowSec() - g_rec.g0, dist), fflush(g_rec.f);
+    }
+    return eta;
+}
+
+void ArrivalShown(int kind, float raw, float shown, bool cine)
+{
+    if (g_rec.f)
+        fprintf(g_rec.f, "S\t%.6f\t%d\t%.9g\t%.9g\t%d\t%.6f\n", Now() - g_rec.t0, kind, raw, shown, cine ? 1 : 0,
+                gameclock::NowSec() - g_rec.g0),
+            fflush(g_rec.f);
+}
+
+// The queue's wait (QueueWait): each holder's own calculator memo (by ship; dropped with its entry), its last recorded
+// row (the `N` rows' cells left empty when unchanged), and the last answer for the debug verb
+static struct QueueState
+{
+    std::unordered_map<u32, arrival::Memo> memo;
+    std::unordered_map<u32, dockq::Track> track; // each holder's reads from the refresh before (dockq::Released)
+    std::unordered_map<u32, arrival::In> recPrev;
+    std::string why = "-";
+    float seconds = -1, bound = -1; // the estimate (shown or not)
+    bool shown = false;              // dockq::Wait::shown: the countdown counts it
+    double at = 0;
+    struct Seen
+    {
+        float pos[3] = {};
+        double game = -1;
+    };
+    std::unordered_map<u32, Seen> probePrev; // the `P` rows' position step: each holder's last one
+} g_queue;
+
+// The recorder's `P` row per holder (dock_queue's probes, to explain a disturbance; nothing reads it back but the
+// analysis): `P now game ship hull arch avoid contact near nearDist nearArch nearSpeed step dt name` - its hull (0..1,
+// -1 unread), shiparch id, obstacle avoidance (dockq::ReadAvoidance: active 0 / 1, -1 unread; the contact's id), the
+// nearest other ship of the system (id, m from the holder's centre, its shiparch id and speed; 0 -1 none), the speed
+// its centre's step since its last `P` row gives on the game clock (`dt` s; -1 none: compare with its velocity), its
+// pilot's name as the comm caption gives it.
+static void RecordProbes(const std::vector<dockq::Holder>& hs, double t, double game)
+{
+    if (!g_rec.f || hs.empty())
+        return;
+    const std::vector<space::Contact> cs = space::Contacts();
+    for (const dockq::Holder& h : hs)
+    {
+        const u32 ship = h.e.ship;
+        float hull = -1, nearD = -1, nearV = -1;
+        u32 arch = 0, nearId = 0, nearArch = 0; // (not `near`: a Windows macro)
+        for (const space::Contact& c : cs)
+        {
+            if (!c.ship)
+                continue;
+            if (c.id == ship)
+            {
+                hull = c.health, arch = c.arch;
+                continue;
+            }
+            if (!h.in.meOk)
+                continue;
+            const float d = geom::Dist(c.pos, h.in.me);
+            if (nearD < 0 || d < nearD)
+                nearD = d, nearId = c.id, nearArch = c.arch;
+        }
+        space::ShipMotion mo;
+        if (nearId && space::ShipMotionOf(nearId, mo) && mo.ok)
+            nearV = mo.speed;
+        int avoid = -1;
+        u32 contact = 0;
+        dockq::ReadAvoidance(ship, avoid, contact);
+        float step = -1, dt = -1;
+        auto& prev = g_queue.probePrev[ship];
+        if (h.in.meOk && prev.game >= 0 && game > prev.game)
+            dt = static_cast<float>(game - prev.game), step = geom::Dist(h.in.me, prev.pos) / dt;
+        if (h.in.meOk)
+            memcpy(prev.pos, h.in.me, sizeof(prev.pos)), prev.game = game;
+        std::string name;
+        for (wchar_t w : space::SpeakerName(ship))
+            name += w >= 32 && w < 127 ? static_cast<char>(w) : '_';
+        fprintf(g_rec.f, "P\t%.6f\t%.6f\t%u\t%.4f\t%u\t%d\t%u\t%u\t%.9g\t%u\t%.9g\t%.9g\t%.9g\t%.60s\n", t, game, ship, hull,
+                arch, avoid, contact, nearId, nearD, nearArch, nearV, step, dt, name.empty() ? "-" : name.c_str());
+    }
+}
+
+float QueueWait(u32 target)
+{
+    const double now = Now();
+    dockq::Observe(); // (the formation memory's look first: an entry new since the frame's look is read now)
+    const dockq::Lists l = dockq::Read();
+    dockq::Queue q;
+    dockq::Wait w;
+    std::vector<dockq::Holder> hs;
+    std::vector<dockq::Release> rs;
+    const char* why = l.ok ? dockq::Holders(l, space::PlayerShipId(), dockq::Terminals(target), dockq::kBerths, q)
+                           : "the dock queues are unread";
+    if (!why && q.mine.target != target)
+        why = "queued at another target";
+    if (!why)
+    {
+        std::unordered_map<u32, arrival::Memo> memo;
+        std::unordered_map<u32, dockq::Track> track;
+        const double game = gameclock::NowSec();
+        for (const dockq::Entry& e : q.holders)
+        {
+            dockq::Holder h;
+            dockq::ReadHolder(e, h);
+            // (the game clock as the recorder writes it: the replay's Track sees the same steps)
+            h.game = g_rec.f ? std::round((game - g_rec.g0) * 1e6) / 1e6 : game;
+            // the target's own reads: our dock's of this refresh (ArrivalEta ran first: the same object)
+            arrival::In& in = h.in;
+            const arrival::In& us = g_arrLast;
+            if (us.target == e.target && now - us.now < 0.5)
+            {
+                in.poseOk = us.poseOk, in.posOk = us.posOk, in.extOk = us.extOk, in.typeOk = us.typeOk, in.type = us.type;
+                memcpy(in.c, us.c, sizeof(in.c)), memcpy(in.rot, us.rot, sizeof(in.rot)), memcpy(in.pos, us.pos, sizeof(in.pos));
+                memcpy(in.mn, us.mn, sizeof(in.mn)), memcpy(in.mx, us.mx, sizeof(in.mx));
+                in.targetRadius = us.targetRadius;
+            }
+            in.shipRadius = RadiusOf(e.ship);
+            // the formation memory (dockq::FormationMemory): a wait only for an entry seen apart from any formation at
+            // its first appearance - a follower whose leader has gone reads as no follower but still flies behind it
+            // (dock_queue runs q2 / q6, 29 Nov 2026: such holders read 16-21 s off by the calculator, 8.95 s by the
+            // line while turning onto it); the rest keep the words. Recorded so: the `H` row's follower cell.
+            if (h.follower || h.followers > 0)
+                dockq::RememberFormation(e);
+            else if (const char* seen = dockq::FormationMemory::Why(dockq::Remembered(e)))
+                h.follower = true, h.seen = seen;
+            const auto it = g_queue.memo.find(e.ship);
+            arrival::Memo& m = memo[e.ship] = it != g_queue.memo.end() ? it->second : arrival::Memo{};
+            const auto tt = g_queue.track.find(e.ship);
+            dockq::Track& tr = track[e.ship] = tt != g_queue.track.end() ? tt->second : dockq::Track{};
+            rs.push_back(dockq::Released(h, l.clock, l.kick, m, &tr));
+            hs.push_back(h);
+        }
+        g_queue.memo.swap(memo);
+        g_queue.track.swap(track);
+        w = dockq::WaitOf(q, rs);
+        why = w.why;
+    }
+    else
+        g_queue.memo.clear(), g_queue.track.clear();
+    // our own leg: a hole's jump starts at the grant, not at the goto's end (arrival::HoldQueued; the replay holds it at
+    // each `Q` row on that refresh's own row's clock)
+    if (g_arrLast.target == target && g_arrMemo.firstOf == target && now - g_arrLast.now < 0.5)
+        arrival::HoldQueued(g_arrMemo, g_arrLast.now);
+    g_queue.why = why ? why : "-", g_queue.seconds = w.seconds, g_queue.bound = w.bound, g_queue.at = now;
+    g_queue.shown = w.shown;
+    if (g_rec.f) // the recorder: each holder's reads and release, then the wait
+    {
+        const double t = now - g_rec.t0, game = gameclock::NowSec() - g_rec.g0;
+        for (size_t i = 0; i < hs.size(); ++i)
+        {
+            arrival::In rel = hs[i].in;
+            rel.now -= g_rec.t0;
+            const auto prev = g_queue.recPrev.find(hs[i].e.ship);
+            std::string row = arrival::Row(rel, prev != g_queue.recPrev.end() ? &prev->second : nullptr, rs[i].est);
+            row[0] = 'N';
+            fputs(dockq::HolderRow(t, game, hs[i], rs[i]).c_str(), g_rec.f); // (its ship first: the `N` row's cells are
+            fputs(row.c_str(), g_rec.f);                                     // that ship's row before)
+            g_queue.recPrev[hs[i].e.ship] = rel;
+        }
+        RecordProbes(hs, t, game);
+        dockq::Wait rw = w;
+        rw.why = why;
+        fputs(dockq::WaitRow(t, game, l, q, rw).c_str(), g_rec.f);
+        fflush(g_rec.f);
+    }
+    return w.shown ? w.seconds : -1; // (an estimate of a kind not yet proven: recorded, the words shown)
+}
+
+bool QueuePredicted(u32 target)
+{
+    // our own dock's reads of this refresh (ArrivalEta ran first): a jump gate's dock (its goto flies to the dock point:
+    // docs\game\combat.md "Every dock kind"), the request imminent. Not a lane ring: its state 2 on the far side is a
+    // ~12 s move (combat.md "State 6 of a lane ring") while ring terminals free within seconds - no recorded leg yet
+    const arrival::In& us = g_arrLast;
+    const double now = Now();
+    if (!target || us.target != target || now - us.now >= 0.5 || !us.read || !us.meOk || !us.dp.bay || us.dp.lane)
+        return false;
+    const float toDest = geom::Dist(us.me, us.dp.dest), speed = geom::Len(us.vel);
+    const bool imminent = dockq::Imminent(us.dp.state, toDest, speed);
+    // (the lists read on every refresh of the approach, imminent or not: our waiting entry, once in, is the game's own
+    // answer before HUD 2 has it - dockq::Foretell)
+    dockq::Queue q;
+    bool ours = false;
+    if (imminent)
+        dockq::Observe(); // (the formation memory's look, as QueueWait's)
+    const dockq::Lists l = dockq::Read();
+    const char* why = dockq::Foretell(l, space::PlayerShipId(), target, dockq::Terminals(target), dockq::kBerths,
+                                      imminent, q, ours);
+    if (g_rec.f) // `p now game state toDest speed imminent fit holders predicted why` (the replay drives the words by it)
+    {
+        const double t = now - g_rec.t0, game = gameclock::NowSec() - g_rec.g0;
+        if (!why)
+        {
+            std::vector<dockq::Holder> hs;
+            for (const dockq::Entry& e : q.holders)
+            {
+                dockq::Holder h;
+                dockq::ReadHolder(e, h);
+                hs.push_back(h);
+            }
+            RecordProbes(hs, t, game);
+        }
+        fprintf(g_rec.f, "p\t%.6f\t%.6f\t%d\t%.9g\t%.9g\t%d\t%u\t%u\t%d\t%.120s\n", t, game, us.dp.state, toDest, speed,
+                imminent ? 1 : 0, static_cast<u32>(q.fit.size()), static_cast<u32>(q.holders.size()), why ? 0 : 1,
+                why ? why : ours ? dockq::kOursQueued : "-");
+        fflush(g_rec.f);
+    }
+    return !why;
+}
+
+// `hudinfo etarec <file>`: arms the recorder (a new file; the memo as it stands), `hudinfo etarec end`: the real end, closed
+static std::string ArrivalRecord(const std::string& rest)
+{
+    const double now = Now();
+    if (rest == "end" || rest == "off")
+    {
+        if (!g_rec.f)
+            return "etarec: not armed";
+        if (rest == "end")
+            RecLine("E", now);
+        fclose(g_rec.f);
+        g_rec.f = nullptr;
+        return "etarec: closed";
+    }
+    if (g_rec.f)
+        fclose(g_rec.f), g_rec.f = nullptr;
+    if (fopen_s(&g_rec.f, rest.c_str(), "wb") != 0 || !g_rec.f)
+        return "etarec: cannot write " + rest;
+    g_rec.t0 = now, g_rec.g0 = gameclock::NowSec(), g_rec.havePrev = false, g_rec.jumpSeen = false;
+    g_rec.rideEntry = g_rec.rideLast = 0, g_rec.rideFrom = -1, g_rec.raw.clear();
+    g_queue.recPrev.clear(), g_queue.probePrev.clear(); // (each holder's first `N` row whole)
+    arrival::Memo m = g_arrMemo; // on the file's clock
+    m.firstAt -= now, m.lastAt -= now, m.stateAt -= now, m.gotoEndAt -= now;
+    fprintf(g_rec.f, "# arrival/1\n");
+    fputs(arrival::MemoLine(m).c_str(), g_rec.f);
+    fprintf(g_rec.f, "D\t0\t0\t%u\t-\t%d\n", g_dock.seq, g_dock.response); // (the answers as they stand at arming)
+    fflush(g_rec.f);
+    return "etarec: recording";
 }
 
 // A jump (verified 25 Oct 2026, SaveC703, New York -> California): the player docks with the gate - the dock request,
@@ -1469,6 +2193,12 @@ static bool IsJumpObject(u32 id)
 // changes, and CShip::is_jumping reads true only for the jump-in at the far end. The jump runs from the sequence's start
 // for the gate's jump_effect times (space::JumpSeconds), the destination fixed at its start (the gate is not in the new
 // system).
+// The jump's real end (GitHub 96, measured 17 Nov 2026, New York -> Colorado, two runs, docs\FREELANCER_RE.md "Docking and
+// jumps"): the system changes 1.4-1.7 s before the effect times end and the jump-in (is_jumping, ~1 s) ends 3.8-3.9 s
+// after the system change - 14.65-14.9 s from the sequence's start against 12.5 s of effect times. The countdown runs
+// to the system change (expected kJumpChangeEarly before the effect times end), then re-anchors there: kJumpInAfterChange
+// left (arrival::JumpLeft). Whatever a slower load adds, 0:00 never shows before the jump-in has really ended (0:01 held).
+static constexpr float kJumpTimeout = 15.0f; // past every expected part: the jump is over whatever was not read
 bool Jumping(Jump& out)
 {
     out = Jump();
@@ -1484,18 +2214,44 @@ bool Jumping(Jump& out)
     const u32 dockTarget = held ? port : (p.op == ai::OpDock ? p.target : 0);
     // the player's own dock maneuver starts it (a load into space also reads a held port and is_jumping for ~10 s:
     // that is the jump-in alone)
-    const bool sequence = dockTarget && (p.op == ai::OpDock || g_edges.jumping) && IsJumpObject(dockTarget) &&
-                          (held || space::PlayerControlExclusion() == 4);
+    bool sequence = dockTarget && (p.op == ai::OpDock || g_edges.jumping) && IsJumpObject(dockTarget) &&
+                    (held || space::PlayerControlExclusion() == 4);
+    const double now = Now();
+    // the jump's own times on the game clock (GitHub 96, 28 Nov 2026: J to the jump-in's end 14.63-14.78 s of game time
+    // on 8 gate legs of runs n96b / n96c, 15.4-19.7 s of wall time where `fixeddt` drew under 60 fps; counted on the wall
+    // the gate's countdown read up to 5 s short). It stands still through a pause, as the jump does.
+    const double game = gameclock::NowSec();
+    if (g_edges.jumping)
+    {
+        if (!g_edges.jumpArrived && Mem<u32>(exe::PlayerSystem) != g_edges.jumpFrom)
+            g_edges.jumpArrived = game;
+        if (g_edges.jumpArrived && p.jumping)
+            g_edges.jumpInSeen = true;
+        // the jump-in over (or long overdue): the jump has ended; the far gate's port still held is its tail, not a
+        // sequence of its own
+        if (g_edges.jumpArrived && ((g_edges.jumpInSeen && !p.jumping) || game - g_edges.jumpArrived >= kJumpTimeout))
+            sequence = false;
+    }
+    else if (g_edges.jumpTail)
+        sequence = false; // the far gate's tail after the jump: no new jump until the maneuver lets go
     if (sequence && !g_edges.jumping)
     {
-        g_edges.jumpStart = Now();
+        g_edges.jumpStart = game;
         g_edges.jumpGate = dockTarget;
         g_edges.jumpTotal = space::JumpSeconds(dockTarget);
+        // a hole: its flight in from the dock's last read (the approach's, at most half a second old)
+        g_edges.jumpFlight = g_arrLast.target == dockTarget && now - g_arrLast.now < 0.5 ? arrival::HoleFlight(g_arrLast) : -1;
         g_edges.jumpToward = SystemNameOf(JumpTargetSystem(dockTarget));
+        g_edges.jumpFrom = Mem<u32>(exe::PlayerSystem);
+        g_edges.jumpArrived = 0, g_edges.jumpInSeen = false;
     }
-    const double since = Now() - g_edges.jumpStart;
-    const bool on = sequence || p.jumping ||
-                    (g_edges.jumping && g_edges.jumpTotal > 0 && since < g_edges.jumpTotal); // the tunnel, the jump-in
+    const double since = game - g_edges.jumpStart;
+    // the tunnel and the jump-in: until the system has changed and the jump-in read is_jumping and let go of it (the
+    // effect times alone ran out ~1 s before the jump-in started: the chip blinked off)
+    const bool running = g_edges.jumping && g_edges.jumpTotal > 0 &&
+                         (g_edges.jumpArrived ? (!g_edges.jumpInSeen || p.jumping) && game - g_edges.jumpArrived < kJumpTimeout
+                                              : since < g_edges.jumpTotal + kJumpTimeout);
+    const bool on = sequence || p.jumping || running;
     const bool wasJumping = g_edges.jumping;
     g_edges.jumping = on && (sequence || g_edges.jumping); // an is_jumping alone (no sequence seen): jump-in only
     // after the jump-in the ship still holds the far gate's port in a dock maneuver for a few seconds (read as "dock
@@ -1508,14 +2264,26 @@ bool Jumping(Jump& out)
         return false;
     if (g_edges.jumping)
     {
-        if (g_edges.jumpTotal > 0)
-            out.secondsLeft = std::max(0.0f, g_edges.jumpTotal - static_cast<float>(since));
+        if (g_edges.jumpTotal > 0) // 0:00 only once the jump-in has ended (the tail below)
+            out.secondsLeft = arrival::JumpLeft(g_edges.jumpTotal, static_cast<float>(since),
+                                                g_edges.jumpArrived ? static_cast<float>(game - g_edges.jumpArrived) : -1.0f,
+                                                g_edges.jumpFlight);
         out.toward = g_edges.jumpToward;
     }
     else if (g_edges.jumpTail)
         out.secondsLeft = 0, out.toward = g_edges.jumpToward; // the jump-in outlasting the effect times by a moment
     else
         out.toward = SystemName(); // the jump-in seen without its start (a load into it): where the ship arrives
+    if (g_rec.f && !g_rec.jumpSeen) // the recorder: a gate's / hole's approach ends at the first jump read
+        g_rec.jumpSeen = true, RecLine("J", now);
+    if (g_rec.f) // the jump's reads (`j`: running, total, since the start, since the system change or -1, the jump-in
+                 // read, is_jumping now, the answer, a hole's flight or -1, the game clock; since and the change on it)
+                 // for the replay (arrival::JumpLeft)
+        fprintf(g_rec.f, "j\t%.6f\t%d\t%.9g\t%.9g\t%.9g\t%d\t%d\t%.9g\t%.9g\t%.6f\n", now - g_rec.t0, g_edges.jumping ? 1 : 0,
+                g_edges.jumpTotal, static_cast<float>(since),
+                g_edges.jumpArrived ? static_cast<float>(game - g_edges.jumpArrived) : -1.0f, g_edges.jumpInSeen ? 1 : 0,
+                p.jumping ? 1 : 0, out.secondsLeft, g_edges.jumpFlight, game - g_rec.g0),
+            fflush(g_rec.f);
     return true;
 }
 
@@ -1529,8 +2297,15 @@ void SetDockReply(u32 seq, u32 kind, u32 response)
     if (seq == g_dock.seq)
         return;
     g_dock.seq = seq;
+    if (g_rec.f) // `D now game seq kind response`: each server dock answer as it comes (the request's own timing)
+        fprintf(g_rec.f, "D\t%.6f\t%.6f\t%u\t%u\t%u\n", Now() - g_rec.t0, gameclock::NowSec() - g_rec.g0, seq, kind, response),
+            fflush(g_rec.f);
     if (kind == 0)
+    {
+        if (g_dock.response == 3 && response == 4) // the recorder: the queue's real end (the grant, "now cleared")
+            RecLine("W", Now());
         g_dock.response = static_cast<int>(response);
+    }
 }
 
 bool Docking(Dock& out)
@@ -1592,8 +2367,18 @@ float CruiseDisruptLeft()
     return elapsed < 0 && t > 0 ? std::min(1.0f, -elapsed / t) : 0.0f;
 }
 
+float CruiseDisruptSeconds()
+{
+    const Fns& f = F();
+    void* e = PlayerEngine();
+    if (!e || !f.disruptTime)
+        return 0;
+    const float elapsed = Guard(f.cruiseElapsed, e, 0.0f), t = ReadF32(reinterpret_cast<uintptr_t>(f.disruptTime), 0);
+    return elapsed < 0 && t > 0 ? std::min(t, -elapsed) : 0.0f;
+}
+
 // ================================================================================================ combat
-float MissileLock()
+float MissileLock(u32 onlySub)
 {
     space::Pilot p;
     if (!space::ReadPilot(p) || !p.target)
@@ -1617,7 +2402,7 @@ float MissileLock()
     const float ahead = dist > 1 ? -(d[0] * rot[2] + d[1] * rot[5] + d[2] * rot[8]) / dist : 1;
     float best = -1;
     for (const space::Weapon& w : space::PlayerWeapons())
-        if (w.homing && w.ammo != 0) // (active or not: a launcher on its own key is in no active group, p2p: every one read active=0)
+        if (w.homing && w.ammo != 0 && (!onlySub || w.subObj == onlySub)) // (active or not: a launcher on its own key is in no active group, p2p: every one read active=0)
         {
             const float clock = GunLock(EquipById(ship, w.subObj), w.projArch);
             const bool seen = dist - radius <= w.seekerRange && ahead >= cosf(w.seekerFovDeg * 0.0174533f);
@@ -1656,7 +2441,7 @@ bool PlayerFormation(Formation& out)
 
 // ================================================================================================ missions
 // Freelancer shows no mission countdown: the story's timers are Cnd_Timer conditions the player never sees
-// (docs\FREELANCER_RE.md "HUD 2 readers").
+// (docs\game\hud.md "HUD 2 readers").
 float MissionTimer() { return -1; }
 
 // ================================================================================================ debug
@@ -1701,6 +2486,15 @@ std::string Status()
                   g_dock.fed ? "fed" : "not fed");
     else
         sprintf_s(b, "dock - (replies %s)\n", g_dock.fed ? "fed" : "not fed");
+    o << b;
+    sprintf_s(b, "arrival kind=%c total=%.2f turn=%.2f run=%.2f seq=%.2f rest=%.0f short=%.0f cruiseoff=%.0f closing=%.1f "
+                 "d=%.0f assigned=%d bay=%d cruise=%d\n",
+              g_arr.kind, g_arr.total, g_arr.turn, g_arr.run, g_arr.seq, g_arr.rest, g_arr.shortBy, g_arr.cruiseOff,
+              g_arr.closing, g_arr.d, g_arr.assigned, g_arr.index, g_arr.cruise);
+    o << b;
+    // (b is 320 bytes: the reason cut there)
+    sprintf_s(b, "queue wait=%.2f bound=%.2f age=%.1f shown=%d why=%.200s\n", g_queue.seconds, g_queue.bound,
+              g_queue.at > 0 ? Now() - g_queue.at : -1.0, g_queue.shown ? 1 : 0, g_queue.why.c_str());
     o << b;
     sprintf_s(b, "cruise_disrupted %d missile_lock %.2f mission_timer %.1f\n", CruiseDisrupted(3.0f) ? 1 : 0,
               MissileLock(), MissionTimer());
@@ -1759,6 +2553,12 @@ std::string Research(const std::string& what)
     std::istringstream in(what);
     std::string op;
     in >> op;
+    if (op == "etarec") // etarec <file> | end | off: the countdown's recorder (ArrivalRecord)
+    {
+        std::string rest;
+        std::getline(in >> std::ws, rest);
+        return ArrivalRecord(rest);
+    }
     if (op == "probe")
     {
         Probe& p = DebugProbe();
@@ -1766,12 +2566,8 @@ std::string Research(const std::string& what)
         in >> m;
         p = Probe();
         if (m != "off")
-        {
             p.mode = atoi(m.c_str());
-            for (float& v : p.v)
-                in >> v;
-        }
-        sprintf_s(b, "probe mode %d (%g %g %g %g)", p.mode, p.v[0], p.v[1], p.v[2], p.v[3]);
+        sprintf_s(b, "probe mode %d", p.mode);
         return b;
     }
     u32 arg = 0;
@@ -1907,6 +2703,33 @@ std::string Research(const std::string& what)
 // codes without a handler dropped - vanilla 1.1 writes "Destroy the Hostile Ships%M", 21830); with an older host the
 // raw string with every format code dropped the way the formatter drops an unfilled one ('%', a letter, its digits,
 // an optional 'v' digit), never shown raw.
+const BannerShown& Banner()
+{
+    // (its window, 0x4BD170: it fades in - this byte, set at its making alone -, holds and goes; one made at the address of the last is new by it)
+    constexpr u32 kFadesIn = 0x331, kText = 0x33C, kSaved = 1890, kLevel = 979;
+    static BannerShown shown;
+    static u32 last = 0;
+    static bool faded = false;
+    u32 at = 0, text = 0;
+    u8 fades = 0;
+    if (!exe::ObjectiveBanner.ok() || !safemem::Read(exe::ObjectiveBanner.get(), &at, 4) || !at || !safemem::Read(at + kFadesIn, &fades, 1) || !safemem::Read(at + kText, &text, 4))
+        return last = 0, shown;
+    std::wstring words;
+    if ((at != last || (fades && !faded)) && winplates::TextOf(text, words)) // (its words set in the call that makes it; none yet: the next frame)
+    {
+        const auto same = [&](std::wstring s, bool whole) { // (the banner's are in capitals, without line ends)
+            s.erase(std::remove(s.begin(), s.end(), L'\n'), s.end());
+            s = str::Upper(whole ? s : s.substr(0, s.find(L'%')));
+            return !s.empty() && (whole ? words == s : words.compare(0, s.size(), s) == 0);
+        };
+        ObjectiveStep step = {};
+        const std::wstring line = hostcalls::ObjectiveNow(&step) ? ObjectiveLine(step.textId) : std::wstring();
+        shown.words = same(line, true) ? line : words, shown.objective = !same(IdsText(kSaved), true) && !same(IdsText(kLevel), false), shown.at = flclock::WallSec(), ++shown.seq;
+        last = at;
+    }
+    faded = fades != 0;
+    return shown;
+}
 std::wstring ObjectiveLine(u32 textId)
 {
     if (!textId)

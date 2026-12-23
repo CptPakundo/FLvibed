@@ -5,7 +5,9 @@
 
 #include "game/flicons_decode.h"
 #include "game/gamefont.h"
+#include "game/prof.h"
 #include "game/render.h"
+#include "game/render_state.h"
 #include "hook.h"
 
 namespace hud2kit
@@ -14,14 +16,12 @@ namespace backend
 {
 namespace dev
 {
-constexpr int BeginScene = 34, EndScene = 35, SetViewport = 40, SetRenderState = 50, ApplyStateBlock = 54,
-              CaptureStateBlock = 55, DeleteStateBlock = 56, CreateStateBlock = 57, SetTexture = 61,
+constexpr int BeginScene = 34, EndScene = 35, SetViewport = 40, SetRenderState = 50, GetRenderState = 51, SetTexture = 61,
               SetTextureStageState = 63, DrawPrimitiveUP = 72, SetVertexShader = 76, SetPixelShader = 88;
 }
 constexpr u32 kFvf = 0x004 | 0x040 | 0x100; // XYZRHW | DIFFUSE | TEX1
 
 static void* g_dev = nullptr;
-static u32 g_stateBlock = 0;
 
 // ---------------------------------------------------------------- KitAssets
 bool GameFont() { return gamefont::Load(); }
@@ -30,7 +30,16 @@ bool BuildFont(render::Font& font, const wchar_t* face, int px, int weight, cons
 {
     return render::BuildFont(font, face, px, weight, chars);
 }
+bool BuildFaces(render::Font* const* fonts, const render::FaceAsk* asks, int n, const std::wstring& chars)
+{
+    return n == 1 && render::BuildFace(*fonts[0], asks[0], chars);
+}
 void FreeFont(render::Font& font) { render::FreeFont(font); }
+bool Letters(render::Font* const*, int)
+{
+    static u32 s_taken = 0;
+    return std::exchange(s_taken, render::LettersTaken()) != render::LettersTaken();
+}
 bool IconUv(flicons::Icon icon, float sizePx, void** texture, float uv[4]) { return flicons::Uv(icon, sizePx, texture, uv); }
 
 bool Describe(const void* texture, fldl::Texture& out)
@@ -54,6 +63,7 @@ bool Describe(const void* texture, fldl::Texture& out)
         out.face = f->face, out.px = f->px, out.weight = f->weight, out.ascent = f->ascent, out.lineHeight = f->lineHeight;
         out.source = f->face == gamefont::LabelFace() ? gamefont::LabelSource() : 2;
         out.print = render::FontPrintOf(*f);
+        out.chars = f->chars;
         return true;
     }
     // an icon atlas: the one flicons gives for a small draw, or for a large one
@@ -70,8 +80,6 @@ bool Describe(const void* texture, fldl::Texture& out)
 // ---------------------------------------------------------------- KitBackend
 void Bind(void* device)
 {
-    if (device != g_dev)
-        g_stateBlock = 0;
     g_dev = device;
     render::SetDevice(device);
 }
@@ -79,12 +87,23 @@ void Bind(void* device)
 static void SetRS(u32 s, u32 v) { VCall<HRESULT>(g_dev, dev::SetRenderState, s, v); }
 static void SetTSS(u32 stage, u32 t, u32 v) { VCall<HRESULT>(g_dev, dev::SetTextureStageState, stage, t, v); }
 
+// (the HUD 2 profile's counts, core\game\prof.h: read only while it runs)
+static void ProfCounts(const Layer* layers, int count, u32& verts, u32& draws)
+{
+    for (int li = 0; li < count; ++li)
+        if (!layers[li].v.empty() && layers[li].tex)
+            verts += static_cast<u32>(layers[li].v.size()), ++draws;
+}
+
 void Submit(const Layer* layers, int count, int sw, int sh, bool keepDestAlpha, u32& calls)
 {
-    if (!g_stateBlock && FAILED(VCall<HRESULT>(g_dev, dev::CreateStateBlock, 1u /*D3DSBT_ALL*/, &g_stateBlock)))
-        g_stateBlock = 0;
-    if (g_stateBlock)
-        VCall<HRESULT>(g_dev, dev::CaptureStateBlock, g_stateBlock);
+    u32 profVerts = 0, profDraws = 0;
+    if (prof::On())
+        ProfCounts(layers, count, profVerts, profDraws);
+    prof::Submit pf("submit.kit", profVerts, profDraws); // (the HUD 2 profile, TEST ONLY)
+    renderstate::Saved kept; // (every state set below but 181, and stream 0, which DrawPrimitiveUP leaves empty)
+    if (!renderstate::Save(kept, g_dev, renderstate::kStream0))
+        return; // (render.cpp End says it)
     struct
     {
         u32 x, y, w, h;
@@ -106,6 +125,16 @@ void Submit(const Layer* layers, int count, int sw, int sh, bool keepDestAlpha, 
     SetRS(137, 0);   // LIGHTING
     SetRS(152, 0);   // CLIPPLANEENABLE
     SetRS(168, keepDestAlpha ? 0x7 : 0xF); // COLORWRITEENABLE (rgb only: the back buffer's alpha left as it was)
+    // NVIDIA's transparency supersampling off for HUD 2's layers, multisampling kept: HD Edition's dxwrapper (AntiAliasing)
+    // sets D3DRS_ADAPTIVETESS_Y (181) = 'SSAA' at each BeginScene where the card answers for it, and the card then shades
+    // every sample of HUD 2's text and resolves each block one of two ways by the surface's history, so the same calls gave
+    // different pixels run to run (lane hddarken scratch\cause, scratch\determ route A). Only a device that reads 'SSAA' is
+    // touched (vanilla, another wrapper or card: nothing); the value read is put back after the layers
+    const u32 kSsaa = 0x41415353u; // MAKEFOURCC('S','S','A','A')
+    u32 tess = 0;
+    const bool ssaaOff = SUCCEEDED(VCall<HRESULT>(g_dev, dev::GetRenderState, 181u, &tess)) && tess == kSsaa;
+    if (ssaaOff)
+        SetRS(181, 0); // ADAPTIVETESS_Y
     VCall<HRESULT>(g_dev, dev::SetPixelShader, 0u);
     VCall<HRESULT>(g_dev, dev::SetVertexShader, kFvf);
     VCall<HRESULT>(g_dev, dev::SetTexture, 1u, static_cast<void*>(nullptr));
@@ -131,6 +160,8 @@ void Submit(const Layer* layers, int count, int sw, int sh, bool keepDestAlpha, 
             continue;
         // the flat icons in the HUD tint (the critique, round 3: the maneuver icons read multicoloured): their colour is
         // the vertex colour alone, the shape the texture's alpha; shapes and text modulate (the white texel / the font)
+        // each text layer after what lies under it (the panels; the small text under the big); no resolve before the text:
+        // with the transparency supersampling off for these layers the HD darkening is gone (docs\game\rendering.md)
         const bool icon = IconLayer(li);
         SetTSS(0, 1, icon ? 3 : 4); // COLOROP selectarg2 (diffuse) / modulate
         VCall<HRESULT>(g_dev, dev::SetTexture, 0u, l.tex);
@@ -138,15 +169,9 @@ void Submit(const Layer* layers, int count, int sw, int sh, bool keepDestAlpha, 
                        static_cast<const void*>(l.v.data()), static_cast<UINT>(sizeof(Vertex)));
         ++calls;
     }
-    if (g_stateBlock)
-        VCall<HRESULT>(g_dev, dev::ApplyStateBlock, g_stateBlock);
-}
-
-void DeviceLost()
-{
-    if (g_dev && g_stateBlock)
-        VCall<HRESULT>(g_dev, dev::DeleteStateBlock, g_stateBlock);
-    g_stateBlock = 0;
+    renderstate::Restore(kept);
+    if (ssaaOff)
+        SetRS(181, tess);
 }
 } // namespace backend
 } // namespace hud2kit

@@ -1,0 +1,14 @@
+# Target and travel's looks (h2_travel.h; plan_050 unit 9; lane_scratch\unit9\contenders.md): one look a contender, read
+# by h2_lookfile.h (cells by TAB; fails closed with the line; the fields: h2_travel.cpp kSets). Lines: look key [from-key] [note]; set key name value.
+# Lengths in u (the panels' unit; floors in px), as contenders.md writes them.
+# base: every setting at its default (h2_travel.h TravelLook) = the APPROVED look so far (lane_scratch\fanout\
+# approved_since_9dec.md): two bar rows; the edge arrow 24 u, short name, pointing at the target itself, sliding clear of
+# every outline (03:09 9 Dec); every colour the game's own - attitude and waypoint - and the navigation line a path in the
+# world under the HUD, hidden only by a body in front of it (03:40 9 Dec). Everything else: the builder's values.
+# The line is its own element (h2_navline.h NavLook); its settings here are the nav_ ones, every value the builder's, not
+# approved numbers (the clip N4 LAYERED was approved as a look; its numbers, the beginning, the glide and the shimmer's strength are the builder's; the shimmer on is his, OW 1821)
+# (nav_line off: the waypoint arrow alone). THE LOOK IS base (the file's first). Open, the maintainer's: a player's and loot's words (base: the arrow's own).
+# SHIPPED: the game reads EXE\FLvibed\looks\travel.tsv once, when HUD 2 goes on (modules\hud\src\h2_game.cpp
+# Looks; deploy.ps1, package.ps1 and the Setup copy modules\hud\data\looks\). Missing or refused: that part is off, its
+# game piece stays, and `hud2 core status` says why.
+look	base	-	the approved look so far (bars two rows; the arrow exact, 24 u, short name; the game's colours; the line in 3D)

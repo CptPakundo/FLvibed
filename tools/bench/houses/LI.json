@@ -1,0 +1,54 @@
+{
+  "_about": "Liberty (house.LI.*), the HoloHUD's house file (modules\\hud\\src\\h2\\h2_house.h HouseRead). Moved from the compiled row (h2_house.cpp at ea5360796, Liberty()) unchanged: every value below is that row's, with its sources. Paths: build\\package\\centre_rnd\\phase2\\holo_rnd\\.",
+  "id": "LI",
+  "name": "Liberty",
+  "game_name": "1249",
+  "_game_name": "the game's own word for the house (its string, as the arrival line has it: core\\game\\hudinfo.cpp kHouse)",
+  "dress": "liberty_chevrons_traced.json",
+  "_dress": "house.LI.row: the broken row, the chevrons (OW 1119 \"broken Liberty\", motifs OW 1145, 1159-1161, 1168)",
+  "drawn": "house.LI.calm house.LI.face house.LI.row arch.house.rim; not drawn: the brushed body, fringe and glint (the painter has none), the second line's place (house.footprint.open)",
+  "type": "LI",
+  "_type": "house.LI.face: Big Shoulders (tools\\bench\\type_scheme.tsv LI)",
+  "fams": {"trim": [[112, 120, 255], [128, 110, 255]]},
+  "_fams": "the trim: personas_r3\\houses\\scripts\\houses.py HOUSES['LI'] trim (:45-49), the hulls' indigo",
+  "look": {"second": 0.9, "cornerHot": 0.9, "emitter": 1.1, "cellSlant": 4},
+  "_look": "houses.py HOUSES['LI'] var (second 0.9, cornerhot 0.9, emitter 1.1); the card's bars slanted 4 u (cells 'slant' :184)",
+  "reach": [10, 17, 10, 9],
+  "life": {"line": 0.6, "glass": 0.7, "wide": 10, "every": 6, "way": 90, "swell": 0.4, "band": 0.5},
+  "_life": "its calm motion (LifeHabit): a scan, one thin line down each panel; its numbers designer values, not asked",
+  "_reach": "the ornaments' reach outside the panel (u): the side points 9 (+1), the chevrons over the top to 16 (+1), the stripe under it at 7 + 1.7 (+0.3)",
+  "situations": {"calm": [[70, 84, 255], [98, 84, 255]]},
+  "_situations": "house.LI.calm: indigo (70,84,255)-(98,84,255) (personas_r3 houses README :16; personas_r4\\type\\hou\\arch2.py LIb)",
+  "panel": {
+    "_": "houses.py shape 'LI' (:191-193): two 45-degree cuts of 16 u (top-left, bottom-right) and a chevron point 9 u out on each side, 15 u up and down",
+    "corners": [["cut", 16, 16], "square", ["cut", 16, 16], "square"],
+    "side": [9, 15]
+  },
+  "chip": {"_": "houses.py CHIPS 'cut': PX4's, top-left and bottom-right cut 4 u", "corners": [["cut", 4, 4], "square", ["cut", 4, 4], "square"]},
+  "ornaments": [
+    {"_": "houses.py ornaments 'LI' (:217-223): three chevrons over the top edge at the right, 2.6 u, fading 1 / 0.8 / 0.6, in the trim",
+     "kind": "line", "fam": "trim", "w": 2.6, "v": 1.0, "rep": 3, "repDx": 15, "repDv": -0.2,
+     "pts": [{"x": [2, 0, -62], "y": [0, 0, -16]}, {"x": [2, 0, -62, 7], "y": [0, 0, -9.5]}, {"x": [2, 0, -62], "y": [0, 0, -3]}]},
+    {"_": "the double hull stripe to their left: 3.4 u ...", "kind": "line", "fam": "trim", "w": 3.4, "v": 1.0,
+     "pts": [{"x": [0, 0, 20], "y": [0, 0, -7]}, {"x": [2, 0, -76], "y": [0, 0, -7]}]},
+    {"_": "... and 1.2 u x 0.8", "kind": "line", "fam": "trim", "w": 1.2, "v": 0.8,
+     "pts": [{"x": [0, 0, 20], "y": [0, 0, -12.5]}, {"x": [2, 0, -76], "y": [0, 0, -12.5]}]},
+    {"_": "one stripe under the bottom edge, 3.4 u", "kind": "line", "fam": "trim", "w": 3.4, "v": 1.0,
+     "pts": [{"x": [0, 0, 4], "y": [2, 0, 7]}, {"x": [2, 0, -22], "y": [2, 0, 7]}]}
+  ],
+  "generic": {
+    "_": "the hull seen from ahead: all four corners cut, the two side points, the chevrons at both ends pointing out, the double stripe between them (the maintainer, 10 Dec 16:06: \"Yes, all of them.\")",
+    "reach": [10, 17, 10, 9],
+    "panel": {"corners": [["cut", 16, 16], ["cut", 16, 16], ["cut", 16, 16], ["cut", 16, 16]], "side": [9, 15], "smallH": 40, "small": [["cut", 8, 8], ["cut", 8, 8], ["cut", 8, 8], ["cut", 8, 8]]},
+    "ornaments": [
+      {"_": "three chevrons over each end, pointing out", "kind": "line", "fam": "trim", "w": 2.6, "v": 1.0, "rep": 3, "repDx": 15, "repDv": -0.2, "both": true, "minW": 190,
+       "pts": [{"x": [2, 0, -62], "y": [0, 0, -16]}, {"x": [2, 0, -62, 7], "y": [0, 0, -9.5]}, {"x": [2, 0, -62], "y": [0, 0, -3]}]},
+      {"_": "the double stripe between them ...", "kind": "line", "fam": "trim", "w": 3.4, "v": 1.0, "minW": 190,
+       "pts": [{"x": [0, 0, 76], "y": [0, 0, -7]}, {"x": [2, 0, -76], "y": [0, 0, -7]}]},
+      {"_": "...", "kind": "line", "fam": "trim", "w": 1.2, "v": 0.8, "minW": 190,
+       "pts": [{"x": [0, 0, 76], "y": [0, 0, -12.5]}, {"x": [2, 0, -76], "y": [0, 0, -12.5]}]},
+      {"_": "the stripe under the foot, between the cuts", "kind": "line", "fam": "trim", "w": 3.4, "v": 1.0,
+       "pts": [{"x": [0, 0, 22], "y": [2, 0, 7]}, {"x": [2, 0, -22], "y": [2, 0, 7]}]}
+    ]
+  }
+}

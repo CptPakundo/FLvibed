@@ -17,6 +17,7 @@
 #include "game/menu.h"
 #include "game/room.h"
 #include "game/ai.h"
+#include "game/dockqueue.h"
 #include "game/space.h"
 #include "game/route.h"
 #include "game/mission_live.h"
@@ -30,7 +31,14 @@
 #include "game/mprules.h"
 #include "game/flicons.h"
 #include "game/modslots.h"
+#include "game/nntabs.h"
+#include "game/hudhold.h"
 #include "game/nnwin.h"
+#include "game/patrolscan.h"
+#include "game/uitrace.h"
+#include "game/prof.h"
+#include "game/screens/modwindows.h"
+#include "ui/hud2_kit_backend.h" // SetLapSink (the profile's laps)
 
 #include <sstream>
 
@@ -81,6 +89,8 @@ static struct
 {
     uintptr_t addr = 0;
     DWORD thread = 0;
+    bool exec = false; // an execution breakpoint (x): caller1 = the return address, caller2 = the stack argument `arg`
+    int arg = 1;
     PVOID handler = nullptr;
     struct Hit
     {
@@ -88,7 +98,24 @@ static struct
         long count;
     } hits[64];
     long n = 0;
+    // the images a caller may be in: with `game`, every module of the process but the system's (taken at the watch's start:
+    // a writer in the C runtime, as rand's, is then named by its callers in Server.dll, Common.dll, ...); else Freelancer.exe's code
+    struct Range
+    {
+        u32 base, end;
+        char name[24];
+    } ranges[96];
+    int nRanges = 0;
 } g_watch;
+
+// (handler-safe: a plain table search) the module a code address is in, or -1
+static int WatchRange(u32 v)
+{
+    for (int i = 0; i < g_watch.nRanges; ++i)
+        if (v >= g_watch.ranges[i].base && v < g_watch.ranges[i].end)
+            return i;
+    return -1;
+}
 
 static LONG CALLBACK WatchHandler(EXCEPTION_POINTERS* e)
 {
@@ -101,17 +128,23 @@ static LONG CALLBACK WatchHandler(EXCEPTION_POINTERS* e)
     u32 calls[2] = {}, got = 0;
     const u32* sp = reinterpret_cast<const u32*>(c->Esp);
     const hk::Image& img = hk::GetImage();
+    if (g_watch.exec) // a function's entry: its return address exactly, then the chosen stack argument; resumed past the breakpoint
+    {
+        SafeRead(c->Esp, &calls[0], 4), SafeRead(c->Esp + 4u * static_cast<u32>(g_watch.arg), &calls[1], 4);
+        got = 2;
+        c->EFlags |= 0x10000; // RF
+    }
     for (int i = 0; i < 64 && got < 2; ++i)
     {
         u32 v = 0;
         if (!SafeRead(reinterpret_cast<uintptr_t>(sp + i), &v, 4))
             break;
-        if (v >= img.textVa && v < img.textVa + img.textSize)
+        if (g_watch.nRanges ? WatchRange(v) >= 0 : (v >= img.textVa && v < img.textVa + img.textSize))
             calls[got++] = v;
     }
     long slot = -1;
     for (long i = 0; i < g_watch.n; ++i)
-        if (g_watch.hits[i].eip == eip && g_watch.hits[i].caller1 == calls[0])
+        if (g_watch.hits[i].eip == eip && g_watch.hits[i].caller1 == calls[0] && (!g_watch.exec || g_watch.hits[i].caller2 == calls[1]))
         {
             slot = i;
             break;
@@ -125,7 +158,8 @@ static LONG CALLBACK WatchHandler(EXCEPTION_POINTERS* e)
 }
 
 // Debug registers of the game thread are set from a helper thread (a thread cannot reliably set its own).
-static bool SetWatchRegs(DWORD threadId, uintptr_t addr, int len, bool rw)
+// kind: the DR7 condition bits (0 execution, 1 write, 3 read or write)
+static bool SetWatchRegs(DWORD threadId, uintptr_t addr, int len, int kind)
 {
     HANDLE t = OpenThread(THREAD_GET_CONTEXT | THREAD_SET_CONTEXT | THREAD_SUSPEND_RESUME, FALSE, threadId);
     if (!t)
@@ -135,8 +169,9 @@ static bool SetWatchRegs(DWORD threadId, uintptr_t addr, int len, bool rw)
         HANDLE t;
         uintptr_t addr;
         int len;
-        bool rw, ok;
-    } args{t, addr, len, rw, false};
+        int kind;
+        bool ok;
+    } args{t, addr, len, kind, false};
     HANDLE h = CreateThread(
         nullptr, 0,
         [](LPVOID p) -> DWORD
@@ -150,7 +185,7 @@ static bool SetWatchRegs(DWORD threadId, uintptr_t addr, int len, bool rw)
             {
                 c.Dr0 = a.addr;
                 const DWORD lenBits = a.len == 4 ? 3 : a.len == 2 ? 1 : 0;
-                c.Dr7 = a.addr ? (1u | ((a.rw ? 3u : 1u) << 16) | (lenBits << 18)) : 0;
+                c.Dr7 = a.addr ? (1u | (static_cast<DWORD>(a.kind) << 16) | ((a.kind ? lenBits : 0u) << 18)) : 0;
                 c.Dr6 = 0;
                 a.ok = SetThreadContext(a.t, &c) != 0;
             }
@@ -168,7 +203,7 @@ static bool SetWatchRegs(DWORD threadId, uintptr_t addr, int len, bool rw)
 void StopWatch()
 {
     if (g_watch.addr)
-        SetWatchRegs(g_watch.thread, 0, 0, false);
+        SetWatchRegs(g_watch.thread, 0, 0, 1);
     if (g_watch.handler)
         RemoveVectoredExceptionHandler(g_watch.handler);
     g_watch.handler = nullptr, g_watch.addr = 0;
@@ -181,10 +216,21 @@ static std::string WatchCommand(std::istringstream& in)
     std::ostringstream o;
     if (arg == "report")
     {
+        // (with `game`, each caller also as module+offset: two runs' reports compare whatever their heap)
+        auto at = [](u32 v)
+        {
+            const int r = WatchRange(v);
+            char b[48];
+            if (r < 0)
+                sprintf_s(b, "%x", v);
+            else
+                sprintf_s(b, "%x=%s+%x", v, g_watch.ranges[r].name, v - g_watch.ranges[r].base);
+            return std::string(b);
+        };
         o << "watch " << std::hex << g_watch.addr << std::dec << ": " << g_watch.n << " writer(s)\n";
         for (long i = 0; i < g_watch.n; ++i)
-            o << std::hex << "eip " << g_watch.hits[i].eip << " callers " << g_watch.hits[i].caller1 << " "
-              << g_watch.hits[i].caller2 << std::dec << " x" << g_watch.hits[i].count << "\n";
+            o << "eip " << at(g_watch.hits[i].eip) << " callers " << at(g_watch.hits[i].caller1) << " " << at(g_watch.hits[i].caller2)
+              << " x" << g_watch.hits[i].count << "\n";
         return o.str();
     }
     // the game thread: the one that owns the game window
@@ -194,19 +240,87 @@ static std::string WatchCommand(std::istringstream& in)
         StopWatch();
         return "stopped";
     }
-    const uintptr_t addr = strtoul(arg.c_str(), nullptr, 0);
+    // (<module>+<offset>: a DLL whose base moves between runs, e.g. Content.dll+0x4a890)
+    uintptr_t addr = 0;
+    const size_t plus = arg.find('+');
+    if (plus != std::string::npos)
+    {
+        const HMODULE m = GetModuleHandleA(arg.substr(0, plus).c_str());
+        addr = m ? reinterpret_cast<uintptr_t>(m) + strtoul(arg.c_str() + plus + 1, nullptr, 0) : 0;
+    }
+    else
+        addr = strtoul(arg.c_str(), nullptr, 0);
     int len = 4;
-    std::string mode = "w";
-    in >> len >> mode;
+    std::string mode = "w", scope;
+    in >> len >> mode >> scope;
+    if (mode == "x") // an execution breakpoint (the length bits 0): `len` names which stack argument is kept (1..4)
+        g_watch.arg = len >= 1 && len <= 4 ? len : 1, len = 1;
     if (!addr || (len != 1 && len != 2 && len != 4) || addr % len)
-        return "usage: watch <addr aligned to len> [len 1|2|4] [w|rw] | report | stop";
+        return "usage: watch <addr aligned to len | module+offset> [len 1|2|4 | x: argument 1..4] [w|rw|x] [game] | report | stop";
+    g_watch.nRanges = 0;
+    if (scope == "game") // every module's code but the system folder's, at the start
+    {
+        char sys[MAX_PATH] = {};
+        const UINT sl = GetSystemWow64DirectoryA(sys, MAX_PATH) ? static_cast<UINT>(strlen(sys)) : GetSystemDirectoryA(sys, MAX_PATH);
+        char win[MAX_PATH] = {};
+        const UINT winLen = GetWindowsDirectoryA(win, MAX_PATH);
+        const UINT wl = winLen < MAX_PATH ? winLen : 0; // (0 or MAX_PATH and more: no folder read, none skipped)
+        const HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
+        MODULEENTRY32 e = {};
+        e.dwSize = sizeof(e);
+        for (BOOL ok = snap != INVALID_HANDLE_VALUE && Module32First(snap, &e); ok && g_watch.nRanges < 96; ok = Module32Next(snap, &e))
+        {
+            if ((sl && !_strnicmp(e.szExePath, sys, sl)) || (wl && !_strnicmp(e.szExePath, win, wl)))
+                continue; // (the system's: msvcrt's rand itself, ntdll, ...)
+            const u8* b = e.modBaseAddr;
+            const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS32*>(b + reinterpret_cast<const IMAGE_DOS_HEADER*>(b)->e_lfanew);
+            auto& r = g_watch.ranges[g_watch.nRanges++];
+            r.base = static_cast<u32>(reinterpret_cast<uintptr_t>(b));
+            r.end = r.base + nt->OptionalHeader.BaseOfCode + nt->OptionalHeader.SizeOfCode;
+            strncpy_s(r.name, e.szModule, _TRUNCATE);
+        }
+        if (snap != INVALID_HANDLE_VALUE)
+            CloseHandle(snap);
+    }
     if (!g_watch.handler)
         g_watch.handler = AddVectoredExceptionHandler(1, WatchHandler);
-    g_watch.n = 0, g_watch.addr = addr, g_watch.thread = thread;
-    return SetWatchRegs(thread, addr, len, mode == "rw") ? "watching" : "could not set the debug registers";
+    g_watch.n = 0, g_watch.addr = addr, g_watch.thread = thread, g_watch.exec = mode == "x";
+    return SetWatchRegs(thread, addr, len, mode == "x" ? 0 : mode == "rw" ? 3 : 1) ? "watching" : "could not set the debug registers";
 }
 
-// A member function of the game's: this in ecx, up to two arguments (research: `callt`)
+// TEST ONLY (`seed`; audit 338_ part 3): the single-player server's controller plugins (Content.dll) get a periodic tick, message
+// 0x20, from Server.dll's update (RVA 0x63680, the 1.1 / HDE 0.7.1 build): per controller an accumulator (node +0x14) gains the
+// frame's seconds and, past the controller's period (+0x10), the tick is sent and the period taken off. The accumulator's phase is
+// what the unheld start (the main menu, real time) left, so two runs got Content's tick (and its random draws) at other frames.
+// Restarting every accumulator at 0 gives each run the same phase. The list is found through the update's own instruction (mov
+// eax, [list]; its immediate relocated with the module) and its uses are checked byte for byte: another build, -1, nothing written.
+static int RestartControllerTicks()
+{
+    const uintptr_t base = reinterpret_cast<uintptr_t>(GetModuleHandleA("server.dll"));
+    if (!base)
+        return -1;
+    u8 mov[5] = {}, fadd[3] = {}, send[4] = {};
+    if (!SafeRead(base + 0x63723, mov, 5) || !SafeRead(base + 0x63748, fadd, 3) || !SafeRead(base + 0x6377B, send, 4))
+        return -1;
+    u32 listAt = 0;
+    memcpy(&listAt, mov + 1, 4);
+    const u8 wantFadd[3] = {0xD8, 0x46, 0x14}, wantSend[4] = {0x6A, 0x20, 0xFF, 0x10}; // fadd [esi+0x14]; push 0x20; call [eax]
+    if (mov[0] != 0xA1 || listAt != base + 0xAF644 || memcmp(fadd, wantFadd, 3) || memcmp(send, wantSend, 4))
+        return -1;
+    u32 head = 0, node = 0;
+    if (!SafeRead(listAt, &head, 4) || !head || !SafeRead(head, &node, 4))
+        return -1;
+    int n = 0;
+    for (; node && node != head && n < 256; ++n)
+    {
+        const float zero = 0.0f;
+        if (!hk::Write(node + 0x14, &zero, 4) || !SafeRead(node, &node, 4))
+            return -1;
+    }
+    return n;
+}
+
+// A member function of the game's: this in ecx, up to three arguments (research: `callt`)
 static u32 SafeCallThis(uintptr_t fn, u32 self, const u32* args, int n, bool& ok)
 {
     u32 result = 0;
@@ -216,11 +330,13 @@ static u32 SafeCallThis(uintptr_t fn, u32 self, const u32* args, int n, bool& ok
         typedef u32(__thiscall * T0)(u32);
         typedef u32(__thiscall * T1)(u32, u32);
         typedef u32(__thiscall * T2)(u32, u32, u32);
+        typedef u32(__thiscall * T3)(u32, u32, u32, u32);
         switch (n)
         {
         case 0: result = reinterpret_cast<T0>(fn)(self); break;
         case 1: result = reinterpret_cast<T1>(fn)(self, args[0]); break;
-        default: result = reinterpret_cast<T2>(fn)(self, args[0], args[1]); break;
+        case 2: result = reinterpret_cast<T2>(fn)(self, args[0], args[1]); break;
+        default: result = reinterpret_cast<T3>(fn)(self, args[0], args[1], args[2]); break;
         }
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
@@ -408,15 +524,23 @@ std::string Execute(const std::string& line)
         if (second == "cpu")
             return perf::Report();
     }
+    // prof [on | off | reset | dump [file] | status]: the per-surface CPU profile of HUD 2 (TEST ONLY, off by default; prof.h). While armed
+    // the kit's tags are its laps (the kit's lap sink: hud2_kit_backend.h SetLapSink)
+    if (op == "prof")
+    {
+        std::string r = prof::Command(in);
+        hud2kit::SetLapSink(prof::Armed() ? prof::Tag : nullptr);
+        return r;
+    }
     if (op == "stall") // stall <ms>: test aid - the game thread spins this long (at most 60 s): a frozen game for the
-    {                  // freeze watchdog (tools\flfreeze.ps1, the check-ins)
+    {                  // freeze watchdog (tools\test\flfreeze.ps1, the check-ins)
         const ULONGLONG ms = std::min<u32>(num(1000), 60000), until = GetTickCount64() + ms;
         volatile u32 spin = 0;
         while (GetTickCount64() < until)
             ++spin;
         return "stalled " + std::to_string(ms) + " ms";
     }
-    if (op == "fault") // test aid: the logic or one module faults in its next frame or draw (coreframe.h FaultCommand; tests\fault_giveback.ps1)
+    if (op == "fault") // test aid: the logic or one module faults in its next frame or draw (coreframe.h FaultCommand; tests\game\fault_giveback.ps1)
         return coreframe::FaultCommand(in);
     if (op == "ship") // player kinematics: speed, turn rates in ship axes (deg/s), forward vector
     {
@@ -474,11 +598,11 @@ std::string Execute(const std::string& line)
         if (modslots::Command(op, in, reply)) // the cut modules' verbs
             return reply;
     }
-    if (op == "watchdog") // watchdog [test|off]: the maneuver watchdog made to fire (tests\watchdog_modules.ps1)
+    if (op == "watchdog") // watchdog [test|off]: the maneuver watchdog made to fire (tests\game\watchdog_modules.ps1)
         return mwatch::Command(in);
     if (op == "ui") // ui options [open|close] | tab <n> | rows | press ... | focus <key> | state: the options page
         return options_page::Command(in);
-    // TEST ONLY (IDEAS T2): fixeddt [<fps>|off] - every frame advances 1/fps of game time, the game runs as fast as it
+    // TEST ONLY: fixeddt [<fps>|off] - every frame advances 1/fps of game time, the game runs as fast as it
     // draws (single player; the host's FrameTimerHook, HostApi v32); no argument = show it. `timing`: the frame timer's
     // values (probe step 1 of research\evidence\timing\probe_report.md).
     if (op == "fixeddt")
@@ -508,20 +632,44 @@ std::string Execute(const std::string& line)
         sprintf_s(tmp, "gameclock %.3f", gameclock::NowSec());
         return tmp;
     }
-    // seed <n>: TEST ONLY (WORK_QUEUE Q3, IDEAS T3 common random numbers) - seeds the game's C runtime RNG (MSVCRT.dll,
+    // seed <n>: TEST ONLY (for common random numbers) - seeds the game's C runtime RNG (MSVCRT.dll,
     // which Freelancer.exe, server.dll and common.dll import; the game seeds it once with srand(timeGetTime()) at
     // 0x5B1B66) and FLvibed's own (the static CRT's rand: the autopilot's jinks, dodges, slides) with n. MSVCRT's state
     // is per thread: this runs on the game thread, as the game's own rand calls there do.
     if (op == "seed")
     {
-        const unsigned n = static_cast<unsigned>(num(1));
+        // seed state: the game thread's MSVCRT random state (its per-thread _holdrand), read without drawing a number. The
+        // per-thread block's getter is not exported: its address is taken from rand's own first instruction (call rel32), the
+        // field's offset from the next (imul ecx, [eax+disp8], 0x343FD); other bytes: refused (another C runtime build).
+        std::string t;
+        in >> t;
+        if (t == "state")
+        {
+            const HMODULE crt = GetModuleHandleA("msvcrt.dll");
+            const u8* r = crt ? reinterpret_cast<const u8*>(GetProcAddress(crt, "rand")) : nullptr;
+            u32 rel = 0, mul = 0;
+            if (r)
+                memcpy(&rel, r + 1, 4), memcpy(&mul, r + 8, 4);
+            if (!r || r[0] != 0xE8 || r[5] != 0x69 || r[6] != 0x48 || mul != 0x343FD)
+                return "seed state: refused (msvcrt.dll's rand is not the build this reads)";
+            using PtdFn = u8*(__cdecl*)();
+            const PtdFn ptd = reinterpret_cast<PtdFn>(r + 5 + static_cast<int>(rel));
+            const u32* at = reinterpret_cast<const u32*>(ptd() + r[7]);
+            char tmp[96];
+            sprintf_s(tmp, "seed state holdrand=0x%08X at=0x%08X", *at, static_cast<unsigned>(reinterpret_cast<uintptr_t>(at)));
+            return tmp;
+        }
+        const unsigned n = t.empty() ? 1u : static_cast<unsigned>(strtoul(t.c_str(), nullptr, 0));
         srand(n);
         using SrandFn = void(__cdecl*)(unsigned);
         const HMODULE crt = GetModuleHandleA("msvcrt.dll");
         const SrandFn gameSrand = crt ? reinterpret_cast<SrandFn>(GetProcAddress(crt, "srand")) : nullptr;
         if (gameSrand)
             gameSrand(n);
-        return "seed " + std::to_string(n) + (gameSrand ? " (game msvcrt + FLvibed)" : " (FLvibed only: msvcrt.dll srand not found)");
+        const int ticks = RestartControllerTicks();
+        return "seed " + std::to_string(n) + (gameSrand ? " (game msvcrt + FLvibed)" : " (FLvibed only: msvcrt.dll srand not found)") +
+               (ticks >= 0 ? ", " + std::to_string(ticks) + " controller tick(s) restarted"
+                           : std::string(", the controllers' ticks NOT restarted (server.dll is not the build this reads)"));
     }
     if (op == "fpscap") // fpscap [<fps>|0]: cap the frame rate of this (test) game; no argument = show it
     {
@@ -529,6 +677,15 @@ std::string Execute(const std::string& line)
         in >> arg;
         const int cap = coreframe::FpsCap(arg.empty() ? -1 : atoi(arg.c_str()));
         return cap > 0 ? "fpscap " + std::to_string(cap) : std::string("fpscap off");
+    }
+    // TEST ONLY: steprec [<frames>|0]: the world step's per-frame recorder (FLStepRec.tsv beside the log, a DONE line at
+    // the end; core\game\coreframe.cpp); no argument = the frames left
+    if (op == "steprec")
+    {
+        std::string arg;
+        in >> arg;
+        const int r = coreframe::StepRec(arg.empty() ? -1 : atoi(arg.c_str()));
+        return r < 0 ? std::string("steprec refused (FLStepRec.tsv not writable)") : "steprec " + std::to_string(r);
     }
     if (op == "peek")
     {
@@ -557,6 +714,13 @@ std::string Execute(const std::string& line)
         if (bytes.empty())
             return "no bytes";
         return hk::Write(a, bytes.data(), bytes.size()) ? "ok" : "write failed";
+    }
+    if (op == "patrolscan") // patrolscan [<ship id> <line>]: a patrol's scan of the player (patrolscan.h); with a line, as if that ship had said it (TEST ONLY)
+    {
+        const u32 from = num();
+        std::string line;
+        in >> line;
+        return patrolscan::Verb(from, line);
     }
     if (op == "commplaying") // the radio is playing a comm now: comm player +0x460 (byte, set by the game)
     {
@@ -615,10 +779,22 @@ std::string Execute(const std::string& line)
         return shown ? out.str() : "no changes";
     }
     if (op ==
-        "hitlook") // hitlook self [damage] | shield <arch> [damage] | munition <arch> | attackers <id> | hull | stages
+        "hitlook") // hitlook cost [reset] | check [textures] | self [damage] | shield <arch> [damage] | munition <arch> | attackers <id> | hull | stages
     {
         std::string what;
         in >> what;
+        hitlook::Prepare(); // (started by the shield cue; with the cue off, by the first verb: until done, "no look")
+        if (what == "cost") // hitlook cost [reset]: what the looks cost (the one-time pieces since the start; arms the per-frame ones)
+        {
+            std::string r;
+            in >> r;
+            return hitlook::CostText(r == "reset");
+        }
+        if (what == "check") // hitlook check [textures]: the worker's looks and textures against the former way, built here (TEST ONLY: seconds)
+        {
+            const u32 n = num();
+            return hitlook::Check(n ? n : 1000000);
+        }
         if (what == "self")
         {
             ai::Self s;
@@ -736,6 +912,25 @@ std::string Execute(const std::string& line)
         fl::TapKey(static_cast<int>(vk));
         return "tapped";
     }
+    // keymod <vk> <mods>: test aid - one key through the game's key path with Ctrl (1) / Shift (2) held in this thread's key state
+    // for that key only (exe::WinKey reads the modifiers with GetKeyState: a posted Ctrl does not reach it), then the state put
+    // back. For the plugins' Ctrl keys in the game's edits (console.dll's word editing, FLSharp's copy / paste; audit 176_ U7).
+    if (op == "keymod")
+    {
+        const u32 vk = num(), mods = num();
+        BYTE state[256] = {}, saved[256] = {};
+        if (!GetKeyboardState(saved))
+            return "no key state";
+        memcpy(state, saved, sizeof(state));
+        if (mods & 1)
+            state[VK_CONTROL] |= 0x80, state[VK_LCONTROL] |= 0x80;
+        if (mods & 2)
+            state[VK_SHIFT] |= 0x80, state[VK_LSHIFT] |= 0x80;
+        SetKeyboardState(state);
+        fl::TapKey(static_cast<int>(vk));
+        SetKeyboardState(saved);
+        return "tapped with mods " + std::to_string(mods);
+    }
     if (op == "post") // post <vk>: real WM_KEYDOWN/WM_CHAR/WM_KEYUP to the game window (e.g. 13 = Enter in chat)
     {
         const u32 vk = num();
@@ -796,6 +991,11 @@ std::string Execute(const std::string& line)
         float x = static_cast<float>(atof(t.c_str()));
         float y = static_cast<float>(num());
         dimouse::MoveTo(x, y);
+        // out of focus the game polls no mouse, and in flight on mouse and keys each frame drops that target before the cursor pass could
+        // write it (coreframe.cpp, the device's frame): the cursor is put there as a player's own mouse would have left it
+        if (GetForegroundWindow() != fl::MainWindow())
+            Mem<int>(exe::MouseX) = std::clamp(static_cast<int>(lroundf(x)), 0, std::max(0, fl::ScreenWidth() - 1)),
+            Mem<int>(exe::MouseY) = std::clamp(static_cast<int>(lroundf(y)), 0, std::max(0, fl::ScreenHeight() - 1));
         return "ok";
     }
     if (op == "mbtn") // mbtn <index> <0/1>
@@ -811,6 +1011,8 @@ std::string Execute(const std::string& line)
     }
     if (op == "dumpui")
         return DumpUi();
+    if (op == "uitrace") // uitrace <frames> [file] | mark <text> | stop: the per-frame UI trace (game\uitrace.h; the bench's watcher)
+        return uitrace::Command(in);
     if (op == "keymap") // dump Freelancer's loaded key command list
     {
         const u32 sentinel = Mem<u32>(exe::KeyCommands);
@@ -903,6 +1105,8 @@ std::string Execute(const std::string& line)
             return reply;
         if (mission::Command(op, rest, &reply)) // mission live: the story's live trigger table (core/game/mission_live.cpp)
             return reply;
+        if (dockq::Command(op, rest, &reply)) // dockq: Content.dll's dock queues (core/game/dockqueue_game.cpp)
+            return reply;
         // the shared commands took the rest of the line: rewind it for the commands below (`set`, `call` got an empty
         // line before)
         in.clear();
@@ -926,6 +1130,8 @@ std::string Execute(const std::string& line)
                   it.x + it.hw, it.y + it.hh);
         return tmp;
     }
+    if (op == "modwindows") // the windows another mod made: who made each, where it stands (core\game\screens\modwindows.h)
+        return modwindows::Report();
     if (op == "hit") // hit <x> <y>: the control the game's own hit test finds there (answers out of focus too)
     {
         std::string sx, sy;
@@ -970,17 +1176,23 @@ std::string Execute(const std::string& line)
         return out.str();
     }
     // ---- the HUD track's layer (padhud.cpp): padhud on|off|state; device = the input-device service's line
-    // ---- FLUF awareness (flufaware.h): fluf = the build, status, policy, text input / mouse, every open keep-out
+    // ---- FLUF awareness (flufaware.h): fluf = the build, status, policy, text input / mouse, every open keep-out; fluf stage ... = a window of its own there (TEST ONLY)
     if (op == "fluf")
-        return flufaware::Describe();
+        return flufaware::Command(in);
     // ---- the door to HUD 2 (ui\hud_door.h): huddoor [reset] = the selected interface, the calls into the HUD module under the classic HUD
     if (op == "huddoor")
         return huddoor::Command(in);
-    // ---- the NeuroNet's tabs (nnwin.h), read only: nnwin = the open window's command, the held press, the manager's slide
+    // ---- hud_hidden's hold (hudhold.h), read only: hudhidden = held, why not, what the last UI pass hid, the comm window, the game's four options
+    if (op == "hudhidden")
+        return hudhold::Status();
+    // ---- the NeuroNet's tabs (nnwin.h), read only: nnwin = the open window's command, the held press, the manager's slide, the box's buttons
     if (op == "nnwin")
     {
         out << "nnwin ready=" << nnwin::Ready() << " open=0x" << std::hex << nnwin::OpenCommand() << " held=0x" << nnwin::Held() << std::dec
-            << " busy=" << room::NNWindowBusy() << " mp=" << nnwin::Multiplayer();
+            << " busy=" << room::NNWindowBusy() << " mp=" << nnwin::Multiplayer() << " box=" << std::hex;
+        for (const nntabs::Tab& t : nntabs::kTabs)
+            out << nnwin::BoxButton(t.cmd) << ",";
+        out << std::dec << " looks=" << nnwin::BoxLooks();
         return out.str();
     }
     // ---- multiplayer (mprules.h): mp = single / multiplayer, what the server allows the autopilot and where that came
@@ -990,13 +1202,15 @@ std::string Execute(const std::string& line)
     if (op == "dealprobe") { std::string DealProbe(std::istream&); return DealProbe(in); } // the dealers' probe (dealers_probe.cpp)
     if (op == "nnprobe") { std::string NNProbe(std::istream&); return NNProbe(in); }       // the NeuroNet text probe (neuronet_probe.cpp)
     if (op == "menuprobe") { std::string MenuProbe(std::istream&); return MenuProbe(in); } // the menus' probe (menus_probe.cpp)
-    if (op == "callt") // callt <this> <addr> [args...] (thiscall, up to two)
+    if (op == "leads") { std::string LeadsProbe(std::istream&); return LeadsProbe(in); }    // HUD 2's lead points beside the game's, TEST ONLY (leadprobe.cpp)
+    if (op == "depthprobe") { std::string DepthProbe(std::istream&); return DepthProbe(in); } // the world depth's probe, TEST ONLY (depthprobe.cpp)
+    if (op == "callt") // callt <this> <addr> [args...] (thiscall, up to three)
     {
         u32 self = num(), fn = num();
-        u32 args[2] = {};
+        u32 args[3] = {};
         int n = 0;
         std::string t;
-        while (n < 2 && (in >> t))
+        while (n < 3 && (in >> t))
             args[n++] = static_cast<u32>(strtoul(t.c_str(), nullptr, 0));
         bool ok;
         u32 r = SafeCallThis(fn, self, args, n, ok);
@@ -1004,9 +1218,17 @@ std::string Execute(const std::string& line)
         sprintf_s(tmp, ok ? "eax=0x%08X" : "exception", r);
         return tmp;
     }
-    if (op == "call") // call <addr> [args...] (cdecl)
+    if (op == "call") // call <addr> | <module>!<export> [args...] (cdecl)
     {
-        u32 fn = num();
+        std::string at;
+        in >> at;
+        const size_t mark = at.find('!');
+        const HMODULE module = mark == std::string::npos ? nullptr : GetModuleHandleA(at.substr(0, mark).c_str());
+        const u32 fn = mark == std::string::npos ? static_cast<u32>(strtoul(at.c_str(), nullptr, 0))
+                       : module                  ? reinterpret_cast<u32>(GetProcAddress(module, at.c_str() + mark + 1))
+                                                 : 0;
+        if (!fn)
+            return "no such function: " + at;
         u32 args[4] = {};
         int n = 0;
         std::string t;

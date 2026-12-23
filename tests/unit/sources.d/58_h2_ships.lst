@@ -1,0 +1,3 @@
+# HUD 2: live ships' look, their kept pictures, their wire (tests\unit\h2_ships_test.cpp)
+modules\hud\src\h2\h2_shipcell.cpp
+modules\hud\src\h2\h2_shipwire.cpp

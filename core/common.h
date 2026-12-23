@@ -51,7 +51,7 @@ inline std::string EnvVar(const char* name)
 // Test switch: FLVIBED_SIM_WIN7=1 in the game's environment (set it in the shell before deploy.ps1 -Background) makes
 // FLvibed take its Windows 7 paths on a newer Windows - XInput without xinput1_4 / xinput1_3 (no DirectX runtime),
 // DwmFlush failing (Aero off), every API and DLL newer than Windows 7 unfound at run time (core\host\win7sim.cpp) - so
-// the fallbacks can be tested here (tools\win7_check.ps1 covers the imports). Never set on a player's machine.
+// the fallbacks can be tested here (tools\build\win7_check.ps1 covers the imports). Never set on a player's machine.
 inline bool SimWin7()
 {
     static const bool on = EnvVar("FLVIBED_SIM_WIN7") == "1";
@@ -59,8 +59,8 @@ inline bool SimWin7()
 }
 
 // The test switch: FLVIBED_TEST=1 in the game's environment opens the debug channels (Local\FLControllerShm and
-// Local\FLSubtitlesShm: the test tools' commands, replies and test pads). tools\deploy.ps1 sets it for every game it starts;
-// a player sets it only for a support session (docs\HARNESS.md "The test switch"). Unset, neither channel exists, so no
+// Local\FLSubtitlesShm: the test tools' commands, replies and test pads). tools\test\deploy.ps1 sets it for every game it starts;
+// a player sets it only for a support session (tools\test\harness\README.md "The test switch"). Unset, neither channel exists, so no
 // verb can be reached from outside the game.
 inline bool TestSwitch()
 {

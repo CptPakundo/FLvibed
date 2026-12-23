@@ -1,0 +1,14 @@
+# The privacy guard's exceptions (the pre-commit hook, subtitles\review\tools\install-hooks.ps1): a file listed here is left out
+# of the guard's e-mail / user-name / user-path check only while its staged bytes have exactly this SHA-256; any other file, or
+# any edit of a listed one, is checked as before. The maintainer's card of 9 Dec 2026 ("Allow those five"): the five SIL OFL
+# licence texts of the shipped house typefaces whose copyright lines carry their designers' e-mail addresses, as the designers
+# published them (the OFL requires the notice verbatim). A new row is the maintainer's decision only.
+# path	sha256	why
+modules/hud/data/typefaces/OFL_cabincondensed.txt	a20db45220b6c4dc9776f24c77dc9ec7a98977d8b3c65b03aabe66b2d08e0791	Cabin Condensed's OFL text (google/fonts ofl/cabincondensed/OFL.txt)
+modules/hud/data/typefaces/OFL_economica.txt	1b3b78123c94dcbc9fd4ec174317336c8c93423da62dc946b8852553cb13ddee	Economica's OFL text (google/fonts ofl/economica/OFL.txt)
+modules/hud/data/typefaces/OFL_leaguegothic.txt	6fa7527b6f9894e0dd8d5ae0050b51d37de15bcf7e6269d8dd690eb9df59aa40	League Gothic's OFL text (theleagueof/league-gothic release 1.601, OFL.md)
+modules/hud/data/typefaces/OFL_sairacondensed.txt	0e2ccc5da1dd979f08ba82bca2fb61592506a1e58d3cbfc26d904f0db71bd812	Saira Condensed's OFL text (google/fonts ofl/sairacondensed/OFL.txt)
+modules/hud/data/typefaces/OFL_sairaextracondensed.txt	0e2ccc5da1dd979f08ba82bca2fb61592506a1e58d3cbfc26d904f0db71bd812	Saira ExtraCondensed's OFL text (google/fonts ofl/sairaextracondensed/OFL.txt)
+# address: the project's own public pages (the maintainer, 24 Dec 2026, "Allow these two"): that address in any file, nothing else of the name
+address	github.com/CptPakundo/FLvibed
+address	cptpakundo.github.io/FLvibed

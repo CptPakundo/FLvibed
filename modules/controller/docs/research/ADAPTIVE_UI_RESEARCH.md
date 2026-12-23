@@ -1,8 +1,9 @@
-# Adaptive UI research: keyboard/mouse and controller in one game (17 Oct 2026)
+# Adaptive UI research: keyboard/mouse and controller in one game
+*17 Oct 2026.*
 
 How modern games build a UI that serves keyboard/mouse **and** controller without losing function, intuitive and
 fast with both, switching live with the last-used device; accessibility is the emphasis. Input for
-`..\TASK_GLYPHS_HUD.md` (the controller UI task) and `..\AUTOPILOT_UX.md` (the autopilot goal UI).
+`docs\design\controller.md` (the controller UI) and `docs\design\autopilot.md` (the autopilot goal UI).
 
 **User premise (17 Oct 2026):** glyph swaps are not enough; Freelancer's UI is mouse-led, so good controller
 support needs new or heavily modified UI/UX built for the pad. The research below supports this strongly
@@ -135,7 +136,7 @@ weak spot.
 - Tutorials: always in the same place, one thing at a time, in-menu tutorials at most 7 steps (GoW).
 - "Nothing about us without us": playtest with disabled players early (TLOU II, Ubisoft, SpecialEffect).
 
-## 3. What this means for FLvibed (summary; details in TASK_GLYPHS_HUD.md)
+## 3. What this means for FLvibed (summary; the design built from it: `docs\design\controller.md`)
 1. Pad mode gets its **own HUD layer** (D2R / BG3 model): what is bound where, shown where the thumbs are; the
    mouse-only HUD parts hidden in pad mode. Keyboard/mouse keeps Freelancer's HUD untouched.
 2. **Instant, per-device-timestamp switching** with noise floors, ignoring FLvibed's own injected input, plus a

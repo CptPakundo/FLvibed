@@ -1,4 +1,4 @@
-# The aligner's rows (Qwen alone, before the second opinion) of the lines the owner timed by hand before 1 Nov 2026:
+# The aligner's rows (Qwen alone, before the second opinion) of the lines the maintainer timed by hand before 1 Nov 2026:
 # what they started from, the reference of bench_words.py --split (moved / kept). Never shipped.
 id	voice	text_fnv	audio_sha1	end_ms	starts_ms	collapsed
 DX_M04_0217_UNITY	unity_voice_m04	e4eaf1e5	94c6e0a01a8fb3f9b89c773c3b06398b5a08d087	4830	110,400,580,1120,1230,1280,2190,2270,2320,2670,2990,3040,3120,4540,4830	0

@@ -1,0 +1,18 @@
+{
+  "_about": "U-G (arch landing): the shield's break on the arch (round 19m, docs\\design\\hud2.md Shield break): shots take the shield down to 4 % in steps, the last one fails it (the game fails a shield at its generator's offline threshold: docs\\game\\combat_play.md); the break - the arc flying off the rim, the row's cells bursting round the arch, flashing blue / red at 6 Hz, all gone in 1 s - is the hit's own flash; after it the failed shield's 3 Hz beat runs on. How fast either flashes is told (T5), never a fault. Judged from 0.5 s: the arch's appear at its first frames reveals its cells one by one (a step a cell). T1 is not asked: it finds the break's whole arch hot for two pictures (19i / 19n's approved \"two pictures\"), a question for the maintainer, not a fault this timeline guards. The shield coming back up (the recharge's blue) is not in it: U-G found a T3 jump there (the blue's last piece to the bottom edge at once), kept as research\\experience\\bench\\timelines\\arch_recharge.timeline.json.",
+  "about": "arch_break: the shield's break and the failed beat after it",
+  "subject": "arch",
+  "size": "1280x800",
+  "dt": 0.0166666667,
+  "seconds": 4.4,
+  "judge_from": 0.5,
+  "base": {"flying": 1, "hull": 0.9, "shield": 0.34, "power": 1, "speed": 80, "boost": 1, "ship": 101, "shieldArch": 202,
+           "hullMax": 2000, "shieldMax": 1000, "reportSide": 1, "reportBearing": 90},
+  "events": [
+    {"t": 0.5, "every": 0.5, "until": 1.6, "label": "a shot hits the shield", "set": {"report": 1}, "add": {"shield": -0.1},
+     "expect": {"shield": "hit", "arch": "none"}},
+    {"t": 2.0, "label": "the last shot fails the shield", "set": {"report": 1, "shield": 0, "shieldUp": 0},
+     "expect": {"arch": "break"}}
+  ],
+  "rules": ["T3", "T4", "T5"]
+}

@@ -1,6 +1,6 @@
 // The new map's words and marks, pure (modules\hud\docs\UI_HUD2_SKIN.md 6.1, step 10): which of the game's map records may be named, where a record stands in the
 // viewport, and the labels' declutter: the mark survives, the label drops, the positions stay stable. The gate and the transform are the game's own, read from 0x4999D0 and
-// 0x499C20 (docs\FREELANCER_RE.md "The nav map's labels and records"). tests\navmap_labels_test.cpp holds them.
+// 0x499C20 (docs\game\windows.md "The nav map's labels and records"). tests\unit\navmap_labels_test.cpp holds them.
 #pragma once
 #include "navmap_layout.h"
 
@@ -27,6 +27,9 @@ constexpr u32_t kPassPlanet = 2, kPassGates = 0xC40, kPassRest = 0x200101;
 
 // The game names a record only through this gate, and this is all the overlay draws: what the game hides stays hidden. An undiscovered object has its byte +0x48 clear.
 inline bool Named(const Record& r) { return r.type == 0 && r.nameIds != 0 && r.visible && (r.flags & (kPassPlanet | kPassGates | kPassRest)) != 0; }
+
+// What a click on the map may select by name: an object of the game's (type 0) the player knows of (0x496D40 passes over the hidden ones too)
+inline bool Selectable(const Record& r) { return r.type == 0 && r.visible && r.nameIds != 0; }
 
 // The declutter's rank, 0 first: bases, gates, then the rest (6.1). -1: not named.
 inline int Rank(const Record& r)

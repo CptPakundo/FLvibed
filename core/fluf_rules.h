@@ -1,6 +1,6 @@
 // FLvibed - the input rules beside FLUF's windows (docs\MOD_COMPATIBILITY.md FLUF, docs\research\fluf.md
 // "FLUF in play" E): pure functions over the HUD bus's FLUF record (core\hud_bus.h HudFluf / HudFlufExtra), used by the
-// controller logic (modules\controller\src\impl\flufaware.*) and the unit tests (tests\fluf_probe_test.cpp). Header only.
+// controller logic (modules\controller\src\impl\flufaware.*) and the unit tests (tests\unit\fluf_probe_test.cpp). Header only.
 //
 // The rules:
 // - FLUF's windows are always on top. Every FLUF window that takes the player's input is driven by the pad - any window

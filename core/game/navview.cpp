@@ -1,4 +1,4 @@
-// The nav map's zoom and pan: navview.h. The fields and calls: docs\FREELANCER_RE.md "The nav map's zoom and pan".
+// The nav map's zoom and pan: navview.h. The fields and calls: docs\game\windows.md "The nav map's zoom and pan".
 #include "game/navview.h"
 
 #include "flexe.h"
@@ -244,18 +244,26 @@ bool OnMap(u32 root, float x, float y)
     return x >= port[0] && y >= port[1] && x < port[0] + port[2] && y < port[1] + port[3];
 }
 
+int ViewOf(u32 root)
+{
+    int view = -1;
+    return root && safemem::Read(root + kView, &view, 4) ? view : -1;
+}
+
 int WaypointAt(u32 root, float x, float y, float reach)
 {
     int best = -1;
     float bestD = reach * reach;
-    for (int i = 0; i < kMaxWaypoints; ++i)
+    for (int i = 0; i < kMaxWaypoints && ShowsSystem(root); ++i)
     {
         u32 rec = 0;
         int type = -1;
+        u8 shown = 0;
         float wx = 0, wz = 0, px = 0, py = 0;
         if (!safemem::Read(root + kWaypointRecords + 4 * i, &rec, 4) || !rec)
             break;
-        if (!safemem::Read(rec, &type, 4) || type != 3 || !ReadF(rec + 0x30, wx) || !ReadF(rec + 0x38, wz) || !Project(root, wx, wz, px, py))
+        // (+0x48: shown. The game keeps a removed waypoint's record, and one of another system's, and hides it: 0x496f65, 0x497019)
+        if (!safemem::Read(rec, &type, 4) || type != 3 || !safemem::Read(rec + 0x48, &shown, 1) || !shown || !ReadF(rec + 0x30, wx) || !ReadF(rec + 0x38, wz) || !Project(root, wx, wz, px, py))
             continue;
         const float d = (px - x) * (px - x) + (py - y) * (py - y);
         if (d < bestD)
@@ -335,11 +343,15 @@ static u32 ShownSystem(u32 root)
 }
 
 u32 ShownSystemId(u32 root) { return root ? ShownSystem(root) : 0; }
+bool Moving(u32 root)
+{
+    u8 moving = 1;
+    return root && safemem::Read(root + kAnimating, &moving, 1) && moving;
+}
 
 bool ShowsShipSystem(u32 root)
 {
-    u32 view = 0;
-    if (!root || !safemem::Read(root + kView, &view, 4) || view == 0 || !exe::PlayerSystem.ok())
+    if (!ShowsSystem(root) || !exe::PlayerSystem.ok())
         return false;
     const u32 shown = ShownSystem(root);
     return shown && shown == Mem<u32>(exe::PlayerSystem);
@@ -375,6 +387,105 @@ bool ObjectAt(u32 root, float x, float y, float reach, float* world, u32& id)
     return found;
 }
 
+bool PointAt(u32 root, float x, float y, float* world)
+{
+    constexpr float kStep = 10000; // m
+    float o[2], u[2], v[2], out[2] = {}, back[2] = {};
+    const float at[2] = {x, y};
+    if (!root || !ProjectWorld(root, 0, 0, o[0], o[1]) || !ProjectWorld(root, kStep, 0, u[0], u[1]) || !ProjectWorld(root, 0, kStep, v[0], v[1]) || !FlatPoint(o, u, v, kStep, at, out) ||
+        !ProjectWorld(root, out[0], out[1], back[0], back[1]) || std::fabs(back[0] - x) > 2 || std::fabs(back[1] - y) > 2)
+        return false;
+    world[0] = out[0], world[1] = 0, world[2] = out[1];
+    return true;
+}
+
+bool ClickHits(u32 root, float x, float y)
+{
+    u32 head = 0, node = 0;
+    float mapScale = 1, at[3] = {};
+    if (!PointAt(root, x, y, at) || !safemem::Read(root + 0x400, &head, 4) || !head || !safemem::Read(head, &node, 4) || !ReadF(root + kMapScale, mapScale) || !(mapScale > 0))
+        return false;
+    for (int i = 0; node && node != head && i < 400; ++i)
+    {
+        u32 rec = 0, flags = 0;
+        int type = -1;
+        u8 visible = 0;
+        float pos[3] = {}, size = 0;
+        if (!safemem::Read(node + 8, &rec, 4) || !safemem::Read(node, &node, 4))
+            break;
+        if (safemem::Read(rec, &type, 4) && (type == 0 || type == 1) && safemem::Read(rec + 0x48, &visible, 1) && visible && safemem::Read(rec + 4, &flags, 4) &&
+            safemem::Read(rec + 0x30, pos, sizeof(pos)) && ReadF(rec + 0x3C, size) && ClickTakes(at[0] - pos[0] / mapScale, at[2] - pos[2] / mapScale, size, flags))
+            return true;
+    }
+    return false;
+}
+
+static void WaypointSound()
+{
+    constexpr u32 kWaypointSound = 10; // (the map's own Set, Clear and Best Path play it: 0x493AAD, 0x493C9B)
+    if (exe::PlayUiSound.ok())
+        hk::Call<void(__cdecl*)(u32)>(exe::PlayUiSound, kWaypointSound);
+}
+
+bool SetWaypoint(const float* world, u32 object, u32 system)
+{
+    const bool ok = system && space::MaySetWaypoint() && space::AddWaypoint(world, object, system);
+    if (ok)
+        WaypointSound();
+    Log("map: a waypoint at %.0f, %.0f m, object %u, in system %08X: %s", world[0], world[2], object, system, ok ? "set" : "NOT set");
+    return ok;
+}
+
+bool RemoveWaypoint(int index)
+{
+    const bool ok = space::MayRemoveWaypoint(index) && space::RemoveWaypoint(index);
+    if (ok)
+        WaypointSound();
+    Log("map: waypoint %d %s", index, ok ? "removed" : "NOT removed");
+    return ok;
+}
+
+bool PlotRoute(const float* world, u32 object, u32 system)
+{
+    const bool ok = space::MaySetWaypoint() && space::PlotBestPath(world, object, system);
+    if (ok)
+        WaypointSound();
+    Log("map: a route to %.0f, %.0f m, object %u, in system %08X: %s", world[0], world[2], object, system, ok ? "asked for" : "refused");
+    return ok;
+}
+
+bool SetWaypointAt(u32 root, float x, float y, float reach)
+{
+    float at[3] = {};
+    u32 object = 0;
+    return ShowsSystem(root) && space::MaySetWaypoint() && (ObjectAt(root, x, y, reach, at, object) || PointAt(root, x, y, at)) && SetWaypoint(at, object, ShownSystemId(root));
+}
+
+u32 NameOf(u32 root, u32 object)
+{
+    u32 head = 0, node = 0;
+    if (!root || !object || !safemem::Read(root + 0x400, &head, 4) || !head || !safemem::Read(head, &node, 4))
+        return 0;
+    for (int i = 0; node && node != head && i < 400; ++i)
+    {
+        u32 rec = 0, id = 0, ids = 0;
+        int type = -1;
+        u8 visible = 0;
+        if (!safemem::Read(node + 8, &rec, 4) || !safemem::Read(node, &node, 4))
+            break;
+        if (safemem::Read(rec, &type, 4) && type == 0 && safemem::Read(rec + 0x70, &id, 4) && id == object && safemem::Read(rec + 0x48, &visible, 1) && visible && safemem::Read(rec + 0x4C, &ids, 4))
+            return ids;
+    }
+    return 0;
+}
+
+void HidePopup(u32 root)
+{
+    u32 vt = 0;
+    if (root && safemem::Read(root, &vt, 4) && exe::VtNavMap.is(vt) && exe::NavMapHideTools.ok())
+        hk::Call<void(__thiscall*)(u32)>(exe::NavMapHideTools, root);
+}
+
 int Objects(u32 root, float* xy, int max)
 {
     u32 head = 0, node = 0;
@@ -391,7 +502,7 @@ int Objects(u32 root, float* xy, int max)
         float wx = 0, wz = 0, px = 0, py = 0;
         if (!safemem::Read(node + 8, &rec, 4) || !safemem::Read(node, &node, 4))
             break;
-        // (what the game itself names: docs\FREELANCER_RE.md "The nav map's labels and records")
+        // (what the game itself names: docs\game\windows.md "The nav map's labels and records")
         if (!safemem::Read(rec, &type, 4) || type != 0 || !safemem::Read(rec + 4, &flags, 4) || !safemem::Read(rec + 0x4C, &ids, 4) || !ids || !safemem::Read(rec + 0x48, &visible, 1) || !visible ||
             !(flags & (2u | 0xC40u | 0x200101u)) || !ReadF(rec + 0x30, wx) || !ReadF(rec + 0x38, wz) || !Project(root, wx, wz, px, py))
             continue;

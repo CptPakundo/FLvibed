@@ -23,7 +23,7 @@
 #include "device.h"
 #include "gamepad.h"
 #include "ui/glyphs.h"
-#include "haptics.h" // the pad's vibration: events -> effect table -> mixer -> the two motors (IDEAS U30)
+#include "haptics.h" // the pad's vibration: events -> effect table -> mixer -> the two motors (docs\design\controller_haptics.md)
 // phase D flight modals (the D-FLIGHT track): the goal panel is the Autopilot module's (core\ui\views.h),
 #include "picker.h" // the target picker,
 #include "wheel.h"  // the action wheel
@@ -95,6 +95,20 @@ static bool IsAffirmative(const char* name)
 
 void UpdateUiNav(float dt)
 {
+    // padmenus' own first focus of its screen (padmenus::Update runs before this, in the same frame): the cursor's target is
+    // now its, so this snap's pending release must not drop it before the game reads the mouse, and the windows it focused
+    // count as looked at. Was: when padmenus' snap fell in the frame where this snap's hold ran out, the release below cleared
+    // its target before any mouse read and the cursor stayed on this snap's choice - the quit question opened at once over a
+    // just-opened pause menu kept YES ("A QUIT ANYWAY": menu_pages 21 Nov 2026, YES to NO 132 ms; 3 of 40 at 40 fps), and on a
+    // loaded machine (250 ms frames) the pause menu's RESUME was lost every time it followed this snap by one frame (audit 315_)
+    static unsigned menuSnaps = 0;
+    const bool menuSnapped = padmenus::FocusSnaps() != menuSnaps;
+    menuSnaps = padmenus::FocusSnaps();
+    if (menuSnapped && g_snapHold > 0)
+        Log("ui: focus left to the menus' snap (this snap's hold had %.0f ms to run, the frame %.0f ms%s)", g_snapHold * 1000.0f, dt * 1000.0f,
+            g_snapHold <= dt ? ": its release would have dropped the menus' target" : "");
+    if (menuSnapped)
+        g_snapHold = 0;
     if (g_snapHold > 0)
     {
         g_snapHold -= dt;
@@ -145,13 +159,16 @@ void UpdateUiNav(float dt)
             roots.push_back(it.root);
     auto isNew = [](uintptr_t r) { return std::find(g_prevRoots.begin(), g_prevRoots.end(), r) == g_prevRoots.end(); };
     const bool anyNew = g_navPrimed && std::any_of(roots.begin(), roots.end(), isNew);
-    // The left stick moves the cursor this frame: the player points, no auto-focus (the owner's attended run 26 Oct 2026:
+    // The left stick moves the cursor this frame: the player points, no auto-focus (the maintainer's attended run 26 Oct 2026:
     // the stick's cursor move zeroed the snap's hold every frame, so the new window stayed "new" and the snap fired again
     // each frame - `ui: focus ManeuverCruiseButton` ten times in 50 ms, the cursor pulled back against the stick)
     const PadState& ps = g_pad.Cur();
     const bool stickPoints = (ps.lx != 0 || ps.ly != 0) && padbases::CursorAllowed();
+    // A HUD 2 page has its own row in hand: what comes and goes under it is the game's hidden controls and HUD 2's click boxes, and the cursor
+    // went to whichever stood first. An answer (the bar's job offer comes while the page still counts as standing) gets its focus all the same.
+    const bool pages = !modal && padbases::PageOn();
     // (While a snap is still travelling to its target the cursor position is stale.)
-    if (anyNew && g_snapHold <= 0 && !stickPoints && !padbases::EntryFocus())
+    if (anyNew && g_snapHold <= 0 && !stickPoints && !padbases::EntryFocus() && !menuSnapped)
     {
         const int under = ui::FindAt(items, mx, my);
         if (under < 0 || !isNew(items[under].root))
@@ -161,7 +178,7 @@ void UpdateUiNav(float dt)
             float bestD = 1e30f;
             for (size_t i = 0; i < items.size(); ++i)
             {
-                if (!isNew(items[i].root))
+                if (!isNew(items[i].root) || (pages && !IsAffirmative(items[i].name)))
                     continue;
                 float d = (items[i].x - cx) * (items[i].x - cx) + (items[i].y - cy) * (items[i].y - cy);
                 if (IsAffirmative(items[i].name))
@@ -287,7 +304,7 @@ void UpdateUiNav(float dt)
 // ---------------------------------------------------------------- free cursor (menus, bases, windows)
 void UpdateFreeCursor(float dt)
 {
-    bool in[glyphs::COUNT];
+    bool in[glyphs::kAllCount];
     PadInputs(in, g_menuPad);
     g_gateUi.Take(in); // a press another consumer owns (flight's held A, the B that closed a pad menu) is no click here
     const PadState& p = g_pad.Cur();
@@ -333,7 +350,7 @@ void UpdateFreeCursor(float dt)
 // with the keyboard. The prompt bar says what the buttons do. Nothing of FLvibed's flight / menu dispatch runs meanwhile.
 static bool g_flufPad = false;
 // B on a window FLUF's Escape does not reach (a command's or a module's ImGui window: ImGui::Begin with a close button;
-// FLUF's UiManager::ProcessEscapeKey closes only its own FlWindows - the owner's attended run 26 Oct 2026, a palette
+// FLUF's UiManager::ProcessEscapeKey closes only its own FlWindows - the maintainer's attended run 26 Oct 2026, a palette
 // command's window stayed open under B): the game's cursor FLUF reads goes to the window's close button, the left button
 // goes down and up there (ImGui's CloseButton acts on the release over it), the cursor stays. Every step capped in frames.
 struct FlufClose
@@ -378,7 +395,7 @@ static void FlufCloseStep()
 void UpdateFlufPad(float dt)
 {
     g_flufPad = true;
-    bool in[glyphs::COUNT];
+    bool in[glyphs::kAllCount];
     PadInputs(in, g_menuPad);
     g_gateFluf.Take(in); // a press flight / a popup owns (A held for formation, the stick flying) is not FLUF's
     if (g_flufClose.step) // a close by the button runs: the pad waits for it (a few frames)

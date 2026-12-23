@@ -4,6 +4,9 @@
 #include "autopilot_ashride.h"
 #include "dock_skip.h"
 #include "situation_exec.h"
+#include "ui/hud_door.h"
+#include "ui/uiopt.h"
+#include "ui/views.h"
 
 namespace autopilot
 {
@@ -22,6 +25,7 @@ const char* ModeName(Mode m)
     case Mode::Travel: return "travel";
     case Mode::Hold: return "hold";
     case Mode::Shoot: return "shoot";
+    case Mode::Gunner: return "gunner";
     }
     return "?";
 }
@@ -29,7 +33,7 @@ const char* ModeName(Mode m)
 Mode ModeFromName(const std::string& s)
 {
     for (Mode m : {Mode::Off, Mode::Goto, Mode::Dock, Mode::Follow, Mode::Formation, Mode::Face, Mode::Escort,
-                   Mode::Combat, Mode::Travel, Mode::Hold, Mode::Shoot})
+                   Mode::Combat, Mode::Travel, Mode::Hold, Mode::Shoot, Mode::Gunner})
         if (_stricmp(s.c_str(), ModeName(m)) == 0)
             return m;
     return Mode::Off;
@@ -178,9 +182,12 @@ float Dot3(const float* a, const float* b) { return geom::Dot(a, b); }
 float Len3(const float* a) { return geom::Len(a); }
 constexpr u32 kFramesToAct = 2; // a submitted behaviour shows in the manager's op within the next frame or two
 
-// The game has run enough frames since our last submit to show its answer (the op it runs, or refused it).
-bool SubmitSettled() { return g.frames >= g.submitFrame + kFramesToAct; }
-void MarkSubmit() { g.submitFrame = g.frames; }
+// The game has run enough frames since our last submit to show its answer (the op it runs, or refused it). World
+// frames: under the tail of a NeuroNet window's pause (250 ms after it closes) the space update is shut and the op stays
+// free flight, so frames counted there ended every goto started from a window 15 ms in ("maneuver ended", 7 Nov - 4 Dec
+// 2026: research\experience\runs\press_drive\rules3_expA_i88).
+bool SubmitSettled() { return g.worldFrames >= g.submitFrame + kFramesToAct; }
+void MarkSubmit() { g.submitFrame = g.worldFrames; }
 // Every behaviour handed to the game goes through these (the submit frame is recorded).
 int SubmitNow(const ai::Directive& d)
 {
@@ -197,6 +204,11 @@ bool ObjectiveOn();
 // The objective mode counts as on between the modes it starts (its supervisor runs from Update).
 bool Active() { return g.mode != Mode::Off || ObjectiveOn(); }
 Mode Current() { return g.mode; }
+
+inputrules::Duties OwnDuties()
+{
+    return inputrules::DutiesOf(static_cast<inputrules::Role>(g_set.role), mprules::Autopilot() == mprules::Allow::Full, g_set.gunnerLaunches);
+}
 
 std::string CombatStats()
 {
@@ -275,6 +287,11 @@ void StopImpl(StopReason why, bool cancel, const char* text)
         g_obj.on = false;
         CoastAbort(why == StopReason::PlayerDied); // (no frame reaches the coast's guards after this)
     }
+    // The player's focus order lasts while the autopilot runs (its own restarts and the objective mode's sub-mode stops
+    // included) and ends with the autopilot, a dock, a launch or leaving space (focus.h Order).
+    if (why == StopReason::Docked || why == StopReason::Docking || why == StopReason::LeftSpace ||
+        (why != StopReason::Restart && !g_obj.on))
+        ForgetOrder(text);
     if (g.mode == Mode::Off)
         return;
     events::Push("autopilot stop mode=%s why=%s kills=%u time=%.1f %s", ModeName(g.mode), text, g.combat.kills, g.time,
@@ -283,15 +300,14 @@ void StopImpl(StopReason why, bool cancel, const char* text)
     Log("autopilot: stop (%s)", text);
     // the guns back to the player: a stop by the keyboard or the bar never reaches the frame's hand-back (the device row flies nothing), and the guns would
     // keep the last aim point until the autopilot ran again
-    if (hostcalls::g.SetGunAim)
-        hostcalls::g.SetGunAim(false, nullptr);
+    ReleaseGuns();
     // The player's own waypoints come back after our route (unless the mission has set new ones meanwhile).
     if (g.mode == Mode::Travel && g.tr.plotted)
         space::RestoreWaypoints();
     const Mode mode = g.mode;
     g = State();
     ai::RestoreShipPersonality();
-    if (cancel)
+    if (cancel && mode != Mode::Gunner) // (the maneuver and the cruise are the player's)
     {
         ai::FreeFlight();
         // Free flight keeps a running cruise and the ship cruises straight on (a harness stop of a travel in M01a /
@@ -380,7 +396,7 @@ void Stop(StopReason why, const char* text)
 void Stop(const char* why) { Stop(StopReasonOf(why), why); }
 
 // A ring locks the ship a frame before the docking camera, so UpdateModes stops "docking" first; a station's bay does not
-// (docs\kb\navigation-and-hazards.md): its run is still on when the camera comes, and stops "docked" after the scene. Both
+// (docs\game\flight.md): its run is still on when the camera comes, and stops "docked" after the scene. Both
 // are the autopilot's own dock (was: only the stop counted, so outside the objective mode no station's scene was skipped).
 static dockskip::Facts DockFacts()
 {
@@ -417,7 +433,7 @@ std::vector<space::Contact> Contacts()
     if (g_preShips.empty())
         return all;
     for (space::Contact& c : all)
-        if (c.attitudeAsked && c.distance <= g_preRange && c.attitude > -0.6f && c.attitude < 0.6f &&
+        if (c.attitudeAsked && c.distance <= g_preRange && attitude::Of(c.attitude) == attitude::Stand::Neutral &&
             std::find(g_preShips.begin(), g_preShips.end(), c.id) != g_preShips.end())
             c.attitude = -0.65f, c.preHostile = true;
     return all;
@@ -460,31 +476,58 @@ u32 StartSeq()
 {
     return s_startSeq;
 }
-bool Start(Mode m, u32 target, const float* pos)
+// What stands in the way now (focus.h Refuses, the one rule). A multiplayer server's word (mprules.h): off = no autopilot, travel = no fight of
+// its own (a combat start and the gunner are refused; the other modes fly, evade and use repairs and countermeasures, but never shoot).
+focus::Limits LimitsNow()
 {
-    if (ai::MissionHolds())
-    {
-        events::Push("autopilot refused: the mission controls the ship");
-        return false;
-    }
-    // a multiplayer server's word (mprules.h): off = no autopilot, travel = no fight of its own (a combat start is
-    // refused; the other modes fly, evade and use repairs and countermeasures, but never shoot)
+    focus::Limits may;
+    may.steers = OwnDuties().steers, may.held = ai::MissionHolds(), may.fights = TakesOrder();
     const mprules::Allow allow = mprules::Autopilot();
-    if (allow == mprules::Allow::Off || (allow == mprules::Allow::Travel && m == Mode::Combat))
+    may.mayFly = allow != mprules::Allow::Off, may.mayFight = allow == mprules::Allow::Full;
+    return may;
+}
+// A refusal in the log's words.
+std::string RefusalText(focus::Why why)
+{
+    switch (why)
     {
-        events::Push("autopilot refused: %s", mprules::Source().c_str());
-        Log("autopilot: refused %s (%s)", ModeName(m), mprules::Source().c_str());
-        return false;
+    case focus::Why::No: break;
+    case focus::Why::Nothing: return "nothing selected";
+    case focus::Why::Role: return OwnDuties().steers ? "what it does: it flies" : "what it does: it only shoots";
+    case focus::Why::Mission: return "the mission controls the ship";
+    case focus::Why::Server: return mprules::Source();
     }
+    return "";
+}
+static bool Refused(Mode m, const focus::Limits& may)
+{
+    const focus::Why why = focus::Refuses(m != Mode::Gunner, m == Mode::Combat || m == Mode::Gunner, may);
+    if (why == focus::Why::No)
+        return false;
+    const std::string text = RefusalText(why);
+    events::Push("autopilot refused: %s", text.c_str());
+    if (why == focus::Why::Server)
+        Log("autopilot: refused %s (%s)", ModeName(m), text.c_str());
+    return true;
+}
+
+bool Start(Mode m, u32 target, const float* pos, focus::Source who)
+{
+    if (Refused(m, LimitsNow()))
+        return false;
     if (!Active())
         SyncDockReplies();
+    // a fight begins (not one restarted): the player's picks made before it are no picks of the fight's (none is
+    // adopted as an order: focus.h Adopts)
+    if ((m == Mode::Combat || m == Mode::Escort) && !(Active() && (g.mode == Mode::Combat || g.mode == Mode::Escort)))
+        ForgetPick();
     if (s_adopt)
         StopImpl(StopReason::Restart, false); // (the game's maneuver goes on: no free flight)
     else
         Stop(StopReason::Restart);
     if (!g_pReady)
         BuildPersonality();
-    // The ship's own behaviours (the game's Evade, Trail breaks) fly by the chosen pilot while the autopilot runs - but
+    // The ship's own behaviours (the game's Evade, Trail breaks) fly by the chosen pilot while the autopilot flies - but
     // never launch consumables on their own timer: the autopilot decides every missile and mine (traced 18 Oct 2026:
     // rounds left 1400-3000 frames after our last tap - the game's behaviours firing on missile_launch_interval_time,
     // the "second missile" of M02's jailbreak fight).
@@ -495,9 +538,10 @@ bool Start(Mode m, u32 target, const float* pos)
     ship.Missile.anti_cruise_missile_max_distance = 0;
     ship.Mine.mine_launch_range = 0;
     ship.Mine.mine_launch_interval = 1e6f;
-    if (!ai::ApplyShipPersonality(ship))
+    if (m != Mode::Gunner && !ai::ApplyShipPersonality(ship))
         Log("autopilot: personality not applied to the ship");
     g = State();
+    g.worldSeen = gameclock::WorldFrames(); // (g.worldFrames counts the world's frames from here)
     ResetSituation(); // nothing read from the last run
     g.mode = m;
     g.target = target;
@@ -514,8 +558,17 @@ bool Start(Mode m, u32 target, const float* pos)
     else if (m == Mode::Combat)
     {
         g.tactic = target ? Tactic::Engage : Tactic::Seek;
-        g.combat.chosen = target != 0;
+        // a start onto a target holds it until it dies (focus.h: the player's order, the objective's target, its own
+        // start - was `combat.chosen`); with none the ranking picks
+        if (target)
+        {
+            g.combat.focus.target = target;
+            g.combat.focus.source = who == focus::Source::Order || who == focus::Source::Objective ? who : focus::Source::Start;
+            g.combat.focus.ends = focus::Ends::Death;
+        }
     }
+    else if (m == Mode::Gunner)
+        NoteSelect(true); // what the player has selected is the pick it starts on: the order when it is hostile, or once it turns so
     if (s_adopt)
         g.started = true; // (the maneuver runs already: no request)
     events::Push("autopilot start mode=%s target=%u pilot=%s%s", ModeName(m), target, g_set.pilot.c_str(),
@@ -528,7 +581,7 @@ bool Start(Mode m, u32 target, const float* pos)
 bool StartAdopt(Mode m, u32 target)
 {
     s_adopt = true;
-    const bool ok = Start(m, target, nullptr);
+    const bool ok = Start(m, target, nullptr, focus::Source::Objective); // (its one caller: the objective's executor)
     s_adopt = false;
     return ok;
 }
@@ -555,6 +608,7 @@ void ArbiterForgetGame()
 void ForgetGame()
 {
     ArbiterForgetGame();
+    ForgetOrder("a new game");
     g_obj.on = false;
     g.tr.plotted = false;
     StopImpl(StopReason::LeftSpace, false, "a new game");
@@ -562,47 +616,52 @@ void ForgetGame()
     NoteMenu();
 }
 
+focus::Answer FitsTarget(u32 id)
+{
+    const space::Contact c = FindContact(id);
+    focus::Thing t;
+    t.there = id != 0, t.hostile = Attackable(c), t.ship = c.ship, t.dock = c.dock;
+    t.gate = (c.type & (space::kJumpGate | space::kJumpHole)) != 0, t.ring = (c.type & space::kTradelaneRing) != 0;
+    return focus::FitOf(t, LimitsNow());
+}
+
+bool StartOnTarget(u32 id, const char* device)
+{
+    const focus::Answer fits = FitsTarget(id);
+    switch (fits.does)
+    {
+    case focus::Fit::None:
+        events::Push("autopilot order refused id=%u device=%s (%s)", id, device, RefusalText(fits.why).c_str());
+        // (on the screen too, whether the mission locked the maneuvers or flies the ship with one of its own: ai::MissionHolds)
+        if (fits.why == focus::Why::Mission)
+            huddoor::LockNotice();
+        return false;
+    case focus::Fit::Attack: return Order(id, device); // (kept until it dies: focus.h)
+    case focus::Fit::Escort: return Start(Mode::Escort, id, nullptr);
+    case focus::Fit::Travel:
+        // the travel there - the game's best path, the lanes when they are faster, then the dock / the jump (the plain Dock
+        // maneuver flies a straight line: the maintainer, 28 Oct 2026, watching a multiplayer test cruise past the lane beside
+        // its route; and it ends at once beyond the game's dock range, as on a gate 60 km away). The game's dock when no trip can start.
+        return StartTravelTo(id) || Start(Mode::Dock, id, nullptr);
+    case focus::Fit::Dock: return Start(Mode::Dock, id, nullptr);
+    case focus::Fit::Fly: return Start(Mode::Goto, id, nullptr);
+    }
+    return false;
+}
+
 void StartForTarget()
 {
-    const u32 id = fl::TargetId();
-    const aim::Target t = aim::Current();
-    if (!id)
-    {
-        Start(Mode::Combat, 0, nullptr); // no target: fight the closest enemy
-        return;
-    }
-    if (t.valid && t.hostile)
-    {
-        Start(Mode::Combat, id, nullptr);
-        return;
-    }
-    const space::Contact c = FindContact(id);
-    if (c.ship)
-        Start(Mode::Escort, id, nullptr);
-    else if ((c.dock || (c.type & (space::kJumpGate | space::kJumpHole))) && !(c.type & space::kTradelaneRing))
-    {
-        // a base (station, planet ring), a gate or a hole: the travel there - the game's best path, the lanes when they
-        // are faster, then the dock / the jump (the plain Dock maneuver flies a straight line: the owner, 28 Oct 2026,
-        // watching a multiplayer test cruise past the lane beside its route; and it ends at once beyond the game's dock
-        // range, as on a gate 60 km away). Falls back to the game's dock when no trip can start.
-        State::Travel trip;
-        trip.destObject = id;
-        trip.hasDest = space::ObjectPos(id, trip.dest);
-        trip.phase = State::Travel::Plot;
-        if (trip.hasDest && Start(Mode::Travel, id, nullptr))
-            g.tr = trip;
-        else
-            Start(Mode::Dock, id, nullptr);
-    }
-    else if (c.dock || (c.type & (space::kTradelaneRing | space::kJumpGate | space::kJumpHole)))
-        Start(Mode::Dock, id, nullptr);
+    if (const u32 id = fl::TargetId())
+        StartOnTarget(id, "start");
     else
-        Start(Mode::Goto, id, nullptr);
+        Start(Mode::Combat, 0, nullptr); // no target: fight the closest enemy
 }
 
 bool StartObjective()
 {
-    if (!hostcalls::g.ObjectiveNow)
+    focus::Limits role; // (the ship's owner alone: each step's own start asks for the mission and the server)
+    role.steers = OwnDuties().steers;
+    if (!hostcalls::g.ObjectiveNow || Refused(Mode::Travel, role))
         return false;
     if (!Active())
         SyncDockReplies();
@@ -628,6 +687,8 @@ bool StartWaypoints()
 
 const char* StartSmart()
 {
+    if (!OwnDuties().steers)
+        return Start(Mode::Gunner, 0, nullptr) ? "gunner" : "refused";
     const char* chose = "target";
     if (g_set.startSmart)
     {

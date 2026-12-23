@@ -1,10 +1,152 @@
 # Changelog
 
-Newest release first. Each release opens with a line or two on what it was about; the entries under it say what changed
-for the player, with the GitHub issue number in brackets where there is one.
+Newest version first. Numbers like #94 are the GitHub reports a change came from. For a shorter version, see the [release pages](https://github.com/CptPakundo/FLvibed/releases).
+
+## 0.5.0 (23 Dec 2026)
+
+The HUD has been rebuilt from scratch, and the dealers, map, menus and multiplayer pages now share its design. This version is made for HD Edition 0.8 and Freelancer 1.1.
+
+FLvibed's own settings reset to the defaults once when you update. Your old files are kept next to the new ones as `<name>.before-0.5.0`. The game's options, key bindings, saves and your button layouts aren't touched. The uninstaller removes those backups too.
+
+The new HUD flashes and flickers in fights. *Options > HUD > Hit effects* has a Soft setting that halves most of the flashes, and Off removes them and stops the blinking.
+
+Most of the testing was done by a script with a simulated mouse, keyboard and controller, mainly on HD Edition 0.8 and more briefly on 1.1. A real controller was used only a little, and nobody has tried this version on a server or in exclusive fullscreen. "[check]" marks what hasn't been confirmed in a normal playthrough yet.
+
+### HUD in flight
+- Shield, hull, engine and power are on an arch at the bottom, around an outline of your own ship.
+- The objective is at the top left, your target at the top right, the target list at the bottom left and your weapons at the bottom right. Panels stay in place when they open and close.
+- The HUD fades out in calm flight and comes back when something happens. You can keep it on all the time, and switch off any part of it.
+- Your target's name, distance, shield and hull are shown above the target itself. If it's off the screen, an arrow points to it.
+- The target list uses the game's own order, so Next Target moves down the list you see. It also lists the allies who are fighting your enemies.
+- A threat scope opens above the list when somebody is after you. It shows where they are and if they're getting closer.
+- A line of light in space leads to your waypoint or the mission's objective. If you turn it off, you get an arrow.
+- If you have to protect a ship, its name and hull are shown while it's in danger.
+- Hostile targets are marked with wedges and friendly ones with arcs, so you don't have to tell them apart by color. The marks flash when that ship shoots at you.
+- Each weapon has a ring that fills up while it reloads. So do mines and countermeasures.
+- The cargo scan is a panel at the side, and you can keep flying while you read it (#64).
+- The HUD takes its colors and shapes from the maker of your ship, and from the owner of the base when you're docked. You can also pick one look for everything.
+- There's a dark mode, two colorblind modes and a setting for how much it glows.
+- Enemy names are readable over planets, panels stay dark in front of bright clouds, and the selected row has a gold edge. This looks the same with every renderer.
+- You can hide the whole HUD for screenshots. Subtitles stay on. [check]
+
+### Bases, map and menus
+- Rooms, dealers, the job board, news, repairs, the map, the Neural Net, the options and the menus all have the new design and one clean font (#51), and fade into each other.
+- Dealers show the price of each item, what you'd have left, and arrows for better or worse than yours. The numbers are no longer repeated in the description (#40).
+- When you buy or move a gun or shield, you choose the hardpoint and see what it replaces. [check]
+- The map lists the bases you know, with their faction and what they think of you, and you can sort the list (#60). Waypoints can be set and removed with the mouse, the keyboard or the controller.
+- New Game asks how you want to play, where to start and how difficult it should be (#53).
+- The server list (with a filter, #54), characters, players, groups, chat and trading have new pages. [check: nobody has used them on a server yet]
+- The story's tutorials name the keys you have bound, or your controller's buttons, and change when you switch between the two. English only. [check]
+- The new HUD can show Cyrillic, Greek, Central European, Chinese, Japanese and Korean text. Bold, underlined and colored words in the game's texts are kept.
+- Windows from other mods get the new design if they're made from the game's own controls. [check: tried with a test window only]
+
+### Speech and chat
+- Whoever is talking to you is shown at the top with their portrait. The panel fades in and out, and when the speaker changes, the old one fades out first.
+- Neural Net messages appear in the panel at the top left, in the same style as the rest (#88).
+- The side chat scrolls, has larger text and also works on bases. In multiplayer it shows what players and the server write. [check: not on a server]
+- Pausing the game pauses the voice as well, and it picks up where it left off.
+- The game's key for repeating the objective works with the new HUD, and the objective also comes back by itself every three minutes. [check]
+- Written chat has the new design. Tab changes who the message goes to, and with a controller you get an on-screen keyboard. [check: not on a server]
+
+### Controller
+- Holding LB gives you a second set of buttons in place of the action wheel (#66), for scanning, hailing, the cockpit view, your target's parts, the autopilot, weapon groups and more. The original HUD still has the wheel.
+- You can step through a target's engines, turrets and wings, in the game's own order.
+- You can change what each button does and save up to three layouts. [check: not with a real controller]
+- Prompts show the buttons of your own pad, in one size everywhere.
+- There's a button for the cockpit view. [check: the one in the Ace layout]
+- Turning a PlayStation or Switch pad like a wheel rolls the ship. This is on by default. You can also assign rolling to buttons or keys.
+- The 2026 Steam Controller can be read directly, including its back buttons and gyro. This is off by default.
+- The on-screen keyboard and the weapon group editor have the new design. [check: not with a real controller]
+- The Assisted button layout is gone (New Game's Assisted mode is still there). The autopilot's "What it does" setting does the same job with any layout. [check]
+
+### Autopilot
+- You can let it fly and shoot, only fly, or only shoot.
+- Ctrl+K, or X in the target list, makes it attack, escort, dock with or fly to whatever you selected.
+- The time left to a dock, a lane or a jump is more accurate, and there's a countdown while you wait in a docking queue (#96). Some docks are still off by a few seconds.
+- An optional turret helper fires the guns that can't reach where you're aiming. [check]
+
+### Camera, display and options
+- The chase camera reacts to turns, boost, hits and jumps while your aim stays steady. You can set it to full, calm or off. It also keeps your whole ship in view.
+- The field of view can be set from 60 to 120 degrees.
+- The choices from HD Edition's installer are now options in the game: startup movies, renderer, fullscreen, windowed or borderless, anti-aliasing, draw distances, level limits, pilot voices and more. After a change of renderer or display mode the game asks if the picture is right, and goes back if you don't answer. None of the game's files are changed. [check: not every choice was seen working]
+- The warning about flashing effects is also shown once to players who update. [check]
+
+### Original HUD
+- Prompts, warnings and subtitles no longer cover its panels, the map or the autopilot's goals.
+- The autopilot's button lights up while it's flying, and a line below says what it's doing and how to take over.
+- The action wheel can now step to the target's next part and switch to the cockpit view.
+- With a controller, the selection stays where you left it, a save name you typed isn't lost, and B means no when you're asked if you want to quit.
+- Options that have no effect on this HUD are grayed out and say why.
+
+### Freelancer 1.1 without HD Edition
+- A widescreen monitor shows more at the sides. Before, the top and bottom were cut off.
+- Flying past the coordinates of a waypoint no longer counts as reaching it when the waypoint is in a different system.
+- Clicking a dealer too early no longer opens the window at the wrong moment or in the wrong room.
+- The item card no longer shows the wrong item after a list changes.
+- Text no longer overlaps in the inventory and status windows, and "Window text size" works.
+
+### Fixed
+- The map's legend no longer covers the layers (#94). The influence colors load about nine times faster and are kept while you play (#95).
+- Crashes next to graphics overlays and similar programs, with four kinds of damaged mod files, and with a save whose ship isn't installed.
+- After a question with YES, NO and LATER, pressing OK in the next box could count as YES, and even drop your cargo. This bug is in the original game.
+- With a controller, those questions now use A for yes, X for no and B for later. B used to be a final no.
+- Choosing something in an open panel no longer drops mines or fires missiles.
+- The autopilot no longer stops when you start it from a Neural Net window, it turns toward a point when you play with a controller, and it watches the hull of ships that a mission needs alive.
+- GOTO is only offered when the game accepts it.
+- In the options, the row you press stays where it is. Before, a second press could change a different setting.
+- Dates and times in the save list are no longer cut off.
+- Dealers and docked pages work with the mouse on 4:3 and 5:4 screens.
+- Movie subtitles stay in sync with the movie, and 70 words now light up at the right moment.
+- Speedrun splits no longer miss an objective that a mission replaces right away (missions 4, 10 and 12). [check]
+- HD Edition's key for hiding the HUD works with the new one [check], items no longer say NEEDS LEVEL with "Remove level requirements", and the "Original, DirectX 8" renderer keeps the display mode you chose in the setup.
+- No more hitch at the first hit or when you enter a new system, and no dark frame around loading screens.
+
+### Known problems
+- The new Steam Controller, the gyro and the back buttons have only been tried with simulated pads.
+- The countdown at some docks is off by a few seconds.
+- RTL languages aren't officially supported yet. The on-screen keyboard only has Western letters.
+- Windows that a mod draws entirely by itself keep their own look.
+- With the HUD on Large and the threat scope open, the target list may only have room for three ships and a heading for the allies.
+
+<details>
+<summary>Smaller changes</summary>
+
+- Prompts use the same words everywhere: NAVIGATE for the D-pad, SELECT and DESELECT, CHANGE ROOM, QUANTITY, SWITCH TAB. CANCEL CRUISE keeps its HOLD.
+- Long questions scroll, and a button you were already holding doesn't close them. You can drag the scroll bar of a long list and the bars of settings with the mouse.
+- The camera at the dealers moves between views without cutting. BUY is gray for a ship you can't have, and a mounted gun says UNMOUNT. The ship dealer's fifth tab says COMM on narrow screens too.
+- Trading in multiplayer happens in a window while you keep flying, and shows both offers and what the other player changed. Invitations appear as a notice. [check: not on a server]
+- The map stays full-screen when you switch HUDs in flight.
+- All rows that a mod adds to the pause menu are shown, and you can type with HD Edition's "Cyrillic font and chat" switched on.
+- With a controller, menus start on their first choice, opening the inventory doesn't drop a mine, and a button pressed in a window doesn't carry over when it closes.
+- Prompts no longer disappear in a fight when a subtitle is at the bottom.
+- "What it does" replaces the autopilot's "Fire the guns". It only treats a lane ride as interrupted when the game says so.
+- The shield effect and the automatic shield batteries go by the weapon that hits you.
+- On the original HUD, the FORMATION label no longer gets stuck after you switch to it, text has the game's own size, and hiding the HUD also hides the target's picture. News, jobs and dealers open on the row the game has selected.
+- If the new HD Edition options replace settings you had, your values are taken over.
+
+</details>
+
+<details>
+<summary>For modders and server hosts</summary>
+
+- The setup adds FLvibed to the game's own plugin list (`EXE\FL_DevOnlyLibs.ini`) and keeps its first line in `dacom.ini`, so it still loads when a mod brings its own `dacom.ini`. To remove FLvibed by hand, take the line out of both files.
+- The HUD's experimental Focus layout is gone.
+- `chat_layout` replaces `chat_layout_narrow` and `chat_layout_wide` in `FLSubtitles.ini`.
+- The log for bug reports hides your folder names (`<game>`, `%USERPROFILE%`). It lists FLvibed's version, the game's exe, Windows or Wine, other plugins, changed settings, the display size, the start time and memory.
+- Mounting, jettisoning and buying a ship use the game's own code directly in single player. [check]
+- On a server, the new dealer pages send the same requests as the game's window. [check: not on a server]
+- HD Edition 0.7.1 still loads FLvibed but isn't tested any more.
+- "Show all settings" has a few more looks: weapon energy as a third bar on the arch, the speaker as a hologram, the target's health as rings.
+
+</details>
 
 ## 0.4.8 (15 Nov 2026)
-Who operates where on the map, NPC ship icons drawn from the ships' own models, and two HUD 2 fixes (the map's cursor in flight, room scenes). How each change was checked: `docs/RELEASE_0.4.8.md`.
+Who operates where on the map, NPC ship icons drawn from the ships' own models, and two HUD 2 fixes (the map's cursor in flight, room scenes). How each change was checked: that version's release notes on GitHub.
+
+Release files (from its release notes; the notes themselves: in git as docs/RELEASE_0.4.8.md before 25 Nov 2026):
+- `FLvibed.dll`, from commit 2555f02c: SHA-256 a4592cd1c45b414aaf2b223d186a22dafaebcdd03e433c680ae797c2d901db1d, 6,681,600 bytes
+- `FLvibed-0.4.8.zip`: SHA-256 fbe2550001f572cf5bc0204d4b5cf8285bbd1ece8fe016fe917b10fcec47a3da, 4,560,802 bytes (the DLL inside it is that file)
+- `FLvibed-0.4.8-Setup.exe`: SHA-256 7f3a4dafdaadb515cbb1a0dab3326000d762e430d14adb6f8800d5de36d91571, 15,558,656 bytes; the setup test all passed
 
 ### Added
 
@@ -17,7 +159,12 @@ Who operates where on the map, NPC ship icons drawn from the ships' own models, 
 - **Bar conversations and room scenes show only the subtitles (HUD 2, #12, #92):** like cutscenes, a conversation in a bar or a scene in a room no longer shows the chat log beside the subtitles.
 ## 0.4.7 (15 Nov 2026)
 Bug fixes since 0.4.6 (issues 12, 87, 92 and 93 among them), raw mouse input, a calmer classic HUD, and a new page framework underneath HUD 2 that moves all its docked pages onto one
-base with no change in how they look or act. How each fix was checked: `docs/RELEASE_0.4.7.md`.
+base with no change in how they look or act. How each fix was checked: that version's release notes on GitHub.
+
+Release files (from its release notes; the notes themselves: in git as docs/RELEASE_0.4.7.md before 25 Nov 2026):
+- `FLvibed.dll`, from commit 7b27dfbc: SHA-256 98ebb93c5741cb42e0aec97cb02aa86bc263f7bf4d5bc439a63993c88a6f3bab, 6,526,464 bytes
+- `FLvibed-0.4.7.zip`: SHA-256 83ab452b45cbcc53bda60bf2770b6a07b8e657933ac6414b32ab299f4ce786b2, 4,479,187 bytes (the DLL inside it is that file)
+- `FLvibed-0.4.7-Setup.exe`: SHA-256 f0ec180e926f0c0d058e5beb5e34aca1a3e05b2ba65d51d21774e58d2b72afd9, 15,558,656 bytes; the setup test passed (install, reinstall, uninstall, a hand-written line, a broken dacom.ini)
 
 ### Fixed
 
@@ -142,11 +289,11 @@ base with no change in how they look or act. How each fix was checked: `docs/REL
   the game is started with `FLVIBED_TEST=1`, so no other program can drive your game through them.
 - **Six settings get a row on the options page** (with Show all settings): Aim assist strength and Slowdown on target (reticle aim only, greyed while aim is Gimbal), Weapon group cue (now with an off switch), Hull damage pattern (none, plates or hexagons), Autopilot on servers (off, travel only or everything, for servers that say nothing about FLvibed; a server's own word wins) and Leave loot worth less than (0 to 10,000 credits). Before, each was set only in the ini files; defaults are unchanged.
 - **The options page shows only real rows:** Show all settings no longer adds the raw list of about 170 internal keys; it adds the
-  page's less used rows. Those keys still work in the ini files (`docs/SETTINGS.md` lists them), and MORE still says when one differs.
+  page's less used rows. Those keys still work in the ini files (`docs/data/SETTINGS.md` lists them), and MORE still says when one differs.
 
 ## 0.4.6 (11 Nov 2026)
 A sweep over the players' reports: the two critical bugs first, then the other bugs, then the smaller requests. Playtesting and reports: **Shockwave** ([Shockwave508](https://github.com/Shockwave508)); every numbered issue below is one of those reports.
-How each fix was found and checked: `docs/RELEASE_0.4.6.md`.
+How each fix was found and checked: that version's release notes on GitHub.
 
 ### The two critical fixes
 
@@ -194,7 +341,7 @@ How each fix was found and checked: `docs/RELEASE_0.4.6.md`.
 
 - **X tractors in every layout:** in the Assisted layout and while the autopilot flies, X opened the autopilot's goals. It tractors everything in reach now, as it already did in the Freelancer layout, so the Assisted layout has a tractor button at last; Autopilot Goals stays on the action wheel. (issue 65)
 
-- **Coloured button outlines:** the ring around A, B, X and Y in a prompt was the same blue on every button. It takes the button's own colour now (green A, red B, blue X, yellow Y; the PlayStation and Nintendo prompts likewise), and dims with a greyed-out prompt. Steam's plain prompts, the bumpers, triggers, sticks and D-pad keep the common outline. (the owner's request)
+- **Coloured button outlines:** the ring around A, B, X and Y in a prompt was the same blue on every button. It takes the button's own colour now (green A, red B, blue X, yellow Y; the PlayStation and Nintendo prompts likewise), and dims with a greyed-out prompt. Steam's plain prompts, the bumpers, triggers, sticks and D-pad keep the common outline. (the maintainer's request)
 
 ### Smaller fixes
 
@@ -234,13 +381,13 @@ Playtesting and bug reports: **Shockwave** ([Shockwave508](https://github.com/Sh
 
 - **Refreshed again: the Neural Net box comes back after the docked map:** opening the map docked and switching from it to another Neural Net tab left the LOG MAP INVENTORY STATUS INFO box at the top right missing in the rooms after (the docked map hides the room's icons while it stands, and that switch never gave them back).
 
-- **Refreshed again: repair, the room's camera and the Neural Net on the pad, docked (Shockwave):** X opens the repair window in the equipment room and on a station's Deck (only the left stick's cursor reached it; the bar keeps X NEWS). Y is the equipment room's CHANGE VIEW (the Deck keeps Y LAUNCH, the bar Y JOB BOARD). View opens the Neural Net on its map from any docked room, dealer or board, and closes it again from a Neural Net window, as in flight; a View badge on the Neural Net's words (the LOG MAP INVENTORY STATUS INFO box, the Neural Net's tabs) says so on every docked screen (Shockwave, the owner).
+- **Refreshed again: repair, the room's camera and the Neural Net on the pad, docked (Shockwave):** X opens the repair window in the equipment room and on a station's Deck (only the left stick's cursor reached it; the bar keeps X NEWS). Y is the equipment room's CHANGE VIEW (the Deck keeps Y LAUNCH, the bar Y JOB BOARD). View opens the Neural Net on its map from any docked room, dealer or board, and closes it again from a Neural Net window, as in flight; a View badge on the Neural Net's words (the LOG MAP INVENTORY STATUS INFO box, the Neural Net's tabs) says so on every docked screen (Shockwave, the maintainer).
 
 - **Refreshed again: B backs out of BEST PRICES in space:** opened from a commodity in the inventory while flying, the best prices page took every button but View: no B, no D-pad, no sticks, and the Neural Net had to be closed whole (Shockwave). FLvibed did not count that window as a Neural Net window, so it read the screen as flight under the paused world. Now B goes back to the inventory, docked or in space, and the page's prompts show.
 
 - **Refreshed again: the cruise meter flashes only when cruise breaks:** with the bigger bloom, the halo that breathed with the cruise arc flashed hard all through a normal cruise (Shockwave). Charging and cruising now glow quietly and steadily, a normal end just fades, and only a disruption blooms out, red and as big as a breaking shield or hull, before the arc runs down.
 
-- **Refreshed again: one red for a meter that hits zero:** the shield bloomed out in its own blue when it failed. Now a shield, hull or cruise that is knocked to nothing flares out in the same red, on the ring and on the target's bars alike (the owner).
+- **Refreshed again: one red for a meter that hits zero:** the shield bloomed out in its own blue when it failed. Now a shield, hull or cruise that is knocked to nothing flares out in the same red, on the ring and on the target's bars alike (the maintainer).
 
 - **Refreshed again: one name card in rooms:** highlighting yourself or someone in a room with the D-pad, the game's own name card kept flickering back over HUD 2's (Shockwave). The game's card is hidden again just before each frame draws, so a card the game shows or moves during the frame never appears. The pad also stops re-entering a highlight the game still holds and keeps its hidden cursor still on the character.
 
@@ -248,9 +395,9 @@ Playtesting and bug reports: **Shockwave** ([Shockwave508](https://github.com/Sh
 
 - **Refreshed again: the compare tag works with an empty hold:** on the inventory tab only the items in your hold compared with the tagged one, so with nothing in the hold tagging did nothing (Shockwave). Your other mounted items of the same kind compare with it too now, the card saying VS ITS NAME (TAGGED), on the inventory tab and at the equipment dealer.
 
-- **Refreshed again: bars flash and bloom bigger:** the glow of a bar running low and the bloom of a bar that breaks (the ring's arcs, the target's bars) are wider and brighter; on a Steam Deck's screen the bloom went unseen (Shockwave, the owner). A bloom no longer waits out the first 1.6 seconds of flight.
+- **Refreshed again: bars flash and bloom bigger:** the glow of a bar running low and the bloom of a bar that breaks (the ring's arcs, the target's bars) are wider and brighter; on a Steam Deck's screen the bloom went unseen (Shockwave, the maintainer). A bloom no longer waits out the first 1.6 seconds of flight.
 
-- **Refreshed again: your shield says when it is down (issue 47):** after it fails the shield rebuilds while every hit goes to the hull, and the meter only looked low (Shockwave). Until the game brings it back, the shield's whole arc pulses slowly in its own blue, and SHIELDS / DOWN stands at the reticle's lower left, switching between blue and red as fast as the flash limit allows (2.9 Hz; steady red under FADES or NONE motion). The words stand clear of the shield's arc (the owner).
+- **Refreshed again: your shield says when it is down (issue 47):** after it fails the shield rebuilds while every hit goes to the hull, and the meter only looked low (Shockwave). Until the game brings it back, the shield's whole arc pulses slowly in its own blue, and SHIELDS / DOWN stands at the reticle's lower left, switching between blue and red as fast as the flash limit allows (2.9 Hz; steady red under FADES or NONE motion). The words stand clear of the shield's arc (the maintainer).
 
 - **Refreshed again: the equipment dealer's rows of your ship read right again:** your items' rows printed their class twice, one over the other, and lost the green MOUNTED (Shockwave). MOUNTED is green again, the class stands at the row's right, and a tagged item says TAGGED TO COMPARE in the class's place.
 
@@ -266,9 +413,9 @@ Playtesting and bug reports: **Shockwave** ([Shockwave508](https://github.com/Sh
 
 - **Refreshed again: INFO's text clear of the prompts (issue 42):** a long description's last lines stood under the pad's prompts at 1280x800 (Shockwave); INFO's and LOG's text now ends above them.
 
-- **Refreshed again: a room's pad prompts stay while you use them:** with the prompt bar on CONTEXTUAL (the default), a room showed its prompts for 3 seconds the first time you saw it, then never again (the owner). Now they show on entering a room and while you move or act there, and fade four seconds after the last of it, as the HUD's contextual rule. Back from a window the pad closed (the map), the room's highlight returns at once.
+- **Refreshed again: a room's pad prompts stay while you use them:** with the prompt bar on CONTEXTUAL (the default), a room showed its prompts for 3 seconds the first time you saw it, then never again (the maintainer). Now they show on entering a room and while you move or act there, and fade four seconds after the last of it, as the HUD's contextual rule. Back from a window the pad closed (the map), the room's highlight returns at once.
 
-- **Refreshed again: the D-pad always finds the room's people:** after the left stick's cursor, the mouse, or a window had moved the cursor, the D-pad's character walk could leave the highlight on nothing or on something else, and people a camera move brought in were missing from it (the owner). Now a D-pad press snaps to the nearest person that way from where the cursor stands, the hidden cursor stays on the highlighted person so the game's own pick agrees with it, and the list follows who is on screen.
+- **Refreshed again: the D-pad always finds the room's people:** after the left stick's cursor, the mouse, or a window had moved the cursor, the D-pad's character walk could leave the highlight on nothing or on something else, and people a camera move brought in were missing from it (the maintainer). Now a D-pad press snaps to the nearest person that way from where the cursor stands, the hidden cursor stays on the highlighted person so the game's own pick agrees with it, and the list follows who is on screen.
 
 - **Refreshed again: the ship dealer on a pad: two sides, as the dealers (issue 41):** the stick scrolled the description and also sent the game a mouse wheel, which zoomed the 3D ship (Shockwave). Now D-pad left is the ship list, where the stick and D-pad up / down step the ships; D-pad right is the ship, framed with RS TURN: the stick turns it as a mouse drag does and D-pad up / down scroll its description. The triggers zoom it smoothly on either side (RT in, LT out; HDE's ship preview zoom, within its own limits). On HUD 2's pages the stick no longer sends a wheel. With a mouse, the wheel over the ship zooms it, anywhere else it scrolls the page and no longer reaches the ship.
 
@@ -304,7 +451,7 @@ Playtesting and bug reports: **Shockwave** ([Shockwave508](https://github.com/Sh
 
 - **Refreshed again: credits on dealers and traders:** the character card (credits, cargo) was gone on every dealer, trader and job page since the briefing fix; it shows again (Shockwave).
 
-- **Refreshed again: the docked map without the game's icons:** the full-screen map, docked, showed the room bar's icons, the room's actions and the NeuroNet box's icons over it (Shockwave, the owner); they are hidden while it stands.
+- **Refreshed again: the docked map without the game's icons:** the full-screen map, docked, showed the room bar's icons, the room's actions and the NeuroNet box's icons over it (Shockwave, the maintainer); they are hidden while it stands.
 
 - **Refreshed again: the tutorial box fits its text:** at 1280x800's larger text, M01's tutorial boxes took a scroll bar; the box now grows to its text, its OK button and frame with it.
 
@@ -478,9 +625,9 @@ First released 6 Nov, released again 7 Nov under the same number with everything
 
 - Names with an apostrophe, a curly quote or an accented letter read right on the pad's screens, not with a question mark: Death's Hand in the weapon group window (GitHub issue 37).
 
-- Names in capitals keep their accents as capitals: GRAFENWÖHR, GROSSGLOCKNER. Unproven: not seen in game yet (`tests\apostrophe_game.md`).
+- Names in capitals keep their accents as capitals: GRAFENWÖHR, GROSSGLOCKNER. Unproven: not seen in game yet (`tests\manual\apostrophe_game.md`).
 
-- Autopilot: a mission ship whose name has an accent or apostrophe is found by its name, Tekagi's Transport and the Rheinland cruisers among them. Unproven: not seen in game yet (`tests\apostrophe_game.md`).
+- Autopilot: a mission ship whose name has an accent or apostrophe is found by its name, Tekagi's Transport and the Rheinland cruisers among them. Unproven: not seen in game yet (`tests\manual\apostrophe_game.md`).
 
 - Radiation, a ship on your tail and multiplayer lag have homes in HUD 2 (GitHub issue 27): an amber line in the nav block with the game's own radiation art,
   a mark on the ring at the ship's bearing, one small word. The game's icons no longer draw over the target card, the map or the pause menu.

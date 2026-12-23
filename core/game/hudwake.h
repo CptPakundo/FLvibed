@@ -1,10 +1,10 @@
-// FLvibed - HUD 2's CONTEXTUAL mode (0.2.1, the owner's decisions of 2 Nov 2026; modules\hud\docs\UI_HUD2.md 5.25). `hud_fade` has
+// FLvibed - HUD 2's CONTEXTUAL mode (0.2.1, the maintainer's decisions of 2 Nov 2026; docs\design\hud2_flight.md 6.1). `hud_fade` has
 // two modes: 0 FULL (every element always shown) and 1 CONTEXTUAL (the default; the old 1 "calm dims" and 2 "minimal"
 // retired, 2 falls back to 1). CONTEXTUAL: in flight HUD 2 fades out while idle / in simple flying; each element wakes on
 // its own triggers, lingers kLingerS after the last one, then fades (the caller's ease). Always shown whatever the
 // timers: a fight (the whole combat set while hostiles are engaged), a modal / menu; low shield / hull and incoming
 // missiles keep the ring and the ship panel up. (Alerts are their own element and always show; the context prompts follow
-// hud_prompts: core\game\promptshow.h.) Pure: the caller passes the frame's triggers and dt. Test: tests\hudwake_test.cpp.
+// hud_prompts: core\game\promptshow.h.) Pure: the caller passes the frame's triggers and dt. Test: tests\unit\hudwake_test.cpp.
 #pragma once
 
 namespace hudwake
@@ -99,7 +99,7 @@ inline unsigned Step(State& s, int mode, const In& in)
     return shown;
 }
 
-// The game's mouse cursor under CONTEXTUAL (0.2.1, the owner: "100% full contextual hiding and re-appearance"): in flight
+// The game's mouse cursor under CONTEXTUAL (0.2.1, the maintainer: "100% full contextual hiding and re-appearance"): in flight
 // it hides after kCursorIdleS without mouse movement or a mouse button, and shows again the frame any comes. `eligible` =
 // the caller's whole context check (flight, HUD 2 up, no menu / map / dialog / options page / FLUF window, no mouse
 // flight engaged; the pad in control counts too since 0.2.1 round 6 - its activity is only a real mouse, which hands the
@@ -126,7 +126,7 @@ inline bool CursorStep(CursorState& s, int mode, bool eligible, bool activity, f
 // The game's cursor name as a NeuroNet page over the flight reads it (issue 91). In flight a FOCUSED game renames its cursor from "arrow" to its
 // flight cursor "cross" (DATA\mouse.ini; exe::CursorName) about 0.85 s after the stick stops or moves, while the page stays up (a background game
 // keeps "arrow"). With a page up in flight that "cross" is the page's cursor: HUD 2's cover keeps it and its skin draws its arrow. Every other name,
-// docked, or no page up: the game's name stands. Pure; test: tests\hudwake_test.cpp.
+// docked, or no page up: the game's name stands. Pure; test: tests\unit\hudwake_test.cpp.
 inline const char* PageCursorName(const char* name, bool pageUp, bool flight)
 {
     if (!pageUp || !flight || !name)

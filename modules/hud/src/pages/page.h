@@ -2,7 +2,7 @@
 // Map) share one core description; the registry's pure half (which page claims a game window) and the stack (a page plus
 // at most one dialog, input to the top). The runtime (pagerun, F2a) holds the game's half: the window registry's scan,
 // the park, the frame. No game include; the game's symbols appear only as pointers (hk::Sym, core\hook.h).
-// tests\page_test.cpp holds the registry, the stack and the prompts' derivation.
+// tests\unit\page_test.cpp holds the registry, the stack and the prompts' derivation.
 #pragma once
 #include "game/screens/action.h"
 #include "pageinput.h"
@@ -29,6 +29,8 @@ enum class Park : uint8_t
     None,   // no game window
     Away,   // the root moved off screen by its own setter and never given back: the page's window closes by its own close
             // button when the page goes (the docked windows: basepage.cpp closes it when HUD 2 leaves; audit 70b F3a)
+    Sight,  // the menus: the window alive and answering but out of sight while the page (it needs a view) draws in its place,
+            // and back as the game had it when the page goes or cannot stand (pagerun.h Ground)
 };
 
 struct PageInput; // pagerun.h: a page's own prompts, pad, wheel and clicks, where its input does not fit the bindings

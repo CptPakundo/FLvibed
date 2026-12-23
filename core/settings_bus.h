@@ -6,7 +6,7 @@
 // registers its sections at Init and unregisters at Shutdown (hot reload: the pointers die with the logic DLL).
 // A section's defaults are the registry's values at registration (the struct initialisers: register BEFORE the ini
 // load) unless the module passes them. Changes go through `Set`, which applies the value with settings::Apply and
-// tells the owner (`applied`) so it can react (rebuild fonts, re-place the HUD, re-arm a hook). UI_PLAN.md 3.4.
+// tells the owner (`applied`) so it can react (rebuild fonts, re-place the HUD, re-arm a hook).
 #pragma once
 #include "common.h"
 #include "settings.h"
@@ -26,15 +26,15 @@ struct SettingsBusSection
     void* ctx;
     // After `Set` applied a value (and after `Reset`), with the row changed; may be null.
     void (*applied)(void* ctx, const settings::Def* def);
-    // Write the section to its ini (the owner's writer); may be null (the bus then does nothing on Save).
-    void (*save)(void* ctx);
+    // Write the section to its ini (the owner's writer); may be null (the bus then does nothing on Save). False: it could not be written.
+    bool (*save)(void* ctx);
     // Defaults as strings, one per def (the owner's, when its initialisers are not the defaults); null = snapshot.
     const char* const* defaults;
 };
 
 struct SettingsBus
 {
-    u32 version; // 1
+    u32 version; // 2
     // Registers a module's rows of a section; returns its id (> 0), or 0 when the bus is full, this module has the section
     // already or another owner has one of the keys. A section may have several owners; a key has one.
     int (*Register)(const SettingsBusSection* section);
@@ -52,8 +52,17 @@ struct SettingsBus
     bool (*Get)(const char* section, const char* key, char* out, int outLen);
     // Back to the default (Set with the default).
     bool (*Reset)(const char* section, const char* key);
-    // Writes the section's ini through each owner's writer; false when unknown or no owner has a writer.
+    // Writes the section's ini through each owner's writer. False when no owner has a writer, or one could not write: the section is
+    // then owed (core\settings_owed.h).
     bool (*Save)(const char* section);
     // A change counter: grows with every Set / Reset on any section (the page's dirty tracking, the HUD's caches).
     u32 (*Generation)();
+    // A row no module owns now, for its file (`value` null: the key leaves it); written by SaveOwed.
+    void (*Owe)(const char* ini, const char* section, const char* key, const char* value);
+    // Everything owed tried again; `say` gets a failure's line for the log. True: nothing is owed.
+    bool (*SaveOwed)(void (*say)(const char* line));
+    // The value a row is owed with ("": the key leaves the file); false: it is not owed.
+    bool (*OwedRow)(const char* section, const char* key, char* out, int outLen);
+    // The section of the i-th thing owed, or null.
+    const char* (*OwedSection)(int i);
 };

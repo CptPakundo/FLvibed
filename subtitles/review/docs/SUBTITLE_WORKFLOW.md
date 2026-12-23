@@ -13,7 +13,7 @@ Content.dll grammar and ends with "."; cut-off lines end with "–"; callsign nu
 actor's takes share one text unless they differ by more than a couple of words; **any change to a
 line the user reviewed goes back to the user** (Re-review).
 
-## 0. Where we are (HDE 0.7.1, 16 Oct 2026)
+## 0. Where it stood when this was proposed (HDE 0.7.1, 16 Oct 2026; today: `REVIEW_PROCESS.md` section 5)
 
 | Draft source (out/draft.tsv) | Lines |
 |---|---|
@@ -83,7 +83,7 @@ stage B may read `out/`.
 | File | Kind | Who decides | Scope | Trust |
 |---|---|---|---|---|
 | `corrections.tsv` | decision | a human who listened (user now; maintainers later) | one line (story: every copy, `*`; chunk: one voice, saved for all takes) | **verified** |
-| `auto_decisions.tsv`, `continuity.tsv`, `repeat_guesses.tsv` | decision | Claude, with a reason per row | one line / one actor's takes | **judged** |
+| `auto_decisions.tsv`, `continuity.tsv`, `repeat_guesses.tsv` | decision | the assistant, with a reason per row | one line / one actor's takes | **judged** |
 | `name_rules.tsv`, `style_rules.tsv` | rule | the user (conventions) | every line | applies to all tiers; changes to verified lines → Re-review |
 | `chatter_rules.tsv` | rule | user's answers on mishearings | id/voice regex, chatter only | as above |
 | `chatter_grammar.tsv`, `lines.tsv`, gamenames | game fact | read from game files | runtime joining, names, line list | facts; fixed by evidence, not taste |
@@ -103,7 +103,7 @@ reads (raw speech to text, other sources) — the `.gitignore` rule against raw 
 | `verified` | a human listened and saved it | 740 |
 | `verified-copy` | follows a verified line: same recording, same words in another voice, or the actor's other takes | ~295 |
 | `game` | text taken from the game's own string tables (bases, systems, factions, goods) | part of the 21k |
-| `judged` | Claude decided with a written reason | auto/continuity/guesses |
+| `judged` | the assistant decided with a written reason | auto/continuity/guesses |
 | `agreed` | two independent sources agree (script + recording, FLSubs + speech to text) | ~7,500 |
 | `single` | one source only (speech to text) | ~17,900 |
 
@@ -363,9 +363,8 @@ Ranked by value for the effort. Items 1–4 help the current review passes; 5–
 
 ## 9. Decisions for the user
 
-1. Commit `base.tsv` and `subtitles.tsv` now (they are the product; the CLAUDE.md copyright rule
-   allows curated subtitle files once the format exists)?
-2. Repo license: GPL-3.0 for everything, or MIT code + GPL-3.0 data?
+1. Settled: `subtitles.tsv` is committed (`base.tsv` was not built).
+2. Settled: GPL-3.0 (`LICENSES\GPL-3.0.txt`).
 3. Report hotkey default (and whether a pad combo through FLController is wanted).
 4. Who may become a reviewer whose saves count as verified, and after how many accepted lines.
 5. Whether `single`-tier chatter ships on by default or behind an option until its audit error rate is

@@ -25,6 +25,8 @@ std::string DataPath(const std::string& relative);
 std::vector<std::string> DataFiles(const char* key);
 // The file's sections (empty when missing); text or binary BINI.
 std::vector<Section> Read(const std::string& fullPath);
+// The same from the file's bytes (tests\unit\fuzz_readers_test.cpp feeds it broken ones).
+std::vector<Section> Parse(const std::vector<char>& bytes);
 // Splits "a, b, c" into trimmed fields.
 std::vector<std::string> Fields(const std::string& value);
 } // namespace ini

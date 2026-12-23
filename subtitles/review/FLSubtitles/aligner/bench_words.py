@@ -1,13 +1,13 @@
-"""How close word timings come to the owner's hand-placed ones (data/word_overrides.tsv, the ground truth).
+"""How close word timings come to the maintainer's hand-placed ones (data/word_overrides.tsv, the ground truth).
 
     python -I bench_words.py [name=]<word_times.tsv> ...     (default: out/word_times_cache.tsv, the aligner's own rows)
     python -I bench_words.py --words <file> ...              (also every word's error, worst first)
-    python -I bench_words.py --split <file> ...              (also scored on the words the owner moved / kept)
+    python -I bench_words.py --split <file> ...              (also scored on the words the maintainer moved / kept)
 
-Why (the owner, 1 Nov 2026: the forced alignment is "sometimes baffling: some words get almost no time at all, others get
+Why (the maintainer, 1 Nov 2026: the forced alignment is "sometimes baffling: some words get almost no time at all, others get
 too much or start too early or too late"): every change to the aligner or its post-processing is scored here before it
-ships. Standard library only (any venv). The ground truth grows by itself: every line the owner times on the review
-tool's timeline (by = a person, not empty) is scored, keyed by line, voice and text hash. Hand timings the owner later
+ships. Standard library only (any venv). The ground truth grows by itself: every line the maintainer times on the review
+tool's timeline (by = a person, not empty) is scored, keyed by line, voice and text hash. Hand timings the maintainer later
 switched back to the aligner stay in aligner/bench_truth.tsv (same columns); both files are read, the shipping one wins.
 
 A candidate file has word_times.tsv's columns (id, voice, text_fnv, end_ms, starts_ms; ms, -1 = not placed) and may add
@@ -15,9 +15,9 @@ ends_ms (one end per word). Without ends_ms a word ends where the next placed wo
 the review tool's timeline shows (mix_review.timing). Measures per word: start error (candidate - truth), end error,
 "near zero" = a placed word shorter than NEAR_ZERO ms, unplaced = -1 or no row for the line (counted, not scored).
 
-The truth is biased towards the aligner the owner started from: a word they left where it was scores 0 for that aligner
+The truth is biased towards the aligner the maintainer started from: a word they left where it was scores 0 for that aligner
 (and a near-equal placement elsewhere scores its offset). --split therefore also scores two subsets, against the
-aligner's own rows (--ref, the cache): "moved" = words the owner moved more than KEPT_TOL ms (where that aligner was
+aligner's own rows (--ref, the cache): "moved" = words the maintainer moved more than KEPT_TOL ms (where that aligner was
 wrong: what a better one must fix) and "kept" = the rest (where it was good enough: what a better one must not break;
 read the <=50 / <=100 shares there, not the mean).
 """
@@ -29,7 +29,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent  # FLSubtitles/
-NEAR_ZERO = 40  # ms; the shortest word the owner placed is 50 ms
+NEAR_ZERO = 40  # ms; the shortest word the maintainer placed is 50 ms
 KEPT_TOL = 20  # ms
 
 
@@ -123,9 +123,9 @@ def main():
                     help="hand-timing files, read in order (a later file wins for the same line)")
     ap.add_argument("--words", action="store_true", help="every word's error, worst start first")
     ap.add_argument("--per-line", action="store_true", help="the summary per line too")
-    ap.add_argument("--split", action="store_true", help="also the words the owner moved / kept (against --ref)")
+    ap.add_argument("--split", action="store_true", help="also the words the maintainer moved / kept (against --ref)")
     ap.add_argument("--ref", nargs="+", default=[str(HERE / "bench_ref.tsv"), str(ROOT / "out" / "word_times_cache.tsv")],
-                    help="the aligner rows the owner started from (--split); the first file with the line wins - "
+                    help="the aligner rows the maintainer started from (--split); the first file with the line wins - "
                          "bench_ref.tsv keeps those of the lines timed before 1 Nov 2026 (Qwen alone)")
     a = ap.parse_args()
     gt = {}

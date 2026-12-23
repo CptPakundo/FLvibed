@@ -1,0 +1,9 @@
+# The own ship as the outside camera sees it (h2_model.h Aim ship_x0 .. eye_roll), over fight.txt+threats.txt: its box in the
+# middle of the screen (shares), the camera behind it and above. Made-up values.
+aim.ship_x0 = 0.43
+aim.ship_y0 = 0.49
+aim.ship_x1 = 0.57
+aim.ship_y1 = 0.63
+aim.eye_yaw = 180
+aim.eye_pitch = 15
+aim.eye_roll = 0

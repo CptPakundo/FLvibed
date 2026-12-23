@@ -1,5 +1,5 @@
-// FLvibed - a pilot's name past the game's cut (docs\FREELANCER_RE.md "NPC names"): the game formats a name into 24 characters and caches that, so what it
-// shows stops at 23. A name record may hold the name whole, without any prefix the cached text carries ("Escort 1 ", "Transport DSE "); an encounter's pilot has only a call sign there, and the game's surnames finish the word. Pure: tests\namecut_test.cpp.
+// FLvibed - a pilot's name past the game's cut (docs\game "NPC names"): the game formats a name into 24 characters and caches that, so what it
+// shows stops at 23. A name record may hold the name whole, without any prefix the cached text carries ("Escort 1 ", "Transport DSE "); an encounter's pilot has only a call sign there, and the game's surnames finish the word. Pure: tests\unit\namecut_test.cpp.
 #pragma once
 #include <algorithm>
 #include <string>

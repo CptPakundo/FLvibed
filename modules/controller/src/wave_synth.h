@@ -1,11 +1,11 @@
 // FLvibed - the DualSense grips' synth (modules\controller\docs\HAPTICS.md 8): what the logic asks for (WaveFrame), the signal drawn from it, the energy limiter last, and the
 // rules of the stream (the endpoint's format, the host's refusals). Pure and header only, free of system headers, as pad_backend.h: the host's stream
-// (host\hapticwave.cpp) and the logic both include it, and tests\wave_synth_test.cpp renders into buffers, so nothing is ever played to test it.
+// (host\hapticwave.cpp) and the logic both include it, and tests\unit\wave_synth_test.cpp renders into buffers, so nothing is ever played to test it.
 #pragma once
 
 namespace wavesynth
 {
-// Waveform by default on Automatic only once the owner's card has passed its probe (decision 2, HAPTICS.md 2). Until then Automatic reads motors and Waveform is the opt-in.
+// Waveform by default on Automatic only once the maintainer's card has passed its probe (decision 2, HAPTICS.md 2). Until then Automatic reads motors and Waveform is the opt-in.
 constexpr bool kWaveformProven = true;
 
 // `haptics_mode`
@@ -130,7 +130,7 @@ inline int BackChannel(unsigned mask)
     return (mask & kSpeakerBackLeft) ? n : -1;
 }
 
-// May the stream open at all? No test, no background game: the coils can be heard. Null: yes; else why not. Wine opens it too since 7 Nov 2026 (the owner:
+// May the stream open at all? No test, no background game: the coils can be heard. Null: yes; else why not. Wine opens it too since 7 Nov 2026 (the maintainer:
 // feature parity): there the pad's speaker is found by its name (EndpointNameMatches), Wine's device tree having no ContainerId.
 inline const char* WaveOpenRefusal(bool device, bool background, bool wired)
 {

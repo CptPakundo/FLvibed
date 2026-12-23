@@ -1,0 +1,27 @@
+# The project's Python environment (research\tools\ocr\.venv): the doc and lint tools need only the standard library;
+# the picture tools numpy and Pillow; the OCR studies OpenCV and torch (CUDA 13.0). Made by tools\setup\dev_env.ps1.
+[project]
+name = "flvibed-ocr"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "numpy==2.5.2",
+    "pillow==12.3.0",
+    "opencv-python-headless==5.0.0.93",
+    "torch==2.14.1",
+    "torchvision==0.29.1",
+]
+
+[tool.uv]
+package = false
+# torch's own dependencies held at the versions the environment was proven with (25 Nov 2026)
+constraint-dependencies = ["filelock==3.32.3", "fsspec==2026.7.0", "markupsafe==3.0.3", "networkx==3.6.1", "setuptools==78.1.0"]
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu130" }
+torchvision = { index = "pytorch-cu130" }

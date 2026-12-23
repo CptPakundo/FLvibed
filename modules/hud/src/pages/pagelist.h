@@ -1,7 +1,7 @@
 // FLvibed - the pages' list (the HUD 2 page framework: audit 70b F1b): every page registers itself from its own file, so a
 // family adds a page by adding files to its folder (modules\hud\src\pages\<family>\, globbed by build.cmd), with no shared
 // table to edit. A page file says `PAGE_REGISTER(kMyPage);` beside its description; the runtime (pagerun) walks the list
-// at its start. Pure: no game include. tests\pagelist_test.cpp holds the rules.
+// at its start. Pure: no game include. tests\unit\pagelist_test.cpp holds the rules.
 #pragma once
 #include "page.h"
 

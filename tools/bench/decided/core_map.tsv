@@ -1,0 +1,178 @@
+# core_map.tsv: where each arch.pattern.* and house.* row of decided.tsv (every state: most are `reference` rows, a few
+# proposals, open questions and coverage notes) stands in `flbench core` - HUD 2's new renderer, the HoloHUD (tools/bench/h2core.cpp
+# reads both; the format and its check: tools/bench/decided_map.h). The meter patterns and the faction looks (patterns plan,
+# slices 0-7; OW 1251 rule.faction_patterns): a frame that drops one FAILS by itself (exit 5, `decided_fail:`).
+# id <TAB> disposition [<TAB> when=<condition>[,...]] [<TAB> note]. Dispositions: drawn:<part> - an element of the report
+# (arch, card, list, weapons, pad, comm) shown, or a part of the look: `face` (text set and every type voice the frame asked
+# made: no fallback face; no text set: not in the scene), `arch.dress` (the house's arch dress read and handed to a shown
+# arch) or `arch.pattern.shield` / `.hull` / `.engine` (the meter's pattern drawn; a meter whose chain broke draws plain: not in
+# the scene, its fallback said); an element failed on purpose (--fail) is not in the scene (decided_map.h CoreFrame);
+# conditions: `house` (the frame wears a house's look), `house:<id>` (that house's: h2_house.cpp's rows), `target` (the
+# model has a current target), `patterns` (the meters' patterns handed in: flbench core, but with --without patterns) and `bars`
+# (another ship's picture handed in and the card or the list shown; drawn:bar.pattern: a bar that wears one, h2_barlook.h).
+# pending: not drawn yet, the note names what builds it
+# (slice n = the patterns plan's, .flvibed\lane_scratch\patterns\patterns_plan.md section 7). off: gone. rule: a working
+# rule, a research direction or a note on the mock-ups: nothing a frame draws.
+# Change a pending to drawn only when the code draws it, citing where.
+@scope	prefixes=arch.pattern.,house.	named=pending,rule
+arch.pattern.source	drawn:arch.pattern.shield	when=patterns	the shield band's cells carry the flown ship's own shield picture and tone (h2_arch.cpp BandPattern; the hull's: arch.pattern.hull; the throttle's: arch.pattern.engine)
+arch.pattern.colour	drawn:arch.pattern.shield	when=patterns	h2_pattern.h OwnColour and kBandAlpha (h2_arch.cpp BandPattern): the report's drew: line names the picture's colour and the one drawn
+arch.pattern.glow	drawn:arch.pattern.shield	when=patterns	h2_pattern.h PatternTile: a glow's own picture, OwnPicture (its form: the report's drew: line)
+arch.pattern.files	drawn:arch.pattern.shield	when=patterns	the resolver over the install's own files (h2_pattern.h PatternsOf: kitlist on the bench, the archlook worker in the game) drawn in the band (h2_arch.cpp BandPattern)
+arch.pattern.blob	drawn:arch.pattern.shield	when=patterns	motiftrace::Lay's soft glow rasterised into the cell's tile (h2_pattern.h PatternTile); the form each picture takes: the report's drew: line
+arch.pattern.long	drawn:arch.pattern.shield	when=patterns	motiftrace::Lay's long shapes along the cell (h2_pattern.h PatternTile); the form each picture takes: the report's drew: line
+arch.pattern.faithful	pending		slice 2's card: the A-E contenders against the mock-ups (the maintainer's)
+arch.pattern.distinct	pending		slice 2's card: hexagon vs ring kept apart (the maintainer's)
+arch.pattern.anim	drawn:arch.pattern.shield	when=patterns	h2_pattern.h PatternFlow: the slow flow at rest, the faster one while a bar fills; a hit's bloom is the bursts and the sparkle he kept (OW 1853-1855)
+arch.pattern.refill	drawn:arch.pattern.shield	when=patterns	h2_pattern.h PatternFlow: inward from outside in, 4 s after a change, on to its place and still
+arch.pattern.hull	drawn:arch.pattern.hull	when=patterns	h2_arch.cpp BandPattern; the damage stages: arch.pattern.round6
+arch.pattern.afterburner	drawn:arch.pattern.engine	when=patterns	the throttle's cells in the thruster's and the cruise effect's looks while burning, charging and cruising (h2_arch.cpp EnginePattern), moving at the effect's own speed (h2_pattern.h PatternFlow); no flicker of it
+arch.pattern.recognise	drawn:bar.pattern	when=patterns,bars	Q3: every other ship's bars wear its own equipment's picture (h2_barlook.h BarPattern: the target card's, the list's, the marked target's in space, the escorts', the protected ship's); the arch's bands and throttle: arch.pattern.shield, .hull, .engine
+arch.pattern.shield	drawn:arch.pattern.shield	when=patterns	the shield's effect picture and tone in the shield band at rest (h2_arch.cpp BandPattern)
+arch.pattern.underfire	drawn:arch.pattern.shield	when=patterns	the edge band on the shield's cells under fire, HUD 2's own and a house's (h2_arch.cpp, archdress::Hold)
+arch.pattern.underfire.ask	drawn:arch.pattern.shield	when=patterns	the band alone, the cells' tone and pattern kept (as arch.pattern.underfire)
+arch.pattern.parity	pending		slice 2's card: the A-E contenders against the mock-ups (the maintainer's)
+arch.pattern.motifs	rule		coverage: bench-only cell motifs of the old builder; the HoloHUD's patterns are arch.pattern.source
+arch.pattern.round6	drawn:arch		the hull's embers, one under 60 % to eight at 15 % (h2_archrim.cpp RimEvents)
+arch.pattern.engine.true	drawn:arch.pattern.engine	when=patterns	the engine's own colours in the throttle's cells: its flame, its cruise effect at the charge and in cruise, the thruster burning (h2_arch.cpp EnginePattern; the ramps the resolver's, alefx.h Derive)
+house.concept	rule		a research direction (houses' personalities)
+house.origin	rule		where the houses came from
+house.further	rule		a licence for the designs
+house.unknown	pending		slice 6: the nickname table, a mod's rows and the vanilla prefixes read (h2_shiphouse.h; flbench core --ship); recognising the mod and its lore not built (OW 1100)
+house.unknown.base	rule		a ship no row and no prefix names wears the base (h2_shiphouse.h PickShipHouse); no frame part
+house.docked.owner	rule		who picks a docked page's house (h2_shiphouse.h PickFactionHouse: a row, else the house of most ships the faction flies), asked by archlook.cpp for h2_dock.cpp in the game; no frame part, so a stored scene cannot show it: tests/unit/h2_shiphouse_test.cpp
+house.docked.companies	rule		with house.docked.owner: the companies fly civilian ships; Interspace by its row (h2_shiphouse_table.h)
+house.docked.zoners	rule		with house.docked.owner: the Zoners' row (h2_shiphouse_table.h)
+house.unknown.method	rule		the game's automatic pick (Q1 answered 5 Dec 17:32): the ship's row, else the longest prefix row, else the base (h2_shiphouse.h PickShipHouse; flbench core --ship); no frame part
+house.spectra	rule		a licence for the houses' colours (each house's calm is a two-end range: h2_house.cpp)
+house.spectra.leeway	rule		with house.spectra
+house.civilians	drawn:arch.dress	when=house:CV	Civilian's look (house.family.CV), approved whole (OW 1640)
+house.families8	drawn:arch.dress	when=house	the eight families' rows (house.family.<id>); CV, PI, BH and NO approved whole (OW 1640)
+house.rows	drawn:arch.dress	when=house	all twelve looks (LI, OR, BR, KU, RH, BW, CO, BD, CV, PI, BH, NO); CV, PI, BH and NO approved whole (OW 1640)
+house.liberty	drawn:arch	when=house:BD	Blood Dragons' pale gold (houses/BD.json situations); Liberty's indigo and Bretonia's candle brass in their own frames (house.LI.calm, house.BR.calm)
+house.kusari	pending		slice 5: both drawn (house.KU.calm copper, house.RH.calm greens); the blue Kusari option not drawn
+house.corsairs	drawn:arch	when=house:CO	the rim in murex magenta (h2_arch.cpp:584, houses/CO.json situations)
+house.corsairs.old	off
+house.underfire	drawn:arch.dress	when=house	as arch.pattern.underfire, on the house's cells
+house.typeface.far	rule		a research direction (the faces are chosen: house.typeface.list)
+house.typeface.separate	rule		how the faces were chosen
+house.typeface.list	drawn:face	when=house	the twelve faces (house.<id>.face; type_scheme.tsv)
+house.typeface.rule	drawn:face	when=house	one face per house, the voice by role (h2_paint.h Voice / Role, type_scheme.tsv role rows)
+house.scheme5	drawn:face	when=house	the five voices (h2_paint.h:126 Voice)
+house.slant	drawn:card		the closing rate in Italic, the base's face slanted too (type_scheme.tsv role Target card: closing rate; h2_paint.cpp:1253); the edge arrow and notices are not core elements yet
+house.smalllabels	drawn:face	when=house	a quiet word whose capitals stand under 12 px takes the house's Body cut at 0.8 of its light (h2_paint.h kSmallLabelCap, h2_paint.cpp Painter::TypeFor); at 1920x1080 no word of the fight scene stands that small, at 1280x800 the class line, the meter labels and the list's title do
+house.bretonia	pending		slice 5: Cabin Bold drawn at normal width (the card's answer: house.card.bretonia, house.BR.loud); wider not drawn
+house.nomads	drawn:arch.dress	when=house:NO	the Nomads' look (house.family.NO); the whole look waits for the maintainer's approval
+house.heavy	drawn:list	when=house,target	the current target's row in Loud (h2_panels_list.cpp ListWords, kRoleListHeld, type_scheme.tsv:126), a heavier cut than Body in LI and OR (type_scheme.tsv:35-36, 77-78); the base's Loud is its Body (type_scheme.tsv:29-30)
+house.typesteps	drawn:face		the ladder: every step times one unit u, the text table's for every scene (h2_elements.h FlightTextAt); a word stops at the table's floor (h2_paint.h Painter::Px)
+house.card.scheme	drawn:face	when=house	the five voices everywhere (h2_paint.h:126)
+house.card.slant	drawn:card		as house.slant
+house.card.labels	drawn:face	when=house	as house.smalllabels
+house.card.bretonia	drawn:face	when=house:BR	as house.BR.loud (type_scheme.tsv style BR Loud)
+house.card.nomads	drawn:face	when=house:NO	Yanone Kaffeesatz (house.NO.face)
+house.axes	pending		slice 5: the axes the house files draw (outline, trim, calm, face: h2_house.h HouseRead; material and idle life not drawn, each file's "drawn")
+house.common	rule		what no house varies (a constraint the rows keep)
+house.ship.read	pending		slice 6: the game sets the given's house (h2_game.cpp HouseFill: hud_house over the worker's pick, kept per ship) but in flight: its first frames after a new ship wear the base until the worker answers; not read when docked
+house.process	rule		the work's order
+house.personas	rule		the work's history
+house.first	rule		the work's order
+house.rows.values	drawn:arch.dress	when=house	the families' levels (broken LI, KU, BR, closed RH and the eight families: house.<id>.row); CV, PI, BH and NO approved whole (OW 1640)
+house.calm.bold	pending		slice 5: bold where medium does not read (KU, RH)
+house.calm.bold.d105	pending		slice 5: as house.calm.bold
+house.drastic	rule		a licence for the designs
+house.typeface.unique	drawn:face	when=house	one face a house (house.<id>.face)
+house.idlelife	drawn:arch	when=house	each house file's own calm motion (its "life", h2_house.h LifeHabit), read by h2_life.cpp LifeLight on every element: whole up to a calm cruise, none in a fight (LI's scan and OR's line walking down each panel among them); a still frame has one moment of it
+house.underfire.rule	drawn:arch.dress	when=house	the edge band (h2_arch.cpp, archdress::Hold)
+house.underfire.band	drawn:arch.dress	when=house	the dress file's own numbers (archdress::Hold: gate, alpha, width, colour)
+house.underfire.undrawn	pending		open: the hold now drawn for every family by the one rule (house.underfire.rule), no picture of these five seen by the maintainer
+house.underfire.width.motion	pending		open: the band width (slice 4 / 5)
+house.underfire.doublewall	pending		open: decide on the bench (slice 5)
+house.underfire.red	pending		open: the band's red channel (slice 5)
+house.underfire.1024	pending		open: a 2 px floor at 1024 (slice 5)
+house.underfire.motion.notdrawn	rule		coverage: the mock-ups' motion clips
+house.underfire.equipment	drawn:arch.dress	when=house	the cells' pattern and tone stay, the band alone is blue
+house.proposal.footprint	pending		slice 5: the envelope checked per house row
+house.footprint.stays	pending		slice 5 (with house.proposal.footprint): ten cells is only the count asked (reticle_view.h:42); BandEdge takes 3-16 to fit (reticle_view.cpp); the fill order and no lightning at shields down not checked per frame
+house.footprint.nofillrecolour	drawn:arch.dress	when=house	the dress lays geometry only, the colours stay the meter's (h2_arch.cpp:108-111)
+house.footprint.1024	pending		slice 5: the 1024 envelope per house row
+house.footprint.open	pending		open: LI's second line, RH's step line (houses/LI.json, houses/RH.json drawn)
+house.family.CV	drawn:arch.dress	when=house:CV	Civilian's row (houses/CV.json, civilian_plates_traced.json); the whole look waits for the maintainer's approval
+house.family.BW	drawn:arch.dress	when=house:BW	Border Worlds' row (houses/BW.json, borderworlds_daggers_traced.json)
+house.family.CO	drawn:arch.dress	when=house:CO	Corsairs' row (houses/CO.json, corsairs_claws_traced.json)
+house.family.PI	drawn:arch.dress	when=house:PI	Pirates' row (houses/PI.json, pirates_scrap_traced.json); the whole look waits for the maintainer's approval
+house.family.OR	drawn:arch.dress	when=house:OR	the Order's row (houses/OR.json, order_keystones_traced.json)
+house.family.BH	drawn:arch.dress	when=house:BH	Bounty Hunters' row (houses/BH.json, bountyhunters_brackets_traced.json); the whole look waits for the maintainer's approval
+house.family.BD	drawn:arch.dress	when=house:BD	Blood Dragons' row (houses/BD.json, blooddragons_scales_traced.json)
+house.family.NO	drawn:arch.dress	when=house:NO	the Nomads' row (houses/NO.json, nomads_pods_traced.json); the whole look waits for the maintainer's approval
+house.LI.face	drawn:face	when=house:LI	Big Shoulders (houses/LI.json type, type_scheme.tsv LI)
+house.BR.face	drawn:face	when=house:BR	Cabin (houses/BR.json type, type_scheme.tsv BR)
+house.KU.face	drawn:face	when=house:KU	Saira (houses/KU.json type, type_scheme.tsv KU)
+house.RH.face	drawn:face	when=house:RH	DINish (houses/RH.json type, type_scheme.tsv RH)
+house.CV.face	drawn:face	when=house:CV	Barlow Condensed (houses/CV.json type, type_scheme.tsv CV)
+house.BW.face	drawn:face	when=house:BW	Asap (houses/BW.json type, type_scheme.tsv BW)
+house.PI.face	drawn:face	when=house:PI	Big Shoulders Stencil (houses/PI.json type, type_scheme.tsv PI)
+house.OR.face	drawn:face	when=house:OR	Sofia Sans (houses/OR.json type, type_scheme.tsv OR)
+house.BH.face	drawn:face	when=house:BH	League Gothic (houses/BH.json type, type_scheme.tsv BH)
+house.CO.face	drawn:face	when=house:CO	Economica (houses/CO.json type, type_scheme.tsv CO)
+house.BD.face	drawn:face	when=house:BD	Antonio (houses/BD.json type, type_scheme.tsv BD)
+house.NO.face	drawn:face	when=house:NO	Yanone Kaffeesatz (houses/NO.json type, type_scheme.tsv NO)
+house.NO.face.old	off
+house.BR.loud	drawn:face	when=house:BR	Cabin Bold at normal width (houses/BR.json type; type_scheme.tsv style BR Loud)
+house.face.shared	pending		slice 5: Pirates' stencil beside Liberty's face
+house.face.rule	drawn:face	when=house	the voice by role (h2_paint.h Voice / Role)
+house.LI.calm	drawn:arch	when=house:LI	the rim in the house's calm (h2_arch.cpp:401, houses/LI.json situations)
+house.BR.calm	drawn:arch	when=house:BR	the rim in the house's calm, candle brass (h2_arch.cpp:401, houses/BR.json situations)
+house.BD.calm	drawn:arch	when=house:BD	the rim in the house's calm, pale gold (h2_arch.cpp:584, houses/BD.json situations); the red lacquer body drawn under the arch's rows only (blooddragons_scales_traced.json field), not over the panels
+house.KU.calm	drawn:arch	when=house:KU	the rim in the house's calm, copper (h2_arch.cpp:401, houses/KU.json situations)
+house.RH.calm	drawn:arch	when=house:RH	the rim in the house's calm, sea green (h2_arch.cpp:401, houses/RH.json situations)
+house.CO.calm	drawn:arch	when=house:CO	the rim in the house's calm, murex magenta, in every situation (h2_arch.cpp:584, houses/CO.json situations)
+house.CO.calm.rejected	off
+house.CV.calm	drawn:arch	when=house:CV	the rim and the frames in the house's calm, teal-leaning blue (houses/CV.json situations)
+house.BW.calm	drawn:arch	when=house:BW	the rim in the house's calm, slate (h2_arch.cpp:584, houses/BW.json situations); a designer's value (Q2)
+house.PI.calm	drawn:arch	when=house:PI	the rim and the frames in the house's calm, dusty blue (houses/PI.json situations)
+house.NO.calm	drawn:arch	when=house:NO	the rim and the frames in the house's calm, violet (houses/NO.json situations)
+house.OR.calm	drawn:arch	when=house:OR	the rim in the house's calm (h2_arch.cpp:401, houses/OR.json situations); a designer's value (Q2)
+house.BH.calm	drawn:arch	when=house:BH	the rim and the frames in the house's calm, pale steel (houses/BH.json situations)
+house.LI.row	drawn:arch.dress	when=house:LI	the chevrons (liberty_chevrons_traced.json; h2_arch.cpp:425-429)
+house.BR.row	drawn:arch.dress	when=house:BR	the lancets (bretonia_lancets_traced.json; h2_arch.cpp:425-429)
+house.KU.row	drawn:arch.dress	when=house:KU	the fan of ribs (kusari_fan_traced.json; h2_arch.cpp:425-429)
+house.RH.row	drawn:arch.dress	when=house:RH	the battlement (rheinland_battlement_traced.json; h2_arch.cpp:425-429)
+house.CV.row	drawn:arch.dress	when=house:CV	the stamped plates (civilian_plates_traced.json; h2_arch.cpp DressCells); their pressed brace line not drawn
+house.BW.row	drawn:arch.dress	when=house:BW	the daggers (borderworlds_daggers_traced.json; h2_arch.cpp DressCells)
+house.PI.row	drawn:arch.dress	when=house:PI	the scrap plates (pirates_scrap_traced.json; h2_arch.cpp DressCells); the patches' oxide not drawn
+house.NO.row	drawn:arch.dress	when=house:NO	the pods on their membrane (nomads_pods_traced.json; h2_arch.cpp DressCells); the veins through the cells not drawn
+house.OR.row	drawn:arch.dress	when=house:OR	the keystones (order_keystones_traced.json; h2_arch.cpp:425-429)
+house.BH.row	drawn:arch.dress	when=house:BH	a plate with four bracket corners round the equipment's picture (bountyhunters_brackets_traced.json; h2_arch.cpp DressCells); the drawing's hollow bracket with a free square pip not drawn
+house.CO.row	drawn:arch.dress	when=house:CO	the claws (corsairs_claws_traced.json; h2_arch.cpp DressCells); their copper edge not drawn
+house.BD.row	drawn:arch.dress	when=house:BD	the scales (blooddragons_scales_traced.json; h2_arch.cpp DressCells); their gold lace knot (the row's mark, dimmer on an unlit scale); their gold edge waits for the scale's own shape to match the approved round
+house.arch.cells.shapes	pending		slice 5: the other families' shapes (LI, OR, BR, KU, RH, BW, CO, BD drawn: house.<id>.row; the cells' inner motifs and outlined bodies not drawn)
+house.final.pictures	rule		which mock-ups are final: the pictures each house's card is drawn beside
+house.final.limits	rule		coverage: what the mock-ups carry
+house.final.bandpictures	rule		coverage: the band's mock-ups
+house.LI.hold	drawn:arch.dress	when=house:LI	the edge band by the dress file's hold (h2_arch.cpp, archdress::Hold)
+house.BR.hold	drawn:arch.dress	when=house:BR	as house.LI.hold (bretonia_lancets_traced.json)
+house.KU.hold	drawn:arch.dress	when=house:KU	as house.LI.hold (kusari_fan_traced.json)
+house.RH.hold	drawn:arch.dress	when=house:RH	as house.LI.hold (rheinland_battlement_traced.json)
+house.CO.hold	drawn:arch.dress	when=house:CO	as house.LI.hold (corsairs_claws_traced.json)
+house.BD.hold	drawn:arch.dress	when=house:BD	as house.LI.hold (blooddragons_scales_traced.json)
+house.BW.hold	drawn:arch.dress	when=house:BW	as house.LI.hold (borderworlds_daggers_traced.json)
+house.CV.hold	drawn:arch.dress	when=house:CV	as house.LI.hold (civilian_plates_traced.json)
+house.PI.hold	drawn:arch.dress	when=house:PI	as house.LI.hold (pirates_scrap_traced.json)
+house.NO.hold	drawn:arch.dress	when=house:NO	as house.LI.hold (nomads_pods_traced.json)
+house.OR.hold	drawn:arch.dress	when=house:OR	as house.LI.hold (order_keystones_traced.json)
+house.BH.hold	drawn:arch.dress	when=house:BH	as house.LI.hold (bountyhunters_brackets_traced.json)
+house.LI.picture	drawn:arch.dress	when=house:LI	approved (OW 1359, 1369), what it leaves out of the drawing in houses/LI.json "drawn"
+house.BR.picture	drawn:arch.dress	when=house:BR	approved (OW 1359, 1369), what it leaves out of the drawing in houses/BR.json "drawn"
+house.KU.picture	drawn:arch.dress	when=house:KU	approved (OW 1359, 1369), what it leaves out of the drawing in houses/KU.json "drawn"
+house.RH.picture	drawn:arch.dress	when=house:RH	approved (OW 1359, 1369), what it leaves out of the drawing in houses/RH.json "drawn"
+house.CV.picture	drawn:arch.dress	when=house:CV	approved on live frames (OW 1640; lane_scratch\houses\pics), what it leaves out of the drawing in houses/CV.json "drawn"
+house.BW.picture	pending		slice 5: Border Worlds' card beside personas_r4 BW_calm_1920.png, waiting for approval (lane_scratch\patterns\slice5_cards)
+house.PI.picture	drawn:arch.dress	when=house:PI	approved on live frames (OW 1640; lane_scratch\houses\pics), what it leaves out of the drawing in houses/PI.json "drawn"
+house.OR.picture	drawn:arch.dress	when=house:OR	approved (OW 1359, 1369), what it leaves out of the drawing in houses/OR.json "drawn"
+house.BH.picture	drawn:arch.dress	when=house:BH	approved on live frames (OW 1640; lane_scratch\houses\pics), what it leaves out of the drawing in houses/BH.json "drawn"
+house.CO.picture	pending		slice 5: the Corsairs' card beside personas_r4 COm_calm_1920.png (the murex candidate), waiting for approval (lane_scratch\patterns\slice5_cards)
+house.BD.picture	pending		slice 5: Blood Dragons' card beside personas_r4 BD_calm_1920.png, waiting for approval (lane_scratch\patterns\slice5_cards)
+house.NO.picture	drawn:arch.dress	when=house:NO	approved on live frames (OW 1640; lane_scratch\houses\pics), what it leaves out of the drawing in houses/NO.json "drawn"
+house.motion.clips	rule		coverage: the mock-ups' motion
+house.unknown.fallback	pending		Q1's card took "else base": the game's unknown ship wears the base (h2_shiphouse.h), not Civilian; this proposal's fate is the maintainer's
+house.r1.questions	pending		open: round-1 questions (idle life, boldness, lantern, bursts)

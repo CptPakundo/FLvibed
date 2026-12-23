@@ -1,0 +1,17 @@
+# Keyboard and mouse (weap.keys.chips: each supply's key chip from the bindings), over a whole model.
+# over: its facts in place of the others'
+input.device = 1
+input.fire.glyph = none
+input.fire.key = "RMB"
+input.launch.glyph = none
+input.launch.key = "Q"
+input.targets.glyph = none
+input.targets.key = "R"
+input.slots[0].glyph = none
+input.slots[0].key = "G"
+input.slots[1].glyph = none
+input.slots[1].key = "F"
+input.slots[2].glyph = none
+input.slots[2].key = "C"
+input.slots[3].glyph = none
+input.slots[3].key = "E"

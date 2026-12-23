@@ -1,0 +1,17 @@
+{
+  "_about": "Bench studio U1b: the under-fire hold of the personas' motion round (build\\package\\centre_rnd\\phase2\\holo_rnd\\personas_motion\\synth.py hold_state, README.md section 4; MOCK values, the round's own): the shield calm at 80 %, one hit at 1.0 s, then a burst of ten hits 0.14 s apart from 2.0 s (1.26 s of fire), each taking 5.5 % AT ONCE, the cells back to calm, then the shield recharging +60.5 % eased over 0.8 s from 4.2 s (synth.py ease(): smoothstep; back to 80 %); 5.4 s. A hit is the game's one-frame fall in its report's frame (reticle_view.cpp Build: a fall over kLossStep a frame is a hit's): synth.py's 0.10 s ease of each hit is the mock's, not the game's, and on the bench it read as ~6 hits a hit (66 hit frames for 11). Only the slow recharge is eased (a rise: no hit). The `calm` (before the first hit) and `underfire` states of hud2 draw --arch-state and flbench sheet. Judged from 0.5 s (the arch's appear).",
+  "about": "arch_hold: the under-fire hold - one hit, a burst of ten, calm, the recharge",
+  "subject": "arch",
+  "size": "1280x800",
+  "dt": 0.0166666667,
+  "seconds": 5.4,
+  "judge_from": 0.5,
+  "base": {"flying": 1, "hull": 0.9, "shield": 0.80, "power": 1, "speed": 80, "boost": 1, "ship": 101, "shieldArch": 202,
+           "hullMax": 2000, "shieldMax": 1000, "reportSide": 1, "reportBearing": 90},
+  "events": [
+    {"t": 1.0, "label": "a single hit", "set": {"report": 1}, "add": {"shield": -0.055}, "expect": {"shield": "hit"}},
+    {"t": 2.0, "every": 0.14, "until": 3.3, "label": "a burst of ten hits", "set": {"report": 1}, "add": {"shield": -0.055}, "expect": {"shield": "hit"}},
+    {"t": 4.2, "label": "the shield recharges", "add": {"shield": 0.605}, "ease": 0.8}
+  ],
+  "rules": ["T1", "T3", "T4", "T5"]
+}

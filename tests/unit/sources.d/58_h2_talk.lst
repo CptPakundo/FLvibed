@@ -1,0 +1,5 @@
+# HUD 2's edges, out of h2_edges.cpp (plan_050 unit 12): the spoken line and the typing box; the objective line and the clock;
+# the maneuver row
+modules\hud\src\h2\h2_edges_talk.cpp
+modules\hud\src\h2\h2_edges_goal.cpp
+modules\hud\src\h2\h2_edges_man.cpp

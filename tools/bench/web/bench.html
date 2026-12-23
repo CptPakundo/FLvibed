@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- (filled by the server: serve.cpp Serve) -->
+<meta name="bench-key" content="">
+<!-- The HUD Bench's window (served by `flbench serve` on 127.0.0.1 only; started by the shortcut, tools\bench\app\).
+     Every request goes to that one local program. Never published: the private bench. The design: audit 344_ (the frame,
+     the names, the picture area: units 1 and 2, built in 346_). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<title>HUD Bench</title>
+<link rel="stylesheet" href="bench.css">
+</head>
+<body>
+<header class="top">
+  <span class="app" id="appName">HUD Bench</span>
+  <nav class="places" aria-label="places">
+    <button type="button" class="place on" data-place="work" aria-current="page">Workbench</button>
+    <button type="button" class="place" data-place="review">Review<span class="n" id="reviewCount" hidden></span></button>
+    <button type="button" class="place" data-place="design" title="the flight HUD over a made-up situation: pick, tune, save its code and see">Design</button>
+    <button type="button" class="place" data-place="live" title="HUD 2's model from a save: a hidden copy of the game held and stepped, or a made-up case">Live</button>
+    <button type="button" class="place" data-place="rules" title="the game-rule checks the bench carries: rows run on a hidden copy of the game, held and stepped">Rules</button>
+  </nav>
+  <span class="push"></span>
+  <button type="button" class="findall" id="cmdBtn" aria-haspopup="dialog" title="every action, moment, sequence and run (Ctrl K)"><span>Find or do anything</span><kbd>Ctrl K</kbd></button>
+  <button type="button" class="btn quiet" id="keysBtn" aria-expanded="false" title="every key of the window">Keys <kbd>?</kbd></button>
+  <button type="button" class="btn quiet" id="settingsBtn" aria-expanded="false">Settings</button>
+  <div class="pop" id="keysPop" hidden></div>
+  <div class="pop" id="settingsPop" hidden>
+    <h4>Look</h4>
+    <div class="kv"><span>Theme</span><select id="themeSel" aria-label="theme"><option value="system">Follow Windows</option><option value="dark">Dark</option><option value="light">Light</option></select></div>
+    <h4>Keys</h4>
+    <div class="kv"><label for="letterKeys">Single-letter keys in the picture area</label><input type="checkbox" id="letterKeys" checked></div>
+  </div>
+</header>
+<div id="gone" class="gone" hidden><span class="tri"></span> The bench program has stopped. Close this window and start <b>HUD Bench</b> again.</div>
+<main id="work">
+  <aside class="lib" aria-label="moments and sequences">
+    <div class="find"><input type="search" id="libFind" placeholder="Find a moment or a sequence" aria-label="find a moment or a sequence"><kbd>/</kbd></div>
+    <div class="seg wide" id="libFilter" role="radiogroup" aria-label="show">
+      <button type="button" data-f="all" class="on">All</button><button type="button" data-f="moments">Moments</button><button type="button" data-f="seqs">Sequences</button><button type="button" data-f="new"><span class="tri"></span>New</button>
+    </div>
+    <div class="libscroll">
+      <section class="group" id="grpSpace">
+        <h3>In space <span id="spaceCount"></span></h3>
+        <div class="recsel"><select id="run" aria-label="recording" title="the recording the moments come from"></select></div>
+        <div id="states" class="rows"></div>
+        <div id="seqs" class="rows"></div>
+      </section>
+      <section class="group" id="grpBase">
+        <h3>On a base <span id="baseCount"></span></h3>
+        <div class="recsel"><select id="pageRun" aria-label="docked walk" title="the walk the docked pages were recorded in"></select></div>
+        <div id="pages" class="rows"></div>
+        <div class="recsel"><select id="watchRun" aria-label="watched run" title="the run of base screens opening and closing the sequences come from"></select></div>
+        <div id="watchSeqs" class="rows"></div>
+      </section>
+      <section class="group" id="grpNN">
+        <h3>Neural Net <span id="nnCount"></span></h3>
+        <div class="recsel"><select id="nnRun" aria-label="Neural Net walk" title="the walk the Neural Net pages were recorded in"></select></div>
+        <div id="nnPages" class="rows"></div>
+      </section>
+      <!-- the game's own HUD (346_ "FINISH", bench_classic.js): the captures holding its records, drawn by the classic drawer -->
+      <section class="group" id="grpClassic">
+        <h3>The game’s own HUD <span id="classicCount"></span></h3>
+        <div class="recsel"><select id="classicRun" aria-label="recorded moments or an engine walk" title="the recorded moments, or one of the engine’s recorded walks"></select></div>
+        <div id="classicRows" class="rows"></div>
+      </section>
+    </div>
+  </aside>
+
+  <section class="stage" id="stage" aria-label="the picture">
+    <div class="sentence" id="sentence">
+      <span>Showing</span><select id="hudSel" class="pick" aria-label="HUD"></select>
+      <span>in</span><select id="gameSel" class="pick" aria-label="game"></select>
+      <span>on</span><select id="screen" class="pick" aria-label="screen size"></select>
+      <span>at</span><select id="hudsize" class="pick" aria-label="HUD size"><option value="80">80 %</option><option value="100">100 %</option><option value="130">130 %</option></select>
+      <span>HUD size, in the</span><select id="preset" class="pick" aria-label="layout"><option value="0">Standard</option><option value="1">Focus</option></select>
+      <span>layout, with</span><select id="input" class="pick" aria-label="input"><option value="pad">a pad</option><option value="kbm">keyboard and mouse</option></select>
+      <span>over</span><select id="behind" class="pick" aria-label="behind the HUD"><option value="000000">black</option><option value="404040">dark grey</option><option value="808080">grey</option><option value="ffffff">white</option></select>
+    </div>
+    <div class="viewbar" id="viewbar">
+      <div class="seg" id="modeSeg" role="radiogroup" aria-label="view">
+        <button type="button" data-v="one" class="on" title="G toggles All sizes">One picture</button><button type="button" data-v="compare">Compare</button><button type="button" data-v="sizes" title="G">All sizes</button>
+      </div>
+      <div class="seg" id="oneSeg" role="radiogroup" aria-label="which picture">
+        <button type="button" data-v="B" class="on" title="1">With your change</button><button type="button" data-v="A" title="2">Before</button>
+      </div>
+      <span id="cmpOpts" class="opts" hidden>
+        <span>with</span><select id="partner" class="pick" aria-label="compare with"></select>
+        <span>as</span>
+        <span class="seg" id="cmpSeg" role="radiogroup" aria-label="compare as">
+          <button type="button" data-v="side" class="on" title="S">Side by side</button><button type="button" data-v="flip" title="F">Flip</button><button type="button" data-v="slider" title="X">Slider</button><button type="button" data-v="diff" title="D">Only what differs</button>
+        </span>
+      </span>
+      <label class="btn toggle" id="handlesLbl" title="H: drag a panel to move it, an edge to resize it; a click picks it, then the arrow keys move it (Shift: 10 px)"><input type="checkbox" id="handles"> Handles</label>
+      <span class="push"></span>
+      <span class="lab">Zoom</span>
+      <div class="seg" id="zoomSeg" role="radiogroup" aria-label="zoom">
+        <button type="button" data-v="fit" class="on">Fit</button><button type="button" data-v="1">1:1</button><button type="button" data-v="2">2:1</button>
+      </div>
+      <span class="lab">Around the picture</span>
+      <span class="sw" id="around" role="radiogroup" aria-label="around the picture"></span>
+      <button type="button" class="btn" id="exact" aria-pressed="false" title="E: the picture through the game's own graphics chain (about 1.3 s); the others are the fast preview">Exact picture</button>
+    </div>
+    <div class="canvas" id="pictureArea" tabindex="0" aria-label="picture area">
+      <span class="chip" id="moving" role="status" style="visibility: hidden"></span>
+      <!-- empty, loading and failed (344_ 2.6, picture 6: unit 8): one sentence of cause, what is kept, at most two buttons -->
+      <div id="stateBox" class="statebox" role="status" aria-live="polite" hidden></div>
+      <div class="pics" id="views">
+        <figure class="view" id="viewA" hidden><figcaption></figcaption><div class="frame"><canvas class="rx"></canvas><canvas class="ry"></canvas><canvas class="gl"></canvas><canvas class="ov"></canvas></div></figure>
+        <figure class="view" id="viewB"><figcaption></figcaption><div class="frame"><canvas class="rx"></canvas><canvas class="ry"></canvas><canvas class="gl"></canvas><canvas class="ov"></canvas></div></figure>
+        <figure class="view" id="viewN" hidden><figcaption></figcaption><div class="frame"><canvas class="rx"></canvas><canvas class="ry"></canvas><img id="nativeImg" alt="the exact picture"></div></figure>
+        <figure class="view" id="viewC" hidden><figcaption></figcaption><div class="frame"><canvas class="rx"></canvas><canvas class="ry"></canvas><img alt="the game’s own HUD"></div><div class="cnote t2" role="status"></div></figure>
+        <figure class="view" id="viewG" hidden><figcaption></figcaption><div class="frame"><canvas class="rx"></canvas><canvas class="ry"></canvas><img alt="the game’s own frame, as recorded"></div></figure>
+        <figure class="view" id="viewD" hidden><figcaption></figcaption><div class="frame"><canvas class="rx"></canvas><canvas class="ry"></canvas><canvas class="d2"></canvas></div></figure>
+        <figure class="view" id="viewP" hidden><figcaption></figcaption><div class="frame"><canvas class="rx"></canvas><canvas class="ry"></canvas><canvas class="pc"></canvas></div></figure>
+        <input type="range" id="slider" class="slider" min="0" max="1000" value="500" aria-label="where the two pictures meet" hidden>
+      </div>
+      <div id="trio" class="trio" hidden></div>
+      <div id="places" class="places-differ" hidden></div>
+      <div id="sizes" class="sizes" hidden></div>
+      <canvas id="sizeGl" hidden></canvas>
+    </div>
+    <div class="caption"><span id="capLeft"></span><span class="push"></span><span id="stamps"></span></div>
+    <!-- the time strip (344_ 2.3): the transport, the overview, the ruler and a lane per check, the frames worth a look -->
+    <div id="strip" class="strip" hidden>
+      <div class="transport">
+        <button type="button" class="btn small icon" id="seqFirst" title="the first frame (Home)" aria-label="first frame"><i class="ic-first"></i></button>
+        <button type="button" class="btn small icon" id="seqPrev" title="one frame back (Left; Shift: 10)" aria-label="one frame back"><i class="ic-back"></i></button>
+        <button type="button" class="btn small icon" id="seqPlay" title="play / pause (Space)" aria-label="play"><i class="ic-play"></i></button>
+        <button type="button" class="btn small icon" id="seqNext" title="one frame on (Right; Shift: 10)" aria-label="one frame on"><i class="ic-fwd"></i></button>
+        <label class="lab" for="seqK">Frame</label><input type="number" id="seqK" class="framefield" min="0" value="0" aria-label="frame">
+        <span id="seqAt" class="t2"></span>
+        <button type="button" class="btn small" id="seqPrevMark" title="the finding before this frame (Shift N)">Previous finding</button>
+        <button type="button" class="btn small" id="seqNextMark" title="the next finding (N)">Next finding</button>
+        <span class="push"></span>
+        <span class="lab">Speed</span>
+        <div class="seg" id="speedSeg" role="radiogroup" aria-label="speed"><button type="button" data-v="0.25">¼</button><button type="button" data-v="0.5">½</button><button type="button" data-v="1" class="on">1×</button></div>
+        <button type="button" class="btn small quiet" id="seqBack" title="back to the moment you had open">Back to the moment</button>
+      </div>
+      <div class="overview"><span id="ovLab" class="t3 small"></span><div id="ovTrack" class="ovtrack" title="the whole sequence: a click goes there; the wheel over the lanes zooms"></div></div>
+      <div id="lanes" class="lanes"></div>
+      <div id="looks" class="looks" aria-label="the frames worth a look"></div>
+    </div>
+  </section>
+
+  <aside class="insp" aria-label="about this picture">
+    <div class="verdict" id="verdict"></div>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="Findings" class="on">Findings</button><button type="button" role="tab" data-tab="Change">Change<span id="changeCount"></span></button><button type="button" role="tab" data-tab="State">State</button>
+    </div>
+    <div class="pane" id="paneFindings" role="tabpanel">
+      <!-- the Press bar (bench logic unit 1, plugins\hud2_press.h): a recorded page pressed by its own input, no game -->
+      <div id="pressBar" class="pressbar" hidden tabindex="0" aria-label="press the page: buttons, or arrows and A B X Y with the bar focused">
+        <h4>Press <button type="button" class="btn small quiet" id="pressBack" title="take the last press back (Backspace)">Back</button> <button type="button" class="btn small quiet" id="pressReset" title="the scene as recorded (Escape)">Reset</button> <button type="button" class="btn small quiet" id="pressMouse" aria-pressed="false" title="on: a click on the page's picture presses click:x:y there, Shift+click hover:x:y">Mouse</button></h4>
+        <div id="pressKeys" class="presskeys"></div>
+        <div id="pressSeq" class="t2 small"></div>
+        <code id="pressCmd" class="t3 small"></code>
+      </div>
+      <div id="report"></div>
+      <h4>Not judged here</h4>
+      <div id="truth" class="t2"></div>
+    </div>
+    <div class="pane" id="paneChange" role="tabpanel" hidden>
+      <!-- the game's own HUD shown (bench_classic.js): what can be changed of it, and where (344_ 2.9) -->
+      <div id="classicChange" hidden></div>
+      <div id="keepBox" class="keepbox" hidden></div>
+      <div id="changeMain">
+      <h4>Your changes <button type="button" class="btn small quiet" id="undoAll">Undo all</button></h4>
+      <div id="changes"></div>
+      <div id="editBox" hidden></div>
+      <h4>Used in this moment <span id="usedCount" class="t3"></span></h4>
+      <div id="used" class="numlist"></div>
+      <h4>Settings <span id="setCount" class="t3"></span></h4>
+      <div class="inrow"><input type="search" id="setFind" placeholder="Find a setting" aria-label="find a setting"><button type="button" class="btn small" id="setReset">Reset all</button></div>
+      <div id="settings" class="numlist"></div>
+      <h4>Layout numbers <span id="layCount" class="t3"></span></h4>
+      <div class="inrow"><input type="search" id="layFind" placeholder="Find a number, e.g. loadout" aria-label="find a layout number"><button type="button" class="btn small" id="layReset">Reset all</button></div>
+      <div id="layout" class="numlist"></div>
+      <h4>Saved variants</h4>
+      <div class="inrow"><input type="text" id="varName" placeholder="Name this variant" aria-label="variant name" maxlength="80"><button type="button" class="btn small" id="varSave">Save</button></div>
+      <div id="variants"></div>
+      </div>
+    </div>
+    <div class="pane" id="paneState" role="tabpanel" hidden>
+      <!-- the game's own HUD shown (bench_classic.js): the state the classic model takes from the frame, by part, editable where drawn -->
+      <div id="classicState" hidden></div>
+      <div id="hud2State">
+      <h4>Ready-made cases</h4>
+      <div id="gens" class="gens"></div>
+      <h4>Fields <span id="fieldCount" class="t3"></span></h4>
+      <div class="inrow"><input type="search" id="fieldFind" placeholder="Find a field, e.g. shield or t_name" aria-label="find a field"><button type="button" class="btn small" id="fieldReset">Reset all</button></div>
+      <div id="fields" class="numlist"></div>
+      </div>
+    </div>
+    <div class="glass" id="glass">
+      <h4>Under the pointer <span class="zs" id="lensZoom"><button type="button" data-z="2" class="on">2:1</button><button type="button" data-z="3">3:1</button><button type="button" data-z="4">4:1</button></span></h4>
+      <canvas id="lens" class="lens" width="150" height="96"></canvas>
+      <dl id="lensInfo"></dl>
+    </div>
+    <div class="foot" id="footWork">
+      <button type="button" class="btn" id="keep" title="Ctrl Enter: the lines first, then written into the HUD's files">Keep...</button>
+      <button type="button" class="btn" id="varOpen" title="Ctrl S">Save as a variant...</button>
+    </div>
+    <div class="foot" id="footKeep" hidden>
+      <button type="button" class="btn main" id="keepYes" title="Ctrl Enter">Keep this change</button>
+      <button type="button" class="btn" id="keepVariant" title="Ctrl S">Save as a variant</button>
+      <button type="button" class="btn quiet" id="keepBack" title="Esc">Back</button>
+    </div>
+    <div class="foot" id="footSeq" hidden>
+      <button type="button" class="btn" id="seqAgain" title="the sequence from its first frame">Play it again</button>
+      <button type="button" class="btn" id="seqLink" title="a link that opens this sequence at this frame">Copy a link to this frame</button>
+    </div>
+  </aside>
+</main>
+<!-- Review (344_ 2.4, unit 6): the runs (bench_more.js asks /api/review), one run's things to look at (/api/reviewrun) -->
+<main id="review" hidden>
+  <section class="runs" aria-label="runs">
+    <div id="runsBox" tabindex="-1"></div>
+  </section>
+  <section class="rdetail" id="rdetail" aria-label="the run picked" aria-live="polite"></section>
+</main>
+<!-- Design (bench_design.js): the flight HUD over a made-up situation, drawn by flbench core (/api/archopts, /api/arch),
+     again on every pick, knob and save of the HUD's code; never a proof (NOT RE-PROVEN) -->
+<main id="design" hidden>
+  <section class="dstage" aria-label="the arch's picture">
+    <div class="sentence" id="dSentence">
+      <span>The arch over</span><select id="dSit" class="pick" aria-label="situation"></select>
+      <span>on</span><select id="dSize" class="pick" aria-label="screen size"></select>
+      <span>against</span><select id="dBack" class="pick" aria-label="what is behind the HUD"><option value="">black</option></select>
+      <span>showing</span><select id="dShow" class="pick" aria-label="what the arch shows"></select>
+      <span id="dAgeLab">at</span><select id="dAge" class="pick" aria-label="how long before the picture"><option value="0.05">0.05 s</option><option value="0.15">0.15 s</option><option value="0.3" selected>0.3 s</option><option value="0.6">0.6 s</option><option value="1">1 s</option></select>
+      <span>with the equipment look</span><select id="dLook" class="pick" aria-label="the equipment look"><option value="">none (plain)</option></select>
+      <span>in the looks</span><select id="dDraft" class="pick" aria-label="the looks: the shipped ones, or a draft over them (tools\bench\drafts\)"><option value="">as shipped</option></select>
+    </div>
+    <div class="viewbar">
+      <span class="lab">Zoom</span>
+      <div class="seg" id="dZoom" role="radiogroup" aria-label="zoom"><button type="button" data-v="fit" class="on">Fit</button><button type="button" data-v="1">1:1</button></div>
+      <span class="push"></span>
+      <button type="button" class="btn" id="dAgain" title="draw it again now">Draw again</button>
+      <button type="button" class="btn" id="dCopy" title="the command that draws the same picture">Copy as command</button>
+    </div>
+    <div class="dcanvas" id="dArea" tabindex="0" aria-label="the arch's picture">
+      <div id="dState" class="statebox" role="status" aria-live="polite" hidden></div>
+      <img id="dImg" alt="the arch over the situation">
+      <div id="pOver" class="pover" aria-hidden="true"></div>
+      <figure id="tGame" class="tgame" hidden><img id="tImg" alt="the draft in the game's own frame"><figcaption><span id="tCap"></span> <button type="button" class="btn small quiet" id="tHide">Hide</button></figcaption></figure>
+    </div>
+    <div class="caption"><span id="dCap"></span><span class="push"></span><span id="dStamp"></span></div>
+    <div id="pThumbs" class="pthumbs" aria-label="the same HUD at other sizes" hidden></div>
+  </section>
+  <aside class="insp" aria-label="the places, the arch's knobs and report">
+    <!-- the live HUD editor: edits go to a draft's look files by /api/placeset, over the approved looks; its places
+         (bench_places.js), every look file's numbers (bench_looks.js) -->
+    <h4>Change the HUD <span class="t3">a draft, over the approved looks</span></h4>
+    <div class="inrow"><input type="text" id="pName" placeholder="a new draft's name" aria-label="a new draft's name" size="14">
+      <button type="button" class="btn small" id="pNew">Start a draft</button></div>
+    <div class="inrow"><button type="button" class="btn small" id="pUndo" title="Ctrl Z">Undo</button><button type="button" class="btn small" id="pRedo" title="Ctrl Y">Redo</button>
+      <button type="button" class="btn small quiet" id="pDiscard" title="the draft emptied: the approved look again">Discard draft</button></div>
+    <p id="pSaid" class="t2" role="status" aria-live="polite"></p>
+    <div class="inrow"><button type="button" class="btn small" id="tTry" title="the draft in a held, hidden game: its frame beside this picture">Try in the game</button>
+      <select id="tSave" class="pick" aria-label="where in the game"><option value="SaveG004">in a fight</option><option value="SaveC702">in free flight</option><option value="SaveC702 USER_INVENTORY">a window in flight</option><option value="SaveC701 USER_INVENTORY">a window docked</option></select>
+      <button type="button" class="btn small quiet" id="tBack" title="the approved looks again in that game">Back</button></div>
+    <p id="tSaid" class="t2" role="status" aria-live="polite"></p>
+    <div class="inrow"><button type="button" class="btn small" id="tLive" title="the draft becomes the approved look of the HUD">Save and make it live</button>
+      <button type="button" class="btn small quiet" id="tNo" hidden>No</button></div>
+    <p id="tAsk" class="t2" role="status" aria-live="polite"></p>
+    <details class="dfold" open><summary>Numbers <span id="lCount" class="t3"></span></summary>
+      <div class="inrow"><select id="lPart" class="pick" aria-label="which look file"></select>
+        <input type="search" id="lFind" placeholder="Find, e.g. bar or pad y" aria-label="find a number"></div>
+      <label class="t2"><input type="checkbox" id="lOnly"> only what the draft changes</label>
+      <div id="lPanel" class="numlist lnums"></div></details>
+    <details class="dfold" open><summary>Places <span class="t3">drag them on the picture</span></summary>
+      <div id="pPanel" class="numlist"></div></details>
+    <h4>The arch’s knobs <span id="dKnobCount" class="t3"></span> <button type="button" class="btn small quiet" id="dReset">Reset all</button></h4>
+    <div class="inrow"><input type="search" id="dKnobFind" placeholder="Find a knob, e.g. Gap or Rim" aria-label="find a knob"></div>
+    <div id="dKnobs" class="numlist"></div>
+    <h4>What was drawn</h4>
+    <pre id="dReport" class="dreport t2"></pre>
+  </aside>
+</main>
+<!-- Live (bench_live.js, plan_050 unit 6): HUD 2's model from a save of a test copy held hidden and muted and stepped
+     (/api/livesaves, /api/livestart, /api/livestep, /api/livestop, /api/livestate), or a made-up case (/api/livecases,
+     /api/livecase); the facts as a list, unknown ones marked; the picture's place waits for HUD 2's new renderer -->
+<main id="live" hidden>
+  <section class="dstage" aria-label="HUD 2's model">
+    <div class="sentence" id="lSentence">
+      <span>HUD 2's model from</span><select id="lSource" class="pick" aria-label="where the model comes from"><option value="save">a save, live</option><option value="case">a made-up case</option></select>
+      <span class="lsave">on test copy</span><input id="lInst" class="pick lsave" size="4" inputmode="numeric" placeholder="n" aria-label="the test copy's instance number (none is assumed)">
+      <button type="button" class="btn small lsave" id="lList" title="the saves of that copy, and the test saves">List saves</button>
+      <span class="lsave">save</span><select id="lSave" class="pick lsave" aria-label="the save"></select>
+      <span class="lcase" hidden>case</span><select id="lCase" class="pick lcase" aria-label="the made-up case" hidden></select>
+    </div>
+    <div class="viewbar">
+      <button type="button" class="btn lsave" id="lStart" title="start the copy hidden and muted on the save, load it, step 3 s">Start</button>
+      <button type="button" class="btn lsave" id="lStep1" title="one frame">Step 1</button>
+      <button type="button" class="btn lsave" id="lStep60" title="one second of game time">Step 60</button>
+      <button type="button" class="btn lsave" id="lStep600" title="ten seconds of game time">Step 600</button>
+      <button type="button" class="btn lsave" id="lStop" title="end the session: the copy closed, its player files put back">Stop</button>
+      <span class="push"></span>
+      <span class="lab">Show</span>
+      <div class="seg" id="lShow" role="radiogroup" aria-label="which facts"><button type="button" data-v="all" class="on">All</button><button type="button" data-v="known">Known</button><button type="button" data-v="unknown">Unknown</button></div>
+    </div>
+    <div class="dcanvas lpic" id="lPicture" aria-label="the picture (HUD 2's new renderer)"></div>
+    <div class="caption"><span id="lCap" role="status" aria-live="polite"></span><span class="push"></span><span id="lStamp"></span></div>
+  </section>
+  <aside class="insp" aria-label="the model's facts">
+    <h4>The facts <span id="lCount" class="t3"></span></h4>
+    <div class="inrow"><input type="search" id="lFind" placeholder="Find a fact, e.g. target or hull" aria-label="find a fact"></div>
+    <div id="lFacts" class="numlist lfacts"></div>
+  </aside>
+</main>
+<!-- Rules (bench_rules.js, plan_050 unit 17): the game-rule checks the bench carries, rows run on a test copy held hidden and
+     muted and stepped (/api/rules: the table tools\bench\rule_rows.tsv and the last run's results; /api/rulesrun: a run) -->
+<main id="rules" class="page" hidden aria-label="the game-rule checks">
+  <div class="sentence">
+    <span>Run the checked rows on test copy</span><input id="rInst" class="pick" size="4" inputmode="numeric" placeholder="n" aria-label="the test copy's instance number (none is assumed)">
+    <button type="button" class="btn" id="rRun" title="start the copy hidden and muted, run the checked rows (none checked: the table's own rows), put its player files back">Run</button>
+    <button type="button" class="btn small" id="rRefresh">Refresh</button>
+    <span class="push"></span><span id="rCount" class="t3"></span>
+  </div>
+  <div id="rList" class="rlist" aria-label="each check: its net, its bench row, its state, the last run's result"></div>
+  <div class="caption"><span id="rCap" role="status" aria-live="polite"></span><span class="push"></span><span id="rStamp"></span></div>
+</main>
+<!-- Which game, and which HUD (344_ 2.1, picture 5: unit 5): from the sentence's first two choices; bench_more.js asks /api/games -->
+<main id="games" class="page" tabindex="-1" hidden aria-label="which game and which HUD"></main>
+<!-- Find or do anything (344_ 2.5, Ctrl K: unit 7) -->
+<div class="cmdk" id="cmdk" role="dialog" aria-modal="true" aria-label="find or do anything" hidden>
+  <div class="cmdbox">
+    <input type="search" id="cmdFind" placeholder="Find or do anything: a moment, a sequence, a view, a run" aria-label="find or do anything" aria-controls="cmdList" aria-activedescendant="" autocomplete="off">
+    <div id="cmdList" class="cmdlist" role="listbox" aria-label="results"></div>
+    <div class="cmdfoot t2 small"><span><kbd>Enter</kbd> do it</span><span><kbd>Ctrl C</kbd> copy as command</span><span><kbd>Ctrl L</kbd> copy a link</span><span><kbd>Esc</kbd> close</span><span class="push" id="cmdSaid" role="status"></span></div>
+  </div>
+</div>
+<footer class="status">
+  <span id="hot"></span>
+  <span id="status"></span>
+  <span class="push"></span>
+  <span>Pictures stay on this PC</span>
+</footer>
+<script src="fldl.js"></script>
+<script src="gl.js"></script>
+<script src="bench.js"></script>
+<script src="bench_edit.js"></script>
+<script src="bench_more.js"></script>
+<script src="bench_classic.js"></script>
+<script src="bench_design.js"></script>
+<script src="bench_places.js"></script>
+<script src="bench_looks.js"></script>
+<script src="bench_live.js"></script>
+<script src="bench_rules.js"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-// HUD 2's keyboard-and-mouse clicks, the game's side (modules\hud\docs\UI_HUD2.md 5.4): the parts record where their
+// HUD 2's keyboard-and-mouse clicks, the game's side (docs\design\hud2_flight.md 9): the parts record where their
 // clickable things are while they draw (hud2_click_draw.cpp and the parts, through the frame's host: HostHotStart,
 // HostHotRect), Update hands the set to the controller host (HostApi v22 SetHudHotspots: invisible native icon buttons
 // in a host-created top-level box, so the game's own hit test, hover, click sound and click-vs-fire arbitration apply),
@@ -7,14 +7,18 @@
 // Also here: the contact list mode's rows from the game's contacts (FillList). The set is placed by the host only when
 // it changes (memcmp there).
 #include "hud2_click.h"
+#include "hud2_data.h"
 #include "hud2_layout.h"
+#include "h2_ask.h"
 
+#include "game/contactlist.h"
 #include "game/fl.h"
 #include "game/aim.h"
 #include "ui/views.h"
 #include "game/events.h"
 #include "flexe.h"
 #include "game/hudinfo.h"
+#include "game/screens/modwindows.h"
 #include "hudhost.h"
 #include "npcicons.h"
 #include "log.h"
@@ -43,7 +47,12 @@ static const char* const kSlotNames[kHotCount] = {
     "free flight", "goto",   "dock",    "formation", "autopilot", "neuronet", "list header", "filter important",
     "filter ships", "filter stations", "filter loot", "filter all", "row 1", "row 2", "row 3", "row 4", "row 5",
     "row 6", "row 7", "row 8", "row 9", "row 10", "nanobots", "batteries", "countermeasures", "mines", "group 1",
-    "group 2", "group 3", "clear target", "next enemy"};
+    "group 2", "group 3", "clear target", "next enemy",
+    "nn window 1", "nn window 2", "nn window 3", "nn window 4", "nn window 5",
+    "answer 1", "answer 2", "answer 3", "answer 4",
+    "arrow 1", "arrow 2", "arrow 3", "arrow 4", "arrow 5", "arrow 6", "arrow 7", "arrow 8", "arrow 9", "arrow 10",
+    "panel title 1", "panel title 2", "panel title 3", "panel title 4",
+    "window 1", "window 2", "window 3", "window 4", "window 5", "window 6", "window 7", "window 8"};
 
 void HostHotStart(bool on)
 {
@@ -58,15 +67,6 @@ void HostHotRect(int slot, float x0, float y0, float x1, float y1)
     g_set[slot] = {std::floor(x0), std::floor(y0), std::ceil(x1), std::ceil(y1), 1}; // whole pixels: stable compares
 }
 int HostHotHovered() { return g_hover; }
-
-static void Tap(int cmd)
-{
-    const u32 flags = fl::CommandFlags(cmd);
-    if (flags & fl::CMDF_KEYDOWN)
-        fl::FireCommand(cmd, true);
-    if (flags & fl::CMDF_KEYUP)
-        fl::FireCommand(cmd, false);
-}
 
 void OnHotClick(int slot)
 {
@@ -83,31 +83,32 @@ static bool RunClick(Model& m, int slot)
 {
     ++g_clicks;
     events::Push("hud2 click %s", kSlotNames[slot]);
+    if (CoreClick(slot)) // (the rows and the maneuvers are the renderer's; its boundary performs)
+        return true;
+    if (slot >= kHotAsk && slot < kHotAsk + kHotAskCount)
+        return h2ask::Click(slot - kHotAsk), true;
+    if (slot >= kHotWindow && slot < kHotWindow + kHotWindowCount) // (kept off what lies under it; the window reads the press itself)
+        return false;
     if (slot >= kHotMan && slot < kHotMan + 5)
     {
         static const int cmds[4] = {fl::USER_MANEUVER_FREE_FLIGHT, fl::USER_MANEUVER_GOTO, fl::USER_MANEUVER_DOCK,
                                     fl::USER_MANEUVER_FORMATION};
         if (slot - kHotMan < 4)
-            Tap(cmds[slot - kHotMan]);
+            fl::TapCommand(cmds[slot - kHotMan]);
         else
             views::BarClick(); // the bar button's own toggle (autopilot start / stop, its events)
         return true;
     }
     if (slot == kHotNeuro)
-        return Tap(fl::USER_NAV_MAP), false;
+        return fl::TapCommand(fl::USER_NAV_MAP), false;
     if (slot == kHotListHead)
     {
         m.list = !m.list;
         m.listFirst = 0;
         return true;
     }
-    if (slot >= kHotFilter && slot < kHotFilter + 5)
-    {
-        m.list = true;
-        m.listFilter = slot - kHotFilter;
-        m.listFirst = 0;
-        return true;
-    }
+    if (slot >= kHotFilter && slot < kHotFilter + 5) // (the one setter: hud2.h SetListFilter)
+        return SetListFilter(slot - kHotFilter), true;
     if (slot >= kHotRow && slot < kHotRow + 10)
     {
         const int i = slot - kHotRow;
@@ -119,20 +120,20 @@ static bool RunClick(Model& m, int slot)
     {
         static const int cmds[4] = {fl::USER_REPAIR_HEALTH, fl::USER_REPAIR_SHIELD, fl::USER_LAUNCH_COUNTERMEASURES,
                                     fl::USER_LAUNCH_MINES};
-        Tap(cmds[slot - kHotSlot]);
+        fl::TapCommand(cmds[slot - kHotSlot]);
         return true;
     }
     if (slot >= kHotGroup && slot < kHotGroup + 3)
     {
         const int row = slot - kHotGroup; // a row is the game's group groupNum[row] (only groups with guns are rows)
         if (row < m.nGroups && m.groupNum[row] >= 1 && m.groupNum[row] <= 6)
-            Tap(fl::USER_WEAPON_GROUP1 + (m.groupNum[row] - 1));
+            fl::TapCommand(fl::USER_WEAPON_GROUP1 + (m.groupNum[row] - 1));
         return true;
     }
     if (slot == kHotClear)
-        return Tap(fl::USER_CLEAR_TARGET), true;
+        return fl::TapCommand(fl::USER_CLEAR_TARGET), true;
     if (slot == kHotNextEnemy)
-        return Tap(fl::USER_NEXT_ENEMY), true;
+        return fl::TapCommand(fl::USER_NEXT_ENEMY), true;
     return false;
 }
 
@@ -157,8 +158,11 @@ void HotGiveBack()
 
 void HotUpdate(Model& m, bool on)
 {
-    // the queued clicks first (they came from the game's mouse dispatch since the last frame)
-    for (int i = 0; i < g_nQueue; ++i)
+    const float mx = static_cast<float>(fl::MouseX()), my = static_cast<float>(fl::MouseY());
+    const bool mods = modwindows::Takes(mx, my);
+    // the queued clicks first (they came from the game's mouse dispatch since the last frame); one made as the pointer came onto a mod's
+    // window, before the button under it stepped aside, is nobody's
+    for (int i = 0; i < g_nQueue && !mods; ++i)
         g_refresh |= RunClick(m, g_queue[i]);
     g_nQueue = 0;
     if (!g_host->SetHudHotspots)
@@ -168,6 +172,12 @@ void HotUpdate(Model& m, bool on)
     }
     if (on)
     {
+        // a mod's window is the game's controls as the hotspots are, and the game's hit test gives those the press: none under the pointer
+        // while it is on a piece of one (FLUF's windows take the mouse before the game sees it)
+        if (mods)
+            for (HudHotspot& s : g_set)
+                if (mx >= s.x0 && mx < s.x1 && my >= s.y0 && my < s.y1)
+                    s.shown = 0;
         g_served = g_host->SetHudHotspots(g_set, kHotCount);
         g_pushed = true;
         const int h = g_host->HudHotspotHovered ? g_host->HudHotspotHovered() : 0;
@@ -191,7 +201,7 @@ void HotUpdate(Model& m, bool on)
         g_lastWheel = w, g_haveWheel = true;
         if (turn && on && m.list && g_hover >= kHotListHead && g_hover < kHotRow + 10)
         {
-            const int first = std::max(0, std::min(m.listFirst - turn * 3, std::max(0, m.listTotal - m.listMax)));
+            const int first = std::max(0, std::min(m.listFirst - turn * 3, std::max(0, m.listTotal - ListPage(m))));
             if (first != m.listFirst)
                 m.listFirst = first, g_refresh = true;
         }
@@ -199,17 +209,6 @@ void HotUpdate(Model& m, bool on)
 }
 
 // ---------------------------------------------------------------- the contact list mode (10 Hz)
-static flicons::Icon IconOf(const space::Contact& c, bool)
-{
-    return c.ship ? npcicons::ClassIcon(hudinfo::ClassName(c.id)) // (hostility is the colour: GitHub 85)
-           : (c.type & space::kPlanet)                          ? flicons::Planet
-           : (c.type & space::kTradelaneRing)                   ? flicons::Lane
-           : (c.type & (space::kJumpGate | space::kJumpHole))   ? flicons::JumpGate
-           : (c.type & space::kLoot)                            ? flicons::Loot
-           : (c.type & (space::kStation | space::kDockingRing)) ? flicons::Station
-                                                                : flicons::Waypoint;
-}
-
 static std::wstring DistText(float d)
 {
     wchar_t b[32];
@@ -224,7 +223,8 @@ bool FillList(Model& m, const std::vector<space::Contact>& all, u32 targetId)
 {
     if (!m.list)
         return false;
-    static std::vector<std::pair<float, int>> rows; // reused (no allocation once grown)
+    // each row's range (the one reader's: the number the row shows) and its contact; reused (no allocation once grown)
+    static std::vector<std::pair<surfacerange::Range, int>> rows;
     rows.clear();
     u32 mission[16];
     const int nMission = m.listFilter == 0 ? HostMissionObjects(mission, 16) : 0;
@@ -233,7 +233,7 @@ bool FillList(Model& m, const std::vector<space::Contact>& all, u32 targetId)
         const space::Contact& c = all[i];
         if (c.id == space::PlayerShipId())
             continue;
-        const bool hostile = c.ship && c.attitudeAsked && c.attitude <= aim::kHostileAttitude;
+        const bool hostile = c.ship && c.attitudeAsked && attitude::Hostile(c.attitude);
         bool in = false;
         switch (m.listFilter)
         {
@@ -248,15 +248,21 @@ bool FillList(Model& m, const std::vector<space::Contact>& all, u32 targetId)
                                        space::kJumpHole)) != 0;
             break;
         case 3: in = (c.type & space::kLoot) != 0; break;
-        default: in = c.ship || c.targetable || c.dock; break;
+        default: in = ListsAll(c); break;
         }
         if (in)
-            rows.push_back({c.distance, i});
+        {
+            rows.push_back({surfacerange::Range(), i});
+            hudinfo::SurfaceRange(c.id, rows.back().first);
+        }
     }
-    std::sort(rows.begin(), rows.end());
+    // in the order of the game's own list (core\game\contactlist.h), what it lacks after them
+    static std::vector<u32> order;
+    contactlist::Rows(order);
+    std::sort(rows.begin(), rows.end(), [&](const auto& a, const auto& b) { return contactlist::Place(order, all[a.second].id, all[a.second].id) < contactlist::Place(order, all[b.second].id, all[b.second].id); });
     m.listTotal = static_cast<int>(rows.size());
-    m.listFirst = std::max(0, std::min(m.listFirst, m.listTotal - m.listMax));
-    m.filter = kListFilters[std::clamp(m.listFilter, 0, 4)];
+    m.listFirst = std::max(0, std::min(m.listFirst, m.listTotal - ListPage(m)));
+    m.filter = ListHeadWord(m); // (hud2_impl.h: the mode's filter, the mode being on)
     m.nThreats = 0;
     for (int r = m.listFirst; r < m.listTotal && m.nThreats < m.listMax; ++r)
     {
@@ -266,18 +272,18 @@ bool FillList(Model& m, const std::vector<space::Contact>& all, u32 targetId)
         bool known = c.attitudeAsked;
         if (!c.ship)
             known = space::AttitudeToPlayer(c.id, att);
-        const bool hostile = known && att <= aim::kHostileAttitude;
+        const bool hostile = known && attitude::Hostile(att);
         t.id = c.id;
         t.name = hudinfo::DisplayName(c.id); // as the game's contact list names it ("Unknown Jump Gate" unvisited)
         if (t.name.empty() && !c.ship)
             t.name = text::Ids(c.nameIds);
-        t.dist = DistText(c.distance);
-        t.col = !known ? kNeutral : hostile ? kHostile : att >= -aim::kHostileAttitude ? kFriend : kNeutral;
-        t.icon = IconOf(c, hostile);
+        const surfacerange::Range& range = rows[r].first; // (the one reader's, as the card's; hud2_data.cpp Ranges refreshes it each frame)
+        t.dist = range.ok ? DistText(range.surface) : std::wstring();
+        t.col = !known ? kNeutral : hostile ? kHostile : attitude::Friendly(att) ? kFriend : kNeutral;
+        t.icon = c.ship ? npcicons::ClassIcon(hudinfo::ClassName(c.id)) : IconOfThing(c); // (hostility is the colour: GitHub 85)
         // a ship: its own outline (its class icon meanwhile) and the pilot's rank (GitHub 84 + 85; an NPC's only)
         t.arch = c.ship && !c.player ? c.arch : 0;
         npcicons::ShownName(t.arch, t.name); // (the test verb's name fixture; nothing without one)
-        npcicons::Want(t.arch);
         t.rankLen = 0;
         t.rank = c.ship && !c.player ? npcicons::Rank(t.name, &t.rankLen) : 0;
     }

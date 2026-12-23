@@ -2,7 +2,7 @@
 
     .venv\\Scripts\\python -I mix_align.py --script <shooting_script.txt> --heard <dir> [--out ...]
 
-Why (the owner, 29 Oct 2026): the mixes had no subtitles; their lines exist in no clip of their own, so they get cues
+Why (the maintainer, 29 Oct 2026): the mixes had no subtitles; their lines exist in no clip of their own, so they get cues
 on the mix's own clock, like the intro movies (data/movies.tsv). Sources, ranked:
 - what the recording says, with word times and a speaker tag per word: NVIDIA Nemotron-3.5-Transcribe's JSON per mix
   (NeMo-Speech.cpp `transcribe <dir> -r --diarize --format json --output-dir <out>`: <out>/mixes/<mix>.json; input

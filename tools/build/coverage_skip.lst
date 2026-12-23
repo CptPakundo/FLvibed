@@ -1,0 +1,13 @@
+# The functions coverage.ps1's library build compiles with no coverage (clang's -fprofile-list; tools\build\coverage.ps1 names them as
+# NOT MEASURED in its report). One reason only: llvm-cov refuses the whole library on them.
+# Seen (clang 22.1.3, 32-bit, 2 Dec 2026, U12c): llvm-cov "malformed instrumentation profile data: function name is empty"
+# on reticle_view.cpp alone (the x64 object reads). Its i386 name table holds `?__impl@<lambda_28>@...DressRow...` and no
+# `??R<lambda_28>` (operator()), and exactly one coverage record names a function no table holds; the x64 table holds
+# `??R<lambda_28>`. Lambda 28 is DressRow's `ccw`, a lambda with no capture taking a Poly (a std::vector) by value.
+# Likely cause (not verified): on 32-bit a class passed by value goes "inalloca", clang moves such a lambda's body into
+# __impl, and the record keeps the old name. The pattern cannot tell `ccw` from `shear` (the same signature, with
+# captures), so both go: reticle_view.cpp's `shear` and `ccw` lambdas in DressRow are not measured. A new such function
+# fails coverage.ps1 at its llvm-cov step (exit 3, fail closed): add its pattern here.
+[clang]
+function:??R<lambda_*>@?0??DressRow@*@QBE?A?<auto>@@V?$vector@UP2@*@std@@@std@@@Z=skip
+default:allow

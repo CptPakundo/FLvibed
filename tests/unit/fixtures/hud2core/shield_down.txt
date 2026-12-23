@@ -1,0 +1,4 @@
+# The shield down, its generator rebuilding it (arch.plate: SHIELDS DOWN while down), over a whole model.
+# over: its facts in place of the others'
+own.shield = 0
+own.shield_state = 1

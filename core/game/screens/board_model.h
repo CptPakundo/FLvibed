@@ -87,7 +87,7 @@ struct Model
     std::wstring rejected;                       // the game's caption of a refused job ("Mission Rejected"), "" none
     std::wstring headline;                       // the chosen story's head (NewsStoryHeadline)
     std::wstring tickerText;                     // the market's ticker: the whole of what the base trades
-    float* ticker = nullptr;                     // its offset (px): the screen's, running on across openings; the view keeps it within one width
+    mutable float ticker = 0;                    // its offset (px): the screen's, running on across openings, copied in by ReadFrame; the view keeps it within one width, Drawn takes it back
     bool bar = false;                            // the text's own scroll bar stands (the text overflows)
     float barPos = 0, barLo = 0, barHi = 0;      // where it stands, its range
     bool textSide = false;                       // the pad on the text (side 1 and the bar stands)

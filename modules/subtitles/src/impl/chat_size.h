@@ -1,4 +1,4 @@
-// The side chat's text size (pure; tests\chat_size_test.cpp; the owner, 2 Nov 2026, for 0.2.1: "the current side chat
+// The side chat's text size (pure; tests\unit\chat_size_test.cpp; the maintainer, 2 Nov 2026, for 0.2.1: "the current side chat
 // size should be considered 'Large' ... a new default 'Normal' which is smaller ... still somewhat larger than the
 // original side chat text size of the vanilla game"). HUD 2's chat feed (display.cpp DrawFeed) draws its line and name
 // fonts scaled to these em heights as a share of the screen height, whatever subtitle size is set. Setting `chat_size`.

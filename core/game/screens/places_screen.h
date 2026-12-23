@@ -13,6 +13,8 @@ Here ReadHere();
 // What stands in this system and the player has found, nearest first (the target menu's own test: no lane ring, nothing
 // undiscovered), each with what the data says of it; the ships near, nearest first. Docked: both empty.
 void ReadPlaces(std::vector<Place>& places, std::vector<Place>& ships);
+// The `most` nearest of those places alone, and how many there are: no ship's name is asked, and the data only for these.
+int ReadNearest(std::vector<Place>& places, size_t most);
 // A base in the words of the data: what it offers ("SHIPS, EQUIPMENT, TRADE, BAR"; "" nothing).
 std::wstring Offers(const gamedata::BaseFacts& b);
 } // namespace screens

@@ -1,6 +1,6 @@
 // FLvibed - the pure geometry of the pad's prompt rows (hold word): factored out of
-// modules\controller\src\impl\promptbar.cpp (the bottom lane: modules\hud\docs\UI_HUD2_EXTENDED.md 13) and hud2.cpp ComputeLayout (HUD 2's
-// context line: modules\hud\docs\UI_HUD2.md 5.9) without changing their behaviour, so the host-free tests (tests\promptfit_test.cpp)
+// modules\controller\src\impl\promptbar.cpp (the bottom lane: docs\design\hud2_skin.md 5) and hud2.cpp ComputeLayout (HUD 2's
+// context line: docs\design\hud2_flight.md 6.2) without changing their behaviour, so the host-free tests (tests\unit\promptfit_test.cpp)
 // drive the very code the game runs across the display matrix. No game, no device: the callers pass the measured widths
 // and their keep-out queries. Pixels in, pixels out; every size a fraction of H.
 #pragma once
@@ -51,7 +51,7 @@ struct LanePlaced
     bool atFloor = false;                       // the labels at the fit rule's floor
     float w[kLaneMax] = {};                     // each pill's width as placed
     bool stack[kLaneMax] = {};                  // a column's pill too wide for it: its glyphs over its label, two slots tall
-    float sw[kLaneMax] = {};                    // its width so (the owner, 6 Nov 2026: taller, never a shorter word)
+    float sw[kLaneMax] = {};                    // its width so (the maintainer, 6 Nov 2026: taller, never a shorter word)
 };
 
 // The pills hold still (GitHub issue 10). Traced frame by frame at 1280x800: the buy button hides for two frames on every
@@ -119,11 +119,11 @@ private:
 // (pixels); `confirm` = the pill that always stays (the A pill, else the first; BACK = the last stays too). `left(y0, y1,
 // right)` = the row's left limit in that band (the screen's keep-outs), `nnBottom` = the NeuroNet box's bottom when
 // docked (0 = none), `lowest(x0, x1, below)` = the lowest keep-out edge in that x range. `dropped` counts the pills
-// dropped. The order (modules\hud\docs\UI_HUD2_EXTENDED.md 13; fix-text 25 Oct 2026): the row; the row with the labels at the floor;
+// dropped. The order (docs\design\hud2_skin.md 5 rule 4; fix-text 25 Oct 2026): the row; the row with the labels at the floor;
 // the column; two rows at the bottom (labels at the floor); the column at the floor; only then the last resorts.
-// Under the NeuroNet's tabs the prompts stay at the bottom: two rows sooner than a column (the owner, 7 Nov 2026: "fill out the bottom of the screen first, and add a second row at the edges").
+// Under the NeuroNet's tabs the prompts stay at the bottom: two rows sooner than a column (the maintainer, 7 Nov 2026: "fill out the bottom of the screen first, and add a second row at the edges").
 inline bool g_rowsFirst = false;
-// A HUD 2 page's lane (the owner, 12 Nov 2026: "Use free width, then try for a second row if that's possible, rule 2 is an
+// A HUD 2 page's lane (the maintainer, 12 Nov 2026: "Use free width, then try for a second row if that's possible, rule 2 is an
 // absolute last resort"), one rule for every page, the dealers' and the NeuroNet's: (1) one row at the bottom, as wide as
 // the band leaves free at this size and preset (its labels at their size, then at the fit rule's floor); (2) two rows, the
 // band's and one 0.008 H above it, only where that upper row stays `floor` + 0.008 H clear of the page's content (a page
@@ -139,7 +139,7 @@ struct PageRule
 template <class LeftFn, class LowFn>
 inline void LaneLayout(float W, float H, int n, int confirm, const float* wN, const float* wF, float ph, float pitch,
                        float nnBottom, LeftFn left, LowFn lowest, LanePlaced& out, int& dropped, const float* wS = nullptr, float columnEdge = 0,
-                       const PageRule* page = nullptr)
+                       const PageRule* page = nullptr, float foot = 0)
 {
     out = LanePlaced();
     n = n < 0 ? 0 : (n > kLaneMax ? kLaneMax : n);
@@ -161,7 +161,7 @@ inline void LaneLayout(float W, float H, int n, int confirm, const float* wN, co
                 o.w[i] = o.stack[i] ? o.sw[i] : w[i];
         }
     } commit{out, w, n};
-    const float right = W - W * deckmode::SideW();
+    float right = W - W * deckmode::SideW();
     const float by0 = H * deckmode::LaneTopH(), by1 = H * deckmode::LaneBottomH(), cy = (by0 + by1) * 0.5f;
     auto kept = [&](int i) { return i == confirm || i == n - 1; };
     auto span = [&](int from, int to)
@@ -200,6 +200,39 @@ inline void LaneLayout(float W, float H, int n, int confirm, const float* wN, co
         out.mode = LaneMode::Row;
         out.rx0 = right - span(0, n), out.ry0 = by0, out.rx1 = right, out.ry1 = by1;
         return;
+    }
+    // the game's own flight panels stand at the screen's foot, `foot` their top edge (the classic HUD; 0: none): the prompts stand on them,
+    // right-aligned rows from the bar's end upwards, each as wide as the free band at its height; the labels at the floor only where that
+    // saves a row. When not all of them find one, the ways below
+    if (foot > 0)
+    {
+        const float rowPitch = ph + H * 0.008f, y0 = foot - H * 0.010f;
+        const float edge = right;
+        for (int turn = 0; turn < 3; ++turn) // (last: the band as far out as the pad's list stands, for a prompt wider than the room beside a window)
+        {
+            const float* widths = turn ? wF : wN;
+            right = turn == 2 ? std::max(edge, W * 0.985f) : edge;
+            w = widths, out.atFloor = widths == wF;
+            float ys[kLaneMax], x0 = right, top = y0;
+            int from[kLaneMax + 1] = {n}, rows = 0, end = n;
+            for (float y1 = y0; end > 0 && rows < kLaneMax && y1 - ph >= H * deckmode::EdgeH(); y1 -= rowPitch)
+            {
+                const float room = right - left(y1 - ph, y1, right);
+                int f = end;
+                while (f > 0 && span(f - 1, end) <= room)
+                    --f;
+                if (f < end) // (else this band is blocked)
+                    ys[rows] = y1 - ph * 0.5f, from[++rows] = end = f, top = y1 - ph;
+            }
+            if (end > 0 || (rows > 1 && widths == wN))
+                continue;
+            for (int r = 0; r < rows; ++r)
+                placeRow(from[r + 1], from[r], ys[r]), x0 = std::min(x0, right - span(from[r + 1], from[r]));
+            out.mode = rows > 1 ? LaneMode::Rows : LaneMode::Below;
+            out.rx0 = x0, out.ry0 = top, out.rx1 = right, out.ry1 = y0;
+            return;
+        }
+        right = edge;
     }
     if (page) // a HUD 2 page: two rows clear of its content, then a prompt gives way (PageRule)
     {
@@ -410,8 +443,8 @@ inline void CentredLit(float a0, float a1, float frac, float& lo, float& hi)
     lo = mid - half, hi = mid + half;
 }
 
-// HUD 2's scale k (hud2.cpp ComputeLayout): hud_scale x text_size, never under 1, on the size preset's base (hud_size, so
-// 100 means the preset's own: core\game\hudsize.h), the aspect factor, then what the panels fit (the bottom row, the right
+// HUD 2's scale k: text_size (x `hudScale`, 100 in the game: the old flight HUD's size in the bench's records), never under 1,
+// on the size preset's base (hud_size, so 100 means the preset's own: core\game\hudsize.h), the aspect factor, then what the panels fit (the bottom row, the right
 // column, the centre column). `baseK` = the preset's base as a caller hands it in (HUD 2's frame: its copy of
 // hudsize::g_baseK); the form without it reads the global.
 inline float Hud2ScaleOn(float W, float H, int hudScale, int textSize, bool kbm, float baseK)
@@ -437,7 +470,7 @@ struct ContextPlaced
     bool above = false;     // moved above the panels (only a first prompt that alone does not fit)
 };
 
-// The line under the ship (modules\hud\docs\UI_HUD2.md 5.9 "one baseline"): at 0.915 H; the last prompts give way until the line fits
+// The line under the ship (one baseline): at 0.915 H; the last prompts give way until the line fits
 // between the ship panel (right edge shipX1) and the loadout (left edge loX0); only a line whose first prompt alone does
 // not fit goes above the panels (their top panelsY0, 0.04 H x k above it). `w` = each prompt's width (nullptr = the line
 // measures 0: the player is typing), `gap` the space between prompts. `lineY` = the baseline in H (HUD 2's layout core
@@ -467,13 +500,13 @@ inline ContextPlaced PlaceContext(const float* w, int n, float gap, float W, flo
 }
 
 // ---------------------------------------------------------------- where a hold prompt's word HOLD goes
-// The owner (follow-up): HOLD BEFORE the glyph (the word, then the glyph with its broken ring, then the
+// The maintainer (follow-up): HOLD BEFORE the glyph (the word, then the glyph with its broken ring, then the
 // label); where that would cost a prompt (or move the context line above the panels where it fitted before) the first
 // step of a cascade that keeps every prompt the line / lane showed without any word:
 //   (a) Above   - the word stacked above the glyph, small, centred on it (only its excess width over the glyph counts);
 //   (b) Ring    - the word in the broken ring's top gap, only when it fits there at the text floor (else skipped: never
 //                 shrunk under the floor);
-//   (b2) Over the label - the word stacked above the label's start (this build's addition, the owner invited other
+//   (b2) Over the label - the word stacked above the label's start (this build's addition, the maintainer invited other
 //                 placements: a label is wider than the word, so it costs no width where (a)'s glyph slot still does -
 //                 the 4:3 TAKE CONTROL line; the word keeps its one meaning, the ring still marks the button);
 //   (c) Shared  - one HOLD before a run of two or more consecutive hold prompts (the run's first carries it);
@@ -654,7 +687,7 @@ inline float KeycapWidth(float nameW, size_t len, float h, float H)
     const float hc = KeycapHeight(len, h, H), w = nameW + hc * 0.5f;
     return w > hc ? w : hc;
 }
-// The tight cap (hud2kit::Keycap(..., tight): the dense panels' and, since UI_HUD2.md 5.22, the context prompts'): the
+// The tight cap (hud2kit::Keycap(..., tight): the dense panels' and, since 31 Oct 2026, the context prompts'): the
 // name at 0.62 h, never under the legibility floor `minPx` (textfit::MinSize), the cap 1.2 x the name, its width the
 // name's (track 0.04) + 0.3 x the cap, never under the cap.
 inline float KeycapTightNameSize(float h, float minPx)
@@ -669,7 +702,7 @@ inline float KeycapTightWidth(float nameW, float ts)
 }
 
 // ---------------------------------------------------------------- a prompt's label: never a marquee (0.2.1)
-// The owner: a button prompt's label is always readable whole - a label too long for its room wraps onto two
+// The maintainer: a button prompt's label is always readable whole - a label too long for its room wraps onto two
 // lines in a somewhat smaller font (never under the legibility floor) instead of scrolling (panel names keep their
 // marquee). The order: (1) one line at the nominal size; (2) one line shrunk, down to the two-line size; (3) two lines
 // split at the word boundary that makes the wider line narrowest, at the two-line size (0.85 x nominal, never under the
@@ -791,12 +824,12 @@ inline float LabelMinWidth(const std::wstring& s, float nominal, float floor, Wi
 }
 
 // ---------------------------------------------------------------- HUD 2's context lanes
-// The owner's decision 4 (modules\hud\docs\UI_HUD2.md 5.20): the prompts tight to the bottom-left and the bottom-right, the very centre
-// bottom clear "for aesthetic purposes" (the centred line's cruise / dock / context pills hid the ship). Two lanes beside
-// the bottom panels: the LEFT lane from the ship panel's right edge towards the centre, the RIGHT lane from the loadout's
+// The maintainer's decision, 31 Oct 2026 (hud2_presets.md "Decisions"; the lanes: docs\design\hud2_flight.md 6.2): the
+// prompts tight to the bottom-left and the bottom-right, the very centre bottom clear "for aesthetic purposes" (his words; the centred
+// line's cruise / dock / context pills hid the ship). Two lanes beside the bottom panels: the LEFT lane from the ship panel's right edge towards the centre, the RIGHT lane from the loadout's
 // left edge towards the centre, neither past the bottom-centre clear band (x 0.40-0.60 W: the ship keep-out's columns,
-// UI_HUD2_PRESETS.md 1.3 - the lint's zone "bottom"). Each lane has two rows: the baseline (the preset's context y) and
-// one above it. Which lane a prompt takes is the caller's (HUD 2: by the corners' jobs, PRESETS 1.1 - your ship's
+// hud2_presets.md 1.2 - the lint's zone "bottom"). Each lane has two rows: the baseline (the preset's context y) and
+// one above it. Which lane a prompt takes is the caller's (HUD 2: by the corners' jobs, hud2_presets.md 1.1 - your ship's
 // movement left, what you fire / use / target right). The order is the priority: a lane's first prompt hugs its panel.
 struct LaneGeom
 {
@@ -821,7 +854,7 @@ inline LaneGeom ContextLanes(float W, float H, float k, float shipX1, float loX0
     const float pad = 0.012f * H * k, panelGap = 0.012f * H * k;
     g.lx0 = shipX1 + panelGap + pad, g.lx1 = bandX0W * W - pad;
     g.rx1 = loX0 - panelGap - pad, g.rx0 = bandX1W * W + pad;
-    // mirrored on the screen's centre, from the panel that reaches nearer it (the owner, 6 Nov 2026: symmetrical prompts), where that leaves a lane room for a whole prompt
+    // mirrored on the screen's centre, from the panel that reaches nearer it (the maintainer, 6 Nov 2026: symmetrical prompts), where that leaves a lane room for a whole prompt
     const float reach = std::min(W / 2 - g.lx0, g.rx1 - W / 2);
     if (g.lx1 - (W / 2 - reach) >= 0.20f * H * k)
         g.lx0 = W / 2 - reach, g.rx1 = W / 2 + reach;
@@ -832,7 +865,7 @@ inline LaneGeom ContextLanes(float W, float H, float k, float shipX1, float loX0
 // at large scales: the panels reach the band). The left from the side margin to the band's 0.40 W, the right from the
 // band's 0.60 W to the other margin (the same pads), the baseline 0.04 H x k above the panels' top `panelsTop` (pixels),
 // two rows. Replaces the old centred line above the panels, which crossed the lower centre (the
-// lower centre devoid of HUD elements; UI_HUD2.md 5.23).
+// lower centre devoid of HUD elements; hud2_flight.md 1.5).
 inline LaneGeom LanesAbove(float W, float H, float k, float mx, float panelsTop, float bandX0W = 0.40f,
                            float bandX1W = 0.60f)
 {
@@ -918,16 +951,16 @@ inline LanesPlaced PlaceLanes(const float* w, const float* minW, const int* side
 // prompts in the same lanes and rows, none squeezed more than it was - and a word raised over its prompt (above the
 // glyph, over the label) needs its place free of the other prompts' plates (the row above) and of `keep` (nKeep rectangles,
 // x0 y0 x1 y1 in pixels: what keeps its place over the lanes, HUD 2's comm feed - a raised HOLD word stood 1 px into its card,
-// audit 109_ 2c). wordH = the word's height.
+// audit 109_ 2c). wordH = the word's height. PlaceLanesHold (below) is this with the other lane's room.
 struct LanesHold
 {
     LanesPlaced c;
     HoldPlan plan;
     float w[3] = {};
 };
-inline LanesHold PlaceLanesHold(const float* base, const float* minW, const float* glyph, const float* label,
-                                const bool* hold, const int* side, int n, const HoldDims& d, float gap,
-                                const LaneGeom& g, float H, float k, float wordH, const float* keep = nullptr, int nKeep = 0)
+inline LanesHold PlaceLanesHoldIn(const float* base, const float* minW, const float* glyph, const float* label,
+                                  const bool* hold, const int* side, int n, const HoldDims& d, float gap,
+                                  const LaneGeom& g, float H, float k, float wordH, const float* keep, int nKeep)
 {
     LanesHold r;
     n = n < 0 ? 0 : (n > 3 ? 3 : n);
@@ -976,6 +1009,34 @@ inline LanesHold PlaceLanesHold(const float* base, const float* minW, const floa
     r.c = PlaceLanes(r.w, mw, side, n, gap, g, H, k);
     for (int i = 0; i < r.c.n; ++i) // (each prompt's width as placed: a squeezed one draws in its room)
         r.w[i] = r.c.w[i];
+    return r;
+}
+// The lanes with the hold cascade. A prompt stacked in its lane's upper row over a hold prompt leaves that prompt's word no
+// place when the row is too short for the word before its glyph: a raised word meets the plate above, and the cascade
+// drops the word (4K: DOCK over CANCEL CRUISE in the left lane, the right lane empty; audit 257_). There, where the other
+// lane has room, the upper row's prompts take it (as when a closed row hands its prompts over: HUD 2's FitLanes) - only
+// when every prompt keeps a place, none is squeezed more and fewer words go.
+inline LanesHold PlaceLanesHold(const float* base, const float* minW, const float* glyph, const float* label,
+                                const bool* hold, const int* side, int n, const HoldDims& d, float gap,
+                                const LaneGeom& g, float H, float k, float wordH, const float* keep = nullptr, int nKeep = 0)
+{
+    const LanesHold r = PlaceLanesHoldIn(base, minW, glyph, label, hold, side, n, d, gap, g, H, k, wordH, keep, nKeep);
+    if (r.plan.step < HoldStep::Partial || g.rows < 2)
+        return r;
+    for (int s = 0; s < 2; ++s)
+    {
+        LaneGeom t = g;
+        int& open = s == 0 ? t.leftRows : t.rightRows;
+        if (open < 2)
+            continue;
+        open = 1;
+        const LanesHold a = PlaceLanesHoldIn(base, minW, glyph, label, hold, side, n, d, gap, t, H, k, wordH, keep, nKeep);
+        bool better = a.c.n == r.c.n && a.plan.step < r.plan.step;
+        for (int i = 0; better && i < a.c.n; ++i)
+            better = a.c.asked[i] - a.c.w[i] <= r.c.asked[i] - r.c.w[i] + 0.5f;
+        if (better)
+            return a;
+    }
     return r;
 }
 
@@ -1034,5 +1095,65 @@ inline HoldPlan LaneHold(float W, float H, int n, int confirm, const float* base
                                      });
     run(plan, out, dropped);
     return plan;
+}
+
+// ---------------------------------------------------------------- the keyboard's lane shared with the open chat line
+// (audit 185_ U5 STATE 6; the maintainer, 18 Nov 2026: "Keep the hints, find room") While HUD 2's chat line is open over a page or the map,
+// the keyboard-and-mouse lane holds both: the page's mouse hints from the left, the line at the right end (on the NeuroNet left of the
+// strip's CLOSE) as wide as the rest. The pages' order (modules\hud\src\pages\promptlane.h: free width first, a second row only where
+// the page leaves room for one, PageRule's 0.008 H clear of its content), and a hint never gives way:
+//  1. the hints where the page puts them, the line in the rest with its keys' words (ENTER SEND, TAB RECIPIENT, ESC CLOSE);
+//  2. the hints closed up (the gaps their own chips keep), the line in the rest;
+//  3. the line's keys as keycaps alone (glyph-only: ENTER, TAB, ESC);
+//  4. the hints a row up, where they stand 0.008 H clear of the page's content (`secondRow`), the line the whole row;
+//  5. (audit 185_ U5 STATE 7: 4:3 and 5:4 screens, STATUS, the commodity dealer, its final stage, the job board) the line at its least,
+//     the hints closed up: keycaps alone, no count, the recipient's chip at its least width (`least`; chatline_page.h Need);
+//  6. none of these: the line at its least from the right end (`overflow`: the layout sweeps fail on it).
+// Pixels in, the plan out; tests\unit\promptfit_test.cpp holds each step.
+constexpr int kShareOverflow = 6;
+struct ShareIn
+{
+    float left = 0, right = 0;     // the row: the page's left edge, the lane's right limit
+    float spread = 0, packed = 0;  // the hints' right end where the page puts them / closed up (`left`: no hints)
+    float need = 0, needMin = 0;   // the line's width with its keys' words / with keycaps alone
+    float needLeast = 0;           // ... at its least (step 5; 0: as needMin, no such step)
+    float gap = 0;                 // between the last hint and the line
+    bool secondRow = false;        // a row above the line is free of the page's content
+};
+struct ShareOut
+{
+    int step = 0;          // 1..6 as above
+    bool packed = false;   // the hints closed up
+    bool lift = false;     // the hints a row up
+    bool words = true;     // the line's keys with their words
+    bool least = false;    // the line at its least (steps 5, 6)
+    bool overflow = false; // step 6
+    float lineX0 = 0;      // the line's left edge (its right edge: `right`)
+};
+inline ShareOut Share(const ShareIn& s)
+{
+    ShareOut o;
+    const auto room = [&](float end) { return s.right - (end > s.left ? end + s.gap : s.left); };
+    if (room(s.spread) >= s.need)
+        o.step = 1, o.lineX0 = s.right - room(s.spread);
+    else if (room(s.packed) >= s.need)
+        o.step = 2, o.packed = true, o.lineX0 = s.right - room(s.packed);
+    else if (room(s.packed) >= s.needMin)
+        o.step = 3, o.packed = true, o.words = false, o.lineX0 = s.right - room(s.packed);
+    else if (s.secondRow)
+    {
+        o.step = 4, o.lift = true, o.packed = s.spread > s.right, o.lineX0 = s.left;
+        o.words = s.right - s.left >= s.need;
+    }
+    else
+    {
+        const float least = s.needLeast > 0 ? std::min(s.needLeast, s.needMin) : s.needMin;
+        o.packed = true, o.words = false, o.least = least < s.needMin;
+        if (o.least && room(s.packed) >= least)
+            o.step = 5, o.lineX0 = s.right - room(s.packed);
+        else
+            o.step = kShareOverflow, o.overflow = true, o.lineX0 = s.right - least;
+    }
+    return o;
 }
 } // namespace promptfit

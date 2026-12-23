@@ -14,7 +14,6 @@ using situation::SnapContact;
 using situation::Snapshot;
 // The game's object type bits (space::Type; as situation.cpp)
 constexpr u32 kTJumpGate = 1u << 6, kTLaneRing = 1u << 7, kTAirlock = 1u << 10, kTJumpHole = 1u << 11;
-constexpr float kHostileAtt = -0.6f;
 constexpr u32 kAwaiting = 21660, kBlankText = 1;
 
 float Dist(const float a[3], const float b[3])
@@ -31,7 +30,7 @@ const SnapContact* Find(const Snapshot& s, u32 id)
             return &c;
     return nullptr;
 }
-bool Hostile(const SnapContact& c) { return c.ship ? c.attitude <= kHostileAtt : (c.attKnown && c.att <= kHostileAtt); }
+bool Hostile(const SnapContact& c) { return c.ship ? attitude::Hostile(c.attitude) : (c.attKnown && attitude::Hostile(c.att)); }
 bool Finite(float v) { return std::isfinite(v) != 0; }
 bool RealText(u32 t) { return t && t != kAwaiting && t != kBlankText; }
 

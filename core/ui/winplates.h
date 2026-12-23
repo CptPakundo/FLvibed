@@ -8,6 +8,7 @@
 #include "hook.h"
 #include "ui/hud2_kit.h"
 
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -20,9 +21,9 @@ bool RBytes(u32 a, void* out, size_t n);
 bool W8(u32 a, u8 v);
 bool W32(u32 a, u32 v);
 // A text control's string (VtTitleText only; its text object +0x334 holds the wide pointer at +0, reallocated at every set, so it is copied, never kept).
-// False on any other class, on an empty text or a read that faults. docs\FREELANCER_RE.md "The game's text size is its font's".
+// False on any other class, on an empty text or a read that faults. docs\game\windows.md "The game's text size is its font's".
 bool TextOf(u32 ctl, std::wstring& out);
-// The room the pad's bumpers picked, not yet entered ("" = none): the docked bar's underline stands under it (padbases, the owner's 7 Nov 2026 settle rule)
+// The room the pad's bumpers picked, not yet entered ("" = none): the docked bar's underline stands under it (padbases, the maintainer's 7 Nov 2026 settle rule)
 void PickRoom(const std::string& label);
 
 constexpr u32 kParent = 0x04, kSibling = 0x08, kChild = 0x0C, kName = 0x18, kState = 0x6C, kOwnMesh = 0x84,
@@ -35,10 +36,10 @@ bool FullyShown(u32 ctl);
 bool Enabled(u32 ctl);
 // the first descendant of `root` named `name` (any state), depth-first; 0 none
 u32 Child(u32 root, const char* name, int depth = 0);
+// the descendants of `root` called `stem` and a number ("PauseButtonBox12"): their numbers, the least first
+std::vector<int> NumbersOf(u32 root, const char* stem);
 bool IsAncestor(u32 root, u32 ctl);
-// The mission message box in its drop-cargo form (a pirate's or the police's cargo demand: DropCargoButton and DCCancelButton, made only in that form).
-// A box over the flight, not a window: the game neither pauses for it nor hides its own HUD under it (docs\FREELANCER_RE.md "The cargo demand").
-bool CargoDemand(u32 root);
+// (the mission message box's drop-cargo form, the cargo demand: core\game\screens\missionbox_screen.h IsDropForm)
 
 // The control's projected rectangle (pixels: x0 y0 x1 y1) and centre; false when not projectable.
 struct Box
@@ -52,7 +53,7 @@ constexpr int kPlates = 7; // the most plates a window family has (the dealer)
 // How far the panel under a fitted window's row stands off the table, pixels: its text boxes go with it (0 none). A family index.
 float FitBoxShift(int fam);
 bool Blocked(float x0, float y0, float x1, float y1); // a keep-out stands on this rectangle, pixels
-bool WindowOpen(); // a window stands over the room: the pad's focus is its
+bool WindowOpen(u32 besides = 0); // a window stands over the room: the pad's focus is its (`besides`: another than this one, 0 any)
 bool BarBusy(); // the room bar moved within the last 0.3 s: no focus on it, its targets are not where they will stand
 std::string BarReport(); // the room bar's changes since the last read, frame by frame
 float TextHeightPx(u32 ctl); // a text control's drawn height, blank lines counted; 0 no text
@@ -90,7 +91,7 @@ struct PlateDef
     float div1, div2; // full-width dividers under the top (0 none)
     Cond cond;
     float fill;
-    // the bottom lane (modules\hud\docs\UI_HUD2_EXTENDED.md 13, rule 3): while the prompt lane is in use the plate ends here instead
+    // the bottom lane (docs\design\hud2_skin.md 5, rule 3): while the prompt lane is in use the plate ends here instead
     // of y1 (same anchor rule) - its content's bottom + 0.006 H, measured in the lane probe (0 = never trimmed)
     float trim = 0;
     float liftFoot = 0; // the plate ends this much higher while the dealer's quantity slider is hidden: its room is empty then
@@ -121,12 +122,22 @@ struct FamilyDef
     const char* fb;
     float fd;
 };
+// A window with no family of its own, the game's or another mod's, with a button that leads out of it (the registry's "caught"; wayout.h): one without
+// is no window here - a panel that always stands would hold the pad or the room for good. HUD 2 draws the last opened of them from its own controls (modules\hud\src\h2_menus_caught.cpp): the one it stands for now, 0
+// none, as it says itself each frame (SetCaught). Over a flight the flight goes on: A, B, X, Y and the D-pad are the window's, every other button the
+// ship's.
+u32 Caught();
+void SetCaught(u32 root);
+// One of the game's stands and HUD 2 does not draw it: a window over the flight as the Neural Net's are, for the pad's walk and its close. (A mod's never
+// is: it may stand for good.) Whatever the device, with HUD 2 or without
+bool CaughtLeft();
+bool TakesCaught(u32 root); // ... it stands for this one, or will from its first frame on (Ops::Takes)
 
 extern const FamilyDef kFamilies[];
 extern const int kFamilyCount;
 int FamilyIndex(const char* label);
 extern const int kFamDealer, kFamInventory, kFamNavBar, kFamNNBox, kFamOptions, kFamOffer, kFamConfirm, kFamLog, kFamNavMap, kFamShipDealer,
-    kFamPause, kFamJobBoard, kFamMainMenu, kFamPopup, kFamExit, kFamError, kFamPrompt, kFamNetOp, kFamHelp;
+    kFamPause, kFamJobBoard, kFamMainMenu, kFamPopup, kFamExit, kFamError, kFamPrompt, kFamNetOp, kFamHelp, kFamCaught;
 
 struct Art
 {
@@ -160,6 +171,7 @@ struct Win
     u32 condCtl4 = 0;                            // dealer: TransferItemView
     u32 condCtl5 = 0;                            // dealer: BackToShipDealer (the final stage alone)
     u32 storyText = 0;                           // job board: the chosen job's rich text (the plate grows to it)
+    u32 close = 0;                               // caught: the button that closes it, 0 none
     bool alive = true;
 };
 extern std::vector<Win> g_wins;
@@ -174,6 +186,7 @@ struct Ops
     void (*Glass)(float x0, float y0, float x1, float y1, int corners, float fill);
     void (*Underline)(float x, float y); // the current room, at the bar's bottom edge
     void (*Bumpers)(float x0, float x1, float cy); // LB / RB at the bar's ends
+    bool (*Takes)(u32 root); // it draws this caught window in its own look, now or from its first frame on
 };
 extern const Ops* g_ops;
 
@@ -192,6 +205,8 @@ struct KeepOut
     float x0, y0, x1, y1;
 };
 extern std::vector<KeepOut> g_keep;
+// The game's open windows on this W x H screen, each the box round all that stands in it with its frame: on both devices, any window, no plate asked
+void StandingWindows(float W, float H, std::vector<KeepOut>& out);
 // A HUD 2 page stands this frame (modules\hud\src\nnpage_kit.h PageLane): the bottom edge of its content (pixels; 0 = no page). The pad's
 // lane takes a page's every prompt by one rule (core\game\promptfit.h PageLane): the free width first, a second row only below this edge,
 // a prompt giving way only after both. Reset with g_keep.
@@ -233,13 +248,13 @@ struct DockedGeo
     float bx0 = 0, bx1 = 0, by1 = 0, sx0 = 0, sx1 = 0, sy1 = 0, nx0 = 0, nx1 = 0, ny1 = 0;
 };
 extern DockedGeo g_docked;
-// Takes the skin under a scene's letterbox: the modal windows, and the offer a room's scene brings up (the game's ornate frame stood there, the owner's order 7 Nov 2026).
+// Takes the skin under a scene's letterbox: the modal windows, and the offer a room's scene brings up (the game's ornate frame stood there, the maintainer's order 7 Nov 2026).
 bool SceneSkinned(int fam);
 // The room the bar's underline stands under: the pad's pick while the bumpers step, else the room itself (a hotspot's label).
 std::string CurrentRoomKey();
 
 // The under-HUD pass without the skin: `classic` = ui_style 0, where the pad places the game's name card too (keyboard and mouse leave it where
-// the game puts it: the owner's answer to card Q6 of audit 102_). Also how the skin runs while it is off.
+// the game puts it: the maintainer's answer to card Q6 of audit 102_). Also how the skin runs while it is off.
 void ClassicPass(void* device, bool enabled, bool pad, bool classic);
 
 // The NeuroNet box's bottom edge on a docked non-modal screen (0 = none): the last resort's top lane hangs under it.

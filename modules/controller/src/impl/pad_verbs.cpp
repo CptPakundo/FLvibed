@@ -4,6 +4,7 @@
 #include "device.h"
 #include "game/flightio.h"
 #include "haptics.h"
+#include "inputtrace.h"
 #include "newgame.h"
 #include "osk.h"
 #include "padbases.h"
@@ -12,6 +13,7 @@
 #include "padmenus.h"
 #include "picker.h"
 #include "promptbar.h"
+#include "lbpad.h"
 #include "wgroups.h"
 #include "wheel.h"
 
@@ -48,6 +50,8 @@ static std::string PadVerb(const std::string& op, std::istream& in, bool& mine)
         return picker::Command(in);
     if (op == "awheel")
         return wheel::Command(in);
+    if (op == "lb")
+        return lbpad::Command(in);
     if (op == "wgroups")
         return wgroups::Command(in);
     // ---- the phase D base screens and the nav map (D-BASES track): bases state|rooms|chars, map state|dest
@@ -73,6 +77,8 @@ static std::string PadVerb(const std::string& op, std::istream& in, bool& mine)
     }
     if (op == "set")
         return ctl::SetOption(in);
+    if (op == "inputtrace") // inputtrace on | stop <file> | state: which handler each pad press reached (TEST ONLY, inputtrace.h)
+        return inputtrace::Command(in);
     mine = false;
     return std::string();
 }

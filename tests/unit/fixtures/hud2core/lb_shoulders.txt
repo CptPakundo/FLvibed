@@ -1,0 +1,7 @@
+# The maintainer's shoulders at rest over lb_fight.txt or lb_torponly.txt (LB up; 9 Dec 04:21): LB + RB
+# together the torpedoes, RB tap the missiles, RB held the cruise disruptor (the torpedoes when none is mounted). The
+# weapons box's keys: the torpedo row the both-shoulders chip (a disruptor mounted), RB held with its hold mark.
+pad.torpedo_chord = true
+pad.on = true
+pad.held = false
+pad.shown = false

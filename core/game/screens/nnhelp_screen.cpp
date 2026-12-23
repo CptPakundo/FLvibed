@@ -1,5 +1,5 @@
 // The INFO page's text, composed by HUD 2 from the game's data with the game's own appenders (nnhelp_screen.h). The order of
-// the calls follows the game's NN_Help builders, read in its code 12 Nov 2026 (docs\FREELANCER_RE.md "The INFO page's
+// the calls follows the game's NN_Help builders, read in its code 12 Nov 2026 (docs\game\bases.md "The INFO page's
 // composers"): the docked and space bodies of 0x474B90 and the target card 0x4754A0. Every string the window would add
 // goes through the same appender (0x57E2C0 for a plain string, 0x57DA40 for an infocard, 0x476080 for a market), so the
 // paragraphs, their order and the market's lines are the game's by construction.
@@ -13,6 +13,8 @@
 #include "safemem.h"
 #include "text.h"
 #include "ui/winplates.h"
+
+#include <map>
 
 namespace infobody
 {
@@ -449,6 +451,52 @@ Body Compose(u32 targetId)
     return b;
 }
 
+// The nav map's card on a thing (0x497970): its infocard, the market of its base by the visit bits, its second card
+static bool BuildMapCard(void* rdl, u32 info, u32 base, u8 visit)
+{
+    __try
+    {
+        Card(info, rdl);
+        u32 second, equipment, commodities, ships;
+        if (!MapEntry(info, second, equipment, commodities, ships))
+            return true;
+        if (base)
+            Market(rdl, base, (visit & 0x04) && commodities, (visit & 0x08) && equipment, (visit & 0x10) && ships);
+        if ((visit & 0x02) && second)
+        {
+            Copy(L"<RDL><TEXT><PARA/></TEXT></RDL>");
+            Flush(rdl);
+            Card(second, rdl);
+        }
+        return true;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return false;
+    }
+}
+std::vector<inforules::Para> MapCard(u32 object, u32 info, u32 base, u8 visit)
+{
+    std::vector<inforules::Para> out;
+    alignas(8) unsigned char rdl[64] = {};
+    if (!info || !F().ok || !MakeList(rdl))
+        return out;
+    const int seen = object ? VisitByte(object) : 0;
+    if (BuildMapCard(rdl, info, base, static_cast<u8>(visit | (seen > 0 ? seen : 0))))
+        out = Read(rdl);
+    FreeList(rdl);
+    return out;
+}
+
+const std::vector<inforules::Para>& OneCard(u32 info)
+{
+    static std::map<u32, std::vector<inforules::Para>> kept; // (an install's cards never change while it runs)
+    const auto [at, fresh] = kept.try_emplace(info);
+    if (fresh)
+        at->second = MapCard(0, info, 0, 0);
+    return at->second;
+}
+
 bool ReadWindow(u32 helpRoot, Body& out)
 {
     out = Body();
@@ -458,6 +506,59 @@ bool ReadWindow(u32 helpRoot, Body& out)
     winplates::TextOf(titleCtl, out.title);
     out.paras = Read(reinterpret_cast<const void*>(textCtl + 0x488)); // (the window's own list: only read)
     return true;
+}
+
+bool ReadText(u32 textCtl, std::vector<inforules::Para>& out)
+{
+    out.clear();
+    if (!textCtl || !(exe::VtText.is(R32(textCtl)) || exe::VtFrontLabel.is(R32(textCtl))) || !F().ok) // (the front end's keeps its list at the same place)
+        return false;
+    out = Read(reinterpret_cast<const void*>(textCtl + 0x488));
+    return true;
+}
+
+// The words after the style of the game's windows, as the mission box's builder makes its list (0x48A4C0): the style read from a record of it
+// (nnhelp_rules.h), the words by the game's own appender, which breaks them at their line ends. (Guarded: no C++ objects in this frame)
+static bool PutWords(u32 textCtl, const wchar_t* words, int letters)
+{
+    constexpr u32 kStyleRecord[3] = {inforules::kStyle, 2, inforules::kStyleBody};
+    const HMODULE c = GetModuleHandleA("common.dll");
+    const auto make = reinterpret_cast<void(__thiscall*)(void*)>(GetProcAddress(c, "??0BinaryRDLReader@@QAE@XZ"));
+    const auto read = reinterpret_cast<bool(__thiscall*)(void*, void*, const char*, u32)>(GetProcAddress(c, "?read_buffer@BinaryRDLReader@@UAE_NAAVRenderDisplayList@@PBDI@Z"));
+    if (!make || !read)
+        return false;
+    alignas(8) unsigned char list[0x20] = {}, reader[0x20] = {};
+    if (!MakeList(list))
+        return false;
+    bool ok = false;
+    __try
+    {
+        make(reader);
+        ok = read(reader, list, reinterpret_cast<const char*>(kStyleRecord), 10);
+        if (ok)
+        {
+            hk::Call<void(__cdecl*)(const wchar_t*, int, void*, int)>(exe::RdlAppendText, words, letters, list, 0);
+            void* const box = reinterpret_cast<void*>(textCtl);
+            hk::Call<void(__fastcall*)(void*, void*, int, int)>(exe::RichScrollTo, box, nullptr, 0, 0);
+            hk::Call<void(__fastcall*)(void*, void*)>(exe::RichClear, box, nullptr);
+            hk::Call<void(__fastcall*)(void*, void*, const void*)>(exe::RichAppend, box, nullptr, list);
+        }
+        F().rdlFree(list);
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return false;
+    }
+    return ok;
+}
+bool WriteText(u32 textCtl, const std::vector<std::wstring>& paras)
+{
+    if (!textCtl || !exe::VtText.is(R32(textCtl)) || !F().ok || !exe::RichScrollTo.ok() || !exe::RichClear.ok() || !exe::RichAppend.ok())
+        return false;
+    std::wstring words;
+    for (size_t i = 0; i < paras.size(); ++i)
+        words += (i ? L"\n" : L"") + paras[i];
+    return PutWords(textCtl, words.c_str(), static_cast<int>(words.size()));
 }
 
 std::wstring Probe(u32 id)

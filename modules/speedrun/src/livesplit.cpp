@@ -1,10 +1,8 @@
 // Speedrun mode's clock, split detector and LiveSplit client - see livesplit.h. Layout of the detector: Event() takes
 // one observation (an objective shown, a mode change, a marked solar gone, the mission's result) and matches it against
 // the next checkpoint row of checkpoints_gen.h; a split moves the index, tells LiveSplit and the event log, and stores
-// the clock with newgame (the sidecar). The matching mirrors tools\splits.py our_splits: exact objective ids, the mode
-// kinds only against the very next row, kill rows by the count of kills in the leg, a LOOKBACK of 5 s for an objective
-// that showed just before the previous checkpoint, and a missed objective / kill row skipped when a later objective
-// row's id shows (a softer rule than offline: the offline tool can look back over the whole log).
+// the clock with newgame (the sidecar). The matching and the commands' choice are pure in split_rules.h (its comment
+// has the rules; tests\unit\livesplit_replay_test.cpp replays recorded legs through them); this file reads the game for them.
 // (the dev build compiles the logic sources plain, without core\pre.h: the winsock headers first, before windows.h, as
 // Winsock requires; include-guarded, so the wrapped build - pre.h already has them - sees them once)
 #define WIN32_LEAN_AND_MEAN
@@ -20,6 +18,7 @@
 #include "game/hostcalls.h"
 #include "game/session.h"
 #include "checkpoints_gen.h"
+#include "split_rules.h"
 #include "log.h"
 #include "ui/options_page.h"
 #include "settings_bus.h"
@@ -64,17 +63,17 @@ static bool g_speedrun = false; // the session is a speedrun
 static double g_runMs = 0, g_realMs = 0;
 static ULONGLONG g_startTick = 0;
 static std::string g_mode = "menu";
-static int g_cp = -1;
+static splitrules::Detector g_det; // the last checkpoint, the leg's kills, the objectives shown lately (split_rules.h)
+static int& g_cp = g_det.cp;
 static int g_seq = 0;
 static u32 g_lastSplitMs = 0, g_lastSegMs = 0;
 static int g_timedSeq = 0, g_timedCp = -1; // the last split with a segment of its own
 static u32 g_timedSegMs = 0;
-static int g_legKills = 0;
+static int& g_legKills = g_det.legKills;
 static u32 g_objSeq = 0;
-static u32 g_resultSeq = 0;           // the host's mission results seen (MissionResult)
-static u32 g_saveSeq = 0;             // the host's checkpoint saves seen (MissionSave: save:<ids> rows)
-static ULONGLONG g_lastClearTick = 0; // the last single objectives-cleared call (a result clears twice; the fallback)
-static std::deque<std::pair<ULONGLONG, u32>> g_recentObj; // (tick, text id) of the objectives shown lately
+static u32 g_resultSeq = 0;                  // the host's mission results seen (MissionResult)
+static u32 g_saveSeq = 0;                    // the host's checkpoint saves seen (MissionSave: save:<ids> rows)
+static unsigned long long g_lastClearTick = 0; // the last single objectives-cleared call (a result clears twice; the fallback)
 struct Mark
 {
     u32 id, system;
@@ -338,9 +337,9 @@ static void Publish()
 }
 
 // ------------------------------------------------------------------ the detector
+// A split at `index` (splitrules::Advance has moved the index and the leg's kills): the clock, the log, LiveSplit, the sidecar.
 static void Split(int index, const char* how)
 {
-    g_cp = index;
     ++g_seq;
     const u32 now = static_cast<u32>(g_runMs);
     g_lastSegMs = now - g_lastSplitMs;
@@ -348,73 +347,27 @@ static void Split(int index, const char* how)
     if (g_lastSegMs) // (a skipped or lookback row in the same frame has none, and must not hide the row that has)
         g_timedSeq = g_seq, g_timedCp = index, g_timedSegMs = g_lastSegMs;
     const checkpoints::Row& r = checkpoints::kRows[index];
-    // kills are counted per leg: a new leg's first row resets them
-    if (index == 0 || strcmp(checkpoints::kRows[index - 1].leg, r.leg) != 0 || r.kind == checkpoints::Control)
-        g_legKills = r.kind == checkpoints::Kill ? g_legKills : 0;
     events::Push("split %s t=%u seg=%u by=%s", r.cp, now, g_lastSegMs, how);
     Log("livesplit: split %d %s at %u ms (segment %u ms, %s)", index, r.cp, now, g_lastSegMs, how);
-    Send("split");
+    Send(splitrules::kSplitCommand);
     session::SetRunState(now, g_cp);
     Publish();
 }
 
-// An observation against the next rows.
+// What the pure rules call back: a split, and the tick for LOOKBACK.
+struct LiveSink
+{
+    void Split(int index, const char* how) { livesplit::Split(index, how); }
+    unsigned long long Now() const { return GetTickCount64(); }
+};
+
+// An observation against the next rows (split_rules.h).
 static void Event(checkpoints::Kind kind, u32 value, const char* how)
 {
     if (!g_speedrun)
         return;
-    const int next = g_cp + 1;
-    if (next >= checkpoints::kCount)
-        return;
-    using namespace checkpoints;
-    const Row& row = kRows[next];
-    if (kind == Kill)
-    {
-        ++g_legKills;
-        if (row.kind == Kill && static_cast<u32>(g_legKills) >= row.value)
-            Split(next, how);
-        return;
-    }
-    if (row.kind == kind && ((kind != Obj && kind != Save) || row.value == value))
-    {
-        Split(next, how);
-    }
-    else if (kind == Obj)
-    {
-        // a missed soft row (an objective the script replaced in the same instant, a kill the log did not see): the
-        // exact id of a later objective row within reach says where the story is
-        for (int j = next + 1; j < kCount && j <= next + 3; ++j)
-        {
-            const Row& r = kRows[j];
-            if (r.kind != Obj && r.kind != Kill)
-                break;
-            if (r.kind == Obj && r.value == value)
-            {
-                for (int k = next; k < j; ++k)
-                    Split(k, "skipped");
-                Split(j, how);
-                break;
-            }
-        }
-    }
-    // LOOKBACK: the next row's objective showed shortly before this checkpoint (the race's "Beat Hovis" banner 3 s
-    // before the HUD returns) - it counts at this checkpoint's time
-    bool more = true;
-    while (more && g_cp + 1 < kCount)
-    {
-        more = false;
-        const Row& r = kRows[g_cp + 1];
-        if (r.kind != Obj)
-            break;
-        const ULONGLONG now = GetTickCount64();
-        for (const auto& o : g_recentObj)
-            if (o.second == r.value && now - o.first <= 5000)
-            {
-                Split(g_cp + 1, "lookback");
-                more = true;
-                break;
-            }
-    }
+    LiveSink sink;
+    splitrules::Event(g_det, kind, value, how, sink);
 }
 
 static void Reset(const char* why)
@@ -428,7 +381,7 @@ static void Reset(const char* why)
     g_legKills = 0;
     g_marked.clear();
     g_killed.clear();
-    g_recentObj.clear();
+    g_det.recentObj.clear();
     Publish();
 }
 
@@ -443,7 +396,7 @@ void OnNewGame(bool speedrun)
         g_retry = 0, g_backoff = 2; // the session starts: connect now (the next PumpNet); starttimer waits for it
         if (g_net == Net::Off && g_enabled)
             g_net = Net::Idle;
-        Send("starttimer");
+        Send(splitrules::NewGameCommand(true));
         events::Push("speedrun start");
     }
     Publish();
@@ -504,9 +457,9 @@ void Update(float dt, const char* modeName)
             }
         }
         const int s = session::Current();
-        if (s == session::UNKNOWN && g_speedrun)
+        if (const char* end = splitrules::SessionEndCommand(s == session::UNKNOWN, g_speedrun))
         {
-            Send("reset");
+            Send(end);
             Reset("main menu");
             g_manual = false; // the session ended: the next PumpNet closes the socket (a debug connect ends with it)
         }
@@ -526,13 +479,8 @@ void Update(float dt, const char* modeName)
         if (mode != "menu")
             g_runMs += dt * 1000.0;
         g_realMs = static_cast<double>(GetTickCount64() - g_startTick);
-        if (mode != g_mode && g_gametime)
-        {
-            if (mode == "menu")
-                Send("pausegametime");
-            else if (g_mode == "menu")
-                Send("unpausegametime");
-        }
+        if (const char* cmd = splitrules::GameTimeCommand(g_mode, mode, g_gametime != 0))
+            Send(cmd);
     }
 
     // the detector
@@ -543,14 +491,10 @@ void Update(float dt, const char* modeName)
         if (mode != g_mode)
         {
             const std::string& p = g_mode;
-            if (mode == "docked" && p != "menu")
-                Event(Land, 0, "land");
-            else if (p == "docked" && mode != "menu")
-                Event(Launch, 0, "launch");
-            if (p == "space" && mode == "cutscene")
-                Event(Cutscene, 0, "cutscene");
-            if ((mode == "space" || mode == "space-ui") && (p == "cutscene" || p == "docked"))
-                Event(Control, 0, "control");
+            Kind kinds[2];
+            const int nk = splitrules::ModeEvents(p, mode, kinds);
+            for (int i = 0; i < nk; ++i)
+                Event(kinds[i], 0, kinds[i] == Land ? "land" : kinds[i] == Launch ? "launch" : kinds[i] == Cutscene ? "cutscene" : "control");
             if (mode == "menu" || p == "menu")
                 g_marked.clear(); // a load: the marks of the previous state are not kills
         }
@@ -578,33 +522,31 @@ void Update(float dt, const char* modeName)
                 Event(Save, ids, "save");
             }
         }
-        // the objective step. Without the host's result (an older host): a mission's result clears the objectives
-        // TWICE in one instant (every full PASS log of the 14 legs, 25 Oct 2026: two SetObjectives count=0 at the
-        // SUCCESS message's millisecond), while a script's own mid-mission clear (M03 after the Willard battle, M04 at
-        // the Magellan gate, a save's load) is a single call: `success` = a second clear within the same poll (the
-        // sequence jumps by two) or within 50 ms.
-        ObjectiveStep step;
-        const u32 seq = hostcalls::ObjectiveNow(&step);
-        if (seq != g_objSeq)
+        // the objective steps (splitrules::Objective: a clear as the result without the host's, the objectives shown lately):
+        // every step since the last frame, the ones the script replaced within it too (ObjectiveSince); without it the
+        // current step alone
+        if (hostcalls::HasObjectiveSince())
         {
-            const u32 jump = seq - g_objSeq;
-            g_objSeq = seq;
-            if (step.textId == 0)
+            u32 ids[32];
+            int n = 0;
+            const u32 seq = hostcalls::ObjectiveSince(g_objSeq, ids, 32, &n);
+            if (seq != g_objSeq)
             {
-                const ULONGLONG now = GetTickCount64();
-                if (hostResult)
-                    g_lastClearTick = 0; // the host's message decides
-                else if (jump >= 2 || (g_lastClearTick && now - g_lastClearTick <= 50))
-                    Event(Success, 0, "success"), g_lastClearTick = 0;
-                else
-                    g_lastClearTick = now;
+                g_objSeq = seq;
+                LiveSink sink;
+                splitrules::Objectives(g_det, ids, n, hostResult, GetTickCount64(), g_lastClearTick, sink);
             }
-            else if (step.textId != 21660) // "Awaiting Mission Objective"
+        }
+        else
+        {
+            ObjectiveStep step;
+            const u32 seq = hostcalls::ObjectiveNow(&step);
+            if (seq != g_objSeq)
             {
-                g_recentObj.push_back({GetTickCount64(), step.textId});
-                while (g_recentObj.size() > 8)
-                    g_recentObj.pop_front();
-                Event(Obj, step.textId, "objective");
+                const u32 jump = seq - g_objSeq;
+                g_objSeq = seq;
+                LiveSink sink;
+                splitrules::Objective(g_det, step.textId, jump, hostResult, GetTickCount64(), g_lastClearTick, sink);
             }
         }
         // marked solars that vanish (kill:<n>): in space, twice a second, within one system
@@ -730,7 +672,7 @@ std::string Command(std::istream& in)
         const Kind kind = k == "obj" ? Obj : k == "save" ? Save : k == "land" ? Land : k == "launch" ? Launch
                         : k == "control" ? Control : k == "cutscene" ? Cutscene : k == "success" ? Success : Kill;
         if (kind == Obj)
-            g_recentObj.push_back({GetTickCount64(), v});
+            g_det.recentObj.push_back({GetTickCount64(), v});
         Event(kind, v, "debug");
         return Status();
     }

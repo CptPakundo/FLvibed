@@ -1,0 +1,13 @@
+# How Review folds a run's findings into things to look at (audit 344_ 2.4; tools\bench\review.cpp). A row: the rule the finding's
+# lane is drawn under (T1 when it is one of its rules, else its first), the control path it starts with (* any), the thing's id
+# (known.tsv keeps a decision under it) and the sentence Review says for it. The first row that matches wins; a finding no row
+# matches is its own thing: its rule and its control's first part, said from names.json. The sentences come from what the judge
+# reports for these controls in the watcher's runs of 22 Nov 2026 (research\experience\bench\watch\b1_2026-11-22: T1 = drawn and
+# drawn by neither settled end, T2 = the game's window showing through for 17 or 120 frames, T7 = a text box changing after the
+# opening).
+rule	control	fold	says
+T1	ToolTip	tooltip_one_frame	The game's tooltip shows for one frame
+T1	NN_	game_window_one_frame	The game's own window shows for one frame
+T2	NN_MainButton	nn_buttons_through	The Neural Net's buttons show through while a dealer opens or closes
+T2	NavBar/ScaledBackground	room_bar_through	The room bar's background shows through
+T7	*	page_text_changes	A page's text changes after it opened

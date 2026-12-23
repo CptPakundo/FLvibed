@@ -1,0 +1,5 @@
+modules\hud\src\hud2_frame.cpp
+modules\hud\src\hud2_parts.cpp
+modules\hud\src\hud2_target.cpp
+modules\hud\src\hud2_cue.cpp
+modules\hud\src\hud2_click_draw.cpp

@@ -1,0 +1,4 @@
+modules\hud\src\navmap_scene.cpp
+modules\hud\src\navmap_record.cpp
+modules\hud\src\nnstrip_view.cpp
+modules\hud\src\chiplook.cpp

@@ -1,6 +1,6 @@
 // FLUF awareness (docs\MOD_COMPATIBILITY.md FLUF, docs\research\fluf.md "FLUF in
-// play" E): FLUF's windows as the HUD bus reads them (bus v4, core\fluf.h) - keep-outs for HUD 2, Extended HUD 2's strip
-// and card, the prompt lane; the input rules (FLvibed's raw keys yield while FLUF's text box has the keys; the pad drives
+// play" E): FLUF's windows as the HUD bus reads them (bus v4, core\fluf.h) - keep-outs for Extended HUD 2's strip
+// and card, the prompt lane and the flight HUD (modules\hud\src\h2_reads.cpp hands it the windows, h2\h2_frame.cpp Under); the input rules (FLvibed's raw keys yield while FLUF's text box has the keys; the pad drives
 // FLUF's input windows with the cursor, or the palette with its own keys, and says so in the prompt bar); the
 // `fluf_windows` setting pushed to the bus. No FLUF (or an older host / bus): every query answers "nothing", so FLvibed
 // behaves exactly as without this file.
@@ -8,6 +8,7 @@
 #include "common.h"
 #include "hud_bus.h"
 
+#include <istream>
 #include <string>
 
 namespace flufaware
@@ -36,16 +37,9 @@ bool PaletteOpen();
 // Does a FLUF keep-out meet this rectangle (pixels of a W x H back buffer)?
 bool Meets(float x0, float y0, float x1, float y1, float W, float H);
 // The alpha factor of one of FLvibed's parts: eases to 0.15 while a FLUF window covers any of it (FLUF draws over FLvibed
-// and takes the mouse there), back to 1 when free (about 0.15 s each way, eased once per frame per slot).
+// and takes the mouse there), back to 1 when free (uiease::Under, eased once per frame per slot).
 enum Slot
 {
-    SlotNav,
-    SlotTarget,
-    SlotShip,
-    SlotLoadout,
-    SlotRing,
-    SlotContext,
-    SlotAlert,
     SlotStrip, // Extended HUD 2's docked overlay: the strip, the character card and the decision words, each its own
     SlotCard,
     SlotWords,
@@ -54,5 +48,6 @@ enum Slot
 float Dim(Slot slot, float x0, float y0, float x1, float y1, float W, float H);
 // The keep-outs in pixels (the prompt lane's extras).
 void KeepOuts(float W, float H, void (*add)(float x0, float y0, float x1, float y1, void* ctx), void* ctx);
-std::string Describe(); // debug `fluf`
+std::string Describe();
+std::string Command(std::istream& in); // debug `fluf` (Describe), `fluf stage ...` (TEST ONLY: a window of its own there)
 } // namespace flufaware

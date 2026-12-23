@@ -20,13 +20,13 @@ body:
     id: version
     attributes:
       label: FLvibed version
-      placeholder: "0.4.8"
+      placeholder: "0.5.0"
   - type: dropdown
     id: game
     attributes:
       label: Game
       options:
-        - Freelancer HD Edition 0.7.1
+        - Freelancer HD Edition 0.8
         - Freelancer HD Edition, another version or built from its repository
         - Freelancer 1.1 (original)
         - Another mod or not sure

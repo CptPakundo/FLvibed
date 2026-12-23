@@ -1,0 +1,34 @@
+# The middle of the screen's looks (the aim cursor with fire-now, the crosshair block, HUD 2's own lead marks; plan_050 unit 8)
+# as data for the element kind `middle` (kElMiddle, modules\hud\src\h2\h2_middle.h; every look file's reader: h2_lookfile.h).
+# THE LOOK IS A (the file's first), "Quiet" (the maintainer, 6 Dec 2026): 44 px, the larger bar (136 x 18, the built default)
+# in the arch's energy band's look laid straight (h2_middle.cpp), 10 cells, the rows always under the cursor.
+# SHIPPED: the game reads EXE\FLvibed\looks\middle.tsv once, when HUD 2 goes on (modules\hud\src\h2_game.cpp
+# Looks; deploy.ps1, package.ps1 and the Setup copy modules\hud\data\looks\). Missing or refused: that part is off, its
+# game piece stays, and `hud2 core status` says why.
+# `flbench core --middle <this file> [--middle-look <key>]` draws one. UTF-8, cells by TAB, '#' a comment.
+# Lengths: px at 1920 x 1080 Normal (the cursor's marks at cursor_px across), times the screen's scale (min(W, H x 16/9) /
+# 1920, the HUD size's step), never under their floors.
+#
+# look   key  from  note       a new look; `from` a look above it to start as a copy of (- none)
+# mark   key  part  state  shape  fam  w  a  b  c  n  ang  spin  alpha
+#   part   cursor | lead_target (the player's target's lead) | lead_other (another ship's; an asteroid's: none, the game's rule)
+#   state  rest (rest and over a ship) | fire (fire-now: the game's aim snap, held fire_hold) | any
+#   shape  ticks (n lines from a to b off the centre) | tees (ticks, a cap c across each outer end) | arrows (n heads c
+#          across, points at radius a toward the centre) | dots (n dots c across at radius a; a 0 one at the centre)
+#   fam    ice | group (YELLOW: the active group, the cursor at fire-now) | hostile (PINK) | frame | red | ship (the cursor's:
+#          ICE, PINK over a hostile ship) | lead (a lead mark's: PINK on a hostile, ICE on another, YELLOW under the cursor at fire-now)
+#   w      the line (px at 1080; line_floor at least); ang degrees clockwise from the right, the first of n; spin deg/s on the
+#          clock (0 still; a part's spinning marks turn together at its first one's rate); alpha 0..1
+# set    key  name  value  [floor]   (h2_middle.h MiddleLook: cursor_px cursor_size cursor_floor lead_floor_k line_floor
+#          fire_hold; the block: gap row_gap chip_w chip_h digit_px other_alpha gun_w gun_h gun_gap icon_w
+#          icon_h icon_gap pip pip_gap lock_w bar_w bar_h bar_cells last_rounds reload_alpha flash_s
+#          linger_s in_s out_s max_width). The block stands always under the cursor (the maintainer, 6 Dec).
+
+# ---- A: r10's four ticks; fire-now: the ticks slide in and gain caps (four T's), YELLOW, four arrowheads
+# turning behind them; the target's lead four small diagonal ticks, another ship's a dot
+look	A	-	TICK: r10's ticks; fire-now four T's, arrowheads turning 573 deg/s
+mark	A	cursor	rest	ticks	ship	2	14	22	0	4	0	0	1
+mark	A	cursor	fire	tees	group	3	6	14	8	4	0	0	1
+mark	A	cursor	fire	arrows	group	2	26	0	6	4	45	573	1
+mark	A	lead_target	any	ticks	lead	2	7	12	0	4	45	0	1
+mark	A	lead_other	any	dots	lead	2	0	0	5	1	0	0	1

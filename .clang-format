@@ -1,7 +1,7 @@
 # FLvibed C++ style (24 Oct 2026): the style the code already uses, written down so clang-format can hold it.
 # Allman braces, 4 spaces, 120 columns, left-aligned pointers, no include sorting (the wrapper build relies on include
 # order), comments left as written (no reflow: they carry provenance and are edited by hand).
-# Apply: tools\format.ps1 (clang-format from the Visual Studio LLVM toolset, x64).
+# Apply: tools\build\format.ps1 (clang-format from the Visual Studio LLVM toolset, x64).
 BasedOnStyle: Microsoft
 Language: Cpp
 Standard: c++17

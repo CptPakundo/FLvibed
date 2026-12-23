@@ -77,6 +77,79 @@ float PointsLeft(const space::Contact& c)
     return pts;
 }
 
+// Our guns alone bring this solar down within `seconds`: finite hit points (the game's "indestructible" is 1e36) over our damage rate.
+static bool GunsCanKill(const space::Contact& c, float seconds)
+{
+    const float dps = OurDps();
+    return c.health > 0 && c.maxHit > 0 && c.maxHit < 1e30f && dps > 0 && c.maxHit * c.health / dps <= seconds;
+}
+
+// TIMER-DESTROY (`timer_destroy`): a step the script ends by itself takes no fight of its own - only a ship shooting
+// at us within the survival reach is a target (the battleship it marks stays scenery: M13's NomadCap2)
+static bool LeftToTheScript(const space::Contact& c)
+{
+    return ObjectiveOn() && g_obj.defendOnly && !(c.ship && c.targetsPlayer && c.distance < kSurvivalReach);
+}
+
+// Hostile, part of the threat, and not shot at: given up for a while; kept alive by the mission at a hull floor (Act_Invulnerable: it cannot
+// lose more - M04 Benford's cruisers stop at 0.6, the script's 0.4 is the share that may be lost; the ship held still shooting one), but
+// for a mark (`asked`) a "Destroy ..." objective names: its damage starts the script's chain (M10's experimental battleships, 0.99 in
+// m10.ini, may lose 99 % and stay ordinary targets).
+static bool NoUse(const space::Contact& c, bool asked)
+{
+    return g.combat.ignored.count(c.id) || (space::AtInvincibleFloor(c.id, c.health) && !asked);
+}
+
+// ...or (`survival_calm`) not shooting at us under the objective mode's survival stance (the escort stays with its lead and answers what
+// attacks us; M04 until the first jump - the maintainer).
+static bool Spared(const space::Contact& c, bool asked)
+{
+    return NoUse(c, asked) || (ObjectiveOn() && g_obj.survival && g_set.survivalCalm && !c.targetsPlayer);
+}
+
+bool HurtLately(const ai::Self& self)
+{
+    static float lastHp = -1;
+    static ULONGLONG hurtUntil = 0, askedAt = 0;
+    const ULONGLONG now = gameclock::NowMs64();
+    const float hpNow = (self.hull >= 0 ? self.hull * self.hullMax : 0) + (self.shield > 0 ? self.shield * self.shieldMax : 0);
+    if (now - askedAt > 1000) // (a fight asks twice a second at least: what was lost while nobody asked is no fresh hit)
+        lastHp = -1;
+    askedAt = now;
+    if (lastHp >= 0 && hpNow < lastHp - 0.5f)
+        hurtUntil = now + 3000;
+    lastHp = hpNow;
+    return now < hurtUntil;
+}
+
+// A ship to fight, as the fight's target and beside it. Another player's ship reads by the reputations (multiplayer: players are friendly to
+// each other, 0.9, PvP or not - the server's "harm other players" decides who can shoot). Two clients on one server: a duelling player
+// added no threat (`flee ... threat=0.0`, attackers=0), so the odds-aware exit (caution) never saw the fight and the
+// ship stayed in it to the 10 % hull floor. A player's ship counts as hostile when it is the target we chose to fight,
+// or when it has us targeted while we are `hurt` (HurtLately).
+static bool FoeShip(const space::Contact& c, bool hurt)
+{
+    return attitude::Hostile(c.attitude) ||
+           (c.player && ((g.mode == Mode::Combat && FocusHeld() && c.id == g.target) || (c.targetsPlayer && hurt)));
+}
+
+static bool Shootable(const space::Contact& c, bool hurt)
+{
+    if (!c.id || (c.type & kLootBit) || c.health == 0 || c.preHostile || !(c.ship ? FoeShip(c, hurt) : Attackable(c)))
+        return false;
+    return (c.ship || (c.targetable && GunsCanKill(c, 90.0f))) && !LeftToTheScript(c);
+}
+
+bool MayShootToo(const space::Contact& c, bool hurt) { return Shootable(c, hurt) && !Spared(c, false); }
+
+// The same for a gun the player lent by a setting, not by a fight: another player's ship only by its attitude (a stray hit from a friendly
+// player is no duel), and with `attackersOnly` (the setting's, or a mission to survive: Others) only who attacks us (ReadAttackers).
+bool MayHelpShoot(const space::Contact& c, bool attackersOnly)
+{
+    return Shootable(c, false) && !NoUse(c, false) && (!c.player || attitude::Hostile(c.attitude)) &&
+           (!attackersOnly || g.guns.attackers.Has(c.id));
+}
+
 Situation Assess()
 {
     Situation sit;
@@ -97,21 +170,7 @@ Situation Assess()
     ai::Self self;
     ai::ReadSelf(self);
     const float gunRange = self.gunRange > 0 ? self.gunRange : 600.0f;
-    // Another player's ship reads by the reputations (multiplayer: players are friendly to each other, 0.9, PvP or not -
-    // the server's "harm other players" decides who can shoot). Two clients on one server: a duelling player
-    // added no threat (`flee ... threat=0.0`, attackers=0), so the odds-aware exit (caution) never saw the fight and the
-    // ship stayed in it to the 10 % hull floor. A player's ship counts as hostile when it is the target we chose to fight,
-    // or when it has us targeted while we lost hull or shield in the last 3 s (the hit points read here, every Assess).
-    static float lastHp = -1;
-    static ULONGLONG hurtUntil = 0;
-    const float hpNow = (self.hull >= 0 ? self.hull * self.hullMax : 0) + (self.shield > 0 ? self.shield * self.shieldMax : 0);
-    if (lastHp >= 0 && hpNow < lastHp - 0.5f)
-        hurtUntil = gameclock::NowMs64() + 3000;
-    lastHp = hpNow;
-    const bool hurt = gameclock::NowMs64() < hurtUntil;
-    auto playerFoe = [&](const space::Contact& c) {
-        return c.player && ((g.mode == Mode::Combat && g.combat.chosen && c.id == g.target) || (c.targetsPlayer && hurt));
-    };
+    const bool hurt = HurtLately(self);
     // The area's encounter level against the player's rank: hostiles in zones above the player's level carry better
     // equipment than their class shows (+25 % weight per level above).
     space::Area area;
@@ -201,35 +260,29 @@ Situation Assess()
         // 90 s - a weapon platform, not an armoured base ("We'll need torpedoes to take it out").
         bool solar = false;
         const bool pointed = missionPointed(c.id);
-        // TIMER-DESTROY (`timer_destroy`): a step the script ends by itself takes no fight of its own - only a ship shooting
-        // at us within the survival reach is a target (the battleship it marks stays scenery: M13's NomadCap2)
-        if (ObjectiveOn() && g_obj.defendOnly && !(c.ship && c.targetsPlayer && c.distance < kSurvivalReach))
+        if (LeftToTheScript(c))
             continue;
         // The objective says "Destroy ..." and the mission marks it: a target whatever its attitude, unless friendly (M09 22 Oct
         // 2026: the four Shield Generators are neutral mission satellites - skipped, the fight went on at endless
         // reinforcements; speedrun note A6: marked neutrals are attacked before they turn). Solars only: a neutral marked
         // ship is someone the mission is about, not a target (M08 22 Oct 2026: "Destroy the platforms" also marks Tekagi's
         // transport, the one to capture - shot once the platforms were given up; mission failed)
-        const float hostileCut = pointed && !c.ship && ObjectiveOn() && g_obj.fightObjective ? 0.3f : -0.6f;
+        const bool forced = pointed && !c.ship && ObjectiveOn() && g_obj.fightObjective;
         if (!c.ship)
         {
             // Opportunistic: down in <= 90 s. Pointed at by the mission: up to 10 minutes of guns (a capital-class
             // solar is the mission's business; beyond that it needs other means - torpedoes, the script). Never one
             // with the game's "indestructible" hit points (1e36).
             float att = 0;
-            const float dps = OurDps();
-            const float cap = pointed ? 600.0f : 90.0f;
             // a mark the "Destroy ..." objective names: its attitude may not read (a spawned mission satellite: M09's
             // generators) and it may be flagged untargetable - the objective still asks for it
-            const bool forced = hostileCut > 0;
             const bool attOk = space::AttitudeToPlayer(c.id, att) || (forced && (att = 0, true));
-            if ((!c.targetable && !forced) || c.health <= 0 || c.maxHit <= 0 || c.maxHit >= 1e30f ||
-                c.distance > std::max(radius, pointed ? kBattleReach : 3000.0f) || !attOk || att > hostileCut ||
-                dps <= 0 || c.maxHit * c.health / dps > cap)
+            if ((!c.targetable && !forced) || c.distance > std::max(radius, pointed ? kBattleReach : 3000.0f) || !attOk ||
+                (forced ? attitude::Friendly(att) : !attitude::Hostile(att)) || !GunsCanKill(c, pointed ? 600.0f : 90.0f))
                 continue;
             solar = true;
         }
-        else if ((c.attitude > hostileCut && !playerFoe(c)) || c.health == 0)
+        else if (!FoeShip(c, hurt) || c.health == 0)
             continue;
         // The threat counts every hostile ship near us, given up or not: its class, scaled by its real toughness
         // against ours (square root: heavy freighters are not warships), attacking or not, hull left.
@@ -248,17 +301,7 @@ Situation Assess()
             sit.attackers += c.targetsPlayer ? 1 : 0;
             sit.nearest = std::min(sit.nearest, c.distance);
         }
-        if (g.combat.ignored.count(c.id))
-            continue;
-        // a target the mission keeps alive at a hull floor (Act_Invulnerable) cannot lose more: not a target while there
-        // (still part of the threat above). M04 Benford's cruisers sit at 0.4 - the ship held still shooting one.
-        // (not a mark a "Destroy ..." objective names: M10's experimental battleships sit at 0.99 and the script wants one
-        // hit - its damage starts the chain)
-        if (space::AtInvincibleFloor(c.id, c.health) && !(pointed && ObjectiveOn() && g_obj.fightObjective))
-            continue;
-        // `survival_calm`: under the objective mode's survival stance only a ship shooting at us is a target (the escort
-        // stays with its lead and answers what attacks us; M04 until the first jump - the owner)
-        if (ObjectiveOn() && g_obj.survival && g_set.survivalCalm && !c.targetsPlayer)
+        if (Spared(c, pointed && ObjectiveOn() && g_obj.fightObjective)) // (still part of the threat above)
             continue;
         const u32 blocker = haveMe && c.distance < 8000 ? space::SightBlocker(me.pos, c.pos, c.id) : 0;
         // Hidden but far (beyond 1.5x gun range): still a target - the approach flies round the obstacle and it comes
@@ -388,7 +431,7 @@ const Odds& FightOdds(const ai::Self& self)
               self.nanobots * 600.0f * 0.5f + self.batteries * 300.0f * 0.5f; // misc_equip hit_pts, half: spent late
     for (const space::Contact& c : Contacts())
     {
-        if (!c.ship || c.attitude > -0.6f || c.health == 0 || !(c.targetsPlayer || c.distance < 3000))
+        if (!c.ship || !attitude::Hostile(c.attitude) || c.health == 0 || !(c.targetsPlayer || c.distance < 3000))
             continue;
         float pot = 0;
         for (const space::Weapon& w : space::ShipWeapons(c.id))
@@ -460,7 +503,7 @@ const MissileEconomy& Economy()
     e.cheap = e.worth > 0 && e.price <= 0.01f * e.worth;
     for (const space::Contact& h : Contacts())
     {
-        if (!h.ship || h.attitude >= 0 || !(h.targetsPlayer || h.distance < 3000))
+        if (!h.ship || !attitude::Hostile(h.attitude) || !(h.targetsPlayer || h.distance < 3000))
             continue;
         int carried = 0;
         for (const space::Weapon& w : space::ShipWeapons(h.id))
@@ -476,8 +519,8 @@ static void OwnMissileNew(const space::Missile& m)
     State::OwnMissile o;
     o.target = m.targetId ? m.targetId : g.target;
     o.launched = g.time;
-    o.damage = m.hullDamage;
-    o.blast = m.blastRadius;
+    o.damage = m.what.hull;
+    o.blast = m.what.blast;
     // the planner's launch: the missile appears within a few frames of our tap (else fire-all / the player's own) - a
     // torpedo tap too (every torpedo read "unplanned", 361 of 400 such rounds were at generators)
     const bool torpTap = g.missiles.torpFrame && g.frames - g.missiles.torpFrame <= 5;
@@ -548,7 +591,7 @@ void TrackOwnMissiles()
             if (const float h = hpOf(c.id); h > 0)
                 it->second.targetHp = h;
         }
-        // `ordnance_keepout` (WORK_QUEUE Q4 slice 1): where it will burst - the ray from the round to its target's centre
+        // `ordnance_keepout`: where it will burst - the ray from the round to its target's centre
         // meets the hull (10 Hz; a ship target, whose hull the ray test does not see, has none) - when, at its speed over
         // the last 0.1 s, and the distance its burst must keep from us. The fuse (detonation_dist, a few metres) is not
         // known per round here: the margin covers it.
@@ -633,7 +676,7 @@ void TrackOwnMissiles()
         const bool onUs = m.lastToUs <= std::max(15.0f, m.blast + std::max(5.0f, space::PlayerRadius()));
         // `self_burst_damage` (run-judge 29 Oct 2026, the blind_rush batch: 13 learning round ends "on us" by distance,
         // one of them cost hit points - the rest held launches 7-33 times a fight and doubled the battleship's kill;
-        // HD Edition's explosions hurt at any reach, FREELANCER_RE "Explosion damage"): what it cost decides - our hull +
+        // HD Edition's explosions hurt at any reach, docs\game\combat.md "Explosion damage"): what it cost decides - our hull +
         // shield points from just before the round was gone to 0.35 s after it, >= 70 % of its damage (above a turret
         // hit's 697 for a torpedo's 2,424, a missile's 1,212 above one); within 100 m of us or gone at the launch
         float cost = 0;
@@ -691,7 +734,7 @@ void TrackOwnMissiles()
 // friendlies or neutrals in the line of fire? no need for safety"): a non-hostile ship (friendly or neutral) within
 // `radius` of the line from us to the target, or within `pastRadius` of its extension `past` metres beyond the target
 // (what misses flies on).
-bool LineOfFireBlocked(u32 target, const float tpos[3], float radius, float past, float pastRadius)
+bool LineOfFireBlocked(u32 target, const float tpos[3], float radius, float past, float pastRadius, bool log)
 {
     fl::Kinematics me = {};
     if (!fl::PlayerKinematics(me))
@@ -701,7 +744,7 @@ bool LineOfFireBlocked(u32 target, const float tpos[3], float radius, float past
     const float len = std::max(1.0f, std::sqrt(dot(line, line)));
     for (const space::Contact& f : Contacts())
     {
-        if (!f.ship || f.attitude < 0 || f.id == target || f.distance < 1)
+        if (!f.ship || attitude::Hostile(f.attitude) || f.id == target || f.distance < 1)
             continue;
         const float rel[3] = {f.pos[0] - me.pos[0], f.pos[1] - me.pos[1], f.pos[2] - me.pos[2]};
         const float along = Clampf(dot(rel, line) / len, 0, len + past);
@@ -725,8 +768,8 @@ bool LineOfFireBlocked(u32 target, const float tpos[3], float radius, float past
             return false;
         float att = 0;
         const bool known = id && space::AttitudeToPlayer(id, att);
-        const bool hostile = known && att <= -0.6f;
-        if (id != g.combat.lineBlocker)
+        const bool hostile = known && attitude::Hostile(att);
+        if (log && id != g.combat.lineBlocker)
         {
             g.combat.lineBlocker = id;
             events::Push("autopilot line-of-fire solar %u %s the target att=%.2f%s -> %s", id, where,

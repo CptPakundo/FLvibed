@@ -15,6 +15,7 @@
 #include "ui/ui.h"
 #include "ui/uikit.h"
 #include "ui/uiopt.h"
+#include "ui/views.h"
 
 #include <sstream>
 
@@ -39,13 +40,11 @@ static Box g_rows[kBack + 1]; // as last drawn
 
 static bool Wanted() { return hostcalls::g.ModuleOn && !hostcalls::g.ModuleOn(modules::kController) && !space::Multiplayer(); }
 
-// Each frame while it holds: the hit test's list has another owner in flight, whose last release may fall in this menu's first frames.
+// Each frame while it holds (the host drops the list with a module's stop).
 static void Take(uintptr_t control)
 {
-    if ((control == g_taken && !control) || !hostcalls::g.SetHudHitSuppression)
-        return;
     g_taken = control;
-    hostcalls::g.SetHudHitSuppression(control != 0, control ? &control : nullptr, control ? 1 : 0);
+    hostcalls::LeaveOutOfHitTest(hostcalls::kHitStart, &control, control ? 1 : 0);
 }
 
 static void Open()
@@ -71,6 +70,8 @@ static void Pick(int row)
     session::Begin(static_cast<session::Mode>(row), &g_lastWhat);
 }
 
+bool OverHudMenu() { return views::HudMenuHeld(); }
+
 void Update()
 {
     const u32 button = Wanted() && session::MainMenuVisible() ? session::MainMenuButton(menu::kNewGame) : 0;
@@ -81,6 +82,7 @@ void Update()
         Take(0);
         return;
     }
+    views::mouseStart = {[] { return Wanted() && (Open(), true); }, [] { return g_open; }, Draw};
     u32 parent = 0;
     safemem::Read(button + 4, &parent, 4); // (FlControl +4 = parent: every button of the menu hangs under it)
     Take(g_open && parent ? parent : button);
@@ -91,7 +93,7 @@ void Update()
     g_lastX = px, g_lastY = py;
     ui::Item it;
     // (the game's Exit question stands over the menu: its buttons are the mouse's then, and the hit test keeps NEW GAME from it anyway)
-    g_overButton = !g_open && !uiclick::FindVisible("ExitButtonBox0") && ui::FrontButtonRect(button, it) && std::fabs(px - it.x) <= it.hw && std::fabs(py - it.y) <= it.hh;
+    g_overButton = !g_open && !OverHudMenu() && !uiclick::FindVisible("ExitButtonBox0") && ui::FrontButtonRect(button, it) && std::fabs(px - it.x) <= it.hw && std::fabs(py - it.y) <= it.hh;
     if (!g_open)
     {
         if (pressed && g_overButton)
@@ -108,7 +110,7 @@ void Update()
         Pick(under);
 }
 
-bool OnKey(int vk, bool down)
+bool OnKey(int vk, bool down, bool)
 {
     if (!g_open)
         return false;
@@ -208,7 +210,7 @@ void Shutdown()
 {
     g_open = false;
     g_overButton = false;
-    Take(0);
+    Take(0), views::mouseStart = {};
 }
 
 static std::string Status()

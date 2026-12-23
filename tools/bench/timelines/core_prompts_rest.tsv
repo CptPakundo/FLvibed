@@ -1,0 +1,8 @@
+# The context prompts come, rest and come back (h2_rules.h PromptsRest; OW 2324): shown on arrival, faded out 4 s later; what the
+# player does at 6 s shows them again; at 12 s another word is a new prompt. Over fight+edges: flbench core --middle-clip <this>
+# --middle-out <folder>, or --timeline <this> --at <s>. tools\bench\h2timeline.h's lines.
+clip	14	30
+0	given.prompt_show = 1
+6	given.acted = true
+6.05	given.acted = false
+12	edges.prompts[1].word = "DOCK"

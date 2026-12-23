@@ -1,0 +1,55 @@
+# The arch and the HUD over one whole fight, part after part (package F1; tools\bench\h2timeline.h's lines), over
+# fight+middle+launchers+edges: at rest, the afterburner, cruise (charging, on, broken off), the shield under heavy fire and broken,
+# coming back, its generator destroyed, a launcher shot off, the hull low. A still: flbench core --timeline <this> --at <s>.
+clip	30	30
+0	own.shield = 0.8
+0	own.hull = 0.9
+0	own.power = 0.86
+0	own.engine = 0
+0	own.boost = 1
+0	fin.items[0].kind = 3
+0	fin.items[0].sub = 900
+0	fin.items[0].lost = false
+# the afterburner: 1 .. 3 s
+1	own.engine = 3
+1	own.boost = 1 -> 0.6 in 2
+3	own.engine = 0
+# the cruise charges 4 .. 6, stands 6 .. 7.5, charges again and is called off at 9
+4	own.cruise_charge = 0 -> 1 in 2
+4	own.engine = 4
+6	own.engine = 5
+7.5	own.engine = 0
+8	own.cruise_charge = 0 -> 0.5 in 1
+8	own.engine = 4
+9	own.engine = 0
+# heavy fire on the shield 10 .. 12.4, then it breaks
+10	own.shield = 0.74
+10.3	own.shield = 0.66
+10.6	own.shield = 0.58
+10.9	own.shield = 0.5
+11.2	own.shield = 0.42
+11.5	own.shield = 0.34
+11.8	own.shield = 0.25
+12.1	own.shield = 0.16
+12.4	own.shield = 0
+12.4	own.shield_state = 1
+# it comes back and fills
+15	own.shield_state = 0
+15	own.shield = 0.2 -> 0.7 in 3
+# its generator is destroyed
+19	own.shield = 0
+19	own.shield_state = 1
+19	fin.items[0].lost = true
+19	fin.items[0].lost_age = 0 -> 11 in 11
+# the missile launcher is shot off, the target far out of every reach
+23	weapons.launchers[0].health = 0
+0	weapons.launchers[0].reach = 1000
+0	weapons.launchers[1].reach = 1500
+0	weapons.launchers[2].reach = 2500
+24	target.range = 2600
+# the hull under fire and low
+25	own.hull = 0.7
+25.3	own.hull = 0.52
+25.6	own.hull = 0.36
+25.9	own.hull = 0.2
+26.2	own.hull = 0.12

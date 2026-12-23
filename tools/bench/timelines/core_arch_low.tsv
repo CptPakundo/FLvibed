@@ -1,0 +1,16 @@
+# The arch's low meters flash red, faster the nearer to empty (OW 2346, 2361), and the ship in the circle tells the news, over fight: the
+# hull at 20 % from 1 s, at 5 % from 5 s, repaired at 9 s; the shield at 15 % from 10 s; a weapon lost at 14 s; the afterburner's fuel at
+# 10 % from 16 s. A still: flbench core --timeline <this> --at <s>. tools\bench\h2timeline.h's lines.
+clip	20	30
+0	own.shield = 0.8
+0	own.hull = 0.9
+0	own.boost = 1
+0	own.engine = 0
+1	own.hull = 0.2
+5	own.hull = 0.05
+9	own.hull = 0.9
+10	own.shield = 0.15
+13	own.shield = 0.8
+14	weapons.guns[1].health = 0
+16	own.engine = 3
+16	own.boost = 0.1

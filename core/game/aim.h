@@ -8,13 +8,10 @@
 
 namespace aim
 {
-// Attitude at or below this counts as hostile (Freelancer's hostile threshold is -0.6).
-constexpr float kHostileAttitude = attitude::kHostile;
-
 struct Target
 {
     bool valid = false;    // the player has a target
-    bool hostile = false;  // the target's attitude towards the player is hostile
+    bool hostile = false;  // the target's attitude towards the player is hostile (attitude.h)
     bool inRange = false;  // Freelancer computed a lead point (target within gun range)
     bool onScreen = false; // the aim point projects inside the screen
     float attitude = 0;
@@ -26,8 +23,11 @@ struct Target
 };
 
 // The player's current target, evaluated now. flightFrame: screenX / Y / onScreen on the screen the ship is flown by
-// (fl::WorldToFlightScreen - the autopilot's view, the same in turret view), else on the screen the player sees (the HUD).
+// (fl::WorldToFlightScreen - the autopilot's view, the same in every view), else on the screen the player sees (the HUD).
 Target Current(bool flightFrame = false);
+// The same of any object in the system, selected or not, on the screen the ship is flown by: a gunner's target while the player has
+// something else selected. A selected part is Current's alone.
+Target Of(u32 id);
 
 // Steering (Freelancer mouse-flight units, see SetSteer) that turns the nose towards a world
 // point at full rate: a unit direction scaled by `scale`. False when not in space.
@@ -35,6 +35,9 @@ bool TurnTowards(const float world[3], float scale, float& sx, float& sy);
 // The same, proportional: full rate only beyond `fullAngle` (radians), less as the nose closes in - a calm, steady
 // approach without overshoot (navigation: fast dock). The full-rate version suits a fight (between targets).
 bool SteerTowards(const float world[3], float scale, float fullAngle, float& sx, float& sy);
+// Both keep a proportional zone at least two frames' full turn wide (core\game\steer_law.h FrameFloor), so a hard turn
+// settles on the aim at any frame rate; off (the autopilot's `steer_floor` 0, set each frame): full rate up to the aim.
+void SetFrameFloor(bool on);
 // A steering computed in the ship's own frame (sx along its right, sy along its up) restated for the game's mouse
 // flight, which turns the nose in a LEVEL frame - its right = nose x the system's up - not the ship's banked one
 // (measured 28 Oct 2026: banked by b, the ship turned b off the steering). The same steering on a level ship; near
@@ -46,9 +49,6 @@ void LevelSteer(float& sx, float& sy, const float* frame = nullptr, const float*
 
 // The reticle in gimbal aim: the screen centre, or the hostile target's lead cross within `cone` degrees of it, off every UI control.
 void Gimbal(float cone, float& x, float& y);
-
-// A stick's vertical value as what it points with: `invert_y` and the game's own option cancel as they do in flight.
-float LookY(float y);
 
 // Keep the aim cursor off every UI control (HUD bars, panels...): hovering one switches flight to
 // UI mode and held fire would click it. Uses Freelancer's hit test, so any HUD layout works.

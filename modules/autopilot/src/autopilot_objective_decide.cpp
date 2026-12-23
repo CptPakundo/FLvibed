@@ -1,5 +1,6 @@
 // Advanced Autopilot - the objective's decision: what the current objective asks, and starting it (DecideBody).
 #include "autopilot_impl.h"
+#include "clock.h"
 #include "game/flhash.h"
 #include "game/mission_live.h"
 #include "autopilot_ashride.h"
@@ -686,12 +687,12 @@ void DecideBody(const char* reason)
         {
             // disarmed by the script: a comm line whose end deactivates it was heard in the last 30 min (M10's
             // DX_M10_0460B_BOTZLER; the script's own state, observed - mission::Leash::offComms). Wall time: the host
-            // stamps the comm with GetTickCount64 (core\game\gameclock.h: never compared with the game clock).
+            // stamps the comm with flclock::WallMs64 (core\game\gameclock.h: never compared with the game clock).
             bool off = false;
             for (const u32 c : l.offComms)
             {
                 const unsigned long long at = HostCommHeardAt(c);
-                off = off || (at && GetTickCount64() - at < 30ull * 60 * 1000);
+                off = off || (at && flclock::WallMs64() - at < 30ull * 60 * 1000);
             }
             if (off)
             {
@@ -1182,53 +1183,11 @@ void DecideBody(const char* reason)
             return ShadowExit("mark-fight", Mode::Travel, 0, Action::ToMarks, StartTravel(0, p, 0, true));
         }
     }
-    // The survival intent: a Survive objective, or the mission's own title (host API v13: "ESCAPE FROM LIBERTY" - the
-    // objective "Defend Yourself!" can pass unseen). Kept for the whole mission (the title), across the
-    // objective mode's restarts (a docked scene and relaunch restarted it at Benford and it fought the cruisers).
-    const u32 title = HostObjectiveTitle();
-    if (title != g_survivalTitle)
-    {
-        g_survivalTitle = title;
-        g_survivalMission = false;
-        // By the title's string id first - the same in every language of the game (research A12: English
-        // words alone missed it in a translated install): 22602 "ESCAPE FROM LIBERTY" (M04), the story's one escape
-        // title (resources.tsv). The words stay as the fallback for a mod's own titles.
-        static const u32 kEscapeTitles[] = {22602};
-        for (const u32 id : kEscapeTitles)
-            g_survivalMission = g_survivalMission || title == id;
-        std::string t = title && !g_survivalMission ? events::IdsText(title) : std::string();
-        for (char& ch : t)
-            ch = static_cast<char>(tolower(static_cast<unsigned char>(ch)));
-        if (t.find("escape") != std::string::npos || t.find("flee") != std::string::npos ||
-            t.find("survive") != std::string::npos)
-            g_survivalMission = true;
-        g_survivalEnded = false;
-        space::Pilot sp;
-        g_survivalSystem = space::ReadPilot(sp) ? sp.system : 0;
-    }
-    // `survival_until_jump` (M04: "the entire mission up to and after Benford's destruction does
-    // not benefit from the player doggedly pursuing time on target. After the player jumps ... that's when speedrunning
-    // kills has meaning"): an escape is out of its system at the first jump - the title's stance ends there (the hunters,
-    // the wing and Mactan are fought by the normal rules: M04.mactan, +104 s over par, was the stance's 1200 m reach)
-    if (g_set.survivalUntilJump && g_survivalMission && !g_survivalEnded && g_survivalSystem)
-    {
-        space::Pilot sp;
-        if (space::ReadPilot(sp) && sp.system && sp.system != g_survivalSystem)
-        {
-            g_survivalEnded = true;
-            g_survivalMission = false;
-            g_obj.survival = false;
-            events::Push("autopilot objective survival ends: out of the mission's first system (%u -> %u)",
-                         g_survivalSystem, sp.system);
-        }
-    }
-    if (verb == ObjVerb::Survive && !g_survivalEnded)
-        g_survivalMission = true;
-    if (g_survivalMission && !g_obj.survival)
+    if (SurvivalMission(verb == ObjVerb::Survive) && !g_obj.survival)
     {
         g_obj.survival = true;
         events::Push("autopilot objective survival text=%u title=%u (no free fights: attackers within %.0f m only)",
-                     st.textId, title, kSurvivalReach);
+                     st.textId, g_survivalTitle, kSurvivalReach);
     }
     // pre_aggro: a ship the script is about to turn hostile, near us, is fought now, whatever the step (s12c: the bounty
     // hunters flagged 31 s before "Destroy the Bounty Hunters" while "Fly to Freeport 4" travelled on - a travel objective
@@ -1254,11 +1213,11 @@ void DecideBody(const char* reason)
     // Survival with something attacking us and no named target to deal with: stay with the friendly ship the mission
     // brought (its nearest marked / mission ship - Juni) and fight only what comes at us there; none: fight only the
     // close attackers (the combat's reach is kSurvivalReach under this stance).
-    // (`survival_calm`, the owner 29 Oct 2026: "better to save the effort and balance survivability and no taking hull
+    // (`survival_calm`, the maintainer 29 Oct 2026: "better to save the effort and balance survivability and no taking hull
     // damage, while remaining close to the upcoming objective" - the runners' M04 Unity section: 0-2 kills, hull lost
     // 0.0-0.04, run 1 parked at the Unity's hull: under the stance a "destroy" step and its marks are not pursued either)
     const bool calm = g_obj.survival && g_set.survivalCalm;
-    // `survival_stage` (speedrun knowledge; the owner, 29 Oct 2026, M04: "wasted some time before starting the first
+    // `survival_stage` (speedrun knowledge; the maintainer, 29 Oct 2026, M04: "wasted some time before starting the first
     // trade lane, it was busy fighting rather than sticking close to the trade lane. Remember - it's a speedrun, lookahead
     // knowledge is key"): under the calm stance a step with no place of its own ("Defend Yourself!", "Destroy the
     // Battleship Unity": 0, 0, 0 markers) waits where the script's next place is - M04: Trade Lane Ring 147, declared
@@ -1502,11 +1461,12 @@ void DecideBody(const char* reason)
         return ShadowExit(rule, Mode::Escort, lead, Action::SurviveStay, StartOrKeep(Mode::Escort, lead));
     };
     // A travel the mission flies with a leader it named (its formation order): stay in that formation - the trip's
-    // trigger may be the leader's arrival (M09 Ozu), and the leader is the mission's pace
+    // trigger may be the leader's arrival (M09 Ozu), and the leader is the mission's pace - unless it turned hostile (a neutral one
+    // leads too, as for every other formation: goalqueue.cpp Type::Formation)
     if (travelObjective && g_obj.missionLeader)
     {
         const space::Contact lc = FindContact(g_obj.missionLeader);
-        if (lc.id && lc.health != 0 && FriendlyContact(lc))
+        if (lc.id && lc.health != 0 && !HostileContact(lc))
             return ShadowExit("mission-form", Mode::Formation, lc.id, Action::MissionForm,
                               StartOrKeep(Mode::Formation, lc.id));
         g_obj.missionLeader = 0;

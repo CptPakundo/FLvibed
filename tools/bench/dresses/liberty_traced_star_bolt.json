@@ -1,0 +1,54 @@
+{
+  "_about": "Liberty's closed row (liberty_closed.json's cells, hold and service bars) with its motifs TRACED (arch_dress.h Motif::trace, core\\game\\screens\\motif_trace.h): each equipment picture drawn as its own shapes - lines where ridges hold its light, a filled core and a halo where it is a glow - crisp at any size, one rule for every texture. Choice (ii) for looks B and C: the install's nearest star and bolt drawn in place of the effect's own picture (data: drawTex / drawLib; the maintainer picks between (i) liberty_traced.json and (ii)).",
+  "name": "Liberty, closed row (LIb), motifs traced, B and C from the install's star and bolt",
+  "glassRim": [110, 110, 255],
+  "hold": {"gate": "fire", "bandPx": 3, "alpha": 0.85, "rgb": [94, 140, 234], "edgeWhite": 0.30, "lumMin": 0.75,
+           "body": [159, 47, 111], "bodyShare": 1.0},
+  "rows": [
+    {
+      "meter": "shield",
+      "shapes": [[-0.5, -1.26, 0.5, -1.26, 0.5, 1.435, -0.5, 1.435]],
+      "lean": 0.80, "pivotPx": -1.5, "gapPx": 3,
+      "body": [70, 115, 228], "bodyAlpha": 0.95, "shadeIn": 0.83, "shadeOut": 1.05, "bodyLight": 0.06,
+      "unlit": [20, 26, 65], "unlitAlpha": 0.92, "outline": [70, 105, 210], "outlineAlpha": 0.85,
+      "rimPx": 1.5, "rimWhite": 0.30, "rimAlpha": 1.0, "glowPx": 4.5, "glowAlpha": 0.30,
+      "motifs": [
+        {"_": "every picture: traced, one a cell", "trace": true, "alpha": 1.0, "white": 0.45, "unlit": 0.12},
+        {"_": "D: traced as a material, drawn as today's picture (liberty_closed.json's entry); flbench --motif-material on: its puffs", "tex": "smokecard", "trace": true, "count": 0, "pitchPx": 46, "alpha": 0.85, "white": 0.30, "gain": 1.6},
+        {"_": "B: the install's star in place of planetflare's glow", "tex": "planetflare", "trace": true, "alpha": 1.0, "white": 0.45, "unlit": 0.12,
+         "drawTex": "misslestar", "drawLib": "fx\\missleeffect.txm"},
+        {"_": "C: the install's bolt in place of lightningaxm's crackle", "tex": "lightningaxm", "trace": true, "alpha": 1.0, "white": 0.45, "unlit": 0.12,
+         "drawTex": "bllightning1", "drawLib": "fx\\lightning2.txm"}
+      ]
+    },
+    {
+      "meter": "hull",
+      "shapes": [[-0.5, -1.19, 0.5, -1.19, 0.5, 1.0, -0.5, 1.0]],
+      "lean": -0.80, "pivotPx": -1.5, "gapPx": 3, "align": true,
+      "body": [205, 80, 82], "bodyAlpha": 0.95, "shadeIn": 0.74, "shadeOut": 0.94, "bodyLight": 0.06,
+      "unlit": [26, 16, 30], "unlitAlpha": 0.92, "outline": [120, 40, 50], "outlineAlpha": 0.85,
+      "rimPx": 1.5, "rimWhite": 0.30, "rimAlpha": 0.9, "glowPx": 0, "glowAlpha": 0,
+      "motifs": [
+        {"_": "the hull's picture traced", "trace": true, "alpha": 0.75, "white": 0.30, "unlit": 0.12}
+      ]
+    },
+    {
+      "meter": "shield", "extra": true, "from": 4,
+      "_shape": "service bars: lat(qd - 0.80 x 33 / w, +5, +10, w, gap 9, edge 9), lit with their cell",
+      "shapes": [[-0.5, 2.30, 0.5, 2.30, 0.5, 2.74, -0.5, 2.74]],
+      "lean": 0.80, "pivotPx": -1.5, "gapPx": 9, "hub": false,
+      "body": [110, 151, 236], "bodyAlpha": 0.85, "shadeIn": 1.0, "shadeOut": 1.0, "bodyLight": 0,
+      "unlit": [52, 74, 160], "unlitAlpha": 0.62, "outlineAlpha": 0,
+      "rimPx": 0, "glowPx": 0, "motifs": [{"count": 1, "alpha": 0, "unlit": 0}]
+    },
+    {
+      "meter": "shield", "extra": true, "from": 4,
+      "_shape": "the second line at Y +14 (0.9 px sigma), the rim's colour x 0.8",
+      "shapes": [[-0.5, 3.03, 0.5, 3.03, 0.5, 3.19, -0.5, 3.19]],
+      "gapPx": 0, "hub": false,
+      "body": [70, 70, 210], "bodyAlpha": 0.8, "shadeIn": 1.0, "shadeOut": 1.0, "bodyLight": 0,
+      "unlit": [70, 70, 210], "unlitAlpha": 0.8, "outlineAlpha": 0,
+      "rimPx": 0, "glowPx": 0, "motifs": [{"count": 1, "alpha": 0, "unlit": 0}]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+# The navigation line straight ahead to a waypoint far off, seen end-on: the camera and the waypoint's kind; its points, as many as --line-ahead asks,
+# are made with the scene (tools\bench\flight\scene.cpp LineAhead).
+# over: its facts in place of the others'
+travel.line_kind = 0
+travel.view.fx = 0.46875
+travel.view.fy = 0.833333
+travel.view.cx = 0.5
+travel.view.cy = 0.5

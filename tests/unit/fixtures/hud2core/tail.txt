@@ -1,0 +1,4 @@
+# A hostile on the tail (sphere.carries: its mark), over fight.txt+threats.txt.
+# over: its facts in place of the others'
+situation.tail = true
+situation.tail_id = 101

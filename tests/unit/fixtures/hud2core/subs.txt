@@ -1,0 +1,20 @@
+# The subtitles (Model::subs, h2_subs.cpp; core\ui\subsbox.h): one line of Juni's room scene as the Subtitles module posts it,
+# its numbers from the game's dump of 12 Dec (`hud2 model` in Juni's scene, Save2b9b, at 1280x720). Over bars.txt: the one
+# element HUD 2 draws under the letterbox.
+# IN THE ONE 1920x1080 BASE (OW 2093; HUDSPACE, 18 Dec 2026): the bench draws a scene's lines at H / 1080 of these numbers, the
+# centre x about the screen's middle (tools\bench\flight\draw.cpp PlacesAt). They were placed for 800x600 (26 px, x 400, top 520,
+# foot 560, row 540): x 1080 / 600 here, so the line stands where it stood at 800x600 on every screen.
+# Its size 0.0433333 = 46.8 / 1080 = 26 / 600: the share of the height whose letters the game makes ahead (h2_ahead.h, the
+# module's own rule core\ui\subsbox.h PxOf: floor(H x size + 0.5)) equals the drawn line's 46.8 x H / 1080 rounded at every
+# height. The player's "large" (kSizes[2] 0.044) gives 48 px at 1080 but 26 at 600, which no one base size matches.
+subs.box = false
+subs.size = 0.0433333
+subs.lines[0].rgb = 8570365
+subs.lines[0].x = 960
+subs.lines[0].top = 936
+subs.lines[0].bottom = 1008
+subs.lines[0].px = 46.8
+subs.lines[0].age = 1.5
+subs.lines[0].rows[0].text = "Juni: We're right on course."
+subs.lines[0].rows[0].name = 6
+subs.lines[0].rows[0].y = 972

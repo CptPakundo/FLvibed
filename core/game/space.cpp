@@ -82,18 +82,20 @@ const Api& GetApi()
     return a;
 }
 
-bool Multiplayer()
+Session SessionKind()
 {
     const Api& a = GetApi();
     __try
     {
-        return a.singlePlayer && !a.singlePlayer();
+        return !a.singlePlayer ? Session::Unknown : a.singlePlayer() ? Session::SinglePlayer : Session::Multiplayer;
     }
-    __except (EXCEPTION_EXECUTE_HANDLER)
+    __except (AccessViolation(GetExceptionCode()))
     {
-        return false;
+        return Session::Unknown;
     }
 }
+
+bool Multiplayer() { return SessionKind() == Session::Multiplayer; }
 
 u32 OwnerPlayer(u32 id)
 {
@@ -147,7 +149,7 @@ void ClientRelease(const Api& a, void* obj)
 }
 
 // The client object's position (and orientation, row-major as pub::SpaceObj::GetLocation's Matrix).
-static bool ClientPose(const Api& a, u32 id, float pos[3], float* rot)
+bool ClientPose(const Api& a, u32 id, float pos[3], float* rot)
 {
     if (!a.enginePos)
         return false;
@@ -187,7 +189,7 @@ int g_lastLocation = 0; // pub::SpaceObj::GetLocation's last result code (diagno
 
 // The server's answer where the server holds the world (single player), else the client's own object (multiplayer;
 // also an object the server does not know).
-static bool ServerPose(const Api& a, u32 id, float pos[3], float rot[9])
+bool ServerPose(const Api& a, u32 id, float pos[3], float rot[9])
 {
     if (!a.getLocation)
         return false;
@@ -226,6 +228,12 @@ static bool Read(const Api& a, void* obj, bool ship, Contact& c)
             c.health = a.relHealth(obj, nullptr);
         if (a.maxHit) // ships and solars (weapon platforms, stations: whether guns can destroy them)
             c.maxHit = a.maxHit(obj, nullptr);
+        // its archetype (CreateID of its shiparch or solararch nickname: exported CObject::get_archetype + Root::get_id, as
+        // PlayerShipArch): HUD 2's icons draw its model's outline (modules\hud\src\npcicons.*, h2_pics.cpp Shapes)
+        const Accessors& ac = Acc();
+        if (ac.getArchetype && ac.rootId)
+            if (const void* r = ac.getArchetype(obj))
+                c.arch = ac.rootId(r);
         if (ship && a.target)
         {
             // CShip::get_target -> IObjRW (its get_id)
@@ -248,12 +256,6 @@ static bool Read(const Api& a, void* obj, bool ship, Contact& c)
                     c.dockPort = a.dockingPort(m, &port, &index) && port;
                 }
             c.jumping = a.jumping && a.jumping(obj, nullptr);
-            // its archetype (CreateID of its shiparch nickname: exported CObject::get_archetype + Root::get_id, as
-            // PlayerShipArch): HUD 2's ship icon draws its model's outline (modules\hud\src\npcicons.*)
-            const Accessors& ac = Acc();
-            if (ac.getArchetype && ac.rootId)
-                if (const void* r = ac.getArchetype(obj))
-                    c.arch = ac.rootId(r);
             c.lane = a.usingLane && a.usingLane(obj, nullptr);
         }
         return true;
@@ -718,15 +720,28 @@ const Accessors& Acc()
             a.equipId = reinterpret_cast<decltype(a.equipId)>(get("?GetID@CEquip@@QBEGXZ"));
             a.equipArch =
                 reinterpret_cast<decltype(a.equipArch)>(get("?EquipArch@CEquip@@QBEPBUEquipment@Archetype@@XZ"));
+            a.equipType = reinterpret_cast<decltype(a.equipType)>(get("?GetType@CEquip@@QBEIXZ"));
+            a.equipHealth = reinterpret_cast<decltype(a.equipHealth)>(get("?GetRelativeHealth@CEquip@@UBEMXZ"));
             a.projArch = reinterpret_cast<decltype(a.projArch)>(
                 get("?ProjectileArch@CELauncher@@QBEPBUProjectile@Archetype@@XZ"));
             a.rootId = reinterpret_cast<decltype(a.rootId)>(get("?get_id@Root@Archetype@@QBEIXZ"));
+            a.gunRange = reinterpret_cast<decltype(a.gunRange)>(get("?GetMunitionRange@CEGun@@QBEMXZ"));
+            a.gunPoints = reinterpret_cast<decltype(a.gunPoints)>(get("?CanPointAt@CEGun@@QBE_NABVVector@@M@Z"));
+            a.gunOrigin = reinterpret_cast<decltype(a.gunOrigin)>(get("?GetTurretOrigin@CEGun@@QBE?AVVector@@XZ"));
+            a.gunCanFire = reinterpret_cast<decltype(a.gunCanFire)>(get("?CanFire@CEGun@@MBE?AW4FireResult@@ABVVector@@@Z"));
+            a.muzzleCone = reinterpret_cast<decltype(a.muzzleCone)>(get("?MUZZLE_CONE_ANGLE@@3MA"));
+            a.walkBegin = reinterpret_cast<decltype(a.walkBegin)>(get("??0CEquipTraverser@@QAE@H@Z"));
+            a.walkNext = reinterpret_cast<decltype(a.walkNext)>(get("?Traverse@CEquipManager@@QAEPAVCEquip@@AAVCEquipTraverser@@@Z"));
         }
     return a;
 }
 
 bool IsClass(const void* o, const char* vt) { return hk::IsExportedClass(o, "common.dll", vt); }
 bool IsMunitionArch(const void* o) { return IsClass(o, "??_7Munition@Archetype@@6B@"); }
+bool IsRoundArch(const void* o)
+{
+    return IsMunitionArch(o) || IsClass(o, "??_7Mine@Archetype@@6B@") || IsClass(o, "??_7CounterMeasure@Archetype@@6B@");
+}
 bool IsLauncherArch(const void* o)
 {
     return IsClass(o, "??_7Gun@Archetype@@6B@") || IsClass(o, "??_7Launcher@Archetype@@6B@") ||

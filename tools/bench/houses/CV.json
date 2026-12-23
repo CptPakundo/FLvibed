@@ -1,0 +1,54 @@
+{
+  "_about": "Civilian (house.CV.*), the HoloHUD's house file (h2_house.h HouseRead). The whole look and its calm colour: approved on live frames (OW 1640, 1642). It is personas_r4's CV: r4.py fam('CV') draws the families' chain fam.py make('CV', state, 'medium'). Its values, paths under build\\package\\centre_rnd\\phase2\\holo_rnd\\personas_r4\\type\\fam\\: fam.py FAMS['CV'] (:625-630, named 'the stamped work plate' :725), shape sh_cv (:36-38, a pressed tray), CHIPS 'tray' (:105), its extras ex_cv (:245-256); its arch cells arch2.py s_cv (:82-86). Decided: house.CV.picture, .calm, .face, .row, .hold, house.family.CV (decided.tsv).",
+  "id": "CV",
+  "name": "Civilian",
+  "dress": "civilian_plates_traced.json",
+  "_dress": "house.CV.row: stamped octagon plates, 4 px taller than the row (arch2.py s_cv)",
+  "drawn": "house.CV.calm house.CV.face house.CV.row arch.house.rim; the wider dark rows (raster 'rows', every 4 px) drawn through the arch's lit cells with the patterns only; not drawn: the cells' pressed brace line (not traced as the row's mark, drawn by the HoloHUD arch and, since 12 Dec, HUD 2's), the khaki wash and the rows over the panels' body (the wash drawn under the arch's rows only: civilian_plates_traced.json field), the single line under the status word (tab 'under'), the arch's own khaki rail and hatching, the hold (the HoloHUD arch takes no Hold yet)",
+  "type": "CV",
+  "_type": "house.CV.face: Barlow Condensed (tools\\bench\\type_scheme.tsv CV)",
+  "fams": {"trim": [[206, 190, 146], [176, 162, 122]]},
+  "_fams": "fam.py FAMS['CV'] trim (206,190,146)-(176,162,122): the khaki of the work ships' painted sheet",
+  "look": {"second": 0.0, "cornerHot": 0.25, "emitter": 0.7, "gap": 0.30},
+  "_look": "fam.py FAMS['CV'] var: cornerhot 0.25, emitter 0.7, gap 0.30; its second line (1.7, in the trim) is the outer rail's neighbour there: here the inner line is off and the rail drawn (designer value, not asked: the HoloHUD's inner line takes the frame's colour only)",
+  "reach": [7, 7, 7, 21],
+  "life": {"line": 0.8, "glass": 0.2, "wide": 30, "every": 5, "rest": 0.3, "swell": 0.4, "band": 0.5},
+  "_life": "its calm motion (LifeHabit): a lamp running along; its numbers designer values, not asked",
+  "_reach": "the rail 5 u out (+1.4); under the foot the X-braced plate to 20 u (+0.7)",
+  "situations": {
+    "calm": [[56, 164, 236], [82, 142, 240]],
+    "travel": [[70, 238, 255], [150, 246, 255]]
+  },
+  "_situations": "fam.py FAMS['CV'] medium: calm (56,164,236)-(82,142,240), hue 210 (house.CV.calm: designer's value, not asked), travel (70,238,255)-(150,246,255); the other situations the base's (fam.py states_of)",
+  "panel": {
+    "_": "fam.py sh_cv (:36-38): a pressed tray, square shoulders, both lower corners folded in 12 u; under 40 u of height (CvF.box) 4 u",
+    "corners": ["square", "square", ["cut", 12, 12], ["cut", 12, 12]],
+    "smallH": 40, "small": ["square", "square", ["cut", 4, 4], ["cut", 4, 4]]
+  },
+  "chip": {"_": "fam.py CHIPS 'tray' (:105): the two lower corners cut 4 u", "corners": ["square", "square", ["cut", 4, 4], ["cut", 4, 4]]},
+  "ornaments": [
+    {"_": "the outer rail of painted sheet, 5 u out, 2.8 u, 0.62 (ex_cv :249)", "kind": "rail", "fam": "trim", "r": 5, "w": 2.8, "v": 0.62, "seg": 1, "minH": 60},
+    {"_": "under the foot: the hazard strip, eight bars leaning right, 3.4 u, every 10 u from 18 u in, 10 .. 18 u down, 0.9 (ex_cv :250-252); filled, not lines: paint on sheet, no glow of its own", "kind": "fill", "fam": "trim", "v": 0.9, "minH": 60, "rep": 8, "repDx": 10,
+     "pts": [{"x": [0, 0, 16], "y": [2, 0, 18]}, {"x": [0, 0, 20.2], "y": [2, 0, 18]}, {"x": [0, 0, 26.2], "y": [2, 0, 10]}, {"x": [0, 0, 22], "y": [2, 0, 10]}]},
+    {"_": "... and one X-braced plate, 52 x 11 u, 18 u from the right, 9 u down: its frame 1.4 u, 0.8 (ex_cv :253-254)", "kind": "ring", "fam": "trim", "w": 1.4, "v": 0.8, "minH": 60,
+     "pts": [{"x": [2, 0, -70], "y": [2, 0, 9]}, {"x": [2, 0, -18], "y": [2, 0, 9]}, {"x": [2, 0, -18], "y": [2, 0, 20]}, {"x": [2, 0, -70], "y": [2, 0, 20]}]},
+    {"_": "... its two braces, 1.3 u, 0.7 (ex_cv :255-256)", "kind": "line", "fam": "trim", "w": 1.3, "v": 0.7, "minH": 60,
+     "pts": [{"x": [2, 0, -70], "y": [2, 0, 9]}, {"x": [2, 0, -18], "y": [2, 0, 20]}]},
+    {"_": "(the second)", "kind": "line", "fam": "trim", "w": 1.3, "v": 0.7, "minH": 60,
+     "pts": [{"x": [2, 0, -70], "y": [2, 0, 20]}, {"x": [2, 0, -18], "y": [2, 0, 9]}]}
+  ],
+  "generic": {
+    "_": "the pressed tray: its one X-braced plate under the middle of the foot, the hazard strip to both sides of it (the maintainer, 10 Dec 16:06: \"Yes, all of them.\")",
+    "reach": [7, 7, 7, 21],
+    "panel": {"corners": ["square", "square", ["cut", 12, 12], ["cut", 12, 12]], "smallH": 40, "small": ["square", "square", ["cut", 4, 4], ["cut", 4, 4]]},
+    "ornaments": [
+      {"_": "the outer rail", "kind": "rail", "fam": "trim", "r": 5, "w": 2.8, "v": 0.62, "seg": 1, "minH": 60},
+      {"_": "the hazard strip at both ends, leaning out", "kind": "fill", "fam": "trim", "v": 0.9, "minH": 60, "rep": 8, "repDx": 10, "both": true, "minW": 290,
+       "pts": [{"x": [0, 0, 16], "y": [2, 0, 18]}, {"x": [0, 0, 20.2], "y": [2, 0, 18]}, {"x": [0, 0, 26.2], "y": [2, 0, 10]}, {"x": [0, 0, 22], "y": [2, 0, 10]}]},
+      {"_": "the X-braced plate under the middle: its frame", "kind": "ring", "fam": "trim", "w": 1.4, "v": 0.8, "minH": 60,
+       "pts": [{"x": [1, 0, -26], "y": [2, 0, 9]}, {"x": [1, 0, 26], "y": [2, 0, 9]}, {"x": [1, 0, 26], "y": [2, 0, 20]}, {"x": [1, 0, -26], "y": [2, 0, 20]}]},
+      {"_": "... its two braces", "kind": "line", "fam": "trim", "w": 1.3, "v": 0.7, "minH": 60, "both": true,
+       "pts": [{"x": [1, 0, -26], "y": [2, 0, 9]}, {"x": [1, 0, 26], "y": [2, 0, 20]}]}
+    ]
+  }
+}

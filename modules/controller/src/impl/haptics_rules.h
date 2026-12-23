@@ -1,5 +1,5 @@
 // FLvibed - the haptics engine's pure pieces (modules\controller\docs\HAPTICS.md). Header only, no system headers (the module sources include it
-// inside their namespace); unit tests tests\haptics_test.cpp and tests\haptics_engine_test.cpp. The game glue is haptics.cpp, the pads are haptics_render.h.
+// inside their namespace); unit tests tests\unit\haptics_test.cpp and tests\unit\haptics_engine_test.cpp. The game glue is haptics.cpp, the pads are haptics_render.h.
 //
 // game state -> Signals (one snapshot a frame) -> Engine: edges into events, the effect table (kEffects: a row per named effect - its category, the mass and
 // texture levels at full strength, an attack / hold / release envelope, repeats, a priority, a rate limit and its other cue), the mixer (voices, the maximum
@@ -26,7 +26,7 @@ enum Effect : int
     kHandBack,   // the Advanced Autopilot gave the ship back (today's pulse, unchanged)
     kConfirm,    // a box waits for the player's answer (the game's own popups; the autopilot's confirmations when built)
     kShieldUp,   // the failed shield came back
-    kHullBeat,   // the hull is critical: a beat on the failing bars' clock
+    kHullBeat,   // the hull is critical: a beat while its bar flashes
     kCollision,  // the ship struck something (the game's contact hit)
     kExplosion,  // a blast reached the ship
     kMissileNear, // a missile homes on the player: pulses by time to impact
@@ -101,7 +101,7 @@ struct EffectDef
 };
 
 // The table. The hand-back is today's pulse exactly (0.6, 0.6 x 0.6, 0.18 s flat), so the first five rows are the 100 % baseline as it shipped. The rest is a
-// first authoring, modules\controller\docs\HAPTICS.md 4, to be felt on the owner's pads.
+// first authoring, modules\controller\docs\HAPTICS.md 4, to be felt on the maintainer's pads.
 inline constexpr EffectDef kEffects[kEffectCount] = {
     {"hit_shield", kWorld, 0.20f, 0.65f, 0.0f, 0.04f, 0.10f, 1, 0.0f, 3, 0.20f,
      "the shield cue's edge (shield_cue) + the game's shield bar and impact sound", kClassDanger, 0.30f, 90, 240, 0.35f},
@@ -110,13 +110,13 @@ inline constexpr EffectDef kEffects[kEffectCount] = {
     {"shield_fail", kWorld, 1.00f, 0.80f, 0.0f, 0.10f, 0.25f, 1, 0.0f, 6, 1.00f,
      "the shield cue's failure flash + the game's shield collapse sound and empty shield bar", kClassDanger, 0.80f, 55, 280, 0.50f},
     {"handback", kAssist, 0.60f, 0.36f, 0.0f, 0.18f, 0.0f, 1, 0.0f, 6, 0.30f,
-     "the reticle cue's amber ring (reticle_cue) + the status line and the bar button going off", kClassPrompts, 0.0f, 90, 200, 0},
+     "the autopilot's colours leaving HUD 2 (the classic HUD: the reticle cue's amber ring, reticle_cue) + the status line and the bar button going off", kClassPrompts, 0.0f, 90, 200, 0},
     {"confirm", kPrompt, 0.15f, 0.50f, 0.0f, 0.05f, 0.03f, 2, 0.15f, 5, 1.50f,
      "the game's box itself (it pauses the game) + its prompt bar (A / B)", kClassPrompts, 0.20f, 120, 300, 0},
     {"shield_up", kWorld, 0.15f, 0.35f, 0.04f, 0.03f, 0.06f, 2, 0.16f, 3, 1.00f,
      "the shield bar refilling + the game's shield rebuilt sound", kClassDanger, 0.0f, 100, 260, 0},
     {"hull_beat", kWorld, 0.35f, 0.05f, 0.02f, 0.05f, 0.10f, 1, 0.0f, 5, 0.30f,
-     "the hull bar's breath, on the same clock + the game's damage arcs", kClassDanger, 0.0f, 55, 160, 0},
+     "the hull bar's flashing + the game's damage arcs", kClassDanger, 0.0f, 55, 160, 0},
     {"collision", kWorld, 0.90f, 0.45f, 0.0f, 0.10f, 0.14f, 1, 0.0f, 5, 0.25f,
      "the game's collision sound, the HUD's hit arrow and the hull bar", kClassDanger, 0.50f, 70, 180, 0.60f},
     {"explosion", kWorld, 0.70f, 0.20f, 0.0f, 0.05f, 0.45f, 1, 0.0f, 4, 0.30f,
@@ -711,7 +711,7 @@ enum class FireState : int
 // The guns' verdict from the game's own CEGun::CanFire at a far point ahead (space::GunFireAt; FireResult: 0 destroyed, 1 disabled, 2 refire, 3 ammo, 4 power, 5 angle,
 // 6 cruise, 7 lane, 8 cloak, 9 ok). One gun able to fire, or only waiting for its refire, is enough. `guns`: mounted guns, -1 unknown; `excluded`: the control exclusion in
 // flight, or cruise from the charge on: the caller's word, because the codes alone cannot say it under held fire. CanFire asks the refire clock first, and that clock runs
-// with no shot leaving the ship (docs\FREELANCER_RE.md "FireResult"), so 2 says nothing about a lock: `was`, the last state, stands on it. An empty or unread list says
+// with no shot leaving the ship (docs\game\missions.md "FireResult"), so 2 says nothing about a lock: `was`, the last state, stands on it. An empty or unread list says
 // nothing either, so nothing stands a wall on a read that failed.
 inline FireState FireStateOf(const int* codes, int n, int guns, bool excluded, float power, FireState was = FireState::Ready)
 {
@@ -822,7 +822,7 @@ class Bed
             o.bed = (rest + swell_ * 0.18f) * atten * (0.4f + 0.6f * Clamp01(s.throttle));
             o.bedHz = 30.0f * (1.0f + Lerp(e.pitchLow, e.pitchHigh, Clamp01(s.throttle)) / 100.0f);
         }
-        // the afterburner: on the left trigger alone (the owner, 7 Nov 2026: "make boost only vibrate the left trigger") - its stance's vibration on a
+        // the afterburner: on the left trigger alone (the maintainer, 7 Nov 2026: "make boost only vibrate the left trigger") - its stance's vibration on a
         // DualSense, its trigger motor on an Xbox pad (the stances, section 7). Was: mass and a noise band in the grips as well
         Ramp(burn_, world && s.burner && !s.cruiseEngaged, dt, 0.2f);
         // the tractor's pull, a nebula's slow pressure and static
@@ -839,7 +839,7 @@ class Bed
             o.bed = kBedCap;
         if (o.mass > kBedCap)
             o.mass = kBedCap;
-        // the cruise charge: the build that earns the release, from the inside out as its meter fills from the middle out (the owner, 7 Nov 2026: "make
+        // the cruise charge: the build that earns the release, from the inside out as its meter fills from the middle out (the maintainer, 7 Nov 2026: "make
         // cruise charging not rumble the whole controller, but rather 'build up' the rumble from inside outwards, just like how it shows on screen"): a
         // light, high texture first, small and close; the deep mass that fills both hands joins from a third of the charge and grows to the release.
         // Was: the mass at once from the start (the whole pad), the texture late
@@ -903,8 +903,8 @@ class Bed
 };
 
 // ---------------------------------------------------------------- the failing hull's beat
-// The HUD's failing bars' clock (modules\hud\src\hud2_bars.h: on under 25 %, off over 30 %, 1.25 Hz at 25 % to 2.9 Hz at nothing), so the beat and the bar agree without
-// either reading the other: a module reads no other module.
+// On and off where the HUD's failing bars are (modules\hud\src\hud2_bars.h: under 25 %, over 30 %), at its own rate, 1.25 Hz at 25 % to 2.9 Hz at nothing: the bars flash
+// faster since 20 Dec 2026 (OW 2361, to 6 Hz), where this beat of 0.17 s would run into one rumble.
 inline float BeatRate(float hull) { return 1.25f * powf(2.9f / 1.25f, 1.0f - Clamp01(hull / 0.25f)); }
 
 // ---------------------------------------------------------------- the engine
@@ -1046,7 +1046,7 @@ class Engine
             Fire(kFireLocked, 1.0f, now, g, 0, s.fireMask);
         else if (s.fire == FireState::Empty && s.fireHeld)
             Fire(kGunDry, 1.0f, now, g, 0, s.fireMask);
-        if (s.launcherPressed && s.Cruising()) // nothing launches in cruise (docs\FREELANCER_RE.md "Weapons")
+        if (s.launcherPressed && s.Cruising()) // nothing launches in cruise (docs\game\combat.md "Weapons")
             Fire(kFireLocked, 1.0f, now, g);
     }
 

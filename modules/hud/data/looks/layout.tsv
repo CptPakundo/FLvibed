@@ -1,0 +1,183 @@
+# Where every element of HUD 2 stands (WP2 step 4, 12 Dec 2026: the places that were kRows' columns in
+# modules\hud\src\h2\h2_elements.cpp). What an element IS - its kind, scenes, the facts it reads, its pad focus, its z band, its
+# reference box - stays code (h2_elements.cpp kElements); its place is here. A new kind of drawing needs code; its place never
+# does. Read by h2_elements.cpp ReadLook (every look file's reader: h2_lookfile.h). UTF-8, cells by TAB, '#' a comment.
+# SHIPPED: the game reads EXE\FLvibed\looks\layout.tsv once, when HUD 2 goes on (modules\hud\src\h2_game.cpp
+# Looks; deploy.ps1, package.ps1 and the Setup copy modules\hud\data\looks\). The look worn is
+# `standard` (h2_game.cpp kLayoutKey). Missing, refused or no
+# look of that key: no element has a place, so the new HUD stays off and the game's own HUD stays; `hud2 core status` says
+# why, with the line. `flbench core --layout <this file>` draws its first look, --layout-look <key> another. A layout preset
+# (hud2_presets.md 3) is one more look here, under its picker word.
+#
+# look   key  from  note                  a new look; `from` a look above it to start as a copy of (- none)
+# order  key  element element ...         every element, in the order of placing: an earlier one wins, a later one gives way
+#                                         (its steps, then it hides). The panels (h2_elements.h ElementDef::fixture: the arch,
+#                                         card, list, weapons, pad, nn) never do: they stand at their home, all their rows
+# set    key  keep  px                    the room between an element and the one it stands on (px at 1080, 0 .. 200): an
+#                                         `on` home's with no y, and the prompts' second place's (h2_elements.cpp kElements)
+# set    key  edge_gap  px                the corners' one room from the screen's edges (px at 1080, 0 .. 200; times H / 1080):
+#                                         ONE distance for all four corners (his pick A of 9 Dec; the bench plan section 9
+#                                         item 1), the docked windows' room from the edge and the page's too (h2_elements.h
+#                                         EdgeGapPx). Required, as the keep: a look without it is refused
+# el     key  element  field  value ...   one of an element's fields:
+#   home    top_left | top_right | bottom_left | bottom_right   a corner: its room from the edges is the one gap of every corner
+#                                         (the look's edge_gap above): no x, no y
+#           bottom_centre | screen | given   centred at the foot (the arch) | the whole screen (marks at screen points) | where
+#                                         its own measure says (another module's window): no x, no y
+#           top_centre [element]          from the middle of the top edge (x 0: centred there, moved aside into the edge's free
+#                                         span; the element: where its marks go when they leave)
+#           on <element>                  over that element, its outer edge on the element's (y: the room between, else the keep); the
+#                                         element not shown: in that element's own place
+#           left_of <element>             beside it on the left, their feet on one line (x: the room between, y: up from its foot)
+#           under <element>               under it, its drawer: its outer edge on the element's, the room between its own look's (no
+#                                         x, no y); the element not shown: under what that one hangs under, if it does, else nor is it
+#                                         (one never hidden: the chat, the typing box: then from that one's own corner)
+#   x  y    px at 1080 (times H / 1080), -4000 .. 4000; only where the home reads them
+#   w       its width, u, 0 .. 4000 (a panel's: its content's room and the spacing's two insets, h2_elements.h kSpacing;
+#           a word-fitted one's most: its least is the look's min_w, edges.tsv)
+#   cap     its box's widest, px at 1080 (times H / 1080), the same at every HUD size, 0 .. 4000 (0: none); no line: the
+#           code's own (h2_elements.cpp kElements, Capped: the list's 270, measured - never uncapped by a missing line). A panel whose
+#           content grows (the list's names) grows to it and cuts what asks more (h2_panels_kit.h RowMost; OW 2128-2130, 2139)
+#   rows    its rows (a list's, the card's; the pad's row form: its cells a line), then its rows at each give-way step, at most
+#           three, none more than the one before; none: no rows (a panel's: the most, no step)
+#   stay    1: gives way by its sizes first, slides off its home only where none of them has room
+#   leaves  1: still in the clear centre at its last step it goes, rather than stand there (his 9 Dec 11:29: "Help, then
+#           notes, then rows" - the help and the notes go, rows and warnings stay)
+# The docked pages, menus and pop-ups (window0 .. window6) stand where their descriptions put them: no lines here.
+# The numbers are kRows' of 12 Dec 2026, each one's source as its comment there said (PX4's: px4_panels.cpp Build; his
+# decided places by their OW line).
+
+look	standard	-	PX4's panels low in the corners beside the arch (hud2_presets.md 3.2, OW 1156): Corners' places, the default
+# the navigation line first: every panel, the arch and the marks draw over it (approved 03:40 9 Dec); the letter block before
+# the panels' cards, which give it room; the maneuver row before all else at the top centre (it
+# stands as long as he flies); the column between the Neural Net panel and the contact list - the picker, the side chat, the typing
+# box, each after what it hangs from or keeps clear of - before the other edge rows so its room is kept; the warnings' answer before the notices so the one-off notices give way first; the card's drawer before all that stands in
+# the card's corner, so it stays on the card, and after the weapons box and the pad so a held button costs them no row; the screen
+# elements after the panels
+order	standard	navline	arch	card	list	letters	weapons	pad	nn	maneuvers	picker	chat	typing	spoken	objective	comm	warnings	ownship	notice	prompts	moves	sphere	middle	travel	nearest	goals	lbhints	lbtop	sense	tooltip
+# PX4's keep between an element and the one it stands on (px4_panels.h kKeepH 0.012 H; px4_panels.cpp:1429 consAbove)
+set	standard	keep	12.96
+# PX4's side margin, every corner's room from the screen's edges (his pick A of 9 Dec: 18 px at 1080; until 12 Dec the code's
+# h2_elements.h kEdgeGapShareH)
+set	standard	edge_gap	18
+
+el	standard	navline	home	screen
+el	standard	arch	home	bottom_centre
+# the target card: 420 u of room + the two insets (PX4's 440 u outline at the spacing's first inset, PANELPAD 5 Dec); its five
+# rows and the title
+el	standard	card	home	top_right
+el	standard	card	w	444
+el	standard	card	rows	6
+# the contact list: 380 u of room + the insets at most (a long name whole: as wide as its names ask, h2_panels_list.cpp ListWidth). With keyboard and mouse its five filter tabs (his
+# 12 Dec 19:22) stand inside it, under its header, across this width (the list then at its whole width: h2_panels_list.cpp ListTabs)
+el	standard	list	home	bottom_left
+el	standard	list	w	404
+# its cap (OW 2128-2130 "Grow with names, to that cap"): the room beside the arch at 5:4, the narrowest screen - its box's
+# corner off the arch's circle by the arch's clearance (0.006 H) at 1350 x 1080 and 1280 x 1024: 270.7 at all three sizes,
+# measured on the bench 18 Dec (hudspace\build\diag\notes.md "List B build")
+el	standard	list	cap	270
+# its hard cap (OW 2271, 2296): the game's own 8 one-line rows together, the allies' rows and a long name's further lines in
+# them - fewer where 8 would not leave the side chat its least lines under the Neural Net panel (one rule at every size:
+# h2_panels_list.cpp CapRows; 19 Dec: 8 at Small and Normal, 7 at Large). It counts ships: the mouse's filter icons are no row
+el	standard	list	rows	8
+el	standard	letters	home	given
+# the weapons box: 380 u of room + the insets at most, its cap the contact list's (the arch stands in the middle: the room beside
+# it is the same on both sides), a longer name on more lines; a row a gun, 16 at most
+el	standard	weapons	home	bottom_right
+el	standard	weapons	w	404
+el	standard	weapons	cap	270
+el	standard	weapons	rows	16
+# the D-pad sub-panel: above and to the right of the weapons box (weap.dpad, OW 1148, 1239: "up there"), its right edge on
+# the box's, the keep between; its row form (keyboard and mouse) 2 cells a line
+el	standard	pad	home	on	weapons
+el	standard	pad	w	400
+el	standard	pad	rows	2
+# the Neural Net panel top left (OW 1232 18a): 315 u at most (its words' width down to its min_w, edges.tsv; until 12 Dec
+# edges.tsv's max_w over a 334 u row); 12 rows of height, or what its column leaves it (h2_edges.cpp NnMost): the goal and the
+# warnings first, then the Neural Net's spoken line whole (12 Dec 18:27: "In the Neural Net panel"), then the rest
+el	standard	nn	home	top_left
+el	standard	nn	w	315
+el	standard	nn	rows	12
+# the maneuver row for the player at the mouse (his 11 Dec 03:36: "Top centre"), 18 px down; one line wherever the top edge's
+# free span holds it now (his 12 Dec 17:58: "one wide row"), else as few lines as fit (h2_edges.cpp MeasureEdges)
+el	standard	maneuvers	home	top_centre
+el	standard	maneuvers	y	18
+el	standard	maneuvers	w	760
+el	standard	maneuvers	rows	2
+# the target picker over the contact list at the keep (OW 1287 card 7, "This"; 8 rows, 5, 3: contenders.md 1.6 "up to 8 (5 at
+# 800x600)"; 1 only where a Neural Net panel near its tallest leaves the chat's least lines and no more at Large)
+el	standard	picker	home	on	list
+el	standard	picker	w	334
+el	standard	picker	rows	8	5	3	1
+# the side chat right under the Neural Net panel, growing down (the maintainer, 19 Dec, OW 2271): 8 lines at most, as many as its
+# room down to the list or the picker holds, edges.tsv chat_least of them always; the typing box at its foot, as wide. 331 u (276
+# until 22 Dec 2026; the maintainer: "side chat should be a allowed a bit more width relative to screen size"), and no more
+# than the room beside the clear centre on a narrow screen (h2_edges.cpp ChatWide)
+el	standard	chat	home	under	nn
+el	standard	chat	w	331
+el	standard	chat	rows	8
+el	standard	typing	home	under	chat
+el	standard	typing	w	331
+el	standard	typing	rows	3	2	1
+# the line spoken to the player with its head, top centre (OW 1283, 1284): a drawer (the maintainer, 21 Dec 2026 16:43), out of
+# the foot of the outline of the panel that stands there, over its ornaments (OW 2607, 2608), and as wide, that panel's own outline and light going down round it (OW 2609-2611: every drawer is a part of its panel), else out of the screen's top edge (ElementDef::drawerDown: y 0: OW 2606). A new
+# objective's bare line in the same place while none is spoken (its marks go to the Neural Net panel's row)
+el	standard	spoken	home	top_centre
+el	standard	spoken	y	0
+el	standard	spoken	w	760
+el	standard	spoken	rows	2
+el	standard	objective	home	top_centre	nn
+el	standard	objective	y	18
+el	standard	objective	w	760
+el	standard	objective	rows	2
+# the head of who speaks alone: top centre, the spoken line's own place and slide - under a panel standing there (the
+# maintainer, 18 Dec 17:25, OW 2156: "always top and center except it accompanies subtitles at the top center"); with a line
+# spoken at the top centre it stands in that line's box, left of the words (h2_edges.cpp HeadInLine; OW 1283)
+el	standard	comm	home	top_centre
+el	standard	comm	y	18
+# the warnings' answer's box on the D-pad cluster that answers them, growing up (OW 9 Dec 06:15)
+el	standard	warnings	home	on	pad
+el	standard	warnings	w	334
+el	standard	warnings	rows	4	2	1	1
+# the own ship's tag top right in calm, 240 u at most; the notices under the target card (map A, unit 4 card 2, OW 1284),
+# 420 u at most (both until 12 Dec edges.tsv's max_w over a 300 u row): a top home placed after another on the same edge
+# slides down under it. The notices: 420 px at most at every size, and no wider than the room beside the clear centre on the
+# screen (what `leaves` at a top corner: h2_frame.cpp Place), so more or longer words only make them taller and never fold one away
+el	standard	ownship	home	top_right
+el	standard	ownship	w	240
+el	standard	ownship	rows	2
+el	standard	notice	home	top_right
+el	standard	notice	w	420
+el	standard	notice	cap	420
+el	standard	notice	rows	5	3	2
+el	standard	notice	leaves	1
+# the prompts left of the weapons box, their feet on one line, the edges' gap between; where the arch's outline reaches
+# them they rise straight up by what it needs at that screen and no more (the maintainer, 18 Dec 17:25, OW 2157: "raised
+# dynamically to avoid the arch if necessary. One rule that handles any aspect ratio": Place's slide off the arch's circle,
+# the box gate's arch rule). Their second place on the warnings' answer (code, 10 Dec) stays only where no rise has room -
+# none of the 15 screens x 3 sizes; their rows 4, 3, 2, 1 as the room allows
+el	standard	prompts	home	left_of	weapons
+el	standard	prompts	x	18
+el	standard	prompts	rows	4	3	2	1
+el	standard	prompts	leaves	1
+# the movement prompts (REVERSE, CRUISE, DOCK, GO TO, STOP...) the mirror, right of the target list by the same rule (the
+# maintainer, 18 Dec 22:48, OW 2215 "Split by kind"), past the hit bursts outside the list's edge (OW 2273: h2_panels_list.cpp
+# kBurstOut); the use prompts (TURRET, TRACTOR, TARGET) stay left of the weapons
+el	standard	moves	home	right_of	list
+el	standard	moves	x	40
+el	standard	moves	rows	4	3	2	1
+el	standard	moves	leaves	1
+el	standard	tooltip	home	screen
+el	standard	sphere	home	screen
+el	standard	middle	home	screen
+el	standard	travel	home	screen
+# ENEMIES NEARBY + the targeting press: "Keep, top right" (OW 1232 23b), the card's place (it stands only without a target)
+el	standard	nearest	home	top_right
+el	standard	nearest	w	324
+el	standard	nearest	rows	3
+# the autopilot goal panel: its place the top centre's ladder, found in its paint (contenders.md 1.8)
+el	standard	goals	home	screen
+el	standard	goals	rows	8
+el	standard	lbhints	home	screen
+el	standard	lbtop	home	screen
+el	standard	sense	home	screen

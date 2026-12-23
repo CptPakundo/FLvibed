@@ -1,0 +1,63 @@
+{
+  "_about": "The HUD Bench's words (audit 344_ 2.7), one file: the window (/api/about) and the command line's help (show.ps1) read it. A trust stamp is drawn only from this table and always with its word; the window refuses any other (bench.js Stamp).",
+  "app": "HUD Bench",
+  "places": ["Workbench", "Review", "Design"],
+  "stamps": {
+    "proven": { "word": "Proven", "mark": "filled", "means": "equal to the game's own drawing of this moment at this size" },
+    "not_proven": { "word": "Not proven", "mark": "empty", "means": "drawn by the bench and never compared, or compared and found different" },
+    "preview": { "word": "Preview", "mark": "dashed", "means": "your unsaved change, drawn fast; never Proven before it is kept and built" }
+  },
+  "checks": {
+    "T1": "Shown too briefly",
+    "T2": "Game window showing through",
+    "T3": "Jumps",
+    "T4": "Never settles",
+    "T5": "How fast it flashes (no limit)",
+    "T7": "Text changes after opening",
+    "overlap": "Overlap",
+    "cut": "Cut off",
+    "offscreen": "Off the screen",
+    "keepout": "Too close to the kept-clear area",
+    "floor": "Text too small",
+    "contrast": "Low contrast",
+    "required": "A needed part is missing",
+    "cost": "Costs too much to draw"
+  },
+  "transitions": {
+    "_about": "A watcher's transition (tools\\bench\\watch.ps1's tags: <verb>_<what>) in the window's words. USER_STORY_STAR is the Neural Net's log (core\\game\\nnwin.cpp kCmdLog), USER_PLAYER_STATS its player status (docs\\research\\fluf.md); open_final is the ship dealer's final stage (watch.ps1). A tag not here is shown as it is written.",
+    "verbs": { "open": "Opening", "close": "Closing", "leave": "Leaving" },
+    "what": {
+      "jobs": "the job board", "news": "the news", "repair": "repair", "ships": "the ship dealer", "ships2": "the ship dealer, again",
+      "equipment": "the equipment dealer", "commodity": "the commodity trader", "final": "the ship dealer's final stage",
+      "USER_NAV_MAP": "the map", "USER_INVENTORY": "the inventory", "USER_PLAYER_STATS": "the player status", "USER_HELP": "help",
+      "USER_STORY_STAR": "the log"
+    }
+  },
+  "controls": {
+    "_about": "The game's own controls a watcher's finding names (the trace's control paths), in plain words; the first part of a path is looked up when the whole is not. Any other is shown by its code name.",
+    "ToolTip": "The game's tooltip",
+    "NavBar/ScaledBackground": "The room bar's background",
+    "NavBar": "The room bar",
+    "NN_MissionVendor": "The game's own Job Board window",
+    "NN_MainButton": "The Neural Net's buttons",
+    "NN_Repair": "The game's repair window",
+    "NN_Dealer": "The game's dealer window",
+    "NN_Inventory": "The game's inventory window"
+  },
+  "layout": {
+    "_about": "A layout number's name (<preset>.<context>.<element>.<key>, flbench layout-names) in plain words for the Change tab and Keep; a word not here is shown as written.",
+    "presets": { "standard": "Standard", "focus": "Focus", "guided": "Guided", "speedrun": "Speedrun" },
+    "contexts": { "combat": "fight", "calm": "calm flight", "arrival": "arrival", "autopilot": "autopilot", "lane": "trade lane", "reticle": "reticle", "bundle": "bundle" },
+    "elements": { "loadout": "loadout panel", "ship": "ship panel", "card": "target card", "threats": "threat list", "nav": "nav panel", "comm": "comm panel",
+      "context": "context line", "hints": "hints", "hold": "hold prompt", "list_toggle": "list toggle", "ring": "ring", "timer": "timer", "reticle": "reticle",
+      "cruise_row": "cruise row", "existing": "existing", "new": "new" },
+    "keys": { "x": "left", "y": "top", "w": "width", "h": "height", "x0": "left edge", "x1": "right edge", "y0": "top edge", "y1": "bottom edge", "dy": "vertical offset",
+      "r": "radius", "row_h": "row height", "rows": "rows", "w_max": "largest width", "h_max": "largest height" }
+  },
+  "words": {
+    "moment": "Moment",
+    "sequence": "Sequence",
+    "keep": "Keep this change",
+    "variant": "Save as a variant"
+  }
+}

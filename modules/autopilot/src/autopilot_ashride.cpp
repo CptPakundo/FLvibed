@@ -1,5 +1,5 @@
 // Advanced Autopilot - `ash_ride` (the M02 Ashcroft escalation notes' second data pass, private: "The ONE proposal", adapted to its P0
-// fact and the owner's correction of 31 Oct 2026: an engine kill out of cruise coasts straight on the velocity, cruise is
+// fact and the maintainer's correction of 31 Oct 2026: an engine kill out of cruise coasts straight on the velocity, cruise is
 // lost and the engine back on needs the 8.5 s charge). The adapter over the pure half ash_ride.h:
 //  0 armed   - the stage's fight on the last ship (the decision: AshRideArm -> the stage verdict "fight") until its shield
 //              is down and its hull <= 0.6 (ashride::Leave) -> `ash-ride leave-escort`, `ash-ride loop`;
@@ -272,7 +272,7 @@ void AshRideFrame(Out& out)
     memcpy(f.vel, k.vel, sizeof(f.vel));
     f.mySpeed = speed;
     f.cruising = cruising;
-    // (the charge still to run: engaged -> its time left; not engaged -> the whole charge, the owner's 8.5 s)
+    // (the charge still to run: engaged -> its time left; not engaged -> the whole charge, the maintainer's 8.5 s)
     f.chargeLeftS = !haveFm                   ? 0.0f
                     : !fm.cruiseEngaged        ? (fm.cruiseChargeTime > 0 ? fm.cruiseChargeTime : lookahead::kOurCharge.slowS)
                     : fm.cruiseChargeElapsed >= 0 && fm.cruiseChargeElapsed < fm.cruiseChargeTime

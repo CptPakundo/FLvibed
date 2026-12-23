@@ -1,4 +1,4 @@
-// Shared-memory debug channel used by tools\harness\flsub.ps1 (commands to the running game, replies back).
+// Shared-memory debug channel used by tools\test\harness\flsub.ps1 (commands to the running game, replies back).
 #pragma once
 #include "common.h"
 

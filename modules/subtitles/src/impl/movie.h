@@ -20,6 +20,4 @@ void OnStop();
 void Shutdown();
 // debug `moviesample on|off`: the frame sampler for the lines' backing box (off: no frame reads; the audio A / B)
 std::string SetSampling(bool on);
-// Every loaded line's speaker and text, concatenated (the characters the font must hold; display::SeedGlyphs).
-std::wstring Text();
 } // namespace movie

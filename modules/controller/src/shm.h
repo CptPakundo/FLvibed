@@ -1,4 +1,4 @@
-// Shared-memory channel used by external test/debug tools (see tools\harness\flctl.ps1).
+// Shared-memory channel used by external test/debug tools (see tools\test\harness\flctl.ps1).
 // Lets a script feed a virtual gamepad and send debug commands to the running game.
 #pragma once
 #include "common.h"
@@ -22,7 +22,7 @@ struct ShmBlock
     char cmd[1024];
     char reply[60 * 1024];
 
-    // ---- v2 (IDEAS T36 slice 1): the device-layer test pads. While devActive != 0 the XInput slots 0-3
+    // ---- v2 (tools\test\research.md T36 slice 1): the device-layer test pads. While devActive != 0 the XInput slots 0-3
     // are served from devSlot instead of the system's XInput (gamepad.cpp), so a test pad takes a real pad's whole path:
     // the slot scan, unplug / replug, the focus gate, the glyph family from its vendor, rumble. The virtual pad above
     // stays the focus-free harness hand, merged after the read.
@@ -46,7 +46,7 @@ struct ShmBlock
         u32 frame;     // the game's heartbeat when it was sent
     } devRumble[16];
 
-    // ---- v3 (WORK_QUEUE Q5 slice 2, IDEAS T36 slice 2): the SDL virtual test pads (pad_backend 1; TEST ONLY,
+    // ---- v3 (tools\test\research.md T36 slice 2): the SDL virtual test pads (pad_backend 1; TEST ONLY,
     // the host's debug `sdlpad attach <xbox|ps5|switchpro> [slot]` / `detach`: modules\controller\src\host\sdlpad.cpp). The tool
     // writes each slot's state in the XInput form; the host's SDL thread sets it on the slot's SDL virtual device before
     // every read, so it comes back through SDL's whole gamepad layer; the host records what SDL sent to the device.
@@ -76,7 +76,7 @@ static const u32 kShmMagic = 0x54434C46; // 'FLCT'
 static const u32 kShmVersion = 3;
 static const u32 kDevForeground = 1;
 static const u32 kSdlOutRumble = 1, kSdlOutTriggers = 2, kSdlOutEffect = 3;
-// The tools write these offsets (tools\harness\flctl.core.ps1 Set-FLDevPad / Get-FLDevRumble): keep them in step.
+// The tools write these offsets (tools\test\harness\flctl.core.ps1 Set-FLDevPad / Get-FLDevRumble): keep them in step.
 static_assert(offsetof(ShmBlock, devActive) == 62512, "shm v2 layout: devActive");
 static_assert(offsetof(ShmBlock, devSlot) == 62520 && sizeof(ShmBlock::DevSlot) == 36, "shm v2 layout: devSlot");
 static_assert(offsetof(ShmBlock, devRumble) == 62668 && sizeof(ShmBlock::DevRumble) == 20, "shm v2 layout: devRumble");

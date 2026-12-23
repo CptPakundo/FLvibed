@@ -1,0 +1,11 @@
+# over lb_map1.txt: the offer with ENGINE KILL (L3, glyph 10) and COCKPIT VIEW (B, glyph 1) too (core\ui_meta.h common.layer)
+pad.entries[8].act = 9
+pad.entries[8].button = 10
+pad.entries[8].ready = true
+pad.entries[8].word = "ENGINE KILL"
+pad.entries[8].icon = none
+pad.entries[9].act = 11
+pad.entries[9].button = 1
+pad.entries[9].ready = true
+pad.entries[9].word = "COCKPIT VIEW"
+pad.entries[9].icon = none

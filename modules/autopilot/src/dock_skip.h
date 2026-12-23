@@ -1,5 +1,5 @@
 // `skip_dock_scene`'s pure half: whether the dock on the docking camera is the autopilot's own, and which object it is.
-// Facts in, verdict out - no game call, no statics - so tests\dock_skip_test.cpp runs the same code as the game. The impure
+// Facts in, verdict out - no game call, no statics - so tests\unit\dock_skip_test.cpp runs the same code as the game. The impure
 // adapter is OwnDock / OwnDockObject in autopilot.cpp; the skip itself DockSkip in autopilot_watch.cpp. Compiled into the
 // autopilot's logic and, plain, into build\test\fltest.exe; no system headers here (core\pre.h / common.h have them).
 #pragma once

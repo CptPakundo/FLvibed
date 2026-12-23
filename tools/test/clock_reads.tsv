@@ -1,0 +1,36 @@
+# The clock lint's baseline (tools\test\clock_lint.py): each file's count of direct clock reads on 22 Nov 2026 (bench v2 unit B2
+# step 1). It may only shrink: a file moved onto core\clock.h lowers or loses its line (clock_lint.py --shrink); a new read is refused.
+file	reads
+core\game\coreframe.cpp	6
+core\game\debugverbs.cpp	4
+core\game\flight.cpp	2
+core\game\hitlook.cpp	12
+core\game\influence.cpp	1
+core\game\moviescreen.cpp	1
+core\game\route.cpp	2
+core\game\session.cpp	5
+core\game\space_universe.cpp	2
+core\hook.cpp	2
+core\host\crashlog.cpp	1
+core\host\router.cpp	1
+core\host\uibtn.cpp	3
+core\log.cpp	2
+modules\autopilot\src\autopilot_combat_tactics.cpp	1
+modules\autopilot\src\autopilot_frame.cpp	2
+modules\autopilot\src\autopilot_geo.cpp	2
+modules\autopilot\src\autopilot_settings.cpp	1
+modules\autopilot\src\goals.cpp	1
+modules\autopilot\src\situation_snap.cpp	8
+modules\controller\src\host\hapticwave.cpp	2
+modules\controller\src\host\sdlpad.cpp	14
+modules\controller\src\impl\haptics.cpp	1
+modules\hud\src\hud2.cpp	2
+modules\hud\src\hud2_data.cpp	2
+modules\hud\src\mapcells.cpp	8
+modules\hud\src\windowtext.cpp	2
+modules\npc\src\stallrec.cpp	2
+modules\speedrun\src\livesplit.cpp	10
+modules\speedrun\src\runtimer.cpp	1
+modules\speedrun\src\startprompt.cpp	1
+modules\subtitles\src\impl\display.cpp	18
+modules\subtitles\src\impl\impl.cpp	1

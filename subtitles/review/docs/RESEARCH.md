@@ -2,12 +2,12 @@
 
 Static research on the HD Edition 0.7.1 data (read-only, from the controller mod's test install) and the
 web. Nothing here is verified in game yet (`<root>` = the FLvibed repository root); game facts that hold for every mod went to
-`<root>\docs\FREELANCER_RE.md` ("Voices and dialogue audio").
+`<root>\docs\game\audio.md`.
 
 ## 1. Does the game ship any dialogue text?
 
 **No, not for spoken lines.** Checked:
-- All string tables and infocards of the 8 resource DLLs (`<root>\tools\dump-resources.ps1`, 18,120 entries):
+- All string tables and infocards of the 8 resource DLLs (`<root>\tools\research\dump-resources.ps1`, 18,120 entries):
   no voiced dialogue. They do hold the text of everything the game already *shows* as text: news
   (e.g. ids 15001+), bar rumors (infocards in MiscText, e.g. 131196, 393427), mission offers, objectives,
   popups, Neural Net logs.
@@ -25,7 +25,7 @@ web. Nothing here is verified in game yet (`<root>` = the FLvibed repository roo
 | wedge009.net mission transcripts (missions 1–13) | story + in-flight comms with speaker names, no line ids | CC BY-SA 4.0 (one-way compatible with GPL-3.0); one of the FLSubs data sources |
 | FL_XFMod wiki "Transcripts" (fandom) | Prelude + Mission 1 only (~100 lines) | community transcription; page text CC BY-SA, but the dialogue itself is the game's |
 | Freelancer wiki mission pages (fandom) | prose walkthroughs, a few quotes | not a script |
-| **Freelancer Bonus DVD** (2003; archive.org item `freelancer-2003-audio-cd-ost-plus-bonus-dvd`) | **the shooting script with line ids**, see 2.1 | Copyrighted Microsoft material; a local copy lives in `<root>\research\BonusDVD\` (ignored by git) |
+| **Freelancer Bonus DVD** (2003; archive.org item `freelancer-2003-audio-cd-ost-plus-bonus-dvd`) | **the shooting script with line ids**, see 2.1 | Copyrighted Microsoft material; a local copy lives in `<root>\research\game\BonusDVD\` (ignored by git) |
 
 ### 2.1 Bonus DVD shooting script (inspected)
 The DVD's data part (`extra_bonus_assets\docs\`) has `story_scripts(shooting)\shooting_script.doc`
@@ -59,7 +59,7 @@ for those lines; only the spoken text goes into the shipped subtitles (see 5).
 ### 2.2 FLSubs / "Freelancer Subtitles" (inspected, session 1)
 The user supplied `Freelancer English Subtitles.zip` (L@Zar0, 14 May 2019: tool + source + data) and
 `FreelSUBS_RUS_EXTRA.rar` (2023–24: Russian and the same English data, translated resource DLLs, and a
-"ForWeakPC" low-detail asset pack). Both sit in the project root, ignored by git; they were inspected as
+"ForWeakPC" low-detail asset pack). Both sit in `research\evidence\subtitles\` (ignored by git); they were inspected as
 data only (nothing run).
 
 **How it works**
@@ -116,7 +116,7 @@ speech.
   (or `extend = king` to add lines to an existing voice), then `[Sound] msg = DX_M01_0100_KING`
   (+ `attenuation`, `duration`, `priority`).
 - Audio: `DATA\AUDIO\<voice nickname>.utf`. Each child of the UTF root is named `0x%08X` =
-  `CreateID(msg)` (Freelancer's nickname hash, `<root>\tools\flhash.ps1`), and each leaf is a complete RIFF WAVE
+  `CreateID(msg)` (Freelancer's nickname hash, `<root>\tools\test\flhash.ps1`), and each leaf is a complete RIFF WAVE
   file (MP3 in WAV, format 0x55, 11/22 kHz mono). Checked: **24,002 of 24,002** msg entries resolve.
 - 114 banks, 26,769 clips, **~758 minutes** of audio. Most of it is short fragments.
 
@@ -202,7 +202,7 @@ Items) and two decades of tolerated Freelancer modding. Conditions:
 1. **Index**: parse voices_*.ini, banks, story_sounds.ini, mission scripts and .thn → one row per line:
    id, voice, speaker, source file/hash, duration, mission/scene, order.
 2. **Script**: story and mission lines (~96 %) take text and speaker from the Bonus DVD shooting
-   script by line id (`<root>\research\BonusDVD\`), spoken text only.
+   script by line id (`<root>\research\game\BonusDVD\`), spoken text only.
 3. **Speech to text** (whisper.cpp, MIT, native Windows + CUDA; or ffmpeg's whisper filter) on all
    ~13.5 h: checks the script lines (flag where script and recording disagree) and supplies everything
    else, mainly the ~21,000 chatter fragments. Glossary prompt from the game's own names
@@ -256,15 +256,16 @@ Environment: `FLSubtitles/asr/` is a uv project (Python 3.13, torch 2.14.1+cu130
   is the more faithful subtitle.
 - Merge rule to design: script text by default; where the transcription differs by whole words, flag
   the line or take the transcription's words (keeping the script's spelling of names).
-- Speed: 76× realtime on short clips at batch 64 (RTX 5090, after a ~10 s one-time CUDA warm-up), so
+- Speed: 76× realtime on short clips at batch 64 (a current high-end GPU, after a ~10 s one-time CUDA warm-up), so
   the whole ~13.5 h corpus takes roughly 10–15 min.
 
 **Challenger checked 29 Oct 2026: NVIDIA Nemotron-3.5-Transcribe-30B-A4B; not adopted.** On paper it is better
 (Open ASR English 4.71 % vs Qwen3-ASR-1.7B 4.94 %); it adds word timestamps of its own transcript (CTC head) and
 speaker tags, but has no forced alignment of a given text, so it cannot replace the aligner. NVIDIA's own FP8 /
-NVFP4 repositories were not public on that day; the 5090 ran AtomicChat's GGUF builds on NVIDIA's NeMo-Speech.cpp
-(native Windows CUDA build, `scripts\windows\build.ps1 -Backend cuda -Profile server -CudaArch 120`; the default
-profile lacks the speech-LLM path). Runtime, models and build logs: `<root>\research\tools\nemo-speech\`
+NVFP4 repositories were not public on that day; the test GPU ran AtomicChat's GGUF builds on NVIDIA's NeMo-Speech.cpp
+(native Windows CUDA build, the repository's Windows build script with `-Backend cuda -Profile server -CudaArch 120`;
+the default profile lacks the speech-LLM path). Runtime (the two built `bin\` folders; the clone and its build trees
+are not kept), models and build logs: `<root>\research\tools\nemo-speech\`
 (git-ignored). Input must be PCM WAV: decode the MP3-in-WAV with ffmpeg first. Measured on the 1,269 clips with a
 user correction (`data/corrections.tsv`), WER of the raw output against the corrected text:
 
@@ -470,8 +471,8 @@ unknown / caps / script; multi-word game terms are checked for consistent capita
 
 ## 13. Judged low-priority lines (session 1)
 Low-priority lines = script lines where FLSubs agrees with the script and only speech to text differs.
-A one-off script (`auto_resolve.py`, deleted 24 Oct 2026; its result is `auto_decisions.tsv`) classed each
-differing word group cosmetic / soundalike / real (`out/auto_candidates.tsv`); Claude then judged the rest with the neighbouring lines, mission context
+A one-off script (auto_resolve.py, deleted 24 Oct 2026; its result is `auto_decisions.tsv`) classed each
+differing word group cosmetic / soundalike / real (`out/auto_candidates.tsv`); the assistant then judged the rest with the neighbouring lines, mission context
 and known names. Decisions: `FLSubtitles/data/auto_decisions.tsv` (id, script | recording + text |
 unsure, reason), applied by merge.py below the user's corrections. Of 150 open lines: 130 script
 (speech to text misheard: "Heaven Claussen", "Chicago" for Shinkaku, glossary "Edison" echoes ...), 11
@@ -502,7 +503,7 @@ Also fixed: the recording-wording respell turned "for"/"four" into "Fort" next t
 ## 15. Split sentences across clips (user decision, session 1)
 Convention: a sentence that continues in the speaker's next clip ends without punctuation (or with
 "..." where the script marks a pause) and the next clip starts lowercase; "..." only for real pauses or
-trailing off; "–" when cut off by someone or something else. Claude judged all 127 candidate clip
+trailing off; "–" when cut off by someone or something else. The assistant judged all 127 candidate clip
 pairs (scene line order) → `FLSubtitles/data/continuity.tsv` (58 lines: 18 continuations, 8 cut-offs,
 32 complete sentences that lacked end punctuation, incl. the Jump Hole timer), applied by merge.py
 after the conventions (also to corrections; changes go to Re-review). Style rule added: an ellipsis

@@ -41,15 +41,17 @@ struct Content
 inline Content content = {};
 
 double Seconds(); // a monotonic clock
-// The movie starts. Both modules call it for the same event: the second call is a no-op.
-void Begin(HWND hwnd, const char* path);
+// The movie starts. Both modules call it for the same event: the second call is a no-op. `graph`: the module's HostApi
+// GetMovieGraph (the DirectShow graph of the movie playing, or null), whose position is the movie clock.
+void Begin(HWND hwnd, const char* path, void* (*graph)());
 // The movie ended: the windows go. The second call is a no-op.
 void End();
 // The logic goes: End, and the window classes, whose procedures are this logic's code.
 void Shutdown();
 bool Playing();
 const Info& Current();
-double Clock();                         // seconds since Begin
+double Clock();                         // the movie clock: the graph's position (movie_clock.h), seconds since Begin without one
+std::string ClockReport();              // how the clock followed the movie in this movie (logged at its end)
 HWND Game();
 HWND Video();                           // the renderer's window, found when it exists
 void SetPicture(const RECT& dest, const RECT& src); // in the video window's pixels; in native video pixels

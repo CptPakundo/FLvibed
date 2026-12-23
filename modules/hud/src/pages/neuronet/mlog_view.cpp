@@ -23,6 +23,7 @@ void View(const page::ViewIn& in, const void* model, page::PageState& st, page::
     const Box open = in.textReady ? hole : Box();
     Cover(f.W, H, open);
     Title(f, L"NEURAL NET LOG");
+    RecordTag("tabs.chips"); // (the layout sweep's owners, hud2_sweep.h: a tag's first word)
     float tx = f.left;
     const float size = 0.030f * H, tabH = 0.046f * H;
     for (int i = 0; i < 2; ++i)
@@ -36,15 +37,18 @@ void View(const page::ViewIn& in, const void* model, page::PageState& st, page::
     }
     if (!in.pad)
     {
+        LaneRow row; // (page_kit.h: closed up or a row up while the chat line shares the lane)
+        row.Words(LaneRow::At, f.left, L"WHEEL SCROLLS THE TEXT", 0, "lane.chips");
         if (!m.objective.empty())
-            ChipAt(in, out, 0.425f * f.W, in.laneY, in.laneH, L"SHOW ON MAP", kActShowOnMap, 0);
-        Text(f.left, in.laneMid, L"WHEEL SCROLLS THE TEXT", 0.026f * H, Argb(kChrome, 1));
+            row.Chip(LaneRow::At, 0.425f * f.W, L"SHOW ON MAP", kActShowOnMap);
+        DrawLane(in, out, row);
     }
     st.first = m.journal; // (the test verb `page` prints the journal's line: the text and its scroll are the game's)
     // (the column comes with the text, in the frame it stands laid out where it stays: before, it followed it from the game's place)
     if (hole.ok && !open.ok)
         return;
     const float x1 = hole.ok ? hole.x0 - 0.03f * H : 0.34f * f.W, inner = 0.016f * H;
+    RecordTag("left.column");
     float y = f.top + tabH + 0.02f * H;
     const float cardH = m.objective.empty() ? 0.10f * H : 0.21f * H;
     skinkit::Plate(f.left, y, x1, y + cardH, kTL | kBR);

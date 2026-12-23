@@ -1,0 +1,10 @@
+# One ally at the contact list's foot (h2_allies.h), over a fight. Made-up numbers.
+# over: its facts in place of the others'
+allies[0].id = 301
+allies[0].name = "King"
+allies[0].attitude = 2
+allies[0].kind = 0
+allies[0].arch = 3074863431
+allies[0].shield = 0.4
+allies[0].hull = 0.82
+allies[0].foe = "KRESS"

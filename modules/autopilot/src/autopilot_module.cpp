@@ -38,8 +38,7 @@ static void Fault(int phase)
     if (phase == 0)
     {
         barbutton::OnFault();
-        if (hostcalls::g.SetGunAim)
-            hostcalls::g.SetGunAim(false, nullptr);
+        autopilot::ReleaseGuns();
     }
     else
     {

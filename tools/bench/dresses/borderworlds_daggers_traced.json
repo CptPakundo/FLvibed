@@ -1,0 +1,37 @@
+{
+  "_about": "Border Worlds, the daggers (house.BW.row, decided.tsv 506: 'daggers, thin, leaning 15 px, pointed both ends, lying over the neighbour'). Traced from personas_r4\\type\\fam\\arch2.py s_bw (:90-94), the cells r4.py's fam chain draws (fam.py FAMS['BW'] cells2 'bw', :722): half width 0.60 of the half pitch, the row's half height + 6 k, pointed both ends (the side runs 1 / 2.4 of the length), leaning 15 k along per half height (baked into the points, away from the crown at the rim). In the dress's units: a = x / the pitch, v = y / the band's half height (12 px on the shield row, 10.5 on the hull's: fam.py ROWS :757; the pitch from r10 holo8.py :45 RR 702.5: 35.7 px shield, 32.5 px hull); the hull row's inward half squashed by 1.45 (arch2.py :206-207, the shared envelope). Points made by lane patterns5b scratch\\gen_cells.py from those formulas. Hold: the families' edge band (house.BW.hold, decided.tsv 519; arch2.py :249-254 'edge2'), data only (the HoloHUD arch takes no Hold yet). Cells' colours and motifs: order_keystones_traced.json's (designer value, not asked: the HoloHUD draws the meter's colours, h2_arch.cpp:111-114; the motifs place the equipment patterns).",
+  "name": "Border Worlds, daggers (families r2 BW), motifs traced",
+  "_field": "the field under the rows (fam.py FAMS['BW'] arch wash (0.026, 0.040, 0.050), fam10.py :623-624): measured on BW_calm_1920 against CAPTURE_calm_1920 inside the hull row, (+17, +26, +33) a pixel",
+  "field": [130, 199, 255], "fieldAlpha": 0.140,
+  "hold": {"gate": "fire", "bandPx": 3, "alpha": 0.85, "rgb": [94, 140, 234], "edgeWhite": 0.30, "lumMin": 0.75},
+  "rows": [
+    {
+      "meter": "shield",
+      "_shape": "a dagger: points at v -1.5 (a -0.42) and 1.5 (a 0.42), its widest +-0.30 of the pitch at v -+0.875",
+      "shapes": [[-0.42, -1.5, 0.055, -0.875, 0.545, 0.875, 0.42, 1.5, -0.055, 0.875, -0.545, -0.875]],
+      "gapPx": 0,
+      "body": [94, 140, 234], "bodyAlpha": 0.95, "shadeIn": 0.62, "shadeOut": 0.95, "bodyLight": 0.06,
+      "unlit": [16, 20, 48], "unlitAlpha": 0.92, "outline": [94, 140, 234], "outlineAlpha": 0.35,
+      "rimPx": 1.6, "rimWhite": 0.30, "rimAlpha": 0.85, "glowPx": 0, "glowAlpha": 0,
+      "motifs": [
+        {"_": "every picture: traced; a compact one once a cell, inside the dagger along its length (personas_r4 fam arch2.py redraw: the capture's ring drawn into the dagger, BW_calm_1920's light lines along its long sides: R about 0.68 of the cell's half height across, 0.55 as long, leaning with the dagger - s_bw's lean 15 k over hh + 6 k, 0.8 away from the crown at the rim; fitted by eye). The hatch: fam.py FAMS['BW'] raster ra_cols (:346-347, a dark column every 3 px at 1080) through the lit cells at cellras 0.20 (:636, :831); measured on BW_calm_1920 a 17 % dip a third column; its depth fitted to that (lane patterns7 scratch rastf.py: 0.091 there, 0.095 here). At the drawings' strength (holo*: the maintainer's card OW 6 Dec 01:01, patterns6's 'look A at the mock-up strength')", "trace": true, "alpha": 1.0, "white": 0.45, "unlit": 0.12, "holoClear": 0.55,
+         "copies": 1, "copySize": 1.75, "stretch": 0.55, "lean": 0.8, "raster": "cols", "rasterPx": 3, "rasterOffPx": 1, "rasterDark": 0.3},
+        {"_": "D: traced as a material, drawn as today's picture", "tex": "smokecard", "trace": true, "count": 0, "pitchPx": 46, "alpha": 0.85, "white": 0.30, "gain": 1.6, "holoClear": 0.55,
+         "raster": "cols", "rasterPx": 3, "rasterOffPx": 1, "rasterDark": 0.3}
+      ]
+    },
+    {
+      "meter": "hull",
+      "_shape": "the same dagger on the hull row (k 0.875), its inward half squashed",
+      "shapes": [[-0.404, -1.034, 0.064, -0.603, 0.536, 0.875, 0.404, 1.5, -0.064, 0.875, -0.536, -0.603]],
+      "gapPx": 0,
+      "body": [205, 68, 72], "bodyAlpha": 0.95, "shadeIn": 0.85, "shadeOut": 0.95, "bodyLight": 0.06,
+      "unlit": [30, 14, 24], "unlitAlpha": 0.92, "outline": [205, 80, 82], "outlineAlpha": 0.35,
+      "rimPx": 1.6, "rimWhite": 0.30, "rimAlpha": 0.85, "glowPx": 0, "glowAlpha": 0,
+      "motifs": [
+        {"_": "the hull's picture traced; a compact one once a cell laid as the shield's (the capture's hull ring drawn into the dagger, its raster the same)", "trace": true, "alpha": 0.75, "white": 0.30, "unlit": 0.12, "holoClear": 0.55,
+         "copies": 1, "copySize": 1.75, "stretch": 0.55, "lean": 0.8, "raster": "cols", "rasterPx": 3, "rasterOffPx": 1, "rasterDark": 0.3}
+      ]
+    }
+  ]
+}

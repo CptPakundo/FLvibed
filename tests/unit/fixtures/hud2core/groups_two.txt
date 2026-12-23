@@ -1,0 +1,19 @@
+# The weapon groups' editor on a ship with two guns and nothing else, the game's first ship, over noweapons.txt: the box is lower than the drawer
+# over: its facts in place of the others'
+weapons.guns[0].name = "Justice Mk I"
+weapons.guns[0].group = 1
+weapons.guns[0].ready = true
+weapons.guns[1].name = "Justice Mk I"
+weapons.guns[1].group = 1
+weapons.guns[1].ready = true
+pad.group_edit.open = true
+pad.group_edit.group = 1
+pad.group_edit.with = 3
+pad.group_edit.focus = 0
+pad.group_edit.guns[0].name = "Justice Mk I"
+pad.group_edit.guns[0].on = true
+pad.group_edit.guns[0].can = true
+pad.group_edit.guns[1].name = "Justice Mk I"
+pad.group_edit.guns[1].on = true
+pad.group_edit.guns[1].can = true
+weapons.active = 1

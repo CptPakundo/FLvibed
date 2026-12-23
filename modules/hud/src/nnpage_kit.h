@@ -1,6 +1,7 @@
 // What the pages over the game's windows share (nnpage.*, basepage.*): the holes round the game's text, the frame's place, the game's icons in the rows,
 // the compare block's numbers: the half that reads and works the game. The draw-only half, included here, is pages\page_kit.h. docs\NEURONET_PLAN.md.
 #pragma once
+#include "chatline.h"
 #include "game/baseinfo.h"
 #include "game/deckmode.h"
 #include "game/screens/compare_screen.h"
@@ -133,7 +134,7 @@ inline void PlaceIcons(const char* format, int base, int count, int nth, const I
         PlaceAt(baseinfo::Find(name, nth), icons[i].on ? icons[i].cx : -winplates::g_W, icons[i].on ? icons[i].cy : 0);
     }
 }
-// ---- the rows' item models (docs\FREELANCER_RE.md "The list rows' item models")
+// ---- the rows' item models (docs\game\bases.md "The list rows' item models")
 // A list window (NN_Inventory, NN_Dealer and its partner) holds five image controls, ItemMesh1..5, and its row fill (0x47C740) gives mesh k the icon of
 // the game's row (window start + k) every frame. HUD 2 orders its rows by hardpoint (InSlotOrder), so a shown row's game row can lie outside the game's five
 // (issue 58): the pages move the game's window to cover the most shown rows (SyncList), and a row it still misses borrows a mesh the game is not showing on
@@ -149,19 +150,6 @@ constexpr int kImageModel = 4;    // (const char* file, 0): loads that model; th
 constexpr int kImageFlags = 0x19; // (0x10000, 0x10000): what the row fill sends after a model
 constexpr int kImageSelected = 0xC; // (bool, 0): whether the model's row is the selected one (+0x347)
 
-// A good's icon file (goods.ini item_icon: GoodInfo +0x78), null none.
-inline const char* ItemIconFile(u32 arch)
-{
-    using FindGood = const void*(__cdecl*)(u32);
-    static const FindGood find = [] {
-        const HMODULE common = GetModuleHandleA("common.dll");
-        return common ? reinterpret_cast<FindGood>(GetProcAddress(common, "?find_by_archetype@GoodList@@YAPBUGoodInfo@@I@Z")) : nullptr;
-    }();
-    if (!find || !arch)
-        return nullptr;
-    const u32 good = static_cast<u32>(reinterpret_cast<uintptr_t>(find(arch)));
-    return good ? reinterpret_cast<const char*>(static_cast<uintptr_t>(R32(good + 0x78))) : nullptr;
-}
 // One property to an image control, only through the image control's own handler.
 inline bool ImageProperty(u32 ctl, int id, u32 value, u32 extra)
 {
@@ -248,10 +236,7 @@ inline const char* FillFile(int gameRow, const IconRow* all, int allN)
 {
     for (int i = 0; i < allN; ++i)
         if (all[i].gameRow == gameRow && gameRow >= 0)
-        {
-            const char* f = ItemIconFile(all[i].arch);
-            return f && *f ? f : nullptr;
-        }
+            return baseinfo::IconFile(all[i].arch);
     return nullptr;
 }
 // Gives every shown row that has an item an icon: the game's own mesh where its row is inside the game's window, else one the game's window shows
@@ -274,8 +259,8 @@ inline void RowIcons(u32 window, const IconRow* rows, int n, Icon* icons, int* m
     for (int i = 0; i < n; ++i)
     {
         gameRow[i] = rows[i].gameRow;
-        file[i] = rows[i].gameRow >= 0 ? ItemIconFile(rows[i].arch) : nullptr;
-        wants[i] = file[i] && *file[i];
+        file[i] = rows[i].gameRow >= 0 ? baseinfo::IconFile(rows[i].arch) : nullptr;
+        wants[i] = file[i] != nullptr;
     }
     nnrules::AssignMeshes(first, gameRow, wants, n, [&](int i, int k) { return mesh[k] && MeshShows(window, mesh[k], file[i]); }, [&](int k) { return fill[k] != nullptr; },
                           meshOf, borrowed);
@@ -396,16 +381,13 @@ struct ListIcons
     }
 };
 
-// This screen's page frame (pages\page_kit.h Frame): the deck's side columns, the title on the strip's line.
+// This screen's page frame (pages\page_kit.h Frame): the deck's side columns, the title on the strip's line (laid out by the
+// pure pages\page_kit.h Bounds from what is read here).
 inline Frame Bounds()
 {
-    Frame f;
-    f.W = winplates::g_W, f.H = winplates::g_H;
-    f.left = deckmode::SideW() * f.W, f.right = f.W - f.left;
     float r[4] = {};
-    f.titleY = nnstrip::Rect(r) ? (r[1] + r[3]) / 2 : 0.07f * f.H;
-    f.top = 0.135f * f.H, f.bottom = 0.865f * f.H;
-    return f;
+    const bool strip = nnstrip::Rect(r);
+    return pagekit::Bounds(winplates::g_W, winplates::g_H, deckmode::SideW(), strip ? r : nullptr);
 }
 
 // A page stands this frame: what the pad's prompt lane must know of it (core\ui\winplates.h). The pad's B CLOSE stands at
@@ -435,6 +417,37 @@ inline float ChipAt(float x, float y, float h, const std::wstring& word, skinchi
         skinchip::Hot({out.hits[0].x0, out.hits[0].y0, out.hits[0].x1, out.hits[0].y1}, act, arg);
     return next;
 }
+
+// A page drawn with the open chat line sharing the keyboard's lane (audit 185_ U5 STATE 6; chatline.h Share): Begin hands the view the
+// share for the row `left`..`right` and has the kit record what the page draws (its hints' second row keeps clear of it: page_kit.h
+// ContentFloor; inside a pass that records already, that list); End hands the view's plan to the line. Nothing while the line is closed.
+struct LaneSharing
+{
+    std::vector<hud2kit::Drawn> rec;
+    bool mine = false;
+    void Begin(page::ViewIn& in, float left, float right, bool pad)
+    {
+        in.share = chatline::Share(left, right, pad);
+        if (!in.share.on)
+            return;
+        if (std::vector<hud2kit::Drawn>* r = hud2kit::Recording())
+            in.share.drawn = r;
+        else
+            mine = true, hud2kit::Record(&rec), in.share.drawn = &rec;
+    }
+    void End(const page::ViewIn& in, const page::ViewOut& out)
+    {
+        if (mine)
+            hud2kit::Record(nullptr), mine = false;
+        if (in.share.on)
+            chatline::SetPlan(out.line.set ? out.line : pagekit::LaneAlone(in.share), in.share.right);
+    }
+    ~LaneSharing()
+    {
+        if (mine)
+            hud2kit::Record(nullptr);
+    }
+};
 
 // What the compare block shows of an item against what the ship carries (drawn by pages\page_kit.h DrawCompare).
 // (the read is core's since audit 70b F3a, so a screen's model can hold the block: core\game\screens\compare_screen.cpp)

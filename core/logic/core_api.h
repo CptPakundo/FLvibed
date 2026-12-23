@@ -4,7 +4,7 @@
 #include "common.h"
 #include "game/hostcalls.h"
 
-constexpr u32 kCoreApiVersion = 4;
+constexpr u32 kCoreApiVersion = 5; // 5: OnWorldDone
 
 struct CoreHostApi
 {
@@ -28,4 +28,5 @@ struct CoreImplApi
     void (*OnKeyCmd)(int cmd, bool down);
     void (*OnDeviceLost)();
     void (*OnFault)(); // as ImplApi::OnFault
+    void (*OnWorldDone)(void* camera, int third); // as ImplApi::OnWorldDone
 };

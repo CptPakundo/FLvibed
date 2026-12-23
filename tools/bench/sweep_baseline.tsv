@@ -1,0 +1,2262 @@
+# HUD 2's sweep baseline (flbench sweep, audit 321_ B5): case, rule, owners, count. Keys only: no game text. It may only shrink; a key is added with --grow and its reason below.
+# records: research\experience\bench\record\rc049_run2\1280x800
+# the cost rule left the findings (27 Nov 2026): the drawing cost is shown by flbench sweep and flbench cost, never a key
+kbm_alertlist@1024x768	contrast	alert	1
+kbm_alertlist@1024x768	contrast	card	1
+kbm_alertlist@1024x768	contrast	list	1
+kbm_alertlist@1024x768	contrast	loadout	1
+kbm_alertlist@1024x768	contrast	ring.shield	1
+kbm_alertlist@1024x768+longest	contrast	alert	1
+kbm_alertlist@1024x768+longest	contrast	card	1
+kbm_alertlist@1024x768+longest	contrast	list	1
+kbm_alertlist@1024x768+longest	contrast	loadout	1
+kbm_alertlist@1024x768+longest	contrast	ring.shield	1
+kbm_alertlist@1280x720	contrast	alert	1
+kbm_alertlist@1280x720	contrast	list	1
+kbm_alertlist@1280x720	contrast	loadout	1
+kbm_alertlist@1280x720	overlap	list x loadout	15
+kbm_alertlist@1280x720+longest	contrast	alert	1
+kbm_alertlist@1280x720+longest	contrast	list	1
+kbm_alertlist@1280x720+longest	contrast	loadout	1
+kbm_alertlist@1280x720+longest	overlap	list x loadout	20
+kbm_alertlist@1280x800	contrast	alert	1
+kbm_alertlist@1280x800	contrast	list	1
+kbm_alertlist@1280x800	contrast	loadout	1
+kbm_alertlist@1280x800+alert_cargo	contrast	list	1
+kbm_alertlist@1280x800+alert_cargo	contrast	loadout	1
+kbm_alertlist@1280x800+alert_cruise	contrast	list	1
+kbm_alertlist@1280x800+alert_cruise	contrast	loadout	1
+kbm_alertlist@1280x800+alert_hull	contrast	alert	1
+kbm_alertlist@1280x800+alert_hull	contrast	list	1
+kbm_alertlist@1280x800+alert_hull	contrast	loadout	1
+kbm_alertlist@1280x800+alert_locked	contrast	list	1
+kbm_alertlist@1280x800+alert_locked	contrast	loadout	1
+kbm_alertlist@1280x800+alert_missile	contrast	alert	1
+kbm_alertlist@1280x800+alert_missile	contrast	list	1
+kbm_alertlist@1280x800+alert_missile	contrast	loadout	1
+kbm_alertlist@1280x800+alert_radiation	contrast	alert	1
+kbm_alertlist@1280x800+alert_radiation	contrast	list	1
+kbm_alertlist@1280x800+alert_radiation	contrast	loadout	1
+kbm_alertlist@1280x800+alert_shield	contrast	alert	1
+kbm_alertlist@1280x800+alert_shield	contrast	list	1
+kbm_alertlist@1280x800+alert_shield	contrast	loadout	1
+kbm_alertlist@1280x800+alert_tractor	contrast	list	1
+kbm_alertlist@1280x800+alert_tractor	contrast	loadout	1
+kbm_alertlist@1280x800+alerts_stacked	contrast	alert	1
+kbm_alertlist@1280x800+alerts_stacked	contrast	list	1
+kbm_alertlist@1280x800+alerts_stacked	contrast	loadout	1
+kbm_alertlist@1280x800+empty	contrast	list	1
+kbm_alertlist@1280x800+full	contrast	alert	1
+kbm_alertlist@1280x800+full	contrast	list	1
+kbm_alertlist@1280x800+full	contrast	loadout	1
+kbm_alertlist@1280x800+full	overlap	list x loadout	35
+kbm_alertlist@1280x800+hull_1	contrast	alert	1
+kbm_alertlist@1280x800+hull_1	contrast	list	1
+kbm_alertlist@1280x800+hull_1	contrast	loadout	1
+kbm_alertlist@1280x800+hull_1	contrast	ring.hull	1
+kbm_alertlist@1280x800+longest	contrast	alert	1
+kbm_alertlist@1280x800+longest	contrast	list	1
+kbm_alertlist@1280x800+longest	contrast	loadout	1
+kbm_alertlist@1280x800+no_shield	contrast	alert	1
+kbm_alertlist@1280x800+no_shield	contrast	list	1
+kbm_alertlist@1280x800+no_shield	contrast	loadout	1
+kbm_alertlist@1280x800+no_target	contrast	loadout	1
+kbm_alertlist@1280x800+no_target	overlap	alert x card	12
+kbm_alertlist@1280x800+no_target	overlap	alert x list	14
+kbm_alertlist@1280x800+no_target	overlap	card x list	49
+kbm_alertlist@1920x1080	contrast	alert	1
+kbm_alertlist@1920x1080	contrast	list	1
+kbm_alertlist@1920x1080	contrast	loadout	1
+kbm_alertlist@1920x1080	overlap	list x loadout	15
+kbm_alertlist@1920x1080+longest	contrast	alert	1
+kbm_alertlist@1920x1080+longest	contrast	list	1
+kbm_alertlist@1920x1080+longest	contrast	loadout	1
+kbm_alertlist@1920x1080+longest	overlap	list x loadout	20
+kbm_alertlist@2560x1080	contrast	alert	1
+kbm_alertlist@2560x1080	contrast	list	1
+kbm_alertlist@2560x1080	contrast	loadout	1
+kbm_alertlist@2560x1080	overlap	list x loadout	15
+kbm_alertlist@2560x1080+longest	contrast	alert	1
+kbm_alertlist@2560x1080+longest	contrast	list	1
+kbm_alertlist@2560x1080+longest	contrast	loadout	1
+kbm_alertlist@2560x1080+longest	overlap	list x loadout	20
+kbm_alertlist@3440x1440	contrast	alert	1
+kbm_alertlist@3440x1440	contrast	list	1
+kbm_alertlist@3440x1440	contrast	loadout	1
+kbm_alertlist@3440x1440	overlap	list x loadout	15
+kbm_alertlist@3440x1440+longest	contrast	alert	1
+kbm_alertlist@3440x1440+longest	contrast	list	1
+kbm_alertlist@3440x1440+longest	contrast	loadout	1
+kbm_alertlist@3440x1440+longest	overlap	list x loadout	20
+kbm_alertlist@3840x2160	contrast	alert	1
+kbm_alertlist@3840x2160	contrast	list	1
+kbm_alertlist@3840x2160	contrast	loadout	1
+kbm_alertlist@3840x2160	overlap	list x loadout	14
+kbm_alertlist@3840x2160+longest	contrast	alert	1
+kbm_alertlist@3840x2160+longest	contrast	list	1
+kbm_alertlist@3840x2160+longest	contrast	loadout	1
+kbm_alertlist@3840x2160+longest	overlap	list x loadout	18
+kbm_alertlist@5120x1440	contrast	alert	1
+kbm_alertlist@5120x1440	contrast	list	1
+kbm_alertlist@5120x1440	contrast	loadout	1
+kbm_alertlist@5120x1440	overlap	list x loadout	15
+kbm_alertlist@5120x1440+longest	contrast	alert	1
+kbm_alertlist@5120x1440+longest	contrast	list	1
+kbm_alertlist@5120x1440+longest	contrast	loadout	1
+kbm_alertlist@5120x1440+longest	overlap	list x loadout	20
+kbm_alertlistpad@1024x768	contrast	alert	1
+kbm_alertlistpad@1024x768	contrast	card	1
+kbm_alertlistpad@1024x768	contrast	list	1
+kbm_alertlistpad@1024x768	contrast	loadout	1
+kbm_alertlistpad@1024x768	contrast	ring.shield	1
+kbm_alertlistpad@1024x768	overlap	crossmark x loadout	1
+kbm_alertlistpad@1024x768+longest	contrast	alert	1
+kbm_alertlistpad@1024x768+longest	contrast	card	1
+kbm_alertlistpad@1024x768+longest	contrast	list	1
+kbm_alertlistpad@1024x768+longest	contrast	loadout	1
+kbm_alertlistpad@1024x768+longest	contrast	ring.shield	1
+kbm_alertlistpad@1024x768+longest	overlap	crossmark x loadout	1
+kbm_alertlistpad@1280x720	contrast	alert	1
+kbm_alertlistpad@1280x720	contrast	list	1
+kbm_alertlistpad@1280x720	contrast	loadout	1
+kbm_alertlistpad@1280x720	overlap	crossmark x loadout	1
+kbm_alertlistpad@1280x720	overlap	list x loadout	2
+kbm_alertlistpad@1280x720+longest	contrast	alert	1
+kbm_alertlistpad@1280x720+longest	contrast	list	1
+kbm_alertlistpad@1280x720+longest	contrast	loadout	1
+kbm_alertlistpad@1280x720+longest	overlap	alert x nav	2
+kbm_alertlistpad@1280x720+longest	overlap	crossmark x loadout	1
+kbm_alertlistpad@1280x720+longest	overlap	list x loadout	3
+kbm_alertlistpad@1280x800	contrast	alert	1
+kbm_alertlistpad@1280x800	contrast	list	1
+kbm_alertlistpad@1280x800	contrast	loadout	1
+kbm_alertlistpad@1280x800	overlap	crossmark x loadout	1
+kbm_alertlistpad@1280x800+alert_cargo	contrast	list	1
+kbm_alertlistpad@1280x800+alert_cargo	contrast	loadout	1
+kbm_alertlistpad@1280x800+alert_cargo	overlap	crossmark x loadout	1
+kbm_alertlistpad@1280x800+alert_cruise	contrast	list	1
+kbm_alertlistpad@1280x800+alert_cruise	contrast	loadout	1
+kbm_alertlistpad@1280x800+alert_cruise	overlap	crossmark x loadout	1
+kbm_alertlistpad@1280x800+alert_hull	contrast	alert	1
+kbm_alertlistpad@1280x800+alert_hull	contrast	list	1
+kbm_alertlistpad@1280x800+alert_hull	contrast	loadout	1
+kbm_alertlistpad@1280x800+alert_hull	overlap	crossmark x loadout	1
+kbm_alertlistpad@1280x800+alert_locked	contrast	list	1
+kbm_alertlistpad@1280x800+alert_locked	contrast	loadout	1
+kbm_alertlistpad@1280x800+alert_locked	overlap	crossmark x loadout	1
+kbm_alertlistpad@1280x800+alert_missile	contrast	alert	1
+kbm_alertlistpad@1280x800+alert_missile	contrast	list	1
+kbm_alertlistpad@1280x800+alert_missile	contrast	loadout	1
+kbm_alertlistpad@1280x800+alert_missile	overlap	crossmark x loadout	1
+kbm_alertlistpad@1280x800+alert_radiation	contrast	alert	1
+kbm_alertlistpad@1280x800+alert_radiation	contrast	list	1
+kbm_alertlistpad@1280x800+alert_radiation	contrast	loadout	1
+kbm_alertlistpad@1280x800+alert_radiation	overlap	crossmark x loadout	1
+kbm_alertlistpad@1280x800+alert_shield	contrast	alert	1
+kbm_alertlistpad@1280x800+alert_shield	contrast	list	1
+kbm_alertlistpad@1280x800+alert_shield	contrast	loadout	1
+kbm_alertlistpad@1280x800+alert_shield	overlap	crossmark x loadout	1
+kbm_alertlistpad@1280x800+alert_tractor	contrast	list	1
+kbm_alertlistpad@1280x800+alert_tractor	contrast	loadout	1
+kbm_alertlistpad@1280x800+alert_tractor	overlap	crossmark x loadout	1
+kbm_alertlistpad@1280x800+alerts_stacked	contrast	alert	1
+kbm_alertlistpad@1280x800+alerts_stacked	contrast	list	1
+kbm_alertlistpad@1280x800+alerts_stacked	contrast	loadout	1
+kbm_alertlistpad@1280x800+alerts_stacked	overlap	crossmark x loadout	1
+kbm_alertlistpad@1280x800+empty	contrast	list	1
+kbm_alertlistpad@1280x800+empty	overlap	crossmark x loadout	1
+kbm_alertlistpad@1280x800+full	contrast	alert	1
+kbm_alertlistpad@1280x800+full	contrast	list	1
+kbm_alertlistpad@1280x800+full	contrast	loadout	1
+kbm_alertlistpad@1280x800+full	overlap	crossmark x list	1
+kbm_alertlistpad@1280x800+full	overlap	crossmark x loadout	1
+kbm_alertlistpad@1280x800+full	overlap	list x loadout	20
+kbm_alertlistpad@1280x800+hull_1	contrast	alert	1
+kbm_alertlistpad@1280x800+hull_1	contrast	list	1
+kbm_alertlistpad@1280x800+hull_1	contrast	loadout	1
+kbm_alertlistpad@1280x800+hull_1	contrast	ring.hull	1
+kbm_alertlistpad@1280x800+hull_1	overlap	crossmark x loadout	1
+kbm_alertlistpad@1280x800+longest	contrast	alert	1
+kbm_alertlistpad@1280x800+longest	contrast	list	1
+kbm_alertlistpad@1280x800+longest	contrast	loadout	1
+kbm_alertlistpad@1280x800+longest	overlap	alert x nav	2
+kbm_alertlistpad@1280x800+longest	overlap	crossmark x loadout	1
+kbm_alertlistpad@1280x800+no_shield	contrast	alert	1
+kbm_alertlistpad@1280x800+no_shield	contrast	list	1
+kbm_alertlistpad@1280x800+no_shield	contrast	loadout	1
+kbm_alertlistpad@1280x800+no_shield	overlap	crossmark x loadout	1
+kbm_alertlistpad@1280x800+no_target	contrast	loadout	1
+kbm_alertlistpad@1280x800+no_target	overlap	alert x card	11
+kbm_alertlistpad@1280x800+no_target	overlap	alert x list	13
+kbm_alertlistpad@1280x800+no_target	overlap	card x list	47
+kbm_alertlistpad@1280x800+no_target	overlap	crossmark x loadout	1
+kbm_alertlistpad@1920x1080	contrast	alert	1
+kbm_alertlistpad@1920x1080	contrast	list	1
+kbm_alertlistpad@1920x1080	contrast	loadout	1
+kbm_alertlistpad@1920x1080	overlap	crossmark x loadout	1
+kbm_alertlistpad@1920x1080	overlap	list x loadout	2
+kbm_alertlistpad@1920x1080+longest	contrast	alert	1
+kbm_alertlistpad@1920x1080+longest	contrast	list	1
+kbm_alertlistpad@1920x1080+longest	contrast	loadout	1
+kbm_alertlistpad@1920x1080+longest	overlap	alert x nav	2
+kbm_alertlistpad@1920x1080+longest	overlap	crossmark x loadout	1
+kbm_alertlistpad@1920x1080+longest	overlap	list x loadout	3
+kbm_alertlistpad@2560x1080	contrast	alert	1
+kbm_alertlistpad@2560x1080	contrast	list	1
+kbm_alertlistpad@2560x1080	contrast	loadout	1
+kbm_alertlistpad@2560x1080	overlap	crossmark x loadout	1
+kbm_alertlistpad@2560x1080	overlap	list x loadout	2
+kbm_alertlistpad@2560x1080+longest	contrast	alert	1
+kbm_alertlistpad@2560x1080+longest	contrast	list	1
+kbm_alertlistpad@2560x1080+longest	contrast	loadout	1
+kbm_alertlistpad@2560x1080+longest	overlap	crossmark x loadout	1
+kbm_alertlistpad@2560x1080+longest	overlap	list x loadout	3
+kbm_alertlistpad@3440x1440	contrast	alert	1
+kbm_alertlistpad@3440x1440	contrast	list	1
+kbm_alertlistpad@3440x1440	contrast	loadout	1
+kbm_alertlistpad@3440x1440	overlap	crossmark x loadout	1
+kbm_alertlistpad@3440x1440	overlap	list x loadout	2
+kbm_alertlistpad@3440x1440+longest	contrast	alert	1
+kbm_alertlistpad@3440x1440+longest	contrast	list	1
+kbm_alertlistpad@3440x1440+longest	contrast	loadout	1
+kbm_alertlistpad@3440x1440+longest	overlap	crossmark x loadout	1
+kbm_alertlistpad@3440x1440+longest	overlap	list x loadout	3
+kbm_alertlistpad@3840x2160	contrast	alert	1
+kbm_alertlistpad@3840x2160	contrast	list	1
+kbm_alertlistpad@3840x2160	contrast	loadout	1
+kbm_alertlistpad@3840x2160	overlap	crossmark x loadout	1
+kbm_alertlistpad@3840x2160	overlap	list x loadout	3
+kbm_alertlistpad@3840x2160+longest	contrast	alert	1
+kbm_alertlistpad@3840x2160+longest	contrast	list	1
+kbm_alertlistpad@3840x2160+longest	contrast	loadout	1
+kbm_alertlistpad@3840x2160+longest	overlap	alert x nav	2
+kbm_alertlistpad@3840x2160+longest	overlap	crossmark x loadout	1
+kbm_alertlistpad@3840x2160+longest	overlap	list x loadout	5
+kbm_alertlistpad@5120x1440	contrast	alert	1
+kbm_alertlistpad@5120x1440	contrast	list	1
+kbm_alertlistpad@5120x1440	contrast	loadout	1
+kbm_alertlistpad@5120x1440	overlap	crossmark x loadout	1
+kbm_alertlistpad@5120x1440	overlap	list x loadout	2
+kbm_alertlistpad@5120x1440+longest	contrast	alert	1
+kbm_alertlistpad@5120x1440+longest	contrast	list	1
+kbm_alertlistpad@5120x1440+longest	contrast	loadout	1
+kbm_alertlistpad@5120x1440+longest	overlap	crossmark x loadout	1
+kbm_alertlistpad@5120x1440+longest	overlap	list x loadout	3
+kbm_ap@1024x768	contrast	ring.cruise	1
+kbm_ap@1024x768+longest	contrast	ring.cruise	1
+kbm_ap@1280x800+alerts_stacked	contrast	alert	1
+kbm_ap@1280x800+hull_1	contrast	ring.hull	1
+kbm_apwait@1024x768	contrast	nav	1
+kbm_apwait@1024x768+longest	contrast	nav	1
+kbm_apwait@1280x800+alerts_stacked	contrast	alert	1
+kbm_apwait@1280x800+hull_1	contrast	ring.hull	1
+kbm_capital@1024x768	contrast	card	1
+kbm_capital@1024x768	contrast	list	1
+kbm_capital@1024x768	contrast	loadout	1
+kbm_capital@1024x768	contrast	ship	1
+kbm_capital@1024x768+longest	contrast	card	1
+kbm_capital@1024x768+longest	contrast	list	1
+kbm_capital@1024x768+longest	contrast	loadout	1
+kbm_capital@1024x768+longest	contrast	ship	1
+kbm_capital@1280x720	contrast	list	1
+kbm_capital@1280x720	contrast	loadout	1
+kbm_capital@1280x720+longest	contrast	list	1
+kbm_capital@1280x720+longest	contrast	loadout	1
+kbm_capital@1280x800	contrast	list	1
+kbm_capital@1280x800	contrast	loadout	1
+kbm_capital@1280x800+alert_cargo	contrast	list	1
+kbm_capital@1280x800+alert_cargo	contrast	loadout	1
+kbm_capital@1280x800+alert_cruise	contrast	list	1
+kbm_capital@1280x800+alert_cruise	contrast	loadout	1
+kbm_capital@1280x800+alert_hull	contrast	list	1
+kbm_capital@1280x800+alert_hull	contrast	loadout	1
+kbm_capital@1280x800+alert_locked	contrast	list	1
+kbm_capital@1280x800+alert_locked	contrast	loadout	1
+kbm_capital@1280x800+alert_missile	contrast	list	1
+kbm_capital@1280x800+alert_missile	contrast	loadout	1
+kbm_capital@1280x800+alert_radiation	contrast	list	1
+kbm_capital@1280x800+alert_radiation	contrast	loadout	1
+kbm_capital@1280x800+alert_shield	contrast	list	1
+kbm_capital@1280x800+alert_shield	contrast	loadout	1
+kbm_capital@1280x800+alert_tractor	contrast	list	1
+kbm_capital@1280x800+alert_tractor	contrast	loadout	1
+kbm_capital@1280x800+alerts_stacked	contrast	alert	1
+kbm_capital@1280x800+alerts_stacked	contrast	list	1
+kbm_capital@1280x800+alerts_stacked	contrast	loadout	1
+kbm_capital@1280x800+empty	contrast	list	1
+kbm_capital@1280x800+full	contrast	list	1
+kbm_capital@1280x800+full	contrast	loadout	1
+kbm_capital@1280x800+full	offscreen	context	2
+kbm_capital@1280x800+full	offscreen	ship	2
+kbm_capital@1280x800+full	overlap	list x loadout	30
+kbm_capital@1280x800+hull_1	contrast	list	1
+kbm_capital@1280x800+hull_1	contrast	loadout	1
+kbm_capital@1280x800+hull_1	contrast	ring.hull	1
+kbm_capital@1280x800+longest	contrast	list	1
+kbm_capital@1280x800+longest	contrast	loadout	1
+kbm_capital@1280x800+no_shield	contrast	list	1
+kbm_capital@1280x800+no_shield	contrast	loadout	1
+kbm_capital@1280x800+no_target	contrast	loadout	1
+kbm_capital@1280x800+no_target	overlap	card x list	35
+kbm_capital@1920x1080	contrast	list	1
+kbm_capital@1920x1080	contrast	loadout	1
+kbm_capital@1920x1080+longest	contrast	list	1
+kbm_capital@1920x1080+longest	contrast	loadout	1
+kbm_capital@2560x1080	contrast	list	1
+kbm_capital@2560x1080	contrast	loadout	1
+kbm_capital@2560x1080+longest	contrast	list	1
+kbm_capital@2560x1080+longest	contrast	loadout	1
+kbm_capital@3440x1440	contrast	list	1
+kbm_capital@3440x1440	contrast	loadout	1
+kbm_capital@3440x1440+longest	contrast	list	1
+kbm_capital@3440x1440+longest	contrast	loadout	1
+kbm_capital@3840x2160	contrast	list	1
+kbm_capital@3840x2160	contrast	loadout	1
+kbm_capital@3840x2160+longest	contrast	list	1
+kbm_capital@3840x2160+longest	contrast	loadout	1
+kbm_capital@5120x1440	contrast	list	1
+kbm_capital@5120x1440	contrast	loadout	1
+kbm_capital@5120x1440+longest	contrast	list	1
+kbm_capital@5120x1440+longest	contrast	loadout	1
+kbm_combat@1024x768	contrast	alert	1
+kbm_combat@1024x768	contrast	card	1
+kbm_combat@1024x768	contrast	list	1
+kbm_combat@1024x768	contrast	loadout	1
+kbm_combat@1024x768	contrast	ring.shield	1
+kbm_combat@1024x768+longest	contrast	alert	1
+kbm_combat@1024x768+longest	contrast	card	1
+kbm_combat@1024x768+longest	contrast	list	1
+kbm_combat@1024x768+longest	contrast	loadout	1
+kbm_combat@1024x768+longest	contrast	ring.shield	1
+kbm_combat@1280x720	contrast	alert	1
+kbm_combat@1280x720	contrast	list	1
+kbm_combat@1280x720	contrast	loadout	1
+kbm_combat@1280x720+longest	contrast	alert	1
+kbm_combat@1280x720+longest	contrast	list	1
+kbm_combat@1280x720+longest	contrast	loadout	1
+kbm_combat@1280x800	contrast	alert	1
+kbm_combat@1280x800	contrast	list	1
+kbm_combat@1280x800	contrast	loadout	1
+kbm_combat@1280x800+alert_cargo	contrast	list	1
+kbm_combat@1280x800+alert_cargo	contrast	loadout	1
+kbm_combat@1280x800+alert_cruise	contrast	list	1
+kbm_combat@1280x800+alert_cruise	contrast	loadout	1
+kbm_combat@1280x800+alert_hull	contrast	alert	1
+kbm_combat@1280x800+alert_hull	contrast	list	1
+kbm_combat@1280x800+alert_hull	contrast	loadout	1
+kbm_combat@1280x800+alert_locked	contrast	list	1
+kbm_combat@1280x800+alert_locked	contrast	loadout	1
+kbm_combat@1280x800+alert_missile	contrast	alert	1
+kbm_combat@1280x800+alert_missile	contrast	list	1
+kbm_combat@1280x800+alert_missile	contrast	loadout	1
+kbm_combat@1280x800+alert_radiation	contrast	alert	1
+kbm_combat@1280x800+alert_radiation	contrast	list	1
+kbm_combat@1280x800+alert_radiation	contrast	loadout	1
+kbm_combat@1280x800+alert_shield	contrast	alert	1
+kbm_combat@1280x800+alert_shield	contrast	list	1
+kbm_combat@1280x800+alert_shield	contrast	loadout	1
+kbm_combat@1280x800+alert_tractor	contrast	list	1
+kbm_combat@1280x800+alert_tractor	contrast	loadout	1
+kbm_combat@1280x800+alerts_stacked	contrast	alert	1
+kbm_combat@1280x800+alerts_stacked	contrast	list	1
+kbm_combat@1280x800+alerts_stacked	contrast	loadout	1
+kbm_combat@1280x800+empty	contrast	list	1
+kbm_combat@1280x800+full	contrast	alert	1
+kbm_combat@1280x800+full	contrast	list	1
+kbm_combat@1280x800+full	contrast	loadout	1
+kbm_combat@1280x800+full	overlap	list x loadout	36
+kbm_combat@1280x800+hull_1	contrast	alert	1
+kbm_combat@1280x800+hull_1	contrast	list	1
+kbm_combat@1280x800+hull_1	contrast	loadout	1
+kbm_combat@1280x800+hull_1	contrast	ring.hull	1
+kbm_combat@1280x800+longest	contrast	alert	1
+kbm_combat@1280x800+longest	contrast	list	1
+kbm_combat@1280x800+longest	contrast	loadout	1
+kbm_combat@1280x800+no_shield	contrast	alert	1
+kbm_combat@1280x800+no_shield	contrast	list	1
+kbm_combat@1280x800+no_shield	contrast	loadout	1
+kbm_combat@1280x800+no_target	contrast	alert	1
+kbm_combat@1280x800+no_target	contrast	loadout	1
+kbm_combat@1280x800+no_target	overlap	card x list	36
+kbm_combat@1920x1080	contrast	alert	1
+kbm_combat@1920x1080	contrast	list	1
+kbm_combat@1920x1080	contrast	loadout	1
+kbm_combat@1920x1080+longest	contrast	alert	1
+kbm_combat@1920x1080+longest	contrast	list	1
+kbm_combat@1920x1080+longest	contrast	loadout	1
+kbm_combat@2560x1080	contrast	alert	1
+kbm_combat@2560x1080	contrast	list	1
+kbm_combat@2560x1080	contrast	loadout	1
+kbm_combat@2560x1080+longest	contrast	alert	1
+kbm_combat@2560x1080+longest	contrast	list	1
+kbm_combat@2560x1080+longest	contrast	loadout	1
+kbm_combat@3440x1440	contrast	alert	1
+kbm_combat@3440x1440	contrast	list	1
+kbm_combat@3440x1440	contrast	loadout	1
+kbm_combat@3440x1440+longest	contrast	alert	1
+kbm_combat@3440x1440+longest	contrast	list	1
+kbm_combat@3440x1440+longest	contrast	loadout	1
+kbm_combat@3840x2160	contrast	alert	1
+kbm_combat@3840x2160	contrast	list	1
+kbm_combat@3840x2160	contrast	loadout	1
+kbm_combat@3840x2160+longest	contrast	alert	1
+kbm_combat@3840x2160+longest	contrast	list	1
+kbm_combat@3840x2160+longest	contrast	loadout	1
+kbm_combat@5120x1440	contrast	alert	1
+kbm_combat@5120x1440	contrast	list	1
+kbm_combat@5120x1440	contrast	loadout	1
+kbm_combat@5120x1440+longest	contrast	alert	1
+kbm_combat@5120x1440+longest	contrast	list	1
+kbm_combat@5120x1440+longest	contrast	loadout	1
+kbm_comm@1280x800+alerts_stacked	contrast	alert	1
+kbm_comm@1280x800+hull_1	contrast	ring.hull	1
+kbm_critical@1024x768	contrast	alert	1
+kbm_critical@1024x768	contrast	card	1
+kbm_critical@1024x768	contrast	list	1
+kbm_critical@1024x768	contrast	loadout	1
+kbm_critical@1024x768	contrast	ring.hull	1
+kbm_critical@1024x768	contrast	ring.shield	1
+kbm_critical@1024x768+longest	contrast	alert	1
+kbm_critical@1024x768+longest	contrast	card	1
+kbm_critical@1024x768+longest	contrast	list	1
+kbm_critical@1024x768+longest	contrast	loadout	1
+kbm_critical@1024x768+longest	contrast	ring.hull	1
+kbm_critical@1024x768+longest	contrast	ring.shield	1
+kbm_critical@1280x720	contrast	alert	1
+kbm_critical@1280x720	contrast	list	1
+kbm_critical@1280x720	contrast	loadout	1
+kbm_critical@1280x720	contrast	ring.hull	1
+kbm_critical@1280x720+longest	contrast	alert	1
+kbm_critical@1280x720+longest	contrast	list	1
+kbm_critical@1280x720+longest	contrast	loadout	1
+kbm_critical@1280x720+longest	contrast	ring.hull	1
+kbm_critical@1280x800	contrast	alert	1
+kbm_critical@1280x800	contrast	list	1
+kbm_critical@1280x800	contrast	loadout	1
+kbm_critical@1280x800	contrast	ring.hull	1
+kbm_critical@1280x800+alert_cargo	contrast	list	1
+kbm_critical@1280x800+alert_cargo	contrast	loadout	1
+kbm_critical@1280x800+alert_cargo	contrast	ring.hull	1
+kbm_critical@1280x800+alert_cruise	contrast	list	1
+kbm_critical@1280x800+alert_cruise	contrast	loadout	1
+kbm_critical@1280x800+alert_cruise	contrast	ring.hull	1
+kbm_critical@1280x800+alert_hull	contrast	alert	1
+kbm_critical@1280x800+alert_hull	contrast	list	1
+kbm_critical@1280x800+alert_hull	contrast	loadout	1
+kbm_critical@1280x800+alert_hull	contrast	ring.hull	1
+kbm_critical@1280x800+alert_locked	contrast	list	1
+kbm_critical@1280x800+alert_locked	contrast	loadout	1
+kbm_critical@1280x800+alert_locked	contrast	ring.hull	1
+kbm_critical@1280x800+alert_missile	contrast	alert	1
+kbm_critical@1280x800+alert_missile	contrast	list	1
+kbm_critical@1280x800+alert_missile	contrast	loadout	1
+kbm_critical@1280x800+alert_missile	contrast	ring.hull	1
+kbm_critical@1280x800+alert_radiation	contrast	alert	1
+kbm_critical@1280x800+alert_radiation	contrast	list	1
+kbm_critical@1280x800+alert_radiation	contrast	loadout	1
+kbm_critical@1280x800+alert_radiation	contrast	ring.hull	1
+kbm_critical@1280x800+alert_shield	contrast	alert	1
+kbm_critical@1280x800+alert_shield	contrast	list	1
+kbm_critical@1280x800+alert_shield	contrast	loadout	1
+kbm_critical@1280x800+alert_shield	contrast	ring.hull	1
+kbm_critical@1280x800+alert_tractor	contrast	list	1
+kbm_critical@1280x800+alert_tractor	contrast	loadout	1
+kbm_critical@1280x800+alert_tractor	contrast	ring.hull	1
+kbm_critical@1280x800+alerts_stacked	contrast	alert	1
+kbm_critical@1280x800+alerts_stacked	contrast	list	1
+kbm_critical@1280x800+alerts_stacked	contrast	loadout	1
+kbm_critical@1280x800+alerts_stacked	contrast	ring.hull	1
+kbm_critical@1280x800+empty	contrast	list	1
+kbm_critical@1280x800+empty	contrast	ring.hull	1
+kbm_critical@1280x800+full	contrast	alert	1
+kbm_critical@1280x800+full	contrast	list	1
+kbm_critical@1280x800+full	contrast	loadout	1
+kbm_critical@1280x800+full	contrast	ring.hull	1
+kbm_critical@1280x800+full	overlap	list x loadout	36
+kbm_critical@1280x800+hull_1	contrast	alert	1
+kbm_critical@1280x800+hull_1	contrast	list	1
+kbm_critical@1280x800+hull_1	contrast	loadout	1
+kbm_critical@1280x800+hull_1	contrast	ring.hull	1
+kbm_critical@1280x800+longest	contrast	alert	1
+kbm_critical@1280x800+longest	contrast	list	1
+kbm_critical@1280x800+longest	contrast	loadout	1
+kbm_critical@1280x800+longest	contrast	ring.hull	1
+kbm_critical@1280x800+no_shield	contrast	alert	1
+kbm_critical@1280x800+no_shield	contrast	list	1
+kbm_critical@1280x800+no_shield	contrast	loadout	1
+kbm_critical@1280x800+no_shield	contrast	ring.hull	1
+kbm_critical@1280x800+no_target	contrast	alert	1
+kbm_critical@1280x800+no_target	contrast	loadout	1
+kbm_critical@1280x800+no_target	contrast	ring.hull	1
+kbm_critical@1280x800+no_target	overlap	card x list	36
+kbm_critical@1920x1080	contrast	alert	1
+kbm_critical@1920x1080	contrast	list	1
+kbm_critical@1920x1080	contrast	loadout	1
+kbm_critical@1920x1080	contrast	ring.hull	1
+kbm_critical@1920x1080+longest	contrast	alert	1
+kbm_critical@1920x1080+longest	contrast	list	1
+kbm_critical@1920x1080+longest	contrast	loadout	1
+kbm_critical@1920x1080+longest	contrast	ring.hull	1
+kbm_critical@2560x1080	contrast	alert	1
+kbm_critical@2560x1080	contrast	list	1
+kbm_critical@2560x1080	contrast	loadout	1
+kbm_critical@2560x1080	contrast	ring.hull	1
+kbm_critical@2560x1080+longest	contrast	alert	1
+kbm_critical@2560x1080+longest	contrast	list	1
+kbm_critical@2560x1080+longest	contrast	loadout	1
+kbm_critical@2560x1080+longest	contrast	ring.hull	1
+kbm_critical@3440x1440	contrast	alert	1
+kbm_critical@3440x1440	contrast	list	1
+kbm_critical@3440x1440	contrast	loadout	1
+kbm_critical@3440x1440	contrast	ring.hull	1
+kbm_critical@3440x1440+longest	contrast	alert	1
+kbm_critical@3440x1440+longest	contrast	list	1
+kbm_critical@3440x1440+longest	contrast	loadout	1
+kbm_critical@3440x1440+longest	contrast	ring.hull	1
+kbm_critical@3840x2160	contrast	alert	1
+kbm_critical@3840x2160	contrast	list	1
+kbm_critical@3840x2160	contrast	loadout	1
+kbm_critical@3840x2160	contrast	ring.hull	1
+kbm_critical@3840x2160+longest	contrast	alert	1
+kbm_critical@3840x2160+longest	contrast	list	1
+kbm_critical@3840x2160+longest	contrast	loadout	1
+kbm_critical@3840x2160+longest	contrast	ring.hull	1
+kbm_critical@5120x1440	contrast	alert	1
+kbm_critical@5120x1440	contrast	list	1
+kbm_critical@5120x1440	contrast	loadout	1
+kbm_critical@5120x1440	contrast	ring.hull	1
+kbm_critical@5120x1440+longest	contrast	alert	1
+kbm_critical@5120x1440+longest	contrast	list	1
+kbm_critical@5120x1440+longest	contrast	loadout	1
+kbm_critical@5120x1440+longest	contrast	ring.hull	1
+kbm_cruise@1024x768	contrast	ring.charge	1
+kbm_cruise@1024x768+longest	contrast	ring.charge	1
+kbm_cruise@1280x800+alerts_stacked	contrast	alert	1
+kbm_cruise@1280x800+hull_1	contrast	ring.hull	1
+kbm_disrupt@1024x768	contrast	loadout	1
+kbm_disrupt@1024x768+longest	contrast	loadout	1
+kbm_disrupt@1280x720	contrast	loadout	1
+kbm_disrupt@1280x720+longest	contrast	loadout	1
+kbm_disrupt@1280x800	contrast	loadout	1
+kbm_disrupt@1280x800+alert_cargo	contrast	loadout	1
+kbm_disrupt@1280x800+alert_cruise	contrast	loadout	1
+kbm_disrupt@1280x800+alert_hull	contrast	loadout	1
+kbm_disrupt@1280x800+alert_locked	contrast	loadout	1
+kbm_disrupt@1280x800+alert_missile	contrast	loadout	1
+kbm_disrupt@1280x800+alert_radiation	contrast	loadout	1
+kbm_disrupt@1280x800+alert_shield	contrast	loadout	1
+kbm_disrupt@1280x800+alert_tractor	contrast	loadout	1
+kbm_disrupt@1280x800+alerts_stacked	contrast	alert	1
+kbm_disrupt@1280x800+alerts_stacked	contrast	loadout	1
+kbm_disrupt@1280x800+full	contrast	loadout	1
+kbm_disrupt@1280x800+hull_1	contrast	loadout	1
+kbm_disrupt@1280x800+hull_1	contrast	ring.hull	1
+kbm_disrupt@1280x800+longest	contrast	loadout	1
+kbm_disrupt@1280x800+no_shield	contrast	loadout	1
+kbm_disrupt@1280x800+no_target	contrast	loadout	1
+kbm_disrupt@1920x1080	contrast	loadout	1
+kbm_disrupt@1920x1080+longest	contrast	loadout	1
+kbm_disrupt@2560x1080	contrast	loadout	1
+kbm_disrupt@2560x1080+longest	contrast	loadout	1
+kbm_disrupt@3440x1440	contrast	loadout	1
+kbm_disrupt@3440x1440+longest	contrast	loadout	1
+kbm_disrupt@3840x2160	contrast	loadout	1
+kbm_disrupt@3840x2160+longest	contrast	loadout	1
+kbm_disrupt@5120x1440	contrast	loadout	1
+kbm_disrupt@5120x1440+longest	contrast	loadout	1
+kbm_dock@1024x768	contrast	ring.cruise	1
+kbm_dock@1024x768+longest	contrast	ring.cruise	1
+kbm_dock@1280x800+alerts_stacked	contrast	alert	1
+kbm_dock@1280x800+hull_1	contrast	ring.hull	1
+kbm_formation@1024x768	contrast	ring.cruise	1
+kbm_formation@1024x768+longest	contrast	ring.cruise	1
+kbm_formation@1280x800+alerts_stacked	contrast	alert	1
+kbm_formation@1280x800+full	offscreen	ship	3
+kbm_formation@1280x800+hull_1	contrast	ring.hull	1
+kbm_groups@1024x768	contrast	ring.groups	1
+kbm_groups@1024x768+longest	contrast	ring.groups	1
+kbm_groups@1280x720	contrast	ring.groups	1
+kbm_groups@1280x720+longest	contrast	ring.groups	1
+kbm_groups@1280x800	contrast	ring.groups	1
+kbm_groups@1280x800+alert_cargo	contrast	ring.groups	1
+kbm_groups@1280x800+alert_cruise	contrast	ring.groups	1
+kbm_groups@1280x800+alert_hull	contrast	ring.groups	1
+kbm_groups@1280x800+alert_locked	contrast	ring.groups	1
+kbm_groups@1280x800+alert_missile	contrast	ring.groups	1
+kbm_groups@1280x800+alert_radiation	contrast	ring.groups	1
+kbm_groups@1280x800+alert_shield	contrast	ring.groups	1
+kbm_groups@1280x800+alert_tractor	contrast	ring.groups	1
+kbm_groups@1280x800+alerts_stacked	contrast	alert	1
+kbm_groups@1280x800+alerts_stacked	contrast	ring.groups	1
+kbm_groups@1280x800+full	contrast	ring.groups	1
+kbm_groups@1280x800+hull_1	contrast	ring.groups	1
+kbm_groups@1280x800+hull_1	contrast	ring.hull	1
+kbm_groups@1280x800+longest	contrast	ring.groups	1
+kbm_groups@1280x800+no_shield	contrast	ring.groups	1
+kbm_groups@1280x800+no_target	contrast	ring.groups	1
+kbm_groups@1920x1080	contrast	ring.groups	1
+kbm_groups@1920x1080+longest	contrast	ring.groups	1
+kbm_groups@2560x1080	contrast	ring.groups	1
+kbm_groups@2560x1080+longest	contrast	ring.groups	1
+kbm_groups@3440x1440	contrast	ring.groups	1
+kbm_groups@3440x1440+longest	contrast	ring.groups	1
+kbm_groups@3840x2160	contrast	ring.groups	1
+kbm_groups@3840x2160+longest	contrast	ring.groups	1
+kbm_groups@5120x1440	contrast	ring.groups	1
+kbm_groups@5120x1440+longest	contrast	ring.groups	1
+kbm_hazard@1024x768	contrast	loadout	1
+kbm_hazard@1024x768+longest	contrast	loadout	1
+kbm_hazard@1280x720	contrast	loadout	1
+kbm_hazard@1280x720+longest	contrast	loadout	1
+kbm_hazard@1280x800	contrast	loadout	1
+kbm_hazard@1280x800+alert_cargo	contrast	loadout	1
+kbm_hazard@1280x800+alert_cruise	contrast	loadout	1
+kbm_hazard@1280x800+alert_hull	contrast	loadout	1
+kbm_hazard@1280x800+alert_locked	contrast	loadout	1
+kbm_hazard@1280x800+alert_missile	contrast	loadout	1
+kbm_hazard@1280x800+alert_radiation	contrast	loadout	1
+kbm_hazard@1280x800+alert_shield	contrast	loadout	1
+kbm_hazard@1280x800+alert_tractor	contrast	loadout	1
+kbm_hazard@1280x800+alerts_stacked	contrast	alert	1
+kbm_hazard@1280x800+alerts_stacked	contrast	loadout	1
+kbm_hazard@1280x800+full	contrast	loadout	1
+kbm_hazard@1280x800+hull_1	contrast	loadout	1
+kbm_hazard@1280x800+hull_1	contrast	ring.hull	1
+kbm_hazard@1280x800+longest	contrast	loadout	1
+kbm_hazard@1280x800+no_shield	contrast	loadout	1
+kbm_hazard@1280x800+no_target	contrast	loadout	1
+kbm_hazard@1920x1080	contrast	loadout	1
+kbm_hazard@1920x1080+longest	contrast	loadout	1
+kbm_hazard@2560x1080	contrast	loadout	1
+kbm_hazard@2560x1080+longest	contrast	loadout	1
+kbm_hazard@3440x1440	contrast	loadout	1
+kbm_hazard@3440x1440+longest	contrast	loadout	1
+kbm_hazard@3840x2160	contrast	loadout	1
+kbm_hazard@3840x2160+longest	contrast	loadout	1
+kbm_hazard@5120x1440	contrast	loadout	1
+kbm_hazard@5120x1440+longest	contrast	loadout	1
+kbm_jump@1280x800+alerts_stacked	contrast	alert	1
+kbm_jump@1280x800+hull_1	contrast	ring.hull	1
+kbm_lane@1280x800+alerts_stacked	contrast	alert	1
+kbm_lane@1280x800+hull_1	contrast	ring.hull	1
+kbm_letterbox@1280x800+alerts_stacked	contrast	alert	1
+kbm_loot@1280x800+alerts_stacked	contrast	alert	1
+kbm_loot@1280x800+hull_1	contrast	ring.hull	1
+kbm_lowenergy@1024x768	contrast	loadout	1
+kbm_lowenergy@1024x768+longest	contrast	loadout	1
+kbm_lowenergy@1280x720	contrast	loadout	1
+kbm_lowenergy@1280x720+longest	contrast	loadout	1
+kbm_lowenergy@1280x800	contrast	loadout	1
+kbm_lowenergy@1280x800+alert_cargo	contrast	loadout	1
+kbm_lowenergy@1280x800+alert_cruise	contrast	loadout	1
+kbm_lowenergy@1280x800+alert_hull	contrast	loadout	1
+kbm_lowenergy@1280x800+alert_locked	contrast	loadout	1
+kbm_lowenergy@1280x800+alert_missile	contrast	loadout	1
+kbm_lowenergy@1280x800+alert_radiation	contrast	loadout	1
+kbm_lowenergy@1280x800+alert_shield	contrast	loadout	1
+kbm_lowenergy@1280x800+alert_tractor	contrast	loadout	1
+kbm_lowenergy@1280x800+alerts_stacked	contrast	alert	1
+kbm_lowenergy@1280x800+alerts_stacked	contrast	loadout	1
+kbm_lowenergy@1280x800+full	contrast	loadout	1
+kbm_lowenergy@1280x800+hull_1	contrast	loadout	1
+kbm_lowenergy@1280x800+hull_1	contrast	ring.hull	1
+kbm_lowenergy@1280x800+longest	contrast	loadout	1
+kbm_lowenergy@1280x800+no_shield	contrast	loadout	1
+kbm_lowenergy@1280x800+no_target	contrast	loadout	1
+kbm_lowenergy@1920x1080	contrast	loadout	1
+kbm_lowenergy@1920x1080+longest	contrast	loadout	1
+kbm_lowenergy@2560x1080	contrast	loadout	1
+kbm_lowenergy@2560x1080+longest	contrast	loadout	1
+kbm_lowenergy@3440x1440	contrast	loadout	1
+kbm_lowenergy@3440x1440+longest	contrast	loadout	1
+kbm_lowenergy@3840x2160	contrast	loadout	1
+kbm_lowenergy@3840x2160+longest	contrast	loadout	1
+kbm_lowenergy@5120x1440	contrast	loadout	1
+kbm_lowenergy@5120x1440+longest	contrast	loadout	1
+kbm_notarget@1024x768	contrast	list	1
+kbm_notarget@1024x768	contrast	loadout	1
+kbm_notarget@1024x768	contrast	ship	1
+kbm_notarget@1024x768+longest	contrast	list	1
+kbm_notarget@1024x768+longest	contrast	loadout	1
+kbm_notarget@1024x768+longest	contrast	ship	1
+kbm_notarget@1280x720	contrast	list	1
+kbm_notarget@1280x720	contrast	loadout	1
+kbm_notarget@1280x720+longest	contrast	list	1
+kbm_notarget@1280x720+longest	contrast	loadout	1
+kbm_notarget@1280x800	contrast	list	1
+kbm_notarget@1280x800	contrast	loadout	1
+kbm_notarget@1280x800+alert_cargo	contrast	list	1
+kbm_notarget@1280x800+alert_cargo	contrast	loadout	1
+kbm_notarget@1280x800+alert_cruise	contrast	list	1
+kbm_notarget@1280x800+alert_cruise	contrast	loadout	1
+kbm_notarget@1280x800+alert_hull	contrast	list	1
+kbm_notarget@1280x800+alert_hull	contrast	loadout	1
+kbm_notarget@1280x800+alert_locked	contrast	list	1
+kbm_notarget@1280x800+alert_locked	contrast	loadout	1
+kbm_notarget@1280x800+alert_missile	contrast	list	1
+kbm_notarget@1280x800+alert_missile	contrast	loadout	1
+kbm_notarget@1280x800+alert_radiation	contrast	list	1
+kbm_notarget@1280x800+alert_radiation	contrast	loadout	1
+kbm_notarget@1280x800+alert_shield	contrast	list	1
+kbm_notarget@1280x800+alert_shield	contrast	loadout	1
+kbm_notarget@1280x800+alert_tractor	contrast	list	1
+kbm_notarget@1280x800+alert_tractor	contrast	loadout	1
+kbm_notarget@1280x800+alerts_stacked	contrast	alert	1
+kbm_notarget@1280x800+alerts_stacked	contrast	list	1
+kbm_notarget@1280x800+alerts_stacked	contrast	loadout	1
+kbm_notarget@1280x800+empty	contrast	list	1
+kbm_notarget@1280x800+full	contrast	list	1
+kbm_notarget@1280x800+full	contrast	loadout	1
+kbm_notarget@1280x800+full	offscreen	ship	1
+kbm_notarget@1280x800+hull_1	contrast	list	1
+kbm_notarget@1280x800+hull_1	contrast	loadout	1
+kbm_notarget@1280x800+hull_1	contrast	ring.hull	1
+kbm_notarget@1280x800+longest	contrast	list	1
+kbm_notarget@1280x800+longest	contrast	loadout	1
+kbm_notarget@1280x800+no_shield	contrast	list	1
+kbm_notarget@1280x800+no_shield	contrast	loadout	1
+kbm_notarget@1280x800+no_target	contrast	list	1
+kbm_notarget@1280x800+no_target	contrast	loadout	1
+kbm_notarget@1920x1080	contrast	list	1
+kbm_notarget@1920x1080	contrast	loadout	1
+kbm_notarget@1920x1080+longest	contrast	list	1
+kbm_notarget@1920x1080+longest	contrast	loadout	1
+kbm_notarget@2560x1080	contrast	list	1
+kbm_notarget@2560x1080	contrast	loadout	1
+kbm_notarget@2560x1080+longest	contrast	list	1
+kbm_notarget@2560x1080+longest	contrast	loadout	1
+kbm_notarget@3440x1440	contrast	list	1
+kbm_notarget@3440x1440	contrast	loadout	1
+kbm_notarget@3440x1440+longest	contrast	list	1
+kbm_notarget@3440x1440+longest	contrast	loadout	1
+kbm_notarget@3840x2160	contrast	list	1
+kbm_notarget@3840x2160	contrast	loadout	1
+kbm_notarget@3840x2160+longest	contrast	list	1
+kbm_notarget@3840x2160+longest	contrast	loadout	1
+kbm_notarget@5120x1440	contrast	list	1
+kbm_notarget@5120x1440	contrast	loadout	1
+kbm_notarget@5120x1440+longest	contrast	list	1
+kbm_notarget@5120x1440+longest	contrast	loadout	1
+kbm_offscreen@1024x768	contrast	ring.cruise	1
+kbm_offscreen@1024x768+longest	contrast	ring.cruise	1
+kbm_offscreen@1280x800+alerts_stacked	contrast	alert	1
+kbm_offscreen@1280x800+hull_1	contrast	ring.hull	1
+kbm_shielddown@1024x768	contrast	loadout	1
+kbm_shielddown@1024x768	contrast	ring.shield	1
+kbm_shielddown@1024x768+longest	contrast	loadout	1
+kbm_shielddown@1024x768+longest	contrast	ring.shield	1
+kbm_shielddown@1280x720	contrast	loadout	1
+kbm_shielddown@1280x720+longest	contrast	loadout	1
+kbm_shielddown@1280x800	contrast	loadout	1
+kbm_shielddown@1280x800+alert_cargo	contrast	loadout	1
+kbm_shielddown@1280x800+alert_cruise	contrast	loadout	1
+kbm_shielddown@1280x800+alert_hull	contrast	loadout	1
+kbm_shielddown@1280x800+alert_locked	contrast	loadout	1
+kbm_shielddown@1280x800+alert_missile	contrast	loadout	1
+kbm_shielddown@1280x800+alert_radiation	contrast	loadout	1
+kbm_shielddown@1280x800+alert_shield	contrast	loadout	1
+kbm_shielddown@1280x800+alert_tractor	contrast	loadout	1
+kbm_shielddown@1280x800+alerts_stacked	contrast	alert	1
+kbm_shielddown@1280x800+alerts_stacked	contrast	loadout	1
+kbm_shielddown@1280x800+full	contrast	loadout	1
+kbm_shielddown@1280x800+hull_1	contrast	loadout	1
+kbm_shielddown@1280x800+hull_1	contrast	ring.hull	1
+kbm_shielddown@1280x800+longest	contrast	loadout	1
+kbm_shielddown@1280x800+no_shield	contrast	loadout	1
+kbm_shielddown@1280x800+no_target	contrast	loadout	1
+kbm_shielddown@1920x1080	contrast	loadout	1
+kbm_shielddown@1920x1080+longest	contrast	loadout	1
+kbm_shielddown@2560x1080	contrast	loadout	1
+kbm_shielddown@2560x1080+longest	contrast	loadout	1
+kbm_shielddown@3440x1440	contrast	loadout	1
+kbm_shielddown@3440x1440+longest	contrast	loadout	1
+kbm_shielddown@3840x2160	contrast	loadout	1
+kbm_shielddown@3840x2160+longest	contrast	loadout	1
+kbm_shielddown@5120x1440	contrast	loadout	1
+kbm_shielddown@5120x1440+longest	contrast	loadout	1
+kbm_torpedo@1024x768	contrast	alert	1
+kbm_torpedo@1024x768	contrast	card	1
+kbm_torpedo@1024x768	contrast	list	1
+kbm_torpedo@1024x768	contrast	loadout	1
+kbm_torpedo@1024x768	contrast	ring.shield	1
+kbm_torpedo@1024x768+longest	contrast	alert	1
+kbm_torpedo@1024x768+longest	contrast	card	1
+kbm_torpedo@1024x768+longest	contrast	list	1
+kbm_torpedo@1024x768+longest	contrast	loadout	1
+kbm_torpedo@1024x768+longest	contrast	ring.shield	1
+kbm_torpedo@1280x720	contrast	alert	1
+kbm_torpedo@1280x720	contrast	list	1
+kbm_torpedo@1280x720	contrast	loadout	1
+kbm_torpedo@1280x720+longest	contrast	alert	1
+kbm_torpedo@1280x720+longest	contrast	list	1
+kbm_torpedo@1280x720+longest	contrast	loadout	1
+kbm_torpedo@1280x800	contrast	alert	1
+kbm_torpedo@1280x800	contrast	list	1
+kbm_torpedo@1280x800	contrast	loadout	1
+kbm_torpedo@1280x800+alert_cargo	contrast	list	1
+kbm_torpedo@1280x800+alert_cargo	contrast	loadout	1
+kbm_torpedo@1280x800+alert_cruise	contrast	list	1
+kbm_torpedo@1280x800+alert_cruise	contrast	loadout	1
+kbm_torpedo@1280x800+alert_hull	contrast	alert	1
+kbm_torpedo@1280x800+alert_hull	contrast	list	1
+kbm_torpedo@1280x800+alert_hull	contrast	loadout	1
+kbm_torpedo@1280x800+alert_locked	contrast	list	1
+kbm_torpedo@1280x800+alert_locked	contrast	loadout	1
+kbm_torpedo@1280x800+alert_missile	contrast	alert	1
+kbm_torpedo@1280x800+alert_missile	contrast	list	1
+kbm_torpedo@1280x800+alert_missile	contrast	loadout	1
+kbm_torpedo@1280x800+alert_radiation	contrast	alert	1
+kbm_torpedo@1280x800+alert_radiation	contrast	list	1
+kbm_torpedo@1280x800+alert_radiation	contrast	loadout	1
+kbm_torpedo@1280x800+alert_shield	contrast	alert	1
+kbm_torpedo@1280x800+alert_shield	contrast	list	1
+kbm_torpedo@1280x800+alert_shield	contrast	loadout	1
+kbm_torpedo@1280x800+alert_tractor	contrast	list	1
+kbm_torpedo@1280x800+alert_tractor	contrast	loadout	1
+kbm_torpedo@1280x800+alerts_stacked	contrast	alert	1
+kbm_torpedo@1280x800+alerts_stacked	contrast	list	1
+kbm_torpedo@1280x800+alerts_stacked	contrast	loadout	1
+kbm_torpedo@1280x800+empty	contrast	list	1
+kbm_torpedo@1280x800+full	contrast	alert	1
+kbm_torpedo@1280x800+full	contrast	list	1
+kbm_torpedo@1280x800+full	contrast	loadout	1
+kbm_torpedo@1280x800+full	overlap	list x loadout	36
+kbm_torpedo@1280x800+hull_1	contrast	alert	1
+kbm_torpedo@1280x800+hull_1	contrast	list	1
+kbm_torpedo@1280x800+hull_1	contrast	loadout	1
+kbm_torpedo@1280x800+hull_1	contrast	ring.hull	1
+kbm_torpedo@1280x800+longest	contrast	alert	1
+kbm_torpedo@1280x800+longest	contrast	list	1
+kbm_torpedo@1280x800+longest	contrast	loadout	1
+kbm_torpedo@1280x800+no_shield	contrast	alert	1
+kbm_torpedo@1280x800+no_shield	contrast	list	1
+kbm_torpedo@1280x800+no_shield	contrast	loadout	1
+kbm_torpedo@1280x800+no_target	contrast	alert	1
+kbm_torpedo@1280x800+no_target	contrast	loadout	1
+kbm_torpedo@1280x800+no_target	overlap	card x list	36
+kbm_torpedo@1920x1080	contrast	alert	1
+kbm_torpedo@1920x1080	contrast	list	1
+kbm_torpedo@1920x1080	contrast	loadout	1
+kbm_torpedo@1920x1080+longest	contrast	alert	1
+kbm_torpedo@1920x1080+longest	contrast	list	1
+kbm_torpedo@1920x1080+longest	contrast	loadout	1
+kbm_torpedo@2560x1080	contrast	alert	1
+kbm_torpedo@2560x1080	contrast	list	1
+kbm_torpedo@2560x1080	contrast	loadout	1
+kbm_torpedo@2560x1080+longest	contrast	alert	1
+kbm_torpedo@2560x1080+longest	contrast	list	1
+kbm_torpedo@2560x1080+longest	contrast	loadout	1
+kbm_torpedo@3440x1440	contrast	alert	1
+kbm_torpedo@3440x1440	contrast	list	1
+kbm_torpedo@3440x1440	contrast	loadout	1
+kbm_torpedo@3440x1440+longest	contrast	alert	1
+kbm_torpedo@3440x1440+longest	contrast	list	1
+kbm_torpedo@3440x1440+longest	contrast	loadout	1
+kbm_torpedo@3840x2160	contrast	alert	1
+kbm_torpedo@3840x2160	contrast	list	1
+kbm_torpedo@3840x2160	contrast	loadout	1
+kbm_torpedo@3840x2160+longest	contrast	alert	1
+kbm_torpedo@3840x2160+longest	contrast	list	1
+kbm_torpedo@3840x2160+longest	contrast	loadout	1
+kbm_torpedo@5120x1440	contrast	alert	1
+kbm_torpedo@5120x1440	contrast	list	1
+kbm_torpedo@5120x1440	contrast	loadout	1
+kbm_torpedo@5120x1440+longest	contrast	alert	1
+kbm_torpedo@5120x1440+longest	contrast	list	1
+kbm_torpedo@5120x1440+longest	contrast	loadout	1
+kbm_travel@1024x768	contrast	loadout	1
+kbm_travel@1024x768+longest	contrast	loadout	1
+kbm_travel@1280x720	contrast	loadout	1
+kbm_travel@1280x720+longest	contrast	loadout	1
+kbm_travel@1280x800	contrast	loadout	1
+kbm_travel@1280x800+alert_cargo	contrast	loadout	1
+kbm_travel@1280x800+alert_cruise	contrast	loadout	1
+kbm_travel@1280x800+alert_hull	contrast	loadout	1
+kbm_travel@1280x800+alert_locked	contrast	loadout	1
+kbm_travel@1280x800+alert_missile	contrast	loadout	1
+kbm_travel@1280x800+alert_radiation	contrast	loadout	1
+kbm_travel@1280x800+alert_shield	contrast	loadout	1
+kbm_travel@1280x800+alert_tractor	contrast	loadout	1
+kbm_travel@1280x800+alerts_stacked	contrast	alert	1
+kbm_travel@1280x800+alerts_stacked	contrast	loadout	1
+kbm_travel@1280x800+full	contrast	loadout	1
+kbm_travel@1280x800+hull_1	contrast	loadout	1
+kbm_travel@1280x800+hull_1	contrast	ring.hull	1
+kbm_travel@1280x800+longest	contrast	loadout	1
+kbm_travel@1280x800+no_shield	contrast	loadout	1
+kbm_travel@1280x800+no_target	contrast	loadout	1
+kbm_travel@1920x1080	contrast	loadout	1
+kbm_travel@1920x1080+longest	contrast	loadout	1
+kbm_travel@2560x1080	contrast	loadout	1
+kbm_travel@2560x1080+longest	contrast	loadout	1
+kbm_travel@3440x1440	contrast	loadout	1
+kbm_travel@3440x1440+longest	contrast	loadout	1
+kbm_travel@3840x2160	contrast	loadout	1
+kbm_travel@3840x2160+longest	contrast	loadout	1
+kbm_travel@5120x1440	contrast	loadout	1
+kbm_travel@5120x1440+longest	contrast	loadout	1
+kbm_turret@1024x768	contrast	card	1
+kbm_turret@1024x768	contrast	list	1
+kbm_turret@1024x768	contrast	loadout	1
+kbm_turret@1024x768	contrast	ship	1
+kbm_turret@1024x768+longest	contrast	card	1
+kbm_turret@1024x768+longest	contrast	list	1
+kbm_turret@1024x768+longest	contrast	loadout	1
+kbm_turret@1024x768+longest	contrast	ship	1
+kbm_turret@1280x720	contrast	list	1
+kbm_turret@1280x720	contrast	loadout	1
+kbm_turret@1280x720+longest	contrast	list	1
+kbm_turret@1280x720+longest	contrast	loadout	1
+kbm_turret@1280x800	contrast	list	1
+kbm_turret@1280x800	contrast	loadout	1
+kbm_turret@1280x800+alert_cargo	contrast	list	1
+kbm_turret@1280x800+alert_cargo	contrast	loadout	1
+kbm_turret@1280x800+alert_cruise	contrast	list	1
+kbm_turret@1280x800+alert_cruise	contrast	loadout	1
+kbm_turret@1280x800+alert_hull	contrast	list	1
+kbm_turret@1280x800+alert_hull	contrast	loadout	1
+kbm_turret@1280x800+alert_locked	contrast	list	1
+kbm_turret@1280x800+alert_locked	contrast	loadout	1
+kbm_turret@1280x800+alert_missile	contrast	list	1
+kbm_turret@1280x800+alert_missile	contrast	loadout	1
+kbm_turret@1280x800+alert_radiation	contrast	list	1
+kbm_turret@1280x800+alert_radiation	contrast	loadout	1
+kbm_turret@1280x800+alert_shield	contrast	list	1
+kbm_turret@1280x800+alert_shield	contrast	loadout	1
+kbm_turret@1280x800+alert_tractor	contrast	list	1
+kbm_turret@1280x800+alert_tractor	contrast	loadout	1
+kbm_turret@1280x800+alerts_stacked	contrast	alert	1
+kbm_turret@1280x800+alerts_stacked	contrast	list	1
+kbm_turret@1280x800+alerts_stacked	contrast	loadout	1
+kbm_turret@1280x800+empty	contrast	list	1
+kbm_turret@1280x800+full	contrast	list	1
+kbm_turret@1280x800+full	contrast	loadout	1
+kbm_turret@1280x800+full	offscreen	context	2
+kbm_turret@1280x800+full	offscreen	ship	1
+kbm_turret@1280x800+full	overlap	list x loadout	30
+kbm_turret@1280x800+hull_1	contrast	list	1
+kbm_turret@1280x800+hull_1	contrast	loadout	1
+kbm_turret@1280x800+hull_1	contrast	ring.hull	1
+kbm_turret@1280x800+longest	contrast	list	1
+kbm_turret@1280x800+longest	contrast	loadout	1
+kbm_turret@1280x800+no_shield	contrast	list	1
+kbm_turret@1280x800+no_shield	contrast	loadout	1
+kbm_turret@1280x800+no_target	contrast	loadout	1
+kbm_turret@1280x800+no_target	overlap	card x list	36
+kbm_turret@1920x1080	contrast	list	1
+kbm_turret@1920x1080	contrast	loadout	1
+kbm_turret@1920x1080+longest	contrast	list	1
+kbm_turret@1920x1080+longest	contrast	loadout	1
+kbm_turret@2560x1080	contrast	list	1
+kbm_turret@2560x1080	contrast	loadout	1
+kbm_turret@2560x1080+longest	contrast	list	1
+kbm_turret@2560x1080+longest	contrast	loadout	1
+kbm_turret@3440x1440	contrast	list	1
+kbm_turret@3440x1440	contrast	loadout	1
+kbm_turret@3440x1440+longest	contrast	list	1
+kbm_turret@3440x1440+longest	contrast	loadout	1
+kbm_turret@3840x2160	contrast	list	1
+kbm_turret@3840x2160	contrast	loadout	1
+kbm_turret@3840x2160+longest	contrast	list	1
+kbm_turret@3840x2160+longest	contrast	loadout	1
+kbm_turret@5120x1440	contrast	list	1
+kbm_turret@5120x1440	contrast	loadout	1
+kbm_turret@5120x1440+longest	contrast	list	1
+kbm_turret@5120x1440+longest	contrast	loadout	1
+pad_alertlist@1024x768	contrast	alert	1
+pad_alertlist@1024x768	contrast	card	1
+pad_alertlist@1024x768	contrast	context	1
+pad_alertlist@1024x768	contrast	list	1
+pad_alertlist@1024x768	contrast	loadout	1
+pad_alertlist@1024x768	contrast	ring.shield	1
+pad_alertlist@1024x768+longest	contrast	alert	1
+pad_alertlist@1024x768+longest	contrast	card	1
+pad_alertlist@1024x768+longest	contrast	context	1
+pad_alertlist@1024x768+longest	contrast	list	1
+pad_alertlist@1024x768+longest	contrast	loadout	1
+pad_alertlist@1024x768+longest	contrast	ring.shield	1
+pad_alertlist@1280x720	contrast	alert	1
+pad_alertlist@1280x720	contrast	list	1
+pad_alertlist@1280x720	contrast	loadout	1
+pad_alertlist@1280x720	overlap	list x loadout	12
+pad_alertlist@1280x720+longest	contrast	alert	1
+pad_alertlist@1280x720+longest	contrast	list	1
+pad_alertlist@1280x720+longest	contrast	loadout	1
+pad_alertlist@1280x720+longest	overlap	list x loadout	15
+pad_alertlist@1280x800	contrast	alert	1
+pad_alertlist@1280x800	contrast	list	1
+pad_alertlist@1280x800	contrast	loadout	1
+pad_alertlist@1280x800+alert_cargo	contrast	list	1
+pad_alertlist@1280x800+alert_cargo	contrast	loadout	1
+pad_alertlist@1280x800+alert_cruise	contrast	list	1
+pad_alertlist@1280x800+alert_cruise	contrast	loadout	1
+pad_alertlist@1280x800+alert_hull	contrast	alert	1
+pad_alertlist@1280x800+alert_hull	contrast	list	1
+pad_alertlist@1280x800+alert_hull	contrast	loadout	1
+pad_alertlist@1280x800+alert_locked	contrast	list	1
+pad_alertlist@1280x800+alert_locked	contrast	loadout	1
+pad_alertlist@1280x800+alert_missile	contrast	alert	1
+pad_alertlist@1280x800+alert_missile	contrast	list	1
+pad_alertlist@1280x800+alert_missile	contrast	loadout	1
+pad_alertlist@1280x800+alert_radiation	contrast	alert	1
+pad_alertlist@1280x800+alert_radiation	contrast	list	1
+pad_alertlist@1280x800+alert_radiation	contrast	loadout	1
+pad_alertlist@1280x800+alert_shield	contrast	alert	1
+pad_alertlist@1280x800+alert_shield	contrast	list	1
+pad_alertlist@1280x800+alert_shield	contrast	loadout	1
+pad_alertlist@1280x800+alert_tractor	contrast	list	1
+pad_alertlist@1280x800+alert_tractor	contrast	loadout	1
+pad_alertlist@1280x800+alerts_stacked	contrast	alert	1
+pad_alertlist@1280x800+alerts_stacked	contrast	list	1
+pad_alertlist@1280x800+alerts_stacked	contrast	loadout	1
+pad_alertlist@1280x800+empty	contrast	list	1
+pad_alertlist@1280x800+full	contrast	alert	1
+pad_alertlist@1280x800+full	contrast	list	1
+pad_alertlist@1280x800+full	contrast	loadout	1
+pad_alertlist@1280x800+full	overlap	list x loadout	26
+pad_alertlist@1280x800+hull_1	contrast	alert	1
+pad_alertlist@1280x800+hull_1	contrast	list	1
+pad_alertlist@1280x800+hull_1	contrast	loadout	1
+pad_alertlist@1280x800+hull_1	contrast	ring.hull	1
+pad_alertlist@1280x800+longest	contrast	alert	1
+pad_alertlist@1280x800+longest	contrast	list	1
+pad_alertlist@1280x800+longest	contrast	loadout	1
+pad_alertlist@1280x800+no_shield	contrast	alert	1
+pad_alertlist@1280x800+no_shield	contrast	list	1
+pad_alertlist@1280x800+no_shield	contrast	loadout	1
+pad_alertlist@1280x800+no_target	contrast	loadout	1
+pad_alertlist@1280x800+no_target	overlap	alert x card	12
+pad_alertlist@1280x800+no_target	overlap	alert x list	14
+pad_alertlist@1280x800+no_target	overlap	card x list	49
+pad_alertlist@1920x1080	contrast	alert	1
+pad_alertlist@1920x1080	contrast	list	1
+pad_alertlist@1920x1080	contrast	loadout	1
+pad_alertlist@1920x1080	overlap	list x loadout	12
+pad_alertlist@1920x1080+longest	contrast	alert	1
+pad_alertlist@1920x1080+longest	contrast	list	1
+pad_alertlist@1920x1080+longest	contrast	loadout	1
+pad_alertlist@1920x1080+longest	overlap	list x loadout	15
+pad_alertlist@2560x1080	contrast	alert	1
+pad_alertlist@2560x1080	contrast	list	1
+pad_alertlist@2560x1080	contrast	loadout	1
+pad_alertlist@2560x1080	overlap	list x loadout	12
+pad_alertlist@2560x1080+longest	contrast	alert	1
+pad_alertlist@2560x1080+longest	contrast	list	1
+pad_alertlist@2560x1080+longest	contrast	loadout	1
+pad_alertlist@2560x1080+longest	overlap	list x loadout	15
+pad_alertlist@3440x1440	contrast	alert	1
+pad_alertlist@3440x1440	contrast	list	1
+pad_alertlist@3440x1440	contrast	loadout	1
+pad_alertlist@3440x1440	overlap	list x loadout	12
+pad_alertlist@3440x1440+longest	contrast	alert	1
+pad_alertlist@3440x1440+longest	contrast	list	1
+pad_alertlist@3440x1440+longest	contrast	loadout	1
+pad_alertlist@3440x1440+longest	overlap	list x loadout	15
+pad_alertlist@3840x2160	contrast	alert	1
+pad_alertlist@3840x2160	contrast	list	1
+pad_alertlist@3840x2160	contrast	loadout	1
+pad_alertlist@3840x2160	overlap	list x loadout	11
+pad_alertlist@3840x2160+longest	contrast	alert	1
+pad_alertlist@3840x2160+longest	contrast	list	1
+pad_alertlist@3840x2160+longest	contrast	loadout	1
+pad_alertlist@3840x2160+longest	overlap	list x loadout	14
+pad_alertlist@5120x1440	contrast	alert	1
+pad_alertlist@5120x1440	contrast	list	1
+pad_alertlist@5120x1440	contrast	loadout	1
+pad_alertlist@5120x1440	overlap	list x loadout	12
+pad_alertlist@5120x1440+longest	contrast	alert	1
+pad_alertlist@5120x1440+longest	contrast	list	1
+pad_alertlist@5120x1440+longest	contrast	loadout	1
+pad_alertlist@5120x1440+longest	overlap	list x loadout	15
+pad_alertlistpad@1024x768	contrast	alert	1
+pad_alertlistpad@1024x768	contrast	card	1
+pad_alertlistpad@1024x768	contrast	list	1
+pad_alertlistpad@1024x768	contrast	loadout	1
+pad_alertlistpad@1024x768	contrast	ring.shield	1
+pad_alertlistpad@1024x768	overlap	crossmark x loadout	1
+pad_alertlistpad@1024x768+longest	contrast	alert	1
+pad_alertlistpad@1024x768+longest	contrast	card	1
+pad_alertlistpad@1024x768+longest	contrast	list	1
+pad_alertlistpad@1024x768+longest	contrast	loadout	1
+pad_alertlistpad@1024x768+longest	contrast	ring.shield	1
+pad_alertlistpad@1024x768+longest	overlap	crossmark x loadout	1
+pad_alertlistpad@1280x720	contrast	alert	1
+pad_alertlistpad@1280x720	contrast	list	1
+pad_alertlistpad@1280x720	contrast	loadout	1
+pad_alertlistpad@1280x720	overlap	crossmark x loadout	1
+pad_alertlistpad@1280x720	overlap	list x loadout	2
+pad_alertlistpad@1280x720+longest	contrast	alert	1
+pad_alertlistpad@1280x720+longest	contrast	list	1
+pad_alertlistpad@1280x720+longest	contrast	loadout	1
+pad_alertlistpad@1280x720+longest	overlap	alert x nav	2
+pad_alertlistpad@1280x720+longest	overlap	crossmark x loadout	1
+pad_alertlistpad@1280x720+longest	overlap	list x loadout	3
+pad_alertlistpad@1280x800	contrast	alert	1
+pad_alertlistpad@1280x800	contrast	list	1
+pad_alertlistpad@1280x800	contrast	loadout	1
+pad_alertlistpad@1280x800	overlap	crossmark x loadout	1
+pad_alertlistpad@1280x800+alert_cargo	contrast	list	1
+pad_alertlistpad@1280x800+alert_cargo	contrast	loadout	1
+pad_alertlistpad@1280x800+alert_cargo	overlap	crossmark x loadout	1
+pad_alertlistpad@1280x800+alert_cruise	contrast	list	1
+pad_alertlistpad@1280x800+alert_cruise	contrast	loadout	1
+pad_alertlistpad@1280x800+alert_cruise	overlap	crossmark x loadout	1
+pad_alertlistpad@1280x800+alert_hull	contrast	alert	1
+pad_alertlistpad@1280x800+alert_hull	contrast	list	1
+pad_alertlistpad@1280x800+alert_hull	contrast	loadout	1
+pad_alertlistpad@1280x800+alert_hull	overlap	crossmark x loadout	1
+pad_alertlistpad@1280x800+alert_locked	contrast	list	1
+pad_alertlistpad@1280x800+alert_locked	contrast	loadout	1
+pad_alertlistpad@1280x800+alert_locked	overlap	crossmark x loadout	1
+pad_alertlistpad@1280x800+alert_missile	contrast	alert	1
+pad_alertlistpad@1280x800+alert_missile	contrast	list	1
+pad_alertlistpad@1280x800+alert_missile	contrast	loadout	1
+pad_alertlistpad@1280x800+alert_missile	overlap	crossmark x loadout	1
+pad_alertlistpad@1280x800+alert_radiation	contrast	alert	1
+pad_alertlistpad@1280x800+alert_radiation	contrast	list	1
+pad_alertlistpad@1280x800+alert_radiation	contrast	loadout	1
+pad_alertlistpad@1280x800+alert_radiation	overlap	crossmark x loadout	1
+pad_alertlistpad@1280x800+alert_shield	contrast	alert	1
+pad_alertlistpad@1280x800+alert_shield	contrast	list	1
+pad_alertlistpad@1280x800+alert_shield	contrast	loadout	1
+pad_alertlistpad@1280x800+alert_shield	overlap	crossmark x loadout	1
+pad_alertlistpad@1280x800+alert_tractor	contrast	list	1
+pad_alertlistpad@1280x800+alert_tractor	contrast	loadout	1
+pad_alertlistpad@1280x800+alert_tractor	overlap	crossmark x loadout	1
+pad_alertlistpad@1280x800+alerts_stacked	contrast	alert	1
+pad_alertlistpad@1280x800+alerts_stacked	contrast	list	1
+pad_alertlistpad@1280x800+alerts_stacked	contrast	loadout	1
+pad_alertlistpad@1280x800+alerts_stacked	overlap	crossmark x loadout	1
+pad_alertlistpad@1280x800+empty	contrast	list	1
+pad_alertlistpad@1280x800+empty	overlap	crossmark x loadout	1
+pad_alertlistpad@1280x800+full	contrast	alert	1
+pad_alertlistpad@1280x800+full	contrast	list	1
+pad_alertlistpad@1280x800+full	contrast	loadout	1
+pad_alertlistpad@1280x800+full	overlap	crossmark x list	1
+pad_alertlistpad@1280x800+full	overlap	crossmark x loadout	1
+pad_alertlistpad@1280x800+full	overlap	list x loadout	18
+pad_alertlistpad@1280x800+hull_1	contrast	alert	1
+pad_alertlistpad@1280x800+hull_1	contrast	list	1
+pad_alertlistpad@1280x800+hull_1	contrast	loadout	1
+pad_alertlistpad@1280x800+hull_1	contrast	ring.hull	1
+pad_alertlistpad@1280x800+hull_1	overlap	crossmark x loadout	1
+pad_alertlistpad@1280x800+longest	contrast	alert	1
+pad_alertlistpad@1280x800+longest	contrast	list	1
+pad_alertlistpad@1280x800+longest	contrast	loadout	1
+pad_alertlistpad@1280x800+longest	overlap	alert x nav	2
+pad_alertlistpad@1280x800+longest	overlap	crossmark x loadout	1
+pad_alertlistpad@1280x800+no_shield	contrast	alert	1
+pad_alertlistpad@1280x800+no_shield	contrast	list	1
+pad_alertlistpad@1280x800+no_shield	contrast	loadout	1
+pad_alertlistpad@1280x800+no_shield	overlap	crossmark x loadout	1
+pad_alertlistpad@1280x800+no_target	contrast	loadout	1
+pad_alertlistpad@1280x800+no_target	overlap	alert x card	11
+pad_alertlistpad@1280x800+no_target	overlap	alert x list	13
+pad_alertlistpad@1280x800+no_target	overlap	card x list	51
+pad_alertlistpad@1280x800+no_target	overlap	crossmark x loadout	1
+pad_alertlistpad@1920x1080	contrast	alert	1
+pad_alertlistpad@1920x1080	contrast	list	1
+pad_alertlistpad@1920x1080	contrast	loadout	1
+pad_alertlistpad@1920x1080	overlap	crossmark x loadout	1
+pad_alertlistpad@1920x1080	overlap	list x loadout	2
+pad_alertlistpad@1920x1080+longest	contrast	alert	1
+pad_alertlistpad@1920x1080+longest	contrast	list	1
+pad_alertlistpad@1920x1080+longest	contrast	loadout	1
+pad_alertlistpad@1920x1080+longest	overlap	alert x nav	2
+pad_alertlistpad@1920x1080+longest	overlap	crossmark x loadout	1
+pad_alertlistpad@1920x1080+longest	overlap	list x loadout	3
+pad_alertlistpad@2560x1080	contrast	alert	1
+pad_alertlistpad@2560x1080	contrast	list	1
+pad_alertlistpad@2560x1080	contrast	loadout	1
+pad_alertlistpad@2560x1080	overlap	crossmark x loadout	1
+pad_alertlistpad@2560x1080	overlap	list x loadout	2
+pad_alertlistpad@2560x1080+longest	contrast	alert	1
+pad_alertlistpad@2560x1080+longest	contrast	list	1
+pad_alertlistpad@2560x1080+longest	contrast	loadout	1
+pad_alertlistpad@2560x1080+longest	overlap	crossmark x loadout	1
+pad_alertlistpad@2560x1080+longest	overlap	list x loadout	3
+pad_alertlistpad@3440x1440	contrast	alert	1
+pad_alertlistpad@3440x1440	contrast	list	1
+pad_alertlistpad@3440x1440	contrast	loadout	1
+pad_alertlistpad@3440x1440	overlap	crossmark x loadout	1
+pad_alertlistpad@3440x1440	overlap	list x loadout	2
+pad_alertlistpad@3440x1440+longest	contrast	alert	1
+pad_alertlistpad@3440x1440+longest	contrast	list	1
+pad_alertlistpad@3440x1440+longest	contrast	loadout	1
+pad_alertlistpad@3440x1440+longest	overlap	crossmark x loadout	1
+pad_alertlistpad@3440x1440+longest	overlap	list x loadout	3
+pad_alertlistpad@3840x2160	contrast	alert	1
+pad_alertlistpad@3840x2160	contrast	list	1
+pad_alertlistpad@3840x2160	contrast	loadout	1
+pad_alertlistpad@3840x2160	overlap	crossmark x loadout	1
+pad_alertlistpad@3840x2160	overlap	list x loadout	3
+pad_alertlistpad@3840x2160+longest	contrast	alert	1
+pad_alertlistpad@3840x2160+longest	contrast	list	1
+pad_alertlistpad@3840x2160+longest	contrast	loadout	1
+pad_alertlistpad@3840x2160+longest	overlap	alert x nav	2
+pad_alertlistpad@3840x2160+longest	overlap	crossmark x loadout	1
+pad_alertlistpad@3840x2160+longest	overlap	list x loadout	5
+pad_alertlistpad@5120x1440	contrast	alert	1
+pad_alertlistpad@5120x1440	contrast	list	1
+pad_alertlistpad@5120x1440	contrast	loadout	1
+pad_alertlistpad@5120x1440	overlap	crossmark x loadout	1
+pad_alertlistpad@5120x1440	overlap	list x loadout	2
+pad_alertlistpad@5120x1440+longest	contrast	alert	1
+pad_alertlistpad@5120x1440+longest	contrast	list	1
+pad_alertlistpad@5120x1440+longest	contrast	loadout	1
+pad_alertlistpad@5120x1440+longest	overlap	crossmark x loadout	1
+pad_alertlistpad@5120x1440+longest	overlap	list x loadout	3
+pad_ap@1024x768	contrast	context	1
+pad_ap@1024x768	contrast	ring.cruise	1
+pad_ap@1024x768+longest	contrast	context	1
+pad_ap@1024x768+longest	contrast	ring.cruise	1
+pad_ap@1280x800+alerts_stacked	contrast	alert	1
+pad_ap@1280x800+full	contrast	alert	1
+pad_ap@1280x800+hull_1	contrast	ring.hull	1
+pad_apwait@1024x768	contrast	context	1
+pad_apwait@1024x768	contrast	nav	1
+pad_apwait@1024x768+longest	contrast	context	1
+pad_apwait@1024x768+longest	contrast	nav	1
+pad_apwait@1280x800+alerts_stacked	contrast	alert	1
+pad_apwait@1280x800+full	contrast	alert	1
+pad_apwait@1280x800+hull_1	contrast	ring.hull	1
+pad_capital@1024x768	contrast	card	1
+pad_capital@1024x768	contrast	context	1
+pad_capital@1024x768	contrast	list	1
+pad_capital@1024x768	contrast	loadout	1
+pad_capital@1024x768	contrast	ship	1
+pad_capital@1024x768	overlap	crossmark x loadout	1
+pad_capital@1024x768+longest	contrast	card	1
+pad_capital@1024x768+longest	contrast	context	1
+pad_capital@1024x768+longest	contrast	list	1
+pad_capital@1024x768+longest	contrast	loadout	1
+pad_capital@1024x768+longest	contrast	ship	1
+pad_capital@1024x768+longest	overlap	crossmark x loadout	1
+pad_capital@1280x720	contrast	list	1
+pad_capital@1280x720	contrast	loadout	1
+pad_capital@1280x720	overlap	crossmark x loadout	1
+pad_capital@1280x720+longest	contrast	list	1
+pad_capital@1280x720+longest	contrast	loadout	1
+pad_capital@1280x720+longest	overlap	crossmark x loadout	1
+pad_capital@1280x800	contrast	list	1
+pad_capital@1280x800	contrast	loadout	1
+pad_capital@1280x800	overlap	crossmark x loadout	1
+pad_capital@1280x800+alert_cargo	contrast	list	1
+pad_capital@1280x800+alert_cargo	contrast	loadout	1
+pad_capital@1280x800+alert_cargo	overlap	crossmark x loadout	1
+pad_capital@1280x800+alert_cruise	contrast	list	1
+pad_capital@1280x800+alert_cruise	contrast	loadout	1
+pad_capital@1280x800+alert_cruise	overlap	crossmark x loadout	1
+pad_capital@1280x800+alert_hull	contrast	list	1
+pad_capital@1280x800+alert_hull	contrast	loadout	1
+pad_capital@1280x800+alert_hull	overlap	crossmark x loadout	1
+pad_capital@1280x800+alert_locked	contrast	list	1
+pad_capital@1280x800+alert_locked	contrast	loadout	1
+pad_capital@1280x800+alert_locked	overlap	crossmark x loadout	1
+pad_capital@1280x800+alert_missile	contrast	list	1
+pad_capital@1280x800+alert_missile	contrast	loadout	1
+pad_capital@1280x800+alert_missile	overlap	crossmark x loadout	1
+pad_capital@1280x800+alert_radiation	contrast	list	1
+pad_capital@1280x800+alert_radiation	contrast	loadout	1
+pad_capital@1280x800+alert_radiation	overlap	crossmark x loadout	1
+pad_capital@1280x800+alert_shield	contrast	list	1
+pad_capital@1280x800+alert_shield	contrast	loadout	1
+pad_capital@1280x800+alert_shield	overlap	crossmark x loadout	1
+pad_capital@1280x800+alert_tractor	contrast	list	1
+pad_capital@1280x800+alert_tractor	contrast	loadout	1
+pad_capital@1280x800+alert_tractor	overlap	crossmark x loadout	1
+pad_capital@1280x800+alerts_stacked	contrast	alert	1
+pad_capital@1280x800+alerts_stacked	contrast	list	1
+pad_capital@1280x800+alerts_stacked	contrast	loadout	1
+pad_capital@1280x800+alerts_stacked	overlap	crossmark x loadout	1
+pad_capital@1280x800+empty	overlap	crossmark x loadout	1
+pad_capital@1280x800+full	contrast	list	1
+pad_capital@1280x800+full	contrast	loadout	1
+pad_capital@1280x800+full	offscreen	context	2
+pad_capital@1280x800+full	offscreen	ship	2
+pad_capital@1280x800+full	overlap	crossmark x list	1
+pad_capital@1280x800+full	overlap	crossmark x loadout	1
+pad_capital@1280x800+full	overlap	list x loadout	21
+pad_capital@1280x800+hull_1	contrast	list	1
+pad_capital@1280x800+hull_1	contrast	loadout	1
+pad_capital@1280x800+hull_1	contrast	ring.hull	1
+pad_capital@1280x800+hull_1	overlap	crossmark x loadout	1
+pad_capital@1280x800+longest	contrast	list	1
+pad_capital@1280x800+longest	contrast	loadout	1
+pad_capital@1280x800+longest	overlap	crossmark x loadout	1
+pad_capital@1280x800+no_shield	contrast	list	1
+pad_capital@1280x800+no_shield	contrast	loadout	1
+pad_capital@1280x800+no_shield	overlap	crossmark x loadout	1
+pad_capital@1280x800+no_target	contrast	loadout	1
+pad_capital@1280x800+no_target	overlap	crossmark x loadout	1
+pad_capital@1920x1080	contrast	list	1
+pad_capital@1920x1080	contrast	loadout	1
+pad_capital@1920x1080	overlap	crossmark x loadout	1
+pad_capital@1920x1080+longest	contrast	list	1
+pad_capital@1920x1080+longest	contrast	loadout	1
+pad_capital@1920x1080+longest	overlap	crossmark x loadout	1
+pad_capital@2560x1080	contrast	list	1
+pad_capital@2560x1080	contrast	loadout	1
+pad_capital@2560x1080	overlap	crossmark x loadout	1
+pad_capital@2560x1080+longest	contrast	list	1
+pad_capital@2560x1080+longest	contrast	loadout	1
+pad_capital@2560x1080+longest	overlap	crossmark x loadout	1
+pad_capital@3440x1440	contrast	list	1
+pad_capital@3440x1440	contrast	loadout	1
+pad_capital@3440x1440	overlap	crossmark x loadout	1
+pad_capital@3440x1440+longest	contrast	list	1
+pad_capital@3440x1440+longest	contrast	loadout	1
+pad_capital@3440x1440+longest	overlap	crossmark x loadout	1
+pad_capital@3840x2160	contrast	list	1
+pad_capital@3840x2160	contrast	loadout	1
+pad_capital@3840x2160	overlap	crossmark x loadout	1
+pad_capital@3840x2160+longest	contrast	list	1
+pad_capital@3840x2160+longest	contrast	loadout	1
+pad_capital@3840x2160+longest	overlap	crossmark x loadout	1
+pad_capital@5120x1440	contrast	list	1
+pad_capital@5120x1440	contrast	loadout	1
+pad_capital@5120x1440	overlap	crossmark x loadout	1
+pad_capital@5120x1440+longest	contrast	list	1
+pad_capital@5120x1440+longest	contrast	loadout	1
+pad_capital@5120x1440+longest	overlap	crossmark x loadout	1
+pad_combat@1024x768	contrast	alert	1
+pad_combat@1024x768	contrast	card	1
+pad_combat@1024x768	contrast	context	1
+pad_combat@1024x768	contrast	loadout	1
+pad_combat@1024x768	contrast	ring.shield	1
+pad_combat@1024x768	overlap	crossmark x loadout	1
+pad_combat@1024x768+longest	contrast	alert	1
+pad_combat@1024x768+longest	contrast	card	1
+pad_combat@1024x768+longest	contrast	context	1
+pad_combat@1024x768+longest	contrast	loadout	1
+pad_combat@1024x768+longest	contrast	ring.shield	1
+pad_combat@1024x768+longest	overlap	crossmark x loadout	1
+pad_combat@1280x720	contrast	alert	1
+pad_combat@1280x720	contrast	loadout	1
+pad_combat@1280x720	overlap	crossmark x loadout	1
+pad_combat@1280x720+longest	contrast	alert	1
+pad_combat@1280x720+longest	contrast	loadout	1
+pad_combat@1280x720+longest	overlap	crossmark x loadout	1
+pad_combat@1280x800	contrast	alert	1
+pad_combat@1280x800	contrast	loadout	1
+pad_combat@1280x800	overlap	crossmark x loadout	1
+pad_combat@1280x800+alert_cargo	contrast	loadout	1
+pad_combat@1280x800+alert_cargo	overlap	crossmark x loadout	1
+pad_combat@1280x800+alert_cruise	contrast	loadout	1
+pad_combat@1280x800+alert_cruise	overlap	crossmark x loadout	1
+pad_combat@1280x800+alert_hull	contrast	alert	1
+pad_combat@1280x800+alert_hull	contrast	loadout	1
+pad_combat@1280x800+alert_hull	overlap	crossmark x loadout	1
+pad_combat@1280x800+alert_locked	contrast	loadout	1
+pad_combat@1280x800+alert_locked	overlap	crossmark x loadout	1
+pad_combat@1280x800+alert_missile	contrast	alert	1
+pad_combat@1280x800+alert_missile	contrast	loadout	1
+pad_combat@1280x800+alert_missile	overlap	crossmark x loadout	1
+pad_combat@1280x800+alert_radiation	contrast	alert	1
+pad_combat@1280x800+alert_radiation	contrast	loadout	1
+pad_combat@1280x800+alert_radiation	overlap	crossmark x loadout	1
+pad_combat@1280x800+alert_shield	contrast	alert	1
+pad_combat@1280x800+alert_shield	contrast	loadout	1
+pad_combat@1280x800+alert_shield	overlap	crossmark x loadout	1
+pad_combat@1280x800+alert_tractor	contrast	loadout	1
+pad_combat@1280x800+alert_tractor	overlap	crossmark x loadout	1
+pad_combat@1280x800+alerts_stacked	contrast	alert	1
+pad_combat@1280x800+alerts_stacked	contrast	loadout	1
+pad_combat@1280x800+alerts_stacked	overlap	crossmark x loadout	1
+pad_combat@1280x800+empty	overlap	crossmark x loadout	1
+pad_combat@1280x800+full	contrast	alert	1
+pad_combat@1280x800+full	contrast	loadout	1
+pad_combat@1280x800+full	overlap	crossmark x loadout	1
+pad_combat@1280x800+hull_1	contrast	alert	1
+pad_combat@1280x800+hull_1	contrast	loadout	1
+pad_combat@1280x800+hull_1	contrast	ring.hull	1
+pad_combat@1280x800+hull_1	overlap	crossmark x loadout	1
+pad_combat@1280x800+longest	contrast	alert	1
+pad_combat@1280x800+longest	contrast	loadout	1
+pad_combat@1280x800+longest	overlap	crossmark x loadout	1
+pad_combat@1280x800+no_shield	contrast	alert	1
+pad_combat@1280x800+no_shield	contrast	loadout	1
+pad_combat@1280x800+no_shield	overlap	crossmark x loadout	1
+pad_combat@1280x800+no_target	contrast	alert	1
+pad_combat@1280x800+no_target	contrast	loadout	1
+pad_combat@1280x800+no_target	overlap	crossmark x loadout	1
+pad_combat@1920x1080	contrast	alert	1
+pad_combat@1920x1080	contrast	loadout	1
+pad_combat@1920x1080	overlap	crossmark x loadout	1
+pad_combat@1920x1080+longest	contrast	alert	1
+pad_combat@1920x1080+longest	contrast	loadout	1
+pad_combat@1920x1080+longest	overlap	crossmark x loadout	1
+pad_combat@2560x1080	contrast	alert	1
+pad_combat@2560x1080	contrast	loadout	1
+pad_combat@2560x1080	overlap	crossmark x loadout	1
+pad_combat@2560x1080+longest	contrast	alert	1
+pad_combat@2560x1080+longest	contrast	loadout	1
+pad_combat@2560x1080+longest	overlap	crossmark x loadout	1
+pad_combat@3440x1440	contrast	alert	1
+pad_combat@3440x1440	contrast	loadout	1
+pad_combat@3440x1440	overlap	crossmark x loadout	1
+pad_combat@3440x1440+longest	contrast	alert	1
+pad_combat@3440x1440+longest	contrast	loadout	1
+pad_combat@3440x1440+longest	overlap	crossmark x loadout	1
+pad_combat@3840x2160	contrast	alert	1
+pad_combat@3840x2160	contrast	loadout	1
+pad_combat@3840x2160	overlap	crossmark x loadout	1
+pad_combat@3840x2160+longest	contrast	alert	1
+pad_combat@3840x2160+longest	contrast	loadout	1
+pad_combat@3840x2160+longest	overlap	crossmark x loadout	1
+pad_combat@5120x1440	contrast	alert	1
+pad_combat@5120x1440	contrast	loadout	1
+pad_combat@5120x1440	overlap	crossmark x loadout	1
+pad_combat@5120x1440+longest	contrast	alert	1
+pad_combat@5120x1440+longest	contrast	loadout	1
+pad_combat@5120x1440+longest	overlap	crossmark x loadout	1
+pad_comm@1280x800+alerts_stacked	contrast	alert	1
+pad_comm@1280x800+hull_1	contrast	ring.hull	1
+pad_critical@1024x768	contrast	alert	1
+pad_critical@1024x768	contrast	card	1
+pad_critical@1024x768	contrast	context	1
+pad_critical@1024x768	contrast	list	1
+pad_critical@1024x768	contrast	loadout	1
+pad_critical@1024x768	contrast	ring.hull	1
+pad_critical@1024x768	contrast	ring.shield	1
+pad_critical@1024x768	overlap	crossmark x loadout	1
+pad_critical@1024x768+longest	contrast	alert	1
+pad_critical@1024x768+longest	contrast	card	1
+pad_critical@1024x768+longest	contrast	context	1
+pad_critical@1024x768+longest	contrast	list	1
+pad_critical@1024x768+longest	contrast	loadout	1
+pad_critical@1024x768+longest	contrast	ring.hull	1
+pad_critical@1024x768+longest	contrast	ring.shield	1
+pad_critical@1024x768+longest	overlap	crossmark x loadout	1
+pad_critical@1024x768+longest	overlap	ring.hull x target.form	1
+pad_critical@1280x720	contrast	alert	1
+pad_critical@1280x720	contrast	list	1
+pad_critical@1280x720	contrast	loadout	1
+pad_critical@1280x720	contrast	ring.hull	1
+pad_critical@1280x720	overlap	crossmark x loadout	1
+pad_critical@1280x720+longest	contrast	alert	1
+pad_critical@1280x720+longest	contrast	list	1
+pad_critical@1280x720+longest	contrast	loadout	1
+pad_critical@1280x720+longest	contrast	ring.hull	1
+pad_critical@1280x720+longest	overlap	crossmark x loadout	1
+pad_critical@1280x720+longest	overlap	ring.hull x target.form	1
+pad_critical@1280x800	contrast	alert	1
+pad_critical@1280x800	contrast	list	1
+pad_critical@1280x800	contrast	loadout	1
+pad_critical@1280x800	contrast	ring.hull	1
+pad_critical@1280x800	overlap	crossmark x loadout	1
+pad_critical@1280x800+alert_cargo	contrast	list	1
+pad_critical@1280x800+alert_cargo	contrast	loadout	1
+pad_critical@1280x800+alert_cargo	contrast	ring.hull	1
+pad_critical@1280x800+alert_cargo	overlap	crossmark x loadout	1
+pad_critical@1280x800+alert_cruise	contrast	list	1
+pad_critical@1280x800+alert_cruise	contrast	loadout	1
+pad_critical@1280x800+alert_cruise	contrast	ring.hull	1
+pad_critical@1280x800+alert_cruise	overlap	crossmark x loadout	1
+pad_critical@1280x800+alert_hull	contrast	alert	1
+pad_critical@1280x800+alert_hull	contrast	list	1
+pad_critical@1280x800+alert_hull	contrast	loadout	1
+pad_critical@1280x800+alert_hull	contrast	ring.hull	1
+pad_critical@1280x800+alert_hull	overlap	crossmark x loadout	1
+pad_critical@1280x800+alert_locked	contrast	list	1
+pad_critical@1280x800+alert_locked	contrast	loadout	1
+pad_critical@1280x800+alert_locked	contrast	ring.hull	1
+pad_critical@1280x800+alert_locked	overlap	crossmark x loadout	1
+pad_critical@1280x800+alert_missile	contrast	alert	1
+pad_critical@1280x800+alert_missile	contrast	list	1
+pad_critical@1280x800+alert_missile	contrast	loadout	1
+pad_critical@1280x800+alert_missile	contrast	ring.hull	1
+pad_critical@1280x800+alert_missile	overlap	crossmark x loadout	1
+pad_critical@1280x800+alert_radiation	contrast	alert	1
+pad_critical@1280x800+alert_radiation	contrast	list	1
+pad_critical@1280x800+alert_radiation	contrast	loadout	1
+pad_critical@1280x800+alert_radiation	contrast	ring.hull	1
+pad_critical@1280x800+alert_radiation	overlap	crossmark x loadout	1
+pad_critical@1280x800+alert_shield	contrast	alert	1
+pad_critical@1280x800+alert_shield	contrast	list	1
+pad_critical@1280x800+alert_shield	contrast	loadout	1
+pad_critical@1280x800+alert_shield	contrast	ring.hull	1
+pad_critical@1280x800+alert_shield	overlap	crossmark x loadout	1
+pad_critical@1280x800+alert_tractor	contrast	list	1
+pad_critical@1280x800+alert_tractor	contrast	loadout	1
+pad_critical@1280x800+alert_tractor	contrast	ring.hull	1
+pad_critical@1280x800+alert_tractor	overlap	crossmark x loadout	1
+pad_critical@1280x800+alerts_stacked	contrast	alert	1
+pad_critical@1280x800+alerts_stacked	contrast	list	1
+pad_critical@1280x800+alerts_stacked	contrast	loadout	1
+pad_critical@1280x800+alerts_stacked	contrast	ring.hull	1
+pad_critical@1280x800+alerts_stacked	overlap	crossmark x loadout	1
+pad_critical@1280x800+empty	contrast	list	1
+pad_critical@1280x800+empty	contrast	ring.hull	1
+pad_critical@1280x800+empty	overlap	crossmark x loadout	1
+pad_critical@1280x800+full	contrast	alert	1
+pad_critical@1280x800+full	contrast	list	1
+pad_critical@1280x800+full	contrast	loadout	1
+pad_critical@1280x800+full	contrast	ring.hull	1
+pad_critical@1280x800+full	overlap	crossmark x list	1
+pad_critical@1280x800+full	overlap	crossmark x loadout	1
+pad_critical@1280x800+full	overlap	list x loadout	21
+pad_critical@1280x800+hull_1	contrast	alert	1
+pad_critical@1280x800+hull_1	contrast	list	1
+pad_critical@1280x800+hull_1	contrast	loadout	1
+pad_critical@1280x800+hull_1	contrast	ring.hull	1
+pad_critical@1280x800+hull_1	overlap	crossmark x loadout	1
+pad_critical@1280x800+longest	contrast	alert	1
+pad_critical@1280x800+longest	contrast	list	1
+pad_critical@1280x800+longest	contrast	loadout	1
+pad_critical@1280x800+longest	contrast	ring.hull	1
+pad_critical@1280x800+longest	overlap	crossmark x loadout	1
+pad_critical@1280x800+longest	overlap	ring.hull x target.form	1
+pad_critical@1280x800+no_shield	contrast	alert	1
+pad_critical@1280x800+no_shield	contrast	list	1
+pad_critical@1280x800+no_shield	contrast	loadout	1
+pad_critical@1280x800+no_shield	contrast	ring.hull	1
+pad_critical@1280x800+no_shield	overlap	crossmark x loadout	1
+pad_critical@1280x800+no_target	contrast	alert	1
+pad_critical@1280x800+no_target	contrast	loadout	1
+pad_critical@1280x800+no_target	contrast	ring.hull	1
+pad_critical@1280x800+no_target	overlap	card x list	37
+pad_critical@1280x800+no_target	overlap	crossmark x loadout	1
+pad_critical@1920x1080	contrast	alert	1
+pad_critical@1920x1080	contrast	list	1
+pad_critical@1920x1080	contrast	loadout	1
+pad_critical@1920x1080	contrast	ring.hull	1
+pad_critical@1920x1080	overlap	crossmark x loadout	1
+pad_critical@1920x1080+longest	contrast	alert	1
+pad_critical@1920x1080+longest	contrast	list	1
+pad_critical@1920x1080+longest	contrast	loadout	1
+pad_critical@1920x1080+longest	contrast	ring.hull	1
+pad_critical@1920x1080+longest	overlap	crossmark x loadout	1
+pad_critical@1920x1080+longest	overlap	ring.hull x target.form	1
+pad_critical@2560x1080	contrast	alert	1
+pad_critical@2560x1080	contrast	list	1
+pad_critical@2560x1080	contrast	loadout	1
+pad_critical@2560x1080	contrast	ring.hull	1
+pad_critical@2560x1080	overlap	crossmark x loadout	1
+pad_critical@2560x1080+longest	contrast	alert	1
+pad_critical@2560x1080+longest	contrast	list	1
+pad_critical@2560x1080+longest	contrast	loadout	1
+pad_critical@2560x1080+longest	contrast	ring.hull	1
+pad_critical@2560x1080+longest	overlap	crossmark x loadout	1
+pad_critical@3440x1440	contrast	alert	1
+pad_critical@3440x1440	contrast	list	1
+pad_critical@3440x1440	contrast	loadout	1
+pad_critical@3440x1440	contrast	ring.hull	1
+pad_critical@3440x1440	overlap	crossmark x loadout	1
+pad_critical@3440x1440+longest	contrast	alert	1
+pad_critical@3440x1440+longest	contrast	list	1
+pad_critical@3440x1440+longest	contrast	loadout	1
+pad_critical@3440x1440+longest	contrast	ring.hull	1
+pad_critical@3440x1440+longest	overlap	crossmark x loadout	1
+pad_critical@3840x2160	contrast	alert	1
+pad_critical@3840x2160	contrast	list	1
+pad_critical@3840x2160	contrast	loadout	1
+pad_critical@3840x2160	contrast	ring.hull	1
+pad_critical@3840x2160	overlap	crossmark x loadout	1
+pad_critical@3840x2160+longest	contrast	alert	1
+pad_critical@3840x2160+longest	contrast	list	1
+pad_critical@3840x2160+longest	contrast	loadout	1
+pad_critical@3840x2160+longest	contrast	ring.hull	1
+pad_critical@3840x2160+longest	overlap	crossmark x loadout	1
+pad_critical@3840x2160+longest	overlap	ring.hull x target.form	1
+pad_critical@5120x1440	contrast	alert	1
+pad_critical@5120x1440	contrast	list	1
+pad_critical@5120x1440	contrast	loadout	1
+pad_critical@5120x1440	contrast	ring.hull	1
+pad_critical@5120x1440	overlap	crossmark x loadout	1
+pad_critical@5120x1440+longest	contrast	alert	1
+pad_critical@5120x1440+longest	contrast	list	1
+pad_critical@5120x1440+longest	contrast	loadout	1
+pad_critical@5120x1440+longest	contrast	ring.hull	1
+pad_critical@5120x1440+longest	overlap	crossmark x loadout	1
+pad_cruise@1024x768	contrast	context	1
+pad_cruise@1024x768	contrast	ring.charge	1
+pad_cruise@1024x768+longest	contrast	ring.charge	1
+pad_cruise@1280x800+alerts_stacked	contrast	alert	1
+pad_cruise@1280x800+full	contrast	alert	1
+pad_cruise@1280x800+hull_1	contrast	ring.hull	1
+pad_disrupt@1024x768	contrast	loadout	1
+pad_disrupt@1024x768	overlap	crossmark x loadout	1
+pad_disrupt@1024x768+longest	contrast	loadout	1
+pad_disrupt@1024x768+longest	overlap	crossmark x loadout	1
+pad_disrupt@1280x720	contrast	loadout	1
+pad_disrupt@1280x720	overlap	crossmark x loadout	1
+pad_disrupt@1280x720+longest	contrast	loadout	1
+pad_disrupt@1280x720+longest	overlap	crossmark x loadout	1
+pad_disrupt@1280x800	contrast	loadout	1
+pad_disrupt@1280x800	overlap	crossmark x loadout	1
+pad_disrupt@1280x800+alert_cargo	contrast	loadout	1
+pad_disrupt@1280x800+alert_cargo	overlap	crossmark x loadout	1
+pad_disrupt@1280x800+alert_cruise	contrast	loadout	1
+pad_disrupt@1280x800+alert_cruise	overlap	crossmark x loadout	1
+pad_disrupt@1280x800+alert_hull	contrast	loadout	1
+pad_disrupt@1280x800+alert_hull	overlap	crossmark x loadout	1
+pad_disrupt@1280x800+alert_locked	contrast	loadout	1
+pad_disrupt@1280x800+alert_locked	overlap	crossmark x loadout	1
+pad_disrupt@1280x800+alert_missile	contrast	loadout	1
+pad_disrupt@1280x800+alert_missile	overlap	crossmark x loadout	1
+pad_disrupt@1280x800+alert_radiation	contrast	loadout	1
+pad_disrupt@1280x800+alert_radiation	overlap	crossmark x loadout	1
+pad_disrupt@1280x800+alert_shield	contrast	loadout	1
+pad_disrupt@1280x800+alert_shield	overlap	crossmark x loadout	1
+pad_disrupt@1280x800+alert_tractor	contrast	loadout	1
+pad_disrupt@1280x800+alert_tractor	overlap	crossmark x loadout	1
+pad_disrupt@1280x800+alerts_stacked	contrast	alert	1
+pad_disrupt@1280x800+alerts_stacked	contrast	loadout	1
+pad_disrupt@1280x800+alerts_stacked	overlap	crossmark x loadout	1
+pad_disrupt@1280x800+empty	overlap	crossmark x loadout	1
+pad_disrupt@1280x800+full	contrast	loadout	1
+pad_disrupt@1280x800+full	overlap	crossmark x loadout	1
+pad_disrupt@1280x800+hull_1	contrast	loadout	1
+pad_disrupt@1280x800+hull_1	contrast	ring.hull	1
+pad_disrupt@1280x800+hull_1	overlap	crossmark x loadout	1
+pad_disrupt@1280x800+longest	contrast	loadout	1
+pad_disrupt@1280x800+longest	overlap	crossmark x loadout	1
+pad_disrupt@1280x800+no_shield	contrast	loadout	1
+pad_disrupt@1280x800+no_shield	overlap	crossmark x loadout	1
+pad_disrupt@1280x800+no_target	contrast	loadout	1
+pad_disrupt@1280x800+no_target	overlap	crossmark x loadout	1
+pad_disrupt@1920x1080	contrast	loadout	1
+pad_disrupt@1920x1080	overlap	crossmark x loadout	1
+pad_disrupt@1920x1080+longest	contrast	loadout	1
+pad_disrupt@1920x1080+longest	overlap	crossmark x loadout	1
+pad_disrupt@2560x1080	contrast	loadout	1
+pad_disrupt@2560x1080	overlap	crossmark x loadout	1
+pad_disrupt@2560x1080+longest	contrast	loadout	1
+pad_disrupt@2560x1080+longest	overlap	crossmark x loadout	1
+pad_disrupt@3440x1440	contrast	loadout	1
+pad_disrupt@3440x1440	overlap	crossmark x loadout	1
+pad_disrupt@3440x1440+longest	contrast	loadout	1
+pad_disrupt@3440x1440+longest	overlap	crossmark x loadout	1
+pad_disrupt@3840x2160	contrast	loadout	1
+pad_disrupt@3840x2160	overlap	crossmark x loadout	1
+pad_disrupt@3840x2160+longest	contrast	loadout	1
+pad_disrupt@3840x2160+longest	overlap	crossmark x loadout	1
+pad_disrupt@5120x1440	contrast	loadout	1
+pad_disrupt@5120x1440	overlap	crossmark x loadout	1
+pad_disrupt@5120x1440+longest	contrast	loadout	1
+pad_disrupt@5120x1440+longest	overlap	crossmark x loadout	1
+pad_dock@1024x768	contrast	context	1
+pad_dock@1024x768	contrast	ring.cruise	1
+pad_dock@1024x768+longest	contrast	context	1
+pad_dock@1024x768+longest	contrast	ring.cruise	1
+pad_dock@1280x800+hull_1	contrast	ring.hull	1
+pad_formation@1024x768	contrast	ring.cruise	1
+pad_formation@1024x768+longest	contrast	ring.cruise	1
+pad_formation@1280x800+alerts_stacked	contrast	alert	1
+pad_formation@1280x800+full	contrast	alert	1
+pad_formation@1280x800+full	offscreen	ship	3
+pad_formation@1280x800+hull_1	contrast	ring.hull	1
+pad_groups@1024x768	contrast	ring.groups	1
+pad_groups@1024x768+longest	contrast	ring.groups	1
+pad_groups@1280x720	contrast	ring.groups	1
+pad_groups@1280x720+longest	contrast	ring.groups	1
+pad_groups@1280x800	contrast	ring.groups	1
+pad_groups@1280x800+alert_cargo	contrast	ring.groups	1
+pad_groups@1280x800+alert_cruise	contrast	ring.groups	1
+pad_groups@1280x800+alert_hull	contrast	ring.groups	1
+pad_groups@1280x800+alert_locked	contrast	ring.groups	1
+pad_groups@1280x800+alert_missile	contrast	ring.groups	1
+pad_groups@1280x800+alert_radiation	contrast	ring.groups	1
+pad_groups@1280x800+alert_shield	contrast	ring.groups	1
+pad_groups@1280x800+alert_tractor	contrast	ring.groups	1
+pad_groups@1280x800+alerts_stacked	contrast	alert	1
+pad_groups@1280x800+alerts_stacked	contrast	ring.groups	1
+pad_groups@1280x800+full	contrast	ring.groups	1
+pad_groups@1280x800+hull_1	contrast	ring.groups	1
+pad_groups@1280x800+hull_1	contrast	ring.hull	1
+pad_groups@1280x800+longest	contrast	ring.groups	1
+pad_groups@1280x800+no_shield	contrast	ring.groups	1
+pad_groups@1280x800+no_target	contrast	ring.groups	1
+pad_groups@1920x1080	contrast	ring.groups	1
+pad_groups@1920x1080+longest	contrast	ring.groups	1
+pad_groups@2560x1080	contrast	ring.groups	1
+pad_groups@2560x1080+longest	contrast	ring.groups	1
+pad_groups@3440x1440	contrast	ring.groups	1
+pad_groups@3440x1440+longest	contrast	ring.groups	1
+pad_groups@3840x2160	contrast	ring.groups	1
+pad_groups@3840x2160+longest	contrast	ring.groups	1
+pad_groups@5120x1440	contrast	ring.groups	1
+pad_groups@5120x1440+longest	contrast	ring.groups	1
+pad_hazard@1024x768	contrast	loadout	1
+pad_hazard@1024x768	overlap	crossmark x loadout	1
+pad_hazard@1024x768+longest	contrast	loadout	1
+pad_hazard@1024x768+longest	overlap	crossmark x loadout	1
+pad_hazard@1280x720	contrast	loadout	1
+pad_hazard@1280x720	overlap	crossmark x loadout	1
+pad_hazard@1280x720+longest	contrast	loadout	1
+pad_hazard@1280x720+longest	overlap	crossmark x loadout	1
+pad_hazard@1280x800	contrast	loadout	1
+pad_hazard@1280x800	overlap	crossmark x loadout	1
+pad_hazard@1280x800+alert_cargo	contrast	loadout	1
+pad_hazard@1280x800+alert_cargo	overlap	crossmark x loadout	1
+pad_hazard@1280x800+alert_cruise	contrast	loadout	1
+pad_hazard@1280x800+alert_cruise	overlap	crossmark x loadout	1
+pad_hazard@1280x800+alert_hull	contrast	loadout	1
+pad_hazard@1280x800+alert_hull	overlap	crossmark x loadout	1
+pad_hazard@1280x800+alert_locked	contrast	loadout	1
+pad_hazard@1280x800+alert_locked	overlap	crossmark x loadout	1
+pad_hazard@1280x800+alert_missile	contrast	loadout	1
+pad_hazard@1280x800+alert_missile	overlap	crossmark x loadout	1
+pad_hazard@1280x800+alert_radiation	contrast	loadout	1
+pad_hazard@1280x800+alert_radiation	overlap	crossmark x loadout	1
+pad_hazard@1280x800+alert_shield	contrast	loadout	1
+pad_hazard@1280x800+alert_shield	overlap	crossmark x loadout	1
+pad_hazard@1280x800+alert_tractor	contrast	loadout	1
+pad_hazard@1280x800+alert_tractor	overlap	crossmark x loadout	1
+pad_hazard@1280x800+alerts_stacked	contrast	alert	1
+pad_hazard@1280x800+alerts_stacked	contrast	loadout	1
+pad_hazard@1280x800+alerts_stacked	overlap	crossmark x loadout	1
+pad_hazard@1280x800+empty	overlap	crossmark x loadout	1
+pad_hazard@1280x800+full	contrast	loadout	1
+pad_hazard@1280x800+full	overlap	crossmark x loadout	1
+pad_hazard@1280x800+hull_1	contrast	loadout	1
+pad_hazard@1280x800+hull_1	contrast	ring.hull	1
+pad_hazard@1280x800+hull_1	overlap	crossmark x loadout	1
+pad_hazard@1280x800+longest	contrast	loadout	1
+pad_hazard@1280x800+longest	overlap	crossmark x loadout	1
+pad_hazard@1280x800+no_shield	contrast	loadout	1
+pad_hazard@1280x800+no_shield	overlap	crossmark x loadout	1
+pad_hazard@1280x800+no_target	contrast	loadout	1
+pad_hazard@1280x800+no_target	overlap	crossmark x loadout	1
+pad_hazard@1920x1080	contrast	loadout	1
+pad_hazard@1920x1080	overlap	crossmark x loadout	1
+pad_hazard@1920x1080+longest	contrast	loadout	1
+pad_hazard@1920x1080+longest	overlap	crossmark x loadout	1
+pad_hazard@2560x1080	contrast	loadout	1
+pad_hazard@2560x1080	overlap	crossmark x loadout	1
+pad_hazard@2560x1080+longest	contrast	loadout	1
+pad_hazard@2560x1080+longest	overlap	crossmark x loadout	1
+pad_hazard@3440x1440	contrast	loadout	1
+pad_hazard@3440x1440	overlap	crossmark x loadout	1
+pad_hazard@3440x1440+longest	contrast	loadout	1
+pad_hazard@3440x1440+longest	overlap	crossmark x loadout	1
+pad_hazard@3840x2160	contrast	loadout	1
+pad_hazard@3840x2160	overlap	crossmark x loadout	1
+pad_hazard@3840x2160+longest	contrast	loadout	1
+pad_hazard@3840x2160+longest	overlap	crossmark x loadout	1
+pad_hazard@5120x1440	contrast	loadout	1
+pad_hazard@5120x1440	overlap	crossmark x loadout	1
+pad_hazard@5120x1440+longest	contrast	loadout	1
+pad_hazard@5120x1440+longest	overlap	crossmark x loadout	1
+pad_jump@1280x800+alerts_stacked	contrast	alert	1
+pad_jump@1280x800+full	contrast	alert	1
+pad_jump@1280x800+hull_1	contrast	ring.hull	1
+pad_lane@1280x800+alerts_stacked	contrast	alert	1
+pad_lane@1280x800+full	contrast	alert	1
+pad_lane@1280x800+hull_1	contrast	ring.hull	1
+pad_letterbox@1280x800+alerts_stacked	contrast	alert	1
+pad_letterbox@1280x800+full	contrast	alert	1
+pad_loot@1280x800+alerts_stacked	contrast	alert	1
+pad_loot@1280x800+full	contrast	alert	1
+pad_loot@1280x800+hull_1	contrast	ring.hull	1
+pad_lowenergy@1024x768	contrast	loadout	1
+pad_lowenergy@1024x768	overlap	crossmark x loadout	1
+pad_lowenergy@1024x768+longest	contrast	loadout	1
+pad_lowenergy@1024x768+longest	overlap	crossmark x loadout	1
+pad_lowenergy@1280x720	contrast	loadout	1
+pad_lowenergy@1280x720	overlap	crossmark x loadout	1
+pad_lowenergy@1280x720+longest	contrast	loadout	1
+pad_lowenergy@1280x720+longest	overlap	crossmark x loadout	1
+pad_lowenergy@1280x800	contrast	loadout	1
+pad_lowenergy@1280x800	overlap	crossmark x loadout	1
+pad_lowenergy@1280x800+alert_cargo	contrast	loadout	1
+pad_lowenergy@1280x800+alert_cargo	overlap	crossmark x loadout	1
+pad_lowenergy@1280x800+alert_cruise	contrast	loadout	1
+pad_lowenergy@1280x800+alert_cruise	overlap	crossmark x loadout	1
+pad_lowenergy@1280x800+alert_hull	contrast	loadout	1
+pad_lowenergy@1280x800+alert_hull	overlap	crossmark x loadout	1
+pad_lowenergy@1280x800+alert_locked	contrast	loadout	1
+pad_lowenergy@1280x800+alert_locked	overlap	crossmark x loadout	1
+pad_lowenergy@1280x800+alert_missile	contrast	loadout	1
+pad_lowenergy@1280x800+alert_missile	overlap	crossmark x loadout	1
+pad_lowenergy@1280x800+alert_radiation	contrast	loadout	1
+pad_lowenergy@1280x800+alert_radiation	overlap	crossmark x loadout	1
+pad_lowenergy@1280x800+alert_shield	contrast	loadout	1
+pad_lowenergy@1280x800+alert_shield	overlap	crossmark x loadout	1
+pad_lowenergy@1280x800+alert_tractor	contrast	loadout	1
+pad_lowenergy@1280x800+alert_tractor	overlap	crossmark x loadout	1
+pad_lowenergy@1280x800+alerts_stacked	contrast	alert	1
+pad_lowenergy@1280x800+alerts_stacked	contrast	loadout	1
+pad_lowenergy@1280x800+alerts_stacked	overlap	crossmark x loadout	1
+pad_lowenergy@1280x800+empty	overlap	crossmark x loadout	1
+pad_lowenergy@1280x800+full	contrast	loadout	1
+pad_lowenergy@1280x800+full	overlap	crossmark x loadout	1
+pad_lowenergy@1280x800+hull_1	contrast	loadout	1
+pad_lowenergy@1280x800+hull_1	contrast	ring.hull	1
+pad_lowenergy@1280x800+hull_1	overlap	crossmark x loadout	1
+pad_lowenergy@1280x800+longest	contrast	loadout	1
+pad_lowenergy@1280x800+longest	overlap	crossmark x loadout	1
+pad_lowenergy@1280x800+no_shield	contrast	loadout	1
+pad_lowenergy@1280x800+no_shield	overlap	crossmark x loadout	1
+pad_lowenergy@1280x800+no_target	contrast	loadout	1
+pad_lowenergy@1280x800+no_target	overlap	crossmark x loadout	1
+pad_lowenergy@1920x1080	contrast	loadout	1
+pad_lowenergy@1920x1080	overlap	crossmark x loadout	1
+pad_lowenergy@1920x1080+longest	contrast	loadout	1
+pad_lowenergy@1920x1080+longest	overlap	crossmark x loadout	1
+pad_lowenergy@2560x1080	contrast	loadout	1
+pad_lowenergy@2560x1080	overlap	crossmark x loadout	1
+pad_lowenergy@2560x1080+longest	contrast	loadout	1
+pad_lowenergy@2560x1080+longest	overlap	crossmark x loadout	1
+pad_lowenergy@3440x1440	contrast	loadout	1
+pad_lowenergy@3440x1440	overlap	crossmark x loadout	1
+pad_lowenergy@3440x1440+longest	contrast	loadout	1
+pad_lowenergy@3440x1440+longest	overlap	crossmark x loadout	1
+pad_lowenergy@3840x2160	contrast	loadout	1
+pad_lowenergy@3840x2160	overlap	crossmark x loadout	1
+pad_lowenergy@3840x2160+longest	contrast	loadout	1
+pad_lowenergy@3840x2160+longest	overlap	crossmark x loadout	1
+pad_lowenergy@5120x1440	contrast	loadout	1
+pad_lowenergy@5120x1440	overlap	crossmark x loadout	1
+pad_lowenergy@5120x1440+longest	contrast	loadout	1
+pad_lowenergy@5120x1440+longest	overlap	crossmark x loadout	1
+pad_notarget@1024x768	contrast	enemycue	1
+pad_notarget@1024x768	contrast	loadout	1
+pad_notarget@1024x768	contrast	ship	1
+pad_notarget@1024x768	overlap	crossmark x loadout	1
+pad_notarget@1024x768+longest	contrast	enemycue	1
+pad_notarget@1024x768+longest	contrast	loadout	1
+pad_notarget@1024x768+longest	contrast	ship	1
+pad_notarget@1024x768+longest	overlap	crossmark x loadout	1
+pad_notarget@1280x720	contrast	enemycue	1
+pad_notarget@1280x720	contrast	loadout	1
+pad_notarget@1280x720	overlap	crossmark x loadout	1
+pad_notarget@1280x720+longest	contrast	enemycue	1
+pad_notarget@1280x720+longest	contrast	loadout	1
+pad_notarget@1280x720+longest	overlap	crossmark x loadout	1
+pad_notarget@1280x800	contrast	enemycue	1
+pad_notarget@1280x800	contrast	loadout	1
+pad_notarget@1280x800	overlap	crossmark x loadout	1
+pad_notarget@1280x800+alert_cargo	contrast	enemycue	1
+pad_notarget@1280x800+alert_cargo	contrast	loadout	1
+pad_notarget@1280x800+alert_cargo	overlap	crossmark x loadout	1
+pad_notarget@1280x800+alert_cruise	contrast	enemycue	1
+pad_notarget@1280x800+alert_cruise	contrast	loadout	1
+pad_notarget@1280x800+alert_cruise	overlap	crossmark x loadout	1
+pad_notarget@1280x800+alert_hull	contrast	enemycue	1
+pad_notarget@1280x800+alert_hull	contrast	loadout	1
+pad_notarget@1280x800+alert_hull	overlap	crossmark x loadout	1
+pad_notarget@1280x800+alert_locked	contrast	enemycue	1
+pad_notarget@1280x800+alert_locked	contrast	loadout	1
+pad_notarget@1280x800+alert_locked	overlap	crossmark x loadout	1
+pad_notarget@1280x800+alert_missile	contrast	enemycue	1
+pad_notarget@1280x800+alert_missile	contrast	loadout	1
+pad_notarget@1280x800+alert_missile	overlap	crossmark x loadout	1
+pad_notarget@1280x800+alert_radiation	contrast	enemycue	1
+pad_notarget@1280x800+alert_radiation	contrast	loadout	1
+pad_notarget@1280x800+alert_radiation	overlap	crossmark x loadout	1
+pad_notarget@1280x800+alert_shield	contrast	enemycue	1
+pad_notarget@1280x800+alert_shield	contrast	loadout	1
+pad_notarget@1280x800+alert_shield	overlap	crossmark x loadout	1
+pad_notarget@1280x800+alert_tractor	contrast	enemycue	1
+pad_notarget@1280x800+alert_tractor	contrast	loadout	1
+pad_notarget@1280x800+alert_tractor	overlap	crossmark x loadout	1
+pad_notarget@1280x800+alerts_stacked	contrast	alert	1
+pad_notarget@1280x800+alerts_stacked	contrast	enemycue	1
+pad_notarget@1280x800+alerts_stacked	contrast	loadout	1
+pad_notarget@1280x800+alerts_stacked	overlap	crossmark x loadout	1
+pad_notarget@1280x800+empty	contrast	enemycue	1
+pad_notarget@1280x800+empty	overlap	crossmark x loadout	1
+pad_notarget@1280x800+full	contrast	enemycue	1
+pad_notarget@1280x800+full	contrast	loadout	1
+pad_notarget@1280x800+full	offscreen	ship	1
+pad_notarget@1280x800+full	overlap	crossmark x loadout	1
+pad_notarget@1280x800+hull_1	contrast	enemycue	1
+pad_notarget@1280x800+hull_1	contrast	loadout	1
+pad_notarget@1280x800+hull_1	contrast	ring.hull	1
+pad_notarget@1280x800+hull_1	overlap	crossmark x loadout	1
+pad_notarget@1280x800+longest	contrast	enemycue	1
+pad_notarget@1280x800+longest	contrast	loadout	1
+pad_notarget@1280x800+longest	overlap	crossmark x loadout	1
+pad_notarget@1280x800+no_shield	contrast	enemycue	1
+pad_notarget@1280x800+no_shield	contrast	loadout	1
+pad_notarget@1280x800+no_shield	overlap	crossmark x loadout	1
+pad_notarget@1280x800+no_target	contrast	enemycue	1
+pad_notarget@1280x800+no_target	contrast	loadout	1
+pad_notarget@1280x800+no_target	overlap	crossmark x loadout	1
+pad_notarget@1920x1080	contrast	enemycue	1
+pad_notarget@1920x1080	contrast	loadout	1
+pad_notarget@1920x1080	overlap	crossmark x loadout	1
+pad_notarget@1920x1080+longest	contrast	enemycue	1
+pad_notarget@1920x1080+longest	contrast	loadout	1
+pad_notarget@1920x1080+longest	overlap	crossmark x loadout	1
+pad_notarget@2560x1080	contrast	enemycue	1
+pad_notarget@2560x1080	contrast	loadout	1
+pad_notarget@2560x1080	overlap	crossmark x loadout	1
+pad_notarget@2560x1080+longest	contrast	enemycue	1
+pad_notarget@2560x1080+longest	contrast	loadout	1
+pad_notarget@2560x1080+longest	overlap	crossmark x loadout	1
+pad_notarget@3440x1440	contrast	enemycue	1
+pad_notarget@3440x1440	contrast	loadout	1
+pad_notarget@3440x1440	overlap	crossmark x loadout	1
+pad_notarget@3440x1440+longest	contrast	enemycue	1
+pad_notarget@3440x1440+longest	contrast	loadout	1
+pad_notarget@3440x1440+longest	overlap	crossmark x loadout	1
+pad_notarget@3840x2160	contrast	enemycue	1
+pad_notarget@3840x2160	contrast	loadout	1
+pad_notarget@3840x2160	overlap	crossmark x loadout	1
+pad_notarget@3840x2160+longest	contrast	enemycue	1
+pad_notarget@3840x2160+longest	contrast	loadout	1
+pad_notarget@3840x2160+longest	overlap	crossmark x loadout	1
+pad_notarget@5120x1440	contrast	enemycue	1
+pad_notarget@5120x1440	contrast	loadout	1
+pad_notarget@5120x1440	overlap	crossmark x loadout	1
+pad_notarget@5120x1440+longest	contrast	enemycue	1
+pad_notarget@5120x1440+longest	contrast	loadout	1
+pad_notarget@5120x1440+longest	overlap	crossmark x loadout	1
+pad_offscreen@1024x768	contrast	ring.cruise	1
+pad_offscreen@1024x768+longest	contrast	ring.cruise	1
+pad_offscreen@1280x800+alerts_stacked	contrast	alert	1
+pad_offscreen@1280x800+hull_1	contrast	ring.hull	1
+pad_shielddown@1024x768	contrast	loadout	1
+pad_shielddown@1024x768	contrast	ring.shield	1
+pad_shielddown@1024x768	overlap	crossmark x loadout	1
+pad_shielddown@1024x768+longest	contrast	loadout	1
+pad_shielddown@1024x768+longest	contrast	ring.shield	1
+pad_shielddown@1024x768+longest	overlap	crossmark x loadout	1
+pad_shielddown@1280x720	contrast	loadout	1
+pad_shielddown@1280x720	overlap	crossmark x loadout	1
+pad_shielddown@1280x720+longest	contrast	loadout	1
+pad_shielddown@1280x720+longest	overlap	crossmark x loadout	1
+pad_shielddown@1280x800	contrast	loadout	1
+pad_shielddown@1280x800	overlap	crossmark x loadout	1
+pad_shielddown@1280x800+alert_cargo	contrast	loadout	1
+pad_shielddown@1280x800+alert_cargo	overlap	crossmark x loadout	1
+pad_shielddown@1280x800+alert_cruise	contrast	loadout	1
+pad_shielddown@1280x800+alert_cruise	overlap	crossmark x loadout	1
+pad_shielddown@1280x800+alert_hull	contrast	loadout	1
+pad_shielddown@1280x800+alert_hull	overlap	crossmark x loadout	1
+pad_shielddown@1280x800+alert_locked	contrast	loadout	1
+pad_shielddown@1280x800+alert_locked	overlap	crossmark x loadout	1
+pad_shielddown@1280x800+alert_missile	contrast	loadout	1
+pad_shielddown@1280x800+alert_missile	overlap	crossmark x loadout	1
+pad_shielddown@1280x800+alert_radiation	contrast	loadout	1
+pad_shielddown@1280x800+alert_radiation	overlap	crossmark x loadout	1
+pad_shielddown@1280x800+alert_shield	contrast	loadout	1
+pad_shielddown@1280x800+alert_shield	overlap	crossmark x loadout	1
+pad_shielddown@1280x800+alert_tractor	contrast	loadout	1
+pad_shielddown@1280x800+alert_tractor	overlap	crossmark x loadout	1
+pad_shielddown@1280x800+alerts_stacked	contrast	alert	1
+pad_shielddown@1280x800+alerts_stacked	contrast	loadout	1
+pad_shielddown@1280x800+alerts_stacked	overlap	crossmark x loadout	1
+pad_shielddown@1280x800+empty	overlap	crossmark x loadout	1
+pad_shielddown@1280x800+full	contrast	loadout	1
+pad_shielddown@1280x800+full	overlap	crossmark x loadout	1
+pad_shielddown@1280x800+hull_1	contrast	loadout	1
+pad_shielddown@1280x800+hull_1	contrast	ring.hull	1
+pad_shielddown@1280x800+hull_1	overlap	crossmark x loadout	1
+pad_shielddown@1280x800+longest	contrast	loadout	1
+pad_shielddown@1280x800+longest	overlap	crossmark x loadout	1
+pad_shielddown@1280x800+no_shield	contrast	loadout	1
+pad_shielddown@1280x800+no_shield	overlap	crossmark x loadout	1
+pad_shielddown@1280x800+no_target	contrast	loadout	1
+pad_shielddown@1280x800+no_target	overlap	crossmark x loadout	1
+pad_shielddown@1920x1080	contrast	loadout	1
+pad_shielddown@1920x1080	overlap	crossmark x loadout	1
+pad_shielddown@1920x1080+longest	contrast	loadout	1
+pad_shielddown@1920x1080+longest	overlap	crossmark x loadout	1
+pad_shielddown@2560x1080	contrast	loadout	1
+pad_shielddown@2560x1080	overlap	crossmark x loadout	1
+pad_shielddown@2560x1080+longest	contrast	loadout	1
+pad_shielddown@2560x1080+longest	overlap	crossmark x loadout	1
+pad_shielddown@3440x1440	contrast	loadout	1
+pad_shielddown@3440x1440	overlap	crossmark x loadout	1
+pad_shielddown@3440x1440+longest	contrast	loadout	1
+pad_shielddown@3440x1440+longest	overlap	crossmark x loadout	1
+pad_shielddown@3840x2160	contrast	loadout	1
+pad_shielddown@3840x2160	overlap	crossmark x loadout	1
+pad_shielddown@3840x2160+longest	contrast	loadout	1
+pad_shielddown@3840x2160+longest	overlap	crossmark x loadout	1
+pad_shielddown@5120x1440	contrast	loadout	1
+pad_shielddown@5120x1440	overlap	crossmark x loadout	1
+pad_shielddown@5120x1440+longest	contrast	loadout	1
+pad_shielddown@5120x1440+longest	overlap	crossmark x loadout	1
+pad_torpedo@1024x768	contrast	alert	1
+pad_torpedo@1024x768	contrast	card	1
+pad_torpedo@1024x768	contrast	context	1
+pad_torpedo@1024x768	contrast	list	1
+pad_torpedo@1024x768	contrast	loadout	1
+pad_torpedo@1024x768	contrast	ring.shield	1
+pad_torpedo@1024x768	overlap	crossmark x loadout	1
+pad_torpedo@1024x768+longest	contrast	alert	1
+pad_torpedo@1024x768+longest	contrast	card	1
+pad_torpedo@1024x768+longest	contrast	context	1
+pad_torpedo@1024x768+longest	contrast	list	1
+pad_torpedo@1024x768+longest	contrast	loadout	1
+pad_torpedo@1024x768+longest	contrast	ring.shield	1
+pad_torpedo@1024x768+longest	overlap	crossmark x loadout	1
+pad_torpedo@1024x768+longest	overlap	ring.hull x target.form	1
+pad_torpedo@1280x720	contrast	alert	1
+pad_torpedo@1280x720	contrast	list	1
+pad_torpedo@1280x720	contrast	loadout	1
+pad_torpedo@1280x720	overlap	crossmark x loadout	1
+pad_torpedo@1280x720+longest	contrast	alert	1
+pad_torpedo@1280x720+longest	contrast	list	1
+pad_torpedo@1280x720+longest	contrast	loadout	1
+pad_torpedo@1280x720+longest	overlap	crossmark x loadout	1
+pad_torpedo@1280x720+longest	overlap	ring.hull x target.form	1
+pad_torpedo@1280x800	contrast	alert	1
+pad_torpedo@1280x800	contrast	list	1
+pad_torpedo@1280x800	contrast	loadout	1
+pad_torpedo@1280x800	overlap	crossmark x loadout	1
+pad_torpedo@1280x800+alert_cargo	contrast	list	1
+pad_torpedo@1280x800+alert_cargo	contrast	loadout	1
+pad_torpedo@1280x800+alert_cargo	overlap	crossmark x loadout	1
+pad_torpedo@1280x800+alert_cruise	contrast	list	1
+pad_torpedo@1280x800+alert_cruise	contrast	loadout	1
+pad_torpedo@1280x800+alert_cruise	overlap	crossmark x loadout	1
+pad_torpedo@1280x800+alert_hull	contrast	alert	1
+pad_torpedo@1280x800+alert_hull	contrast	list	1
+pad_torpedo@1280x800+alert_hull	contrast	loadout	1
+pad_torpedo@1280x800+alert_hull	overlap	crossmark x loadout	1
+pad_torpedo@1280x800+alert_locked	contrast	list	1
+pad_torpedo@1280x800+alert_locked	contrast	loadout	1
+pad_torpedo@1280x800+alert_locked	overlap	crossmark x loadout	1
+pad_torpedo@1280x800+alert_missile	contrast	alert	1
+pad_torpedo@1280x800+alert_missile	contrast	list	1
+pad_torpedo@1280x800+alert_missile	contrast	loadout	1
+pad_torpedo@1280x800+alert_missile	overlap	crossmark x loadout	1
+pad_torpedo@1280x800+alert_radiation	contrast	alert	1
+pad_torpedo@1280x800+alert_radiation	contrast	list	1
+pad_torpedo@1280x800+alert_radiation	contrast	loadout	1
+pad_torpedo@1280x800+alert_radiation	overlap	crossmark x loadout	1
+pad_torpedo@1280x800+alert_shield	contrast	alert	1
+pad_torpedo@1280x800+alert_shield	contrast	list	1
+pad_torpedo@1280x800+alert_shield	contrast	loadout	1
+pad_torpedo@1280x800+alert_shield	overlap	crossmark x loadout	1
+pad_torpedo@1280x800+alert_tractor	contrast	list	1
+pad_torpedo@1280x800+alert_tractor	contrast	loadout	1
+pad_torpedo@1280x800+alert_tractor	overlap	crossmark x loadout	1
+pad_torpedo@1280x800+alerts_stacked	contrast	alert	1
+pad_torpedo@1280x800+alerts_stacked	contrast	list	1
+pad_torpedo@1280x800+alerts_stacked	contrast	loadout	1
+pad_torpedo@1280x800+alerts_stacked	overlap	crossmark x loadout	1
+pad_torpedo@1280x800+empty	contrast	list	1
+pad_torpedo@1280x800+empty	overlap	crossmark x loadout	1
+pad_torpedo@1280x800+full	contrast	alert	1
+pad_torpedo@1280x800+full	contrast	list	1
+pad_torpedo@1280x800+full	contrast	loadout	1
+pad_torpedo@1280x800+full	overlap	crossmark x list	1
+pad_torpedo@1280x800+full	overlap	crossmark x loadout	1
+pad_torpedo@1280x800+full	overlap	list x loadout	21
+pad_torpedo@1280x800+hull_1	contrast	alert	1
+pad_torpedo@1280x800+hull_1	contrast	list	1
+pad_torpedo@1280x800+hull_1	contrast	loadout	1
+pad_torpedo@1280x800+hull_1	contrast	ring.hull	1
+pad_torpedo@1280x800+hull_1	overlap	crossmark x loadout	1
+pad_torpedo@1280x800+longest	contrast	alert	1
+pad_torpedo@1280x800+longest	contrast	list	1
+pad_torpedo@1280x800+longest	contrast	loadout	1
+pad_torpedo@1280x800+longest	overlap	crossmark x loadout	1
+pad_torpedo@1280x800+longest	overlap	ring.hull x target.form	1
+pad_torpedo@1280x800+no_shield	contrast	alert	1
+pad_torpedo@1280x800+no_shield	contrast	list	1
+pad_torpedo@1280x800+no_shield	contrast	loadout	1
+pad_torpedo@1280x800+no_shield	overlap	crossmark x loadout	1
+pad_torpedo@1280x800+no_target	contrast	alert	1
+pad_torpedo@1280x800+no_target	contrast	loadout	1
+pad_torpedo@1280x800+no_target	overlap	card x list	37
+pad_torpedo@1280x800+no_target	overlap	crossmark x loadout	1
+pad_torpedo@1920x1080	contrast	alert	1
+pad_torpedo@1920x1080	contrast	list	1
+pad_torpedo@1920x1080	contrast	loadout	1
+pad_torpedo@1920x1080	overlap	crossmark x loadout	1
+pad_torpedo@1920x1080+longest	contrast	alert	1
+pad_torpedo@1920x1080+longest	contrast	list	1
+pad_torpedo@1920x1080+longest	contrast	loadout	1
+pad_torpedo@1920x1080+longest	overlap	crossmark x loadout	1
+pad_torpedo@1920x1080+longest	overlap	ring.hull x target.form	1
+pad_torpedo@2560x1080	contrast	alert	1
+pad_torpedo@2560x1080	contrast	list	1
+pad_torpedo@2560x1080	contrast	loadout	1
+pad_torpedo@2560x1080	overlap	crossmark x loadout	1
+pad_torpedo@2560x1080+longest	contrast	alert	1
+pad_torpedo@2560x1080+longest	contrast	list	1
+pad_torpedo@2560x1080+longest	contrast	loadout	1
+pad_torpedo@2560x1080+longest	overlap	crossmark x loadout	1
+pad_torpedo@3440x1440	contrast	alert	1
+pad_torpedo@3440x1440	contrast	list	1
+pad_torpedo@3440x1440	contrast	loadout	1
+pad_torpedo@3440x1440	overlap	crossmark x loadout	1
+pad_torpedo@3440x1440+longest	contrast	alert	1
+pad_torpedo@3440x1440+longest	contrast	list	1
+pad_torpedo@3440x1440+longest	contrast	loadout	1
+pad_torpedo@3440x1440+longest	overlap	crossmark x loadout	1
+pad_torpedo@3840x2160	contrast	alert	1
+pad_torpedo@3840x2160	contrast	list	1
+pad_torpedo@3840x2160	contrast	loadout	1
+pad_torpedo@3840x2160	overlap	crossmark x loadout	1
+pad_torpedo@3840x2160+longest	contrast	alert	1
+pad_torpedo@3840x2160+longest	contrast	list	1
+pad_torpedo@3840x2160+longest	contrast	loadout	1
+pad_torpedo@3840x2160+longest	overlap	crossmark x loadout	1
+pad_torpedo@3840x2160+longest	overlap	ring.hull x target.form	1
+pad_torpedo@5120x1440	contrast	alert	1
+pad_torpedo@5120x1440	contrast	list	1
+pad_torpedo@5120x1440	contrast	loadout	1
+pad_torpedo@5120x1440	overlap	crossmark x loadout	1
+pad_torpedo@5120x1440+longest	contrast	alert	1
+pad_torpedo@5120x1440+longest	contrast	list	1
+pad_torpedo@5120x1440+longest	contrast	loadout	1
+pad_torpedo@5120x1440+longest	overlap	crossmark x loadout	1
+pad_travel@1024x768	contrast	loadout	1
+pad_travel@1024x768	overlap	crossmark x loadout	1
+pad_travel@1024x768+longest	contrast	context	1
+pad_travel@1024x768+longest	contrast	loadout	1
+pad_travel@1024x768+longest	overlap	crossmark x loadout	1
+pad_travel@1280x720	contrast	loadout	1
+pad_travel@1280x720	overlap	crossmark x loadout	1
+pad_travel@1280x720+longest	contrast	loadout	1
+pad_travel@1280x720+longest	overlap	crossmark x loadout	1
+pad_travel@1280x800	contrast	loadout	1
+pad_travel@1280x800	overlap	crossmark x loadout	1
+pad_travel@1280x800+alert_cargo	contrast	loadout	1
+pad_travel@1280x800+alert_cargo	overlap	crossmark x loadout	1
+pad_travel@1280x800+alert_cruise	contrast	loadout	1
+pad_travel@1280x800+alert_cruise	overlap	crossmark x loadout	1
+pad_travel@1280x800+alert_hull	contrast	loadout	1
+pad_travel@1280x800+alert_hull	overlap	crossmark x loadout	1
+pad_travel@1280x800+alert_locked	contrast	loadout	1
+pad_travel@1280x800+alert_locked	overlap	crossmark x loadout	1
+pad_travel@1280x800+alert_missile	contrast	loadout	1
+pad_travel@1280x800+alert_missile	overlap	crossmark x loadout	1
+pad_travel@1280x800+alert_radiation	contrast	loadout	1
+pad_travel@1280x800+alert_radiation	overlap	crossmark x loadout	1
+pad_travel@1280x800+alert_shield	contrast	loadout	1
+pad_travel@1280x800+alert_shield	overlap	crossmark x loadout	1
+pad_travel@1280x800+alert_tractor	contrast	loadout	1
+pad_travel@1280x800+alert_tractor	overlap	crossmark x loadout	1
+pad_travel@1280x800+alerts_stacked	contrast	loadout	1
+pad_travel@1280x800+alerts_stacked	overlap	crossmark x loadout	1
+pad_travel@1280x800+empty	overlap	crossmark x loadout	1
+pad_travel@1280x800+full	contrast	loadout	1
+pad_travel@1280x800+full	overlap	crossmark x loadout	1
+pad_travel@1280x800+hull_1	contrast	loadout	1
+pad_travel@1280x800+hull_1	contrast	ring.hull	1
+pad_travel@1280x800+hull_1	overlap	crossmark x loadout	1
+pad_travel@1280x800+longest	contrast	loadout	1
+pad_travel@1280x800+longest	overlap	crossmark x loadout	1
+pad_travel@1280x800+no_shield	contrast	loadout	1
+pad_travel@1280x800+no_shield	overlap	crossmark x loadout	1
+pad_travel@1280x800+no_target	contrast	loadout	1
+pad_travel@1280x800+no_target	overlap	crossmark x loadout	1
+pad_travel@1920x1080	contrast	loadout	1
+pad_travel@1920x1080	overlap	crossmark x loadout	1
+pad_travel@1920x1080+longest	contrast	loadout	1
+pad_travel@1920x1080+longest	overlap	crossmark x loadout	1
+pad_travel@2560x1080	contrast	loadout	1
+pad_travel@2560x1080	overlap	crossmark x loadout	1
+pad_travel@2560x1080+longest	contrast	loadout	1
+pad_travel@2560x1080+longest	overlap	crossmark x loadout	1
+pad_travel@3440x1440	contrast	loadout	1
+pad_travel@3440x1440	overlap	crossmark x loadout	1
+pad_travel@3440x1440+longest	contrast	loadout	1
+pad_travel@3440x1440+longest	overlap	crossmark x loadout	1
+pad_travel@3840x2160	contrast	loadout	1
+pad_travel@3840x2160	overlap	crossmark x loadout	1
+pad_travel@3840x2160+longest	contrast	loadout	1
+pad_travel@3840x2160+longest	overlap	crossmark x loadout	1
+pad_travel@5120x1440	contrast	loadout	1
+pad_travel@5120x1440	overlap	crossmark x loadout	1
+pad_travel@5120x1440+longest	contrast	loadout	1
+pad_travel@5120x1440+longest	overlap	crossmark x loadout	1
+pad_turret@1024x768	contrast	card	1
+pad_turret@1024x768	contrast	context	1
+pad_turret@1024x768	contrast	list	1
+pad_turret@1024x768	contrast	loadout	1
+pad_turret@1024x768	contrast	ship	1
+pad_turret@1024x768	overlap	crossmark x loadout	1
+pad_turret@1024x768+longest	contrast	card	1
+pad_turret@1024x768+longest	contrast	context	1
+pad_turret@1024x768+longest	contrast	list	1
+pad_turret@1024x768+longest	contrast	loadout	1
+pad_turret@1024x768+longest	contrast	ship	1
+pad_turret@1024x768+longest	overlap	crossmark x loadout	1
+pad_turret@1280x720	contrast	list	1
+pad_turret@1280x720	contrast	loadout	1
+pad_turret@1280x720	overlap	crossmark x loadout	1
+pad_turret@1280x720+longest	contrast	list	1
+pad_turret@1280x720+longest	contrast	loadout	1
+pad_turret@1280x720+longest	overlap	crossmark x loadout	1
+pad_turret@1280x800	contrast	list	1
+pad_turret@1280x800	contrast	loadout	1
+pad_turret@1280x800	overlap	crossmark x loadout	1
+pad_turret@1280x800+alert_cargo	contrast	list	1
+pad_turret@1280x800+alert_cargo	contrast	loadout	1
+pad_turret@1280x800+alert_cargo	overlap	crossmark x loadout	1
+pad_turret@1280x800+alert_cruise	contrast	list	1
+pad_turret@1280x800+alert_cruise	contrast	loadout	1
+pad_turret@1280x800+alert_cruise	overlap	crossmark x loadout	1
+pad_turret@1280x800+alert_hull	contrast	list	1
+pad_turret@1280x800+alert_hull	contrast	loadout	1
+pad_turret@1280x800+alert_hull	overlap	crossmark x loadout	1
+pad_turret@1280x800+alert_locked	contrast	list	1
+pad_turret@1280x800+alert_locked	contrast	loadout	1
+pad_turret@1280x800+alert_locked	overlap	crossmark x loadout	1
+pad_turret@1280x800+alert_missile	contrast	list	1
+pad_turret@1280x800+alert_missile	contrast	loadout	1
+pad_turret@1280x800+alert_missile	overlap	crossmark x loadout	1
+pad_turret@1280x800+alert_radiation	contrast	list	1
+pad_turret@1280x800+alert_radiation	contrast	loadout	1
+pad_turret@1280x800+alert_radiation	overlap	crossmark x loadout	1
+pad_turret@1280x800+alert_shield	contrast	list	1
+pad_turret@1280x800+alert_shield	contrast	loadout	1
+pad_turret@1280x800+alert_shield	overlap	crossmark x loadout	1
+pad_turret@1280x800+alert_tractor	contrast	list	1
+pad_turret@1280x800+alert_tractor	contrast	loadout	1
+pad_turret@1280x800+alert_tractor	overlap	crossmark x loadout	1
+pad_turret@1280x800+alerts_stacked	contrast	alert	1
+pad_turret@1280x800+alerts_stacked	contrast	list	1
+pad_turret@1280x800+alerts_stacked	contrast	loadout	1
+pad_turret@1280x800+alerts_stacked	overlap	crossmark x loadout	1
+pad_turret@1280x800+empty	overlap	crossmark x loadout	1
+pad_turret@1280x800+full	contrast	list	1
+pad_turret@1280x800+full	contrast	loadout	1
+pad_turret@1280x800+full	offscreen	context	2
+pad_turret@1280x800+full	offscreen	ship	1
+pad_turret@1280x800+full	overlap	crossmark x list	1
+pad_turret@1280x800+full	overlap	crossmark x loadout	1
+pad_turret@1280x800+full	overlap	list x loadout	21
+pad_turret@1280x800+hull_1	contrast	list	1
+pad_turret@1280x800+hull_1	contrast	loadout	1
+pad_turret@1280x800+hull_1	contrast	ring.hull	1
+pad_turret@1280x800+hull_1	overlap	crossmark x loadout	1
+pad_turret@1280x800+longest	contrast	list	1
+pad_turret@1280x800+longest	contrast	loadout	1
+pad_turret@1280x800+longest	overlap	crossmark x loadout	1
+pad_turret@1280x800+no_shield	contrast	list	1
+pad_turret@1280x800+no_shield	contrast	loadout	1
+pad_turret@1280x800+no_shield	overlap	crossmark x loadout	1
+pad_turret@1280x800+no_target	contrast	loadout	1
+pad_turret@1280x800+no_target	overlap	crossmark x loadout	1
+pad_turret@1920x1080	contrast	list	1
+pad_turret@1920x1080	contrast	loadout	1
+pad_turret@1920x1080	overlap	crossmark x loadout	1
+pad_turret@1920x1080+longest	contrast	list	1
+pad_turret@1920x1080+longest	contrast	loadout	1
+pad_turret@1920x1080+longest	overlap	crossmark x loadout	1
+pad_turret@2560x1080	contrast	list	1
+pad_turret@2560x1080	contrast	loadout	1
+pad_turret@2560x1080	overlap	crossmark x loadout	1
+pad_turret@2560x1080+longest	contrast	list	1
+pad_turret@2560x1080+longest	contrast	loadout	1
+pad_turret@2560x1080+longest	overlap	crossmark x loadout	1
+pad_turret@3440x1440	contrast	list	1
+pad_turret@3440x1440	contrast	loadout	1
+pad_turret@3440x1440	overlap	crossmark x loadout	1
+pad_turret@3440x1440+longest	contrast	list	1
+pad_turret@3440x1440+longest	contrast	loadout	1
+pad_turret@3440x1440+longest	overlap	crossmark x loadout	1
+pad_turret@3840x2160	contrast	list	1
+pad_turret@3840x2160	contrast	loadout	1
+pad_turret@3840x2160	overlap	crossmark x loadout	1
+pad_turret@3840x2160+longest	contrast	list	1
+pad_turret@3840x2160+longest	contrast	loadout	1
+pad_turret@3840x2160+longest	overlap	crossmark x loadout	1
+pad_turret@5120x1440	contrast	list	1
+pad_turret@5120x1440	contrast	loadout	1
+pad_turret@5120x1440	overlap	crossmark x loadout	1
+pad_turret@5120x1440+longest	contrast	list	1
+pad_turret@5120x1440+longest	contrast	loadout	1
+pad_turret@5120x1440+longest	overlap	crossmark x loadout	1

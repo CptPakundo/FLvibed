@@ -135,14 +135,6 @@ static void LoadWordTimes(const std::string& path)
         path.c_str());
 }
 
-std::wstring Text()
-{
-    std::wstring all;
-    for (const Line& ln : g_lines)
-        all += ln.speaker + ln.text;
-    return all;
-}
-
 static void* g_basicVideo = nullptr; // IBasicVideo of the movie, for the research reads only (moviesample)
 // The frame reads are OFF: with them the renderer drew 8 frames of the intro and its audio had 50 discontinuities, without them 2,257
 // and 0 (GetCurrentImage stalls playback). Lines inside the picture keep the full box; debug `moviesample on` brings them back.
@@ -353,10 +345,14 @@ static void Lines(double t)
             continue;
         if (ln.start > t)
             break;
+        // fl_intro is the HD Edition's English intro (fl_intro_en_hd.wmv, put in place by its installer's English option:
+        // mod_options.iss:191-194) - English on every copy; the others (the original intro, the Bonus DVD's) are the edition's
+        // own recording, which that option replaces because it is in the edition's language (ui.iss:483): dubbed on a dubbed copy
         if (ln.end > t && display::Get().movieSubtitles) // not already over (a late first update skips past lines)
             display::Show(display::Category::Story, ln.speaker,
                           ln.speaker == L"Computer" ? display::Relation::Computer : display::Relation::Neutral, ln.text,
-                          ln.end - ln.start, 0, false, ln.wordStarts.empty() ? nullptr : &ln.wordStarts);
+                          ln.end - ln.start, 0, false, ln.wordStarts.empty() ? nullptr : &ln.wordStarts, -1,
+                          current == "fl_intro");
     }
     display::Update(0);
 }
@@ -375,7 +371,7 @@ void Attach() { moviescreen::content = {Lines, Paint}; }
 
 void OnStart(HWND hwnd, const char* path)
 {
-    moviescreen::Begin(hwnd, path);
+    moviescreen::Begin(hwnd, path, g_host ? g_host->GetMovieGraph : nullptr);
     g_on = true;
     ReleaseBasicVideo();
     g_next = 0;
@@ -397,6 +393,7 @@ void OnStop()
     StopSampler();
     if (!g_noSample)
         Log("movie: %u frame samples, slowest %.1f ms", g_imageReads, g_imageMs);
+    Log("movie: %s", moviescreen::ClockReport().c_str());
     ReleaseBasicVideo();
     display::Clear();
     moviescreen::End();

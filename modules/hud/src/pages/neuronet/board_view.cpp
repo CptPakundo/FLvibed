@@ -61,6 +61,7 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
         }
     GroundBut(p.x0, p.y0, p.x1, p.y1, h);
     out.holes = Holes();
+    RecordTag("board.panel"); // (the layout sweep's owners, hud2_sweep.h: a tag's first word; the panel holds the list and the head)
     CutBands(out.holes, p.x0, p.y0, p.x1, p.y1, p.px0, p.py0, p.px1, p.py1);
     skinkit::Plate(p.x0, p.y0, p.x1, p.y1, kTL | kBR, 0.0f);
     Text(x0, p.y0 + 0.034f * H, jobs ? L"JOB BOARD" : L"NEWS", 0.036f * H, Argb(kInk, 1));
@@ -117,11 +118,11 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
     {
         TextMarquee(p.tx0, hy, m.headline, 0.030f * H, p.tx1 - p.tx0, Argb(kInk, 1));
         // the market's ticker across the panel, the whole of what the base trades
-        if (!m.tickerText.empty() && m.ticker)
+        if (!m.tickerText.empty()) // (ReadFrame sets the text and its offset together)
         {
             const float size = 0.028f * H, a = p.x0 + 0.03f * H, b = p.x1 - 0.03f * H, w = std::max(TextWidth(m.tickerText, size), 1.0f), y = p.y1 - 0.034f * H;
-            *m.ticker = fmodf(*m.ticker, w);
-            for (float x = a - *m.ticker; x < b; x += w)
+            m.ticker = fmodf(m.ticker, w);
+            for (float x = a - m.ticker; x < b; x += w)
                 TextClipped(x, y, m.tickerText, size, a, b, Argb(kChrome, 1));
         }
     }
@@ -141,10 +142,12 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
     }
     if (!in.pad)
     {
-        float cx = ChipAt(in, out, p.x0, in.laneY, in.laneH, L"CLOSE", kActClose, 0);
+        LaneRow row; // (page_kit.h: closed up or a row up while the chat line shares the lane)
+        row.Chip(LaneRow::At, p.x0, L"CLOSE", kActClose);
         if (jobs && m.accept && m.sel >= 0) // (as the pad's ACCEPT: a job chosen)
-            cx = ChipAt(in, out, cx, in.laneY, in.laneH, L"ACCEPT JOB", kActAccept, 0);
-        Text(cx + 0.02f * H, in.laneMid, L"WHEEL SCROLLS THE TEXT", 0.026f * H, Argb(kChrome, 1));
+            row.Chip(LaneRow::After, 0, L"ACCEPT JOB", kActAccept);
+        row.Words(LaneRow::After, 0, L"WHEEL SCROLLS THE TEXT", 0.02f * H, "lane.chips");
+        DrawLane(in, out, row);
     }
 }
 } // namespace boardpage

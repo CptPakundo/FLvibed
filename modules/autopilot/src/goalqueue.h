@@ -1,4 +1,4 @@
-// The goal queue (IDEAS A37 / A38, the A37 plan's slice S6, private): pure, host-free - no game, no autopilot state.
+// The goal queue (docs\design\autopilot.md A37 / A38, the A37 plan's slice S6, private): pure, host-free - no game, no autopilot state.
 // A GoalRecord is one thing to achieve as data (A38: `docs\research\autopilot-planning.md` "Minimum goal schema"): a
 // closed type, its origin (the story, the player, a job), its subject (an object, a point, a system), typed parameters,
 // done / fail / when conditions in a small closed condition language over the Situation (mirroring the game's Cnd_*),
@@ -13,7 +13,7 @@
 // rules' Queue from a goal queue + the executor's own state, FromRulesQueue classes a recorded one. The step key is
 // written only by Advance, after Decide, when the new entry replaces the old one (4c4fb6f's class cannot recur).
 // S6 is behaviour-neutral: nothing in the game decides by it (S7's executor and switch `situation_arbiter` will).
-// Compiled into the controller's logic and, plain, into build\test\fltest.exe (tests\goalqueue_test.cpp).
+// Compiled into the controller's logic and, plain, into build\test\fltest.exe (tests\unit\goalqueue_test.cpp).
 #pragma once
 #include "situation.h"
 #include "situation_rules.h"

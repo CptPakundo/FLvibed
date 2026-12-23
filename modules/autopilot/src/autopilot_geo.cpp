@@ -3,6 +3,8 @@
 // bodies and comments as they were: the behaviour is unchanged. Shared state and declarations in autopilot_impl.h.
 #include "autopilot_impl.h"
 
+#include "game/framerate.h"
+
 namespace autopilot
 {
 // ------------------------------------------------------------------ geometry
@@ -657,9 +659,13 @@ bool GeoPathAim(GeoPath& p, const fl::Kinematics& k, const float dest[3], u32 ig
                 }
             }
         }
+        // smoothed (no twitch between frames) in seconds: 0.2 of the way per anchor frame (framerate::kAnchorFps, 144) at
+        // every frame rate - a 31 ms ease everywhere, as 144 fps had (was 0.2 a frame: a 150 ms ease at 30 fps, 75 at 60,
+        // 31 at 144)
+        const float share = framerate::EaseShare(0.2f, g.dt);
         for (int i = 0; i < 3; ++i)
         {
-            p.centre[i] += (want[i] - p.centre[i]) * 0.2f; // smoothed: no twitch between frames
+            p.centre[i] += (want[i] - p.centre[i]) * share;
             carrot[i] += p.centre[i];
         }
     }
@@ -735,6 +741,7 @@ void ApplyAvoid(const fl::Kinematics& k, Out& out, u32 ignore, bool solidsClear)
     else if (why.empty())
         why = space::StrictAt(ahead);
     in.strict = !why.empty();
+    in.dt = g.dt; // (the warm band's rounds per second)
     if (in.strict != g.avoid.strict)
     {
         g.avoid.strict = in.strict;

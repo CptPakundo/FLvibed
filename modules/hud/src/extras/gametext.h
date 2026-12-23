@@ -7,9 +7,10 @@
 
 namespace gametext
 {
-// Every frame. `menu`: the main menu, where it is applied: no rich text window is open there, so nothing laid out with the old
-// fonts is left on screen (a change made in a game takes effect at the next main menu).
-void Frame(int percent, bool menu);
+// Every frame. `now` (core\game\hudsize.h GameTextNow): the main menu, where no rich text window is open, so nothing laid out with the old
+// fonts is left on screen, or the frame the HUD style changed (classic is always the game's size); any other change made in a game takes effect
+// at the next main menu.
+void Frame(int percent, bool now);
 // Research (debug `gametext rich <percent>`): the rich table alone, at once. The caller re-lays out what is open.
 void RichNow(int percent);
 // The rich table at `percent` from the file read once: a window's size while it is open (windowtext). Nothing in it opens a file.

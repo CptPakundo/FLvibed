@@ -2,10 +2,12 @@
 // Every client request goes through one vtable: (*exe::ServerIface)->vt[slot / 4](..., client id), the client id being
 // exe::OwnClientId (core\flexe.h "screens: shared"); in single player the object is Server.dll's IServerImpl, in
 // multiplayer RemoteServer.dll's, both behind the same IServer layout. The offsets below were read from the game's own
-// files (12 Nov 2026): Server.dll exports the vtable `??_7IServerImpl@@6BIServer@@@` (188 slots) and each method under
+// files (12 Nov 2026): Server.dll exports the vtable `??_7IServerImpl@@6BIServer@@@` (93 slots, +0x000 .. +0x170; a
+// multiplayer client's object is RemoteServer.dll's unexported subclass, which adds 5 slots of its own: 98; docs\
+// docs\game\menus.md "The IServer table's length") and each method under
 // its mangled name; a slot is where the vtable holds the method's export. HDE 0.7.1's and vanilla 1.1's Server.dll give
 // the same offsets. The mangled names fix the argument types; the arguments in the comments are the game's own call
-// sites (docs\FREELANCER_RE.md "Screens: the server interface and the shared stores"). Connect and ReqCargo share one
+// sites (docs\game\menus.md "Screens: the server interface and the shared stores"). Connect and ReqCargo share one
 // function body (slots 0x3C and 0x74): placed by the vtable's order against FLHook's SDK header (FLCoreServer.h).
 // Calling a slot directly skips every gate the game's own caller keeps (trade's pending byte, save's docked test, a
 // popup the server did not open): a caller keeps them, or the action stays borrowed (70b 2.3).
@@ -33,9 +35,12 @@ enum Slot : u32
     kGFGoodBuy = 0xB4,          // (const SGFGoodBuyInfo& {base, 0, good, count}, u32 client)
     kGFGoodSell = 0xB8,         // (const SGFGoodSellInfo& {base, good, count}, u32 client)
     kJumpInComplete = 0xC8,     // (u32 system, u32 ship)
+    kSPMunitionCollision = 0xD4, // (const SSPMunitionCollisionInfo& {munition arch, shooter, object, u16 sub-object, hit xyz}, u32 client):
+                                 // a shot's hit as the client reports it (0x53F790); the server lays the damage (Server.dll 0x6D0D500)
     kSaveGame = 0xE8,           // (const CHARACTER_ID&, const wchar_t* description, u32 client)
     kSetVisitedState = 0x11C,   // (u32 client, u8* {1, id, flags}, int 9)
     kRequestBestPath = 0x120,   // (u32 client, u8* request, int size)
+    kRequestPlayerStats = 0x124, // (u32 client, u8* request, int size): the STATUS window's draw sends a zero dword, 4, once a second (0x4A8200)
     kPopUpDialog = 0x128,       // (u32 client, u32 button): only for a box the server opened
     kTerminateTrade = 0x140,    // (u32 client, int)
     kAcceptTrade = 0x144,       // (u32 client, bool)
@@ -44,6 +49,8 @@ enum Slot : u32
     kDelTradeEquip = 0x150,     // (u32 client, const EquipDesc&)
     kRequestTrade = 0x154,      // (u32 client, u32 other client): the game sets byte [0x674B00] and sends one at a time
     kStopTradeRequest = 0x158,  // (u32 requester): one argument
+    kReqDifficultyScale = 0x15C, // (float scale, u32 client): single player only; the server clamps it to 0..2 and
+                                 // multiplies every damage to that player by it (the login's 0x5AA611 / 0x5AA63B)
 };
 
 // IChatServer: Server.dll's `??_7IServerImpl@@6BIChatServer@@@`, behind exe::ChatServerIface.
@@ -76,9 +83,11 @@ inline const SlotExport kExports[] = {
     {kGFGoodBuy, "GFGoodBuy", "?GFGoodBuy@IServerImpl@@UAEXABUSGFGoodBuyInfo@@I@Z"},
     {kGFGoodSell, "GFGoodSell", "?GFGoodSell@IServerImpl@@UAEXABUSGFGoodSellInfo@@I@Z"},
     {kJumpInComplete, "JumpInComplete", "?JumpInComplete@IServerImpl@@UAEXII@Z"},
+    {kSPMunitionCollision, "SPMunitionCollision", "?SPMunitionCollision@IServerImpl@@UAEXABUSSPMunitionCollisionInfo@@I@Z"},
     {kSaveGame, "SaveGame", "?SaveGame@IServerImpl@@UAEXABUCHARACTER_ID@@PBGI@Z"},
     {kSetVisitedState, "SetVisitedState", "?SetVisitedState@IServerImpl@@UAEXIPAEH@Z"},
     {kRequestBestPath, "RequestBestPath", "?RequestBestPath@IServerImpl@@UAEXIPAEH@Z"},
+    {kRequestPlayerStats, "RequestPlayerStats", "?RequestPlayerStats@IServerImpl@@UAEXIPAEH@Z"},
     {kPopUpDialog, "PopUpDialog", "?PopUpDialog@IServerImpl@@UAEXII@Z"},
     {kTerminateTrade, "TerminateTrade", "?TerminateTrade@IServerImpl@@UAEXIH@Z"},
     {kAcceptTrade, "AcceptTrade", "?AcceptTrade@IServerImpl@@UAEXI_N@Z"},
@@ -87,5 +96,6 @@ inline const SlotExport kExports[] = {
     {kDelTradeEquip, "DelTradeEquip", "?DelTradeEquip@IServerImpl@@UAEXIABUEquipDesc@@@Z"},
     {kRequestTrade, "RequestTrade", "?RequestTrade@IServerImpl@@UAEXII@Z"},
     {kStopTradeRequest, "StopTradeRequest", "?StopTradeRequest@IServerImpl@@UAEXI@Z"},
+    {kReqDifficultyScale, "ReqDifficultyScale", "?ReqDifficultyScale@IServerImpl@@UAEXMI@Z"},
 };
 } // namespace iserver

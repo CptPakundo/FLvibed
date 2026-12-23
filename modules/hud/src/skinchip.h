@@ -16,6 +16,9 @@ void HotBegin();
 int Hot(const navlayout::Rect& r, Action act, int arg);
 // The chip under the game's cursor this frame, -1 none.
 int Hovered();
+// TEST ONLY (debug `nnstrip hover <slot>`; a test game in the background has no cursor of its own): from the next frame the slot is
+// hovered while the set stands, as if the game's cursor were on it; -1 (the default) ends it.
+void SetHoverTest(int slot);
 // The rectangles recorded so far this frame: the slot the next Hot gets while the box has room.
 int Count();
 // From the frame: runs the queued clicks, hands this frame's set to the host. `allowed` false stands the set down.

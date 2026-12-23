@@ -1,5 +1,5 @@
 // The game's own AI on the player ship (one instance for the whole logic).
-// Three layers, all the game's code (docs\FREELANCER_RE.md "AI on the player ship"; research:
+// Three layers, all the game's code (docs\game\ai.md "AI on the player ship"; research:
 // docs\research\player-ship-ai.md):
 //  - Maneuvers: the player's maneuver dispatcher (what the maneuver bar and keys use), incl. Trail, Face, Strafe.
 //  - Directives: server.dll pub::AI::SubmitDirective with the game's directive ops (goto, follow, dock, idle, ...),
@@ -8,6 +8,7 @@
 //    via pub::AI::SubmitState: the ship then flies and fights like an NPC. Restored to the PLAYER graph on release.
 #pragma once
 #include "common.h"
+#include "game/dockpath.h"
 
 #include <string>
 #include <vector>
@@ -230,7 +231,7 @@ int Submit(const Directive& d);
 int SubmitFor(u32 ship, const Directive& d);
 
 // Evade on the player ship needs the host's guard (the game skips its threat check for the player ship and crashes
-// once the threat is gone; docs\FREELANCER_RE.md). The module sets the function that installs it; without one,
+// once the threat is gone; docs\game\README.md). The module sets the function that installs it; without one,
 // client Evade is refused (-104).
 void SetEvadeGuard(bool (*guard)(void** vtable));
 
@@ -295,8 +296,19 @@ struct Self
     float holdFree = -1;               // free room in the hold (CShip::get_cargo_hold_remaining), -1 unknown
 };
 bool ReadSelf(Self& s); // false when not flying
+// The archetype id of the player ship's first equipment of one class (FLHookSDK Enums.hpp EquipmentClass: the engine
+// 1 << 17, the thruster 1 << 10), through Common.dll's CEquipManager::FindFirst as ReadSelf finds the shield generator;
+// 0 when not flying, none is mounted or a read failed.
+u32 MountedArch(u32 equipClass);
+// The player ship's power plant (EquipmentClass Power 1 << 18): its capacity and its charge a second (Common.dll
+// CEPower::GetCapacity / GetChargeRate, the type checked by CEPower::cast). False when not flying or not read.
+bool PowerPlant(float& capacity, float& chargeRate);
+// The player ship's mounted scanner's range (EquipmentClass Scanner 1 << 19): Common.dll CEScanner::GetRadarRange, the type
+// checked by CEScanner::cast (the game's value; the data's is st_equip / misc_equip.ini [Scanner] range). False when not
+// flying, none is mounted or not read.
+bool ScannerRange(float& range);
 // How many more units of the good `good` (an Equipment archetype id) the player's ship can take now, as the game answers
-// it: CShip::get_space_for_cargo_type, the check the server's tractor take is trimmed to (docs\FREELANCER_RE.md "Loot
+// it: CShip::get_space_for_cargo_type, the check the server's tractor take is trimmed to (docs\game "Loot
 // value and room"). The room in the hold by volume, and for a class the game caps per ship no more than the room under
 // that limit (shield batteries, nanobots: the ship's limit less the stack; munitions, mines, countermeasures:
 // MAX_PLAYER_AMMO less that archetype's stack). 0 = not one more unit; -1 = no limit (a ship with no battery or nanobot
@@ -316,6 +328,34 @@ bool DockInProgress();
 // The docking port the game assigned (the port's object id and its index = the get_dock_hardpoints index), false when
 // no dock is in progress.
 bool DockPort(u32& objectId, int& index);
+// The path the game's dock maneuver flies (DockPathRead, game\dockpath.h), judged by JudgeDockPath there. False when
+// the manager runs no dock or the values do not read as a path (fails closed).
+bool DockPath(DockPathRead& out);
+// The same fields as read, none judged (the recorder's: what DockPath refused and why); false only when no dock runs
+bool DockPathRaw(DockPathRead& out);
+// The same raw read from any ship's behaviour manager (IBehaviorManager*: another ship's, the server's copy; guarded):
+// false when it runs no dock or is unreadable (core\game\dockqueue_game.cpp's `dockq ship`).
+bool DockPathRawAt(const void* manager, DockPathRead& out);
+// Another ship's running behaviour as its dock read sees it (DockPathRawAt with `mode`): IBehaviorManager +0xC0 the
+// behaviour's index (7 Dock, 4 Flee, 10 Formation, ...; -1 unread) and, for index 4, the FleeBehavior at the
+// manager's table +0x174 + 4 x 4 = +0x184 (Freelancer-Decomp include\common_fleebehavior.h 110-164): +0x2C a flee
+// running (u8), +0x34 its destination type (int: 1 / 3 a goto, 2 a dock), +0x38 its formation delegate on (u8), +0x40
+// the DockBehavior it drives (the manager's +0x190, RefreshDelegates 062c7572-062c7598).
+struct DockMode
+{
+    int index = -1;
+    int fleeRunning = -1, fleeType = -1, fleeFormation = -1; // -1 unread or not a flee
+    bool fleeBound = false; // the Flee's +0x20 is this manager and its +0x40 the manager's DockBehavior
+    u32 dockObject = 0;     // the DockBehavior's DockOp.DockObjectId (+0x2F4 + 0x0C: the object its Slot10 watches)
+    bool viaFlee = false;   // the dock read through a dock-type Flee (below)
+};
+// The same raw read with the behaviour's mode. A Flee (index 4) flies the ordinary DockBehavior when its destination
+// is a dock (Perform 062c738e / 062c73cc-062c7427 hands it the dock order, each tick 062c74e5-062c753b runs it; dock_queue
+// runs j2a / j2b, 30 Nov 2026: holders 562 / 864 read index 4 at the gate and released as a dock does): read through
+// the manager's +0x190 as for index 7 only when the Flee is bound to this manager, running (+0x2C), a dock (+0x34 2),
+// not delegating to its formation (+0x38 0), and - with `target` non-zero - its DockBehavior's dock object is
+// `target` (the holder's entry's; 0: not checked, the `dockq ship` print). Anything else: false (unread).
+bool DockPathRawAt(const void* manager, DockPathRead& out, DockMode& mode, u32 target);
 
 // Called once per frame by the module (state upkeep: releases the brain when the ship is gone).
 void Update();

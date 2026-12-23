@@ -1,6 +1,6 @@
 """Hand-placed word timings (data/word_overrides.tsv): the review tool's timeline writes them, the aligner ships them.
 
-The owner (29 Oct 2026): alignment edited like a video editor's timeline, word cards dragged in time. A line's override
+The maintainer (29 Oct 2026): alignment edited like a video editor's timeline, word cards dragged in time. A line's override
 holds every word's start and end (ms; -1 = not placed) and the line's end, for one text: it is keyed by the line (id,
 voice; a movie or mix line: the track id with voice "movie" / "mix") and the FNV-1a of its text, so a changed text
 falls back to the aligner (the words must be timed again, as for every changed line). The aligner's own rows stay in
@@ -26,7 +26,7 @@ def wkey(w: str) -> str:
 
 
 def carry(old_text: str, starts: list, ends: list, new_text: str, end_ms: int = 0):
-    """Timings for an edited text from the old text's (the owner, 29 Oct 2026: "the words would either be re-aligned or
+    """Timings for an edited text from the old text's (the maintainer, 29 Oct 2026: "the words would either be re-aligned or
     kept in identical spots and lengths ... given the original alignment, original text and then the updated version").
     A word whose letters are unchanged (punctuation and capitals aside) keeps its start and end; a changed or added
     stretch gets an estimate inside the gap between the kept words around it (by letters; the old stretch's time when

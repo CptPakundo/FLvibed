@@ -1,0 +1,10 @@
+# Someone speaks to the player as a new objective comes (goal.arrival: the Neural Net panel announces it instead), over
+# calm.txt+edges.txt+objective.txt.
+edges.spoken[0].who = "King"
+edges.spoken[0].faction = "LSF"
+edges.spoken[0].text = "That's the Donau, Admiral Schultzky's flagship. Keep your distance."
+edges.spoken[0].rel = 1
+edges.spoken[0].cls = 1
+edges.spoken[0].age = 1.5
+edges.spoken[0].live = 10
+edges.spoken[0].portrait = true

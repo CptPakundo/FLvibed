@@ -1,0 +1,65 @@
+{
+  "_about": "Kusari (house.KU.*), the HoloHUD's house file (h2_house.h HouseRead). The approved round's look is personas_r4's KU (r4.py HV: the r3 Houses' variant KUs = KUx = KUb's panels and copper calm, the broken row). Its values, paths under build\\package\\centre_rnd\\phase2\\holo_rnd\\personas_r4\\type\\hou\\ (copies of personas_r3\\houses\\scripts): houses.py KU (:35-38), HOUSES['KUb'] (:57-59), shape 'KU' (:198-204), CHIPS 'round' (:67-68), ornaments 'KU' (:234-242); arch2.py KUb third pass (:35). Decided: house.KU.calm, .face, .row (decided.tsv 490, 459, 502).",
+  "id": "KU",
+  "name": "Kusari",
+  "game_name": "1251",
+  "_game_name": "the game's own word for the house (its string, as the arrival line has it: core\\game\\hudinfo.cpp kHouse)",
+  "dress": "kusari_fan_traced.json",
+  "_dress": "house.KU.row: the broken row, an opened fan of blunt ribs (arch2.py geom 'KUx' :229-252)",
+  "drawn": "house.KU.calm house.KU.face house.KU.row arch.house.rim; designer values never asked: the sample counts (the eave 3 points, round corners 2 segments, the emblem's ring 8, its disc 4, the brush 6, the danger line 1; the mock-up's 18, 5, 24, 8, more) and the 4 u corners drawn as chamfers, cut for the kept bar, the arch cells' colours and motifs (the Order's, order_keystones_traced.json: no Kusari source); not drawn: the lacquer body and its sheen, fringe and glint, the stroke life (the painter has none), the hairline's faded ends (drawn whole), the stroke under the status word (tab 'under'), the thin slats on the card (cells 'slat'), the hold (the HoloHUD arch takes no Hold yet), the long ribs crossing the rim (the dress grows by the cell's index) and the arch's hairline between the bands",
+  "type": "KU",
+  "_type": "house.KU.face: Saira (tools\\bench\\type_scheme.tsv KU)",
+  "fams": {"trim": [[84, 104, 255], [110, 96, 255]]},
+  "_fams": "houses.py HOUSES['KUb'] trim (84,104,255)-(110,96,255): the inlay in indigo against the copper calm",
+  "colours": {"white": [255, 244, 226]},
+  "_colours": "houses.py KU white (255,244,226): the ivory words",
+  "look": {"gap": 1.0, "gapCells": 1.0, "second": 0.0, "cornerHot": 0.0, "emitter": 0.30, "topLit": 0.55, "falloff": 0.25, "wordGlow": 0.12},
+  "_look": "houses.py KU var: gap 1.0, gk 1.0, second 0, cornerhot 0, emitter 0.30, toplit 0.55, falloff 0.25, wglow 0.12 (its stroke (1.6, 0.92, 0.45): not mapped)",
+  "reach": [9, 17, 7, 13],
+  "life": {"glass": 0.35, "wide": 160, "every": 11, "way": 20, "glint": 1.6, "swell": 0.5, "band": 0.5},
+  "_life": "its calm motion (LifeHabit): a wide sheen over lacquer, and the glints; its numbers designer values, not asked",
+  "_reach": "the brush stroke 4 + 4.2 u left; the eave 10 u, and in danger the second line 6 u out round it; the emblem 6 + 6 u under the foot",
+  "situations": {
+    "calm": [[226, 150, 96], [232, 170, 120]],
+    "danger": [[255, 176, 16], [255, 150, 0]]
+  },
+  "_situations": "house.KU.calm copper (226,150,96)-(232,170,120), danger moved to amber (255,176,16)-(255,150,0) with a second line round each panel (decided.tsv 490; houses.py HOUSES['KUb'])",
+  "panel": {
+    "_": "houses.py shape 'KU': a long shallow eave rising to the right (10 u, s^2), small radii 4 u, 12 u at the bottom left; under 40 u of height PX4's box",
+    "corners": [["cut", 4, 4], ["cut", 4, 4], ["cut", 4, 4], ["round", 12]],
+    "_corners": "the 4 u radii drawn as one chamfer each (5 px at 1920; 1.2 u off the arc at its middle): with the equipment patterns and the danger line the frame drew 40,854 kept at 1920 with them round, over the 40,000 bar",
+    "top": {"curve": "rise", "amp": 10, "pow": 2, "n": 3}, "roundN": 2,
+    "_n": "3 points along the eave (the mock-up's 18) and 2 segments a round corner (5): the chords stray 0.16 u from the eave, 0.3 u from the 4 u corners and 0.9 u from the 12 u one; every point costs vertices in each panel's frame (the mock-up's counts drew 46,344 kept in the fight at 1920, over the 40,000 bar)",
+    "smallH": 40, "small": [["cut", 14, 14], "square", ["cut", 14, 14], "square"]
+  },
+  "chip": {"_": "houses.py CHIPS 'round': 4.5 u radii", "corners": [["round", 4.5], ["round", 4.5], ["round", 4.5], ["round", 4.5]], "roundN": 2,
+           "_n": "2 segments a corner (the mock-up's cbox: 5): a chip is drawn many times, each point costs its frame's vertices"},
+  "ornaments": [
+    {"_": "one inlaid hairline under the panel (its ends' fade not drawn)", "kind": "line", "fam": "trim", "w": 1.1, "v": 1.0,
+     "pts": [{"x": [0, 0, 22], "y": [2, 0, 6]}, {"x": [2, 0, -30], "y": [2, 0, 6]}]},
+    {"_": "ending in a round emblem: a ring 6 u ...", "kind": "circle", "fam": "trim", "r": 6, "seg": 8, "w": 1.2, "v": 1.0,
+     "pts": [{"x": [0, 0, 10], "y": [2, 0, 6]}]},
+    {"_": "... round a disc 2 u (4 points: 2.6 px at 1920, a diamond reads as the dot)", "kind": "disc", "fam": "trim", "r": 2, "seg": 4, "v": 1.0, "pts": [{"x": [0, 0, 10], "y": [2, 0, 6]}]},
+    {"_": "one brush stroke at the left edge: 4.2 u at its widest (sin^1.5), from 8 u under the top to 14 u over the foot (6 points a side)", "kind": "lens", "fam": "frame",
+     "r": 4.2, "minH": 60, "pow": 1.5, "seg": 6, "v": 1.0, "pts": [{"x": [0, 0, -4], "y": [2, 0, -14]}, {"x": [0, 0, -4], "y": [0, 0, 8]}]},
+    {"_": "bold: danger also by SHAPE, a second line round the panel 6 u out (houses.py danger2)", "kind": "rail", "fam": "frame", "r": 6, "w": 1.4, "v": 0.9, "seg": 1,
+     "_seg": "its corners one chamfer each and the eave one point (the frame's: 2 segments, 3 points; 0.6 u off the eave): the danger frame drew 40,440 kept with the frame's, over the 40,000 bar",
+     "sits": ["danger"]}
+  ],
+  "generic": {
+    "_": "the gate: its beam rising to both ends, the emblem under the middle of the foot with the hairline running out from it, a brush stroke at each side (the maintainer, 10 Dec 16:06: \"Yes, all of them.\")",
+    "reach": [9, 17, 9, 13],
+    "panel": {"corners": [["cut", 4, 4], ["cut", 4, 4], ["round", 12], ["round", 12]], "top": {"curve": "eaves", "amp": 10, "pow": 2, "n": 3}, "roundN": 2, "smallH": 40, "small": [["cut", 8, 8], ["cut", 8, 8], ["cut", 8, 8], ["cut", 8, 8]]},
+    "ornaments": [
+      {"_": "the hairline, in two halves", "kind": "line", "fam": "trim", "w": 1.1, "v": 1.0, "both": true,
+       "pts": [{"x": [0, 0, 24], "y": [2, 0, 6]}, {"x": [1, 0, -11], "y": [2, 0, 6]}]},
+      {"_": "the round emblem between them: its ring", "kind": "circle", "fam": "trim", "r": 6, "seg": 8, "w": 1.2, "v": 1.0,
+       "pts": [{"x": [1, 0, 0], "y": [2, 0, 6]}]},
+      {"_": "... its disc", "kind": "disc", "fam": "trim", "r": 2, "seg": 4, "v": 1.0,
+       "pts": [{"x": [1, 0, 0], "y": [2, 0, 6]}]},
+      {"_": "a brush stroke at each side", "kind": "lens", "fam": "frame", "r": 4.2, "minH": 60, "pow": 1.5, "seg": 6, "v": 1.0, "both": true,
+       "pts": [{"x": [0, 0, -4], "y": [2, 0, -14]}, {"x": [0, 0, -4], "y": [0, 0, 8]}]},
+      {"_": "danger by shape: the second line", "kind": "rail", "fam": "frame", "r": 6, "w": 1.4, "v": 0.9, "seg": 1, "sits": ["danger"]}
+    ]
+  }
+}

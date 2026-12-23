@@ -1,6 +1,7 @@
 // Advanced Autopilot - the duel's tactics: the ship-adaptive duel choice, turret blind spots, the roll engine, the stand-off band and its
 // learning, the duel against another player. Called from UpdateCombat through autopilot_impl.h.
 #include "autopilot_impl.h"
+#include "wholefile.h"
 
 namespace autopilot
 {
@@ -265,7 +266,7 @@ bool BlindSpot(u32 target, float gunRange, float world[3], float* fireWorld)
             std::vector<int> more(cands.size());
             for (const space::Contact& o : Contacts())
             {
-                if (o.id == target || !o.ship || o.health == 0 || o.attitude > -0.6f ||
+                if (o.id == target || !o.ship || o.health == 0 || !attitude::Hostile(o.attitude) ||
                     !((o.type & (kGunboatBit | kCruiserBit | kCapitalBit)) || o.maxHit > 20000))
                     continue;
                 const float d[3] = {o.pos[0] - c[0], o.pos[1] - c[1], o.pos[2] - c[2]};
@@ -294,7 +295,7 @@ bool BlindSpot(u32 target, float gunRange, float world[3], float* fireWorld)
             int n = 0;
             for (const space::Contact& o : Contacts())
             {
-                if (n >= 12 || o.id == target || !o.ship || o.health == 0 || o.attitude > -0.6f || o.distance > 2500)
+                if (n >= 12 || o.id == target || !o.ship || o.health == 0 || !attitude::Hostile(o.attitude) || o.distance > 2500)
                     continue;
                 ++n;
                 for (size_t i = 2; i < cands.size(); ++i)
@@ -330,7 +331,7 @@ bool BlindSpot(u32 target, float gunRange, float world[3], float* fireWorld)
             if (score < bestScore)
                 bestScore = score, bestCoverScore = coverScore, best = i;
         }
-        // `bs_approach` (M13-MIMIC 4c; the owner's "protrusion" idea, critiqued: a round holds the whole target and bursts
+        // `bs_approach` (M13-MIMIC 4c; the maintainer's "protrusion" idea, critiqued: a round holds the whole target and bursts
         // at the first hull it meets - 5,299 hits median 7 m to it - so the clear line from the spot to the centre decides
         // where our rounds burst): the 8 best spots pay 6 a metre the line falls short of bs_approach_gap (100 m short =
         // 0.6 of a covering gun: the turrets still rule, the line decides among equals). Ray tests: 8 a second
@@ -376,7 +377,7 @@ bool BlindSpot(u32 target, float gunRange, float world[3], float* fireWorld)
             events::Push("autopilot blind-spot off target=%u best-cover=%d here=%d", target, bestCover, here);
             g.combat.blindOn = false;
         }
-        // `ordnance_site` (WORK_QUEUE Q4 slice 1; the owner's rule 3: the ship moves between the guns' hold and a firing
+        // `ordnance_site` (the maintainer's rule 3: the ship moves between the guns' hold and a firing
         // position at the stand-off the ordnance needs): the best-scored candidate at least ordnance_standoff off the
         // hull - its gap by the ray from it to the centre, read only for the 3 best-scored candidates that can be that
         // far out (|spot| >= the stand-off; the gap is never more than that)
@@ -520,18 +521,24 @@ static void RangesLoad()
 
 static void RangesSave()
 {
-    FILE* f = _fsopen(RangesPath().c_str(), "w", _SH_DENYWR);
-    if (!f)
-        return;
-    fprintf(f, "# FLvibed autopilot: fight time per ship pair (ours << 32 | theirs, hex) and 50 m bin: seconds, seconds "
-               "on target, points dealt\n");
-    for (const auto& kv : g_ranges)
-        for (int b = 0; b < 16; ++b)
-            if (kv.second.t[b] > 0)
-                fprintf(f, "%llx\t%d\t%.1f\t%.1f\t%.0f\n", kv.first, b, kv.second.t[b], kv.second.on[b],
-                        kv.second.dealt[b]);
-    fclose(f);
-    g_rangesDirty = false;
+    wholefile::Draft draft(RangesPath(), wholefile::kText); // (what it learned over many fights)
+    if (FILE* const f = draft.f)
+    {
+        fprintf(f, "# FLvibed autopilot: fight time per ship pair (ours << 32 | theirs, hex) and 50 m bin: seconds, seconds "
+                   "on target, points dealt\n");
+        for (const auto& kv : g_ranges)
+            for (int b = 0; b < 16; ++b)
+                if (kv.second.t[b] > 0)
+                    fprintf(f, "%llx\t%d\t%.1f\t%.1f\t%.0f\n", kv.first, b, kv.second.t[b], kv.second.on[b],
+                            kv.second.dealt[b]);
+    }
+    std::string why;
+    static bool said = false;
+    const bool ok = draft.Place(wholefile::kNoWait, why);
+    if (wholefile::Tell(ok, said))
+        Log("autopilot: %s", why.c_str());
+    if (ok)
+        g_rangesDirty = false;
 }
 
 float StandoffBand(const space::ShipMotion& me, const space::ShipMotion& tg, float reach, float muzzle,
@@ -604,7 +611,7 @@ void RangeLearn(float dt, const aim::Target& t, bool aligned)
     }
 }
 
-// The duel flight against another player (pvp_duel; the owner, 28 Oct 2026, watching two autopilots duel on a local
+// The duel flight against another player (pvp_duel; the maintainer, 28 Oct 2026, watching two autopilots duel on a local
 // server: "Both ships just fired at each other from point-blank for most of the fight's duration"; "PvP fights need to
 // balance extreme evasive maneuvers and making full use of chances to inflict maximum damage while taking minimal damage
 // in return"). The duels before: both on close-turn, 4-60 m apart, mirror images of each other (one deterministic AI on

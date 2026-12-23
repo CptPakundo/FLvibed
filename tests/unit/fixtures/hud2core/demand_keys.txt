@@ -1,0 +1,7 @@
+# A pirate's demand answered on the keys (over demand.txt, over keyboard.txt): the keys' words on its two answers.
+# over: its facts in place of the others'
+input.device = 1
+windows[0].acts[0].key.glyph = none
+windows[0].acts[0].key.key = "ENTER"
+windows[0].acts[1].key.glyph = none
+windows[0].acts[1].key.key = "ESC"

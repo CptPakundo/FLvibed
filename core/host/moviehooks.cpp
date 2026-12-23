@@ -30,9 +30,10 @@ static void Note(const char* fmt, ...)
 
 static long __cdecl PlayMovieHook(HWND hwnd, bool b, const char* path)
 {
-    const long r = g_origPlayMovie(hwnd, b, path);
+    const std::string other = path ? chosen::FileFor(path) : ""; // (DirectShow opens it: the path is the only place to ask)
+    const long r = g_origPlayMovie(hwnd, b, other.empty() ? path : other.c_str());
     g_moviePlaying = r >= 0;
-    Note("PlayMovie(%s) -> %ld", path ? path : "", r);
+    Note("PlayMovie(%s%s%s) -> %ld", path ? path : "", other.empty() ? "" : " as chosen: ", other.c_str(), r);
     if (r >= 0) // a movie that failed to start never plays: no start event (the logic would keep it as current)
         router::MovieEvent(0, hwnd, path);
     return r;

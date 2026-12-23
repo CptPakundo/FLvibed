@@ -1,0 +1,4 @@
+# A new mission objective as it arrives, over calm.txt (h2_model.h Fin; --model calm.txt+objective.txt): its line at the top
+# centre, two rows long. Made-up words.
+fin.objective = "Destroy the Enemy Rogues before they reach the jump gate to New York"
+fin.objective_age = 1.5

@@ -9,6 +9,7 @@
 // a shadowed decision's waypoints are the list as it began. S7: the arbiter (situation_arbiter; situation_exec.h) - its
 // decision at an exit of the body in plan mode, the goal queue across the player's pause, the resume, a load forgetting it.
 #include "autopilot_impl.h"
+#include "clock.h"
 #include "game/jobs.h"
 #include "game/mission_live.h"
 #include "situation.h"
@@ -87,7 +88,7 @@ static SnapLeash LeashOf(const mission::Leash& l, const std::vector<space::Conta
     for (const u32 c : l.offComms)
     {
         const unsigned long long at = HostCommHeardAt(c);
-        o.off = o.off || (at && GetTickCount64() - at < 30ull * 60 * 1000);
+        o.off = o.off || (at && flclock::WallMs64() - at < 30ull * 60 * 1000);
     }
     const auto self = std::find_if(all.begin(), all.end(), [&](const space::Contact& c) { return c.id == l.object; });
     if (!(self != all.end() && self->ship) && l.nameIds)

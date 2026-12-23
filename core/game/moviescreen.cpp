@@ -1,6 +1,8 @@
 // What the Subtitles and Movies modules share of a movie (moviescreen.h).
 #include "game/moviescreen.h"
 
+#include "game/choices/choices.h"
+#include "game/movie_clock.h"
 #include "flexe.h"
 #include "hook.h"
 #include "log.h"
@@ -16,6 +18,48 @@ static double g_t0 = 0, g_lastDraw = 0;
 static HWND g_game = nullptr, g_overlay = nullptr, g_video = nullptr;
 static RECT g_dest = {}; // where the picture is drawn, in video window (= game client) pixels
 static RECT g_src = {};  // the part of the video it shows (native video pixels: left, top, right, bottom)
+
+// ------------------------------------------------------------------ the movie clock
+// The graph's IMediaSeeking {36B73880-C2C8-11CF-8B46-00805F6CEF60}, held for this movie: vt[8] IsUsingTimeFormat (only
+// TIME_FORMAT_MEDIA_TIME {7B785574-8C82-11CF-BC0C-00AA00AC74F6}, 100 ns units, is read), vt[12] GetCurrentPosition. The value the
+// game's own player plays at; the wall timer only without it (movie_clock.h). The record compares both with the position.
+static void* (*g_graphOf)() = nullptr;
+static void* g_seeking = nullptr;
+static bool g_seekingTried = false;
+static movieclock::Clock g_clock;
+static u32 g_posReads = 0, g_posFails = 0;
+static double g_timerAhead = 0, g_timerBehind = 0, g_clockAhead = 0, g_clockBehind = 0, g_firstMove = -1;
+
+static void ReleaseSeeking()
+{
+    if (g_seeking)
+        VCall<ULONG>(g_seeking, 2);
+    g_seeking = nullptr;
+}
+
+static bool GraphPosition(double& seconds)
+{
+    if (!g_seeking && !g_seekingTried && g_graphOf)
+        if (void* graph = g_graphOf())
+        {
+            g_seekingTried = true;
+            static const GUID kIidMediaSeeking = {0x36B73880, 0xC2C8, 0x11CF, {0x8B, 0x46, 0x00, 0x80, 0x5F, 0x6C, 0xEF, 0x60}};
+            static const GUID kMediaTime = {0x7B785574, 0x8C82, 0x11CF, {0xBC, 0x0C, 0x00, 0xAA, 0x00, 0xAC, 0x74, 0xF6}};
+            if (FAILED(VCall<HRESULT>(graph, 0, &kIidMediaSeeking, &g_seeking)) || !g_seeking)
+                g_seeking = nullptr;
+            else if (VCall<HRESULT>(g_seeking, 8, &kMediaTime) != S_OK) // another time format: not seconds (fails closed)
+                ReleaseSeeking();
+        }
+    long long pos = 0;
+    if (!g_seeking || FAILED(VCall<HRESULT>(g_seeking, 12, &pos)) || pos < 0)
+    {
+        ++g_posFails;
+        return false;
+    }
+    ++g_posReads;
+    seconds = static_cast<double>(pos) / 1e7;
+    return true;
+}
 
 double Seconds()
 {
@@ -95,7 +139,7 @@ static Info Identify(const char* path)
     LARGE_INTEGER size = {};
     for (const std::string& cand : {p, dir + "..\\DATA\\" + p, dir + "..\\" + p})
     {
-        HANDLE h = CreateFileA(cand.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+        HANDLE h = CreateFileA(choices::FileOr(cand).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
                                0, nullptr);
         if (h == INVALID_HANDLE_VALUE)
             continue;
@@ -569,7 +613,7 @@ void Pass()
     Tick();
 }
 
-void Begin(HWND hwnd, const char* path)
+void Begin(HWND hwnd, const char* path, void* (*graph)())
 {
     if (g_playing && g_beginPath == path)
         return;
@@ -579,6 +623,11 @@ void Begin(HWND hwnd, const char* path)
     g_dest = {}, g_src = {};
     g_info = Identify(path);
     g_t0 = Seconds();
+    ReleaseSeeking();
+    g_graphOf = graph, g_seekingTried = false;
+    g_clock.Reset(g_t0);
+    g_posReads = g_posFails = 0;
+    g_timerAhead = g_timerBehind = g_clockAhead = g_clockBehind = 0, g_firstMove = -1;
     g_clipSet = false, g_lastAnimating = true;
     g_passes = g_redraws = g_paints = 0;
     g_gaps.clear(), g_lastChange = 0, g_prevAnimating = false;
@@ -593,6 +642,8 @@ void End()
     g_playing = false;
     g_info = Info();
     g_dest = {}, g_src = {};
+    ReleaseSeeking(); // (the clock keeps its last value for the reports)
+    g_graphOf = nullptr;
     DestroyWindows();
 }
 
@@ -609,7 +660,35 @@ void Shutdown()
 
 bool Playing() { return g_playing; }
 const Info& Current() { return g_info; }
-double Clock() { return Seconds() - g_t0; }
+double Clock()
+{
+    if (!g_playing)
+        return g_clock.t;
+    const double now = Seconds();
+    double pos = 0;
+    const bool ok = GraphPosition(pos);
+    const double t = g_clock.Next(now, ok, pos);
+    if (ok)
+    {
+        if (g_firstMove < 0 && pos > 0)
+            g_firstMove = now - g_t0;
+        const double timer = now - g_t0; // the clock before 17 Nov 2026
+        g_timerAhead = (std::max)(g_timerAhead, timer - pos), g_timerBehind = (std::max)(g_timerBehind, pos - timer);
+        g_clockAhead = (std::max)(g_clockAhead, t - pos), g_clockBehind = (std::max)(g_clockBehind, pos - t);
+    }
+    return t;
+}
+
+std::string ClockReport()
+{
+    char b[200];
+    sprintf_s(b,
+              "clock %s: %u position reads, %u without; the movie moved at %.2f s; against the position the wall timer ran up to %.2f s "
+              "ahead / %.2f s behind, the clock %.2f / %.2f",
+              g_posReads ? "on the movie's position" : "on the wall timer", g_posReads, g_posFails, g_firstMove, g_timerAhead,
+              g_timerBehind, g_clockAhead, g_clockBehind);
+    return b;
+}
 HWND Game() { return g_game; }
 void SetPicture(const RECT& dest, const RECT& src) { g_dest = dest, g_src = src; }
 const RECT& Source() { return g_src; }

@@ -1,0 +1,16 @@
+# The launchers' states (cursor.launcher.*, cursor.lowrounds, cursor.energy): locked and ready; reloading, low; out of rounds. Over fight.txt+middle.txt.
+# over: its facts in place of the others'
+own.power = 0.12
+weapons.launchers[0].rounds = 12
+weapons.launchers[0].lock = true
+weapons.launchers[1].kind = 1
+weapons.launchers[1].munition = "Sunslayer Torpedo"
+weapons.launchers[1].rounds = 2
+weapons.launchers[1].ready = false
+weapons.launchers[1].reload = 0.4
+weapons.launchers[1].lock = false
+weapons.launchers[2].kind = 4
+weapons.launchers[2].munition = "Cruise Disruptor"
+weapons.launchers[2].rounds = 0
+weapons.launchers[2].ready = false
+weapons.launchers[2].reload = 1

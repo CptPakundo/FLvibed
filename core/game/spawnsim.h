@@ -1,6 +1,6 @@
-// The encounter spawn simulator (GitHub #61): the game's ambient / patrol / trade spawning (docs\kb\spawning.md, read from
+// The encounter spawn simulator (GitHub #61): the game's ambient / patrol / trade spawning (docs\game\spawning.md, read from
 // Content.dll) run over a plain data model, Monte Carlo with a fixed seed. Host-free: no game, no files. The model is filled
-// by a loader: spawnsim_ini.* from the install's ini files (offline, the validation tool tools\spawnsim\), later one that
+// by a loader: spawnsim_ini.* from the install's ini files (offline, the validation tool tools\research\spawnsim\), later one that
 // reads the game's loaded data in memory. Nothing in here is vanilla data: every number is either an input of the model
 // (densities, repop times, weights, factions, ship lines, levels, arrival flags, longevity, lanes, docks) or an engine
 // constant of Content.dll (Engine below, each with its address in spawning.md), or a model assumption for a rule not
@@ -163,7 +163,7 @@ struct Engine
     double heightBand = 250, buzzHeight = 150;
     double pathStep = 200;
     double laneReach = 5000, dockReach = 2700;
-    double laneSpeed = 2500;                         // Freelancer.exe's lane speed (docs\FREELANCER_RE.md "lane speed 2500 m/s")
+    double laneSpeed = 2500;                         // Freelancer.exe's lane speed (docs\game "lane speed 2500 m/s")
     double hostile = -0.6, combatRadius = 2500;      // G1 / G2
     double refillRadius = 2500, seenRange = 4000, seenHalfAngle = 0.6109; // X1 (70 degrees full)
     double maxRate = 15, rateStep = 100;
@@ -255,6 +255,11 @@ bool ShipFits(const World& w, const NpcShip& s, const ShipLine& line, int level)
 bool InZone(const Zone& z, const Vec3& p, double margin);
 // The zone's radius for the smallest-zone pick (L1): a trade-lane zone 0, else its bounding radius.
 double PickRadius(const Zone& z);
+// The radius of a sphere about the zone's centre that holds all of it (InZone with margin 0), a trade lane's too.
+double BoundRadius(const Zone& z);
+// True when the faction's path patrols may scan the player at this standing (12a F2b): it scans at all, he is not hostile, and his standing is
+// at most the ceiling of its legality (unlawful 0.2, lawful 1.0). With the hostile line (Engine::hostile), all the simulation reads of a standing.
+bool ScanCandidate(const Faction& f, double standing, const Engine& e);
 // R = Rz Ry Rx of `rotate = x, y, z` in degrees, local -> world.
 void RotationMatrix(double rx, double ry, double rz, double out[9]);
 

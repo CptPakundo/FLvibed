@@ -1,4 +1,4 @@
-// The row kit of FLvibed's own screens (docs\UI_PLAN.md 3.2 "The row kit", the UI build record, private): the game's fonts as
+// The row kit of FLvibed's own screens (the UI build record, private): the game's fonts as
 // fractions of the screen height, one input abstraction over the pad (views.h DeviceView), the keyboard (the host's raw keys) and
 // the game's cursor, and the row renderers of the Options screen's grammar (toggle, picker, slider, key, button) drawn
 // through core\game\uidraw.* / render.*. The options page (options_page.cpp) is its first user; the pad screens of
@@ -23,7 +23,6 @@ struct Fonts
     int sh = 0;           // built for this screen height
     int percent = 100;    // and this text_size
     float floorH = 0;     // and this text floor (hud_size)
-    size_t chars = 0;     // and this many characters (render::Unmet grows them)
     bool ok = false;
 };
 // The fonts for the screen height (rebuilt when it or text_size changes; the game's faces when its files load).
@@ -55,7 +54,7 @@ struct UiInput
     // edges (with auto-repeat on up / down / left / right while held)
     bool up = false, down = false, left = false, right = false;
     bool accept = false, back = false, tabPrev = false, tabNext = false, pageUp = false, pageDown = false;
-    bool defaultKey = false, cancelKey = false; // with SetPageKeys: the keys D and C
+    bool defaultKey = false, cancelKey = false, resetKey = false; // with SetPageKeys: the keys D and C, and R where a page asks for it
     bool anyPad = false; // the pad produced something this frame (the device that drives the focus)
     bool anyKey = false;
     // the pointer: the game's cursor in screen pixels; click = the left button's press edge, held = down now
@@ -71,8 +70,8 @@ class Input
     void Reset(); // forget held keys (the page closed)
     // Held directions: seconds to the first repeat and between repeats.
     void SetRepeat(float first, float next) { repeatFirst_ = first, repeatNext_ = next; }
-    // The options page's letters count as navigation: Q and E the tabs, D and C its chips. Off for the pad screens, whose keys go to the game.
-    void SetPageKeys(bool on) { pageKeys_ = on; }
+    // The options page's letters count as navigation: Q and E the tabs, D and C its chips, `reset` R too (a page that can put one row back). Off for the pad screens, whose keys go to the game.
+    void SetPageKeys(bool on, bool reset = false) { pageKeys_ = on, resetKey_ = on && reset; }
     // From the host's OnRawKey (the game's thread, before the game acts). Returns true when the key is one the page
     // uses (to be swallowed while it is open): navigation keys, and every key while capturing.
     bool PushKey(int vk, bool down, bool capturing);
@@ -89,8 +88,14 @@ class Input
         float xHeld = 0; // seconds X has been down (0 up)
         float lx = 0, ly = 0, rx = 0, ry = 0, lt = 0, rt = 0;
         bool connected = false;
+        bool down[glyphs::kAllCount] = {}; // every button as the pad has it, A the south one whatever confirm_button says (bindcapture.h); never LS / RS
     };
     PadExtra Extra() const;
+    // TEST ONLY (`ui press`): the presses asked for (up down left right a b x y lb rb pgup pgdn), for whichever page reads its input now, new
+    // look or old. TestPress: false, none does. TakeTest: they are put into `in`; asked where a press counts, so none is lost while a page
+    // still comes in; a page that opens drops what is left (Reset)
+    static bool TestPress(const std::string& name);
+    static void TakeTest(UiInput& in);
 
   private:
     struct KeyEvent
@@ -103,8 +108,9 @@ class Input
     bool keyDown_[256] = {};
     float repeat_[4] = {};  // up, down, left, right: time until the next repeat while held
     float repeatFirst_ = 0.45f, repeatNext_ = 0.09f;
-    bool pageKeys_ = false;
+    bool pageKeys_ = false, resetKey_ = false;
     bool prevClick_ = false;
+    bool prevPad_ = false; // reset and the pad not read since: what it holds was pressed before
     float backHold_ = 0;
 };
 
@@ -126,6 +132,7 @@ struct RowStyle
     bool changed = false;  // the dot before the label (differs from the default)
     const wchar_t* note = nullptr; // "AFTER RESTART" / "AT THE NEXT LOAD" after the value
     bool bare = false;     // the value alone: no box, arrows or track (a row that cannot change; the second signal beside the grey)
+    bool greyValue = false; // the picked value greyed, the row live (a saved pick this screen does not draw: hud_size; the note says which does)
     bool lit = false;      // the row has the focus: label and value in the active yellow
     bool ownCase = false;  // the label as written, not in the game's capitals
     float indent = 0;      // the label moves right by this (a row under a head on MORE)

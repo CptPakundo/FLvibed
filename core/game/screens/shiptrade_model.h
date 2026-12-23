@@ -4,6 +4,7 @@
 // drawn by modules\hud\src\pages\dealers\shiptrade_view.cpp. Nothing here calls the game.
 #pragma once
 #include "common.h"
+#include "final_rules.h"
 
 #include <string>
 #include <vector>
@@ -40,7 +41,7 @@ enum Verdict
 };
 struct Stat
 {
-    const wchar_t* label = L"";
+    std::wstring label;      // the number's name (a value, not a pointer: a model is plain values, audit 296_ RF1)
     std::wstring mine, diff; // the chosen ship's value in words (equip_rules ValueWord); "=" or "+n" / "-n"
     int verdict = kSame;
 };
@@ -59,7 +60,8 @@ struct Model
     mutable int cardFirst = 0, cardLines = 0, cardRoom = 0; // where it stands; what the view laid out (the view's)
     // read right before the view draws, as the page read them while it drew (shiptrade_screen.cpp ReadFrame)
     bool devicePad = false;            // the pad is the device in use (its frame round the ship, TURN)
-    long long credits = 0, budget = 0; // the player's cash; the window's budget (cash and the trade-in)
+    long long credits = 0, budget = 0; // the player's cash; the window's budget (cash, his hull and his equipment)
+    long long hull = -1;               // his hull's trade-in, which alone the purchase takes off the price (final_rules.h QuoteOf)
     std::wstring own;                  // the player's ship's name
     bool canBuy = false;               // BUY THIS SHIP may go
     std::wstring need;                 // the chosen ship's refusal against the player's own value (issue 56), "" none
@@ -69,5 +71,6 @@ struct Model
     int nStats = 0;
 
     const Offer* Chosen() const { return sel >= 0 && sel < static_cast<int>(offers.size()) ? &offers[sel] : nullptr; }
+    finalrules::Quote Deal() const { return finalrules::QuoteOf(Chosen() ? Chosen()->price : 0, credits, budget, hull); } // ... what it comes to
 };
 } // namespace shiptradescreen

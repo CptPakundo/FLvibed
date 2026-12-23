@@ -1,0 +1,10 @@
+# The target off the screen up and to the right, its name long: its arrow seeks the top edge, where LB's autopilot chip stands (edge.arrow).
+# over: its facts in place of the others'
+target.name = "Transport GWS San Jose"
+contacts[3].name = "TRANSPORT GWS SAN JOSE"
+aim.x = 0.5
+aim.y = 0.5
+aim.tx = none
+aim.ty = none
+aim.tr = none
+aim.ta = -75

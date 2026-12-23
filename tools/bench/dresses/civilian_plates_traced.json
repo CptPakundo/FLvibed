@@ -1,0 +1,37 @@
+{
+  "_about": "Civilian, the stamped plates (house.CV.row, decided.tsv: 'stamped octagon plates 4 px taller than the row, one pressed brace line'). Traced from personas_r4\\type\\fam\\arch2.py s_cv (:82-86), the cells r4.py's fam chain draws (fam.py FAMS['CV'] cells2 'cv', :722): half width the half pitch - 1.5 k, half height the row's + 4 k, the four corners cut 6.5 k. In the dress's units: a = x / the pitch, v = y / the band's half height (12 px on the shield row, 10.5 on the hull's: fam.py ROWS :757; the pitch 35.7 px shield, 32.5 px hull); the hull row's inward half squashed by 1.45 (arch2.py :206-207, the shared envelope). Points made by lane_scratch\\houses\\tools\\gen.py from those formulas. Not drawn: the pressed brace line (a mark in the cell: not traced as a row's mark (Row::marks), drawn by the HoloHUD arch and, since 12 Dec, HUD 2's). Hold: the families' edge band (house.CV.hold; arch2.py :249-254 'edge2'), data only (the HoloHUD arch takes no Hold yet). Cells' colours and motifs: order_keystones_traced.json's (designer value, not asked: the HoloHUD draws the meter's colours; the motifs place the equipment patterns). rimPx 1.4: two rims narrower than the 3 px between two plates, so each plate keeps its whole outline (h2_arch.cpp DressCells, cells locked together).",
+  "name": "Civilian, stamped plates (families r2 CV), motifs traced",
+  "_field": "the field under the rows (fam.py FAMS['CV'] arch wash (0.050, 0.046, 0.032), fam10.py :623-624): measured on CV_calm_1920 against CAPTURE_calm_1920 inside the hull row, (+32, +30, +22) a pixel",
+  "field": [255, 244, 192], "fieldAlpha": 0.129,
+  "hold": {"gate": "fire", "bandPx": 3, "alpha": 0.85, "rgb": [94, 140, 234], "edgeWhite": 0.30, "lumMin": 0.75},
+  "rows": [
+    {
+      "meter": "shield",
+      "_shape": "an octagon plate: a +-0.458 of the pitch, v +-1.333, corners cut 0.18 x 0.54",
+      "shapes": [[-0.276, -1.333, 0.276, -1.333, 0.458, -0.792, 0.458, 0.792, 0.276, 1.333, -0.276, 1.333, -0.458, 0.792, -0.458, -0.792]],
+      "gapPx": 0,
+      "body": [94, 140, 234], "bodyAlpha": 0.95, "shadeIn": 0.62, "shadeOut": 0.95, "bodyLight": 0.06,
+      "unlit": [16, 20, 48], "unlitAlpha": 0.92, "outline": [94, 140, 234], "outlineAlpha": 0.35,
+      "rimPx": 1.4, "rimWhite": 0.30, "rimAlpha": 0.85, "glowPx": 0, "glowAlpha": 0,
+      "motifs": [
+        {"_": "every picture: traced; a compact one twice a cell, as the capture's two rings a shield cell (arch2.py redraw), at +- 0.22 of the pitch. The rows: fam.py FAMS['CV'] raster ra_rows(4) (a dark row every 4 px at 1080) through the lit cells at cellras 0.10; its depth a designer's value. At the drawings' strength (holo*: the maintainer's card OW 6 Dec 01:01)", "trace": true, "alpha": 1.0, "white": 0.45, "unlit": 0.12, "holoClear": 0.55,
+         "copies": 2, "spread": 0.22, "copySize": 1.45, "raster": "rows", "rasterPx": 4, "rasterOffPx": 1, "rasterDark": 0.25},
+        {"_": "D: traced as a material, drawn as today's picture", "tex": "smokecard", "trace": true, "count": 0, "pitchPx": 46, "alpha": 0.85, "white": 0.30, "gain": 1.6, "holoClear": 0.55,
+         "raster": "rows", "rasterPx": 4, "rasterOffPx": 1, "rasterDark": 0.25}
+      ]
+    },
+    {
+      "meter": "hull",
+      "_shape": "the same plate on the hull row (k 0.875), its inward half squashed",
+      "shapes": [[-0.285, -0.92, 0.285, -0.92, 0.46, -0.546, 0.46, 0.792, 0.285, 1.333, -0.285, 1.333, -0.46, 0.792, -0.46, -0.546]],
+      "gapPx": 0,
+      "body": [205, 68, 72], "bodyAlpha": 0.95, "shadeIn": 0.85, "shadeOut": 0.95, "bodyLight": 0.06,
+      "unlit": [30, 14, 24], "unlitAlpha": 0.92, "outline": [205, 80, 82], "outlineAlpha": 0.35,
+      "rimPx": 1.2, "rimWhite": 0.30, "rimAlpha": 0.85, "glowPx": 0, "glowAlpha": 0,
+      "motifs": [
+        {"_": "the hull's picture traced; a compact one once a cell, 1.45 long, R 0.52 of the half height (the capture's hull ring, laid into the plate)", "trace": true, "alpha": 0.75, "white": 0.30, "unlit": 0.12, "holoClear": 0.55,
+         "copies": 1, "copySize": 1.33, "stretch": 1.45, "raster": "rows", "rasterPx": 4, "rasterOffPx": 1, "rasterDark": 0.25}
+      ]
+    }
+  ]
+}

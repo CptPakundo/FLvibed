@@ -1,0 +1,4 @@
+# A long message typed (typing.box: a second row), over fight.txt+keyboard.txt+talk.txt.
+# over: its facts in place of the others'
+edges.typing.text = "Hold the line at the jump gate until the convoy has passed, then come round behind the cruiser"
+edges.typing.caret = 93

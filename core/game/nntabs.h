@@ -10,13 +10,11 @@ constexpr int kCmdMap = 0x63, kCmdStatus = 0x65, kCmdInventory = 0x66, kCmdLog =
 
 struct Tab
 {
-    int cmd;
-    const wchar_t* word;
+    int cmd; // (its name: HUD 2's one table of the buttons' names, modules\hud\src\h2\h2_buttonnames.h, kBnLog on in this order)
 };
-// The game's own order, its top-right buttons left to right (Log 3310, Map 3417, Inventory 3527, Status 3632, Info 3736 at 4K): Shockwave via the owner,
+// The game's own order, its top-right buttons left to right (Log 3310, Map 3417, Inventory 3527, Status 3632, Info 3736 at 4K): Shockwave via the maintainer,
 // 7 Nov 2026, "Position of Map and Inventory should be swapped ... to match vanilla UI button positions in the upper-right corner" (was: the map in the middle).
-constexpr Tab kTabs[] = {{kCmdLog, L"LOG"},   {kCmdMap, L"MAP"}, {kCmdInventory, L"INVENTORY"},    {kCmdStatus, L"STATUS"},
-                         {kCmdInfo, L"INFO"}, {kCmdChat, L"CHAT"},           {kCmdGroup, L"GROUP"}};
+constexpr Tab kTabs[] = {{kCmdLog}, {kCmdMap}, {kCmdInventory}, {kCmdStatus}, {kCmdInfo}, {kCmdChat}, {kCmdGroup}};
 constexpr int kSinglePlayerTabs = 5, kAllTabs = 7;
 
 // CHAT and GROUP exist in multiplayer only, as the game's box builds them.
@@ -32,6 +30,12 @@ inline int IndexOf(int cmd, bool multiplayer)
     return -1;
 }
 
+// A window on its way from flight that takes the pad from the ship: the five single-player tabs, whose roots the frame's mode reads as a window
+// (gamemode::SpaceWindowOpen). From the manager's open until that root stands (about 0.7 s) the mode reads flight while HUD 2 already stands the
+// page's cover, so the flight dispatch steps aside for these (controller.cpp Mode::Space; audit 313_: the D-pad's right dropped a mine under
+// INVENTORY). CHAT and GROUP stand in flight in multiplayer: the ship keeps the pad.
+inline bool TakesPadFromFlight(int cmd) { return IndexOf(cmd, false) >= 0; }
+
 // The neighbour of `index`, wrapping.
 inline int Step(int index, int dir, int count)
 {
@@ -44,9 +48,9 @@ inline int Step(int index, int dir, int count)
 // The game loses a press during a slide (0x45CCF0 returns at once), so a press then is held and sent the first frame after. The last
 // press wins, so two bumper presses land on the second tab, one slide later. A hold that outlasts kHoldSeconds is dropped: never late.
 constexpr float kHoldSeconds = 2.0f;
-// The bumpers pick, the pause opens (the owner, 7 Nov 2026: "the player 'spams' the shoulder buttons to highlight the tab they want, and when the player stops
+// The bumpers pick, the pause opens (the maintainer, 7 Nov 2026: "the player 'spams' the shoulder buttons to highlight the tab they want, and when the player stops
 // spamming THEN you open the highlighted tab"): a step only moves the held press; it goes once no step came for this long.
-constexpr float kSettleSeconds = 0.45f; // (the owner on the pad, 7 Nov 2026: 0.5 tried, "0.45 s feels better")
+constexpr float kSettleSeconds = 0.45f; // (the maintainer on the pad, 7 Nov 2026: 0.5 tried, "0.45 s feels better")
 
 struct Press
 {
@@ -94,11 +98,18 @@ struct Press
         Clear();
         return open;
     }
-    // Once a frame. Returns the command to send now, 0 for none.
-    int Tick(float dt, int open, bool busy)
+    // Once a frame. Returns the command to send now, 0 for none. A pick belongs to its window: with none open and none sliding (a close,
+    // dock, launch, load or multiplayer leave) the hold is dropped, and a held tab this game does not show (CHAT, GROUP in single player)
+    // is never sent (mode tests U3, audit 182_: the late send).
+    int Tick(float dt, int open, bool busy, bool multiplayer)
     {
         if (!cmd)
             return 0;
+        if ((!open && !busy) || IndexOf(cmd, multiplayer) < 0)
+        {
+            Clear();
+            return 0;
+        }
         if (settle > 0)
         {
             settle -= dt;

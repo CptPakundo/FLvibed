@@ -3,31 +3,25 @@
 // functions are unchanged).
 #include "game/space_internal.h"
 
+#include "clock.h"
 #include "fldll.h"
 #include "flexe.h"
 #include "game/room.h"
+#include "log.h"
 
 namespace space
 {
-int ReadWeapons(void* ship, Weapon* out, int max, int equipClass /* = kEquipClassGun (space_internal.h) */)
+int ReadWeapons(void* ship, Weapon* out, int max, int equipClass /* = kEquipClassGun */)
 {
-    using Ctor = void*(__fastcall*)(void*, void*, int);
-    using Trav = void*(__fastcall*)(void*, void*, void*);
-    static const HMODULE common = GetModuleHandleA("common.dll");
-    static const Ctor ctor = reinterpret_cast<Ctor>(GetProcAddress(common, "??0CEquipTraverser@@QAE@H@Z"));
-    static const Trav trav =
-        reinterpret_cast<Trav>(GetProcAddress(common, "?Traverse@CEquipManager@@QAEPAVCEquip@@AAVCEquipTraverser@@@Z"));
     const Accessors& acc = Acc();
-    if (!ctor || !trav || !ship || !acc.equipId || !acc.equipArch || !acc.projArch ||
-        !IsClass(ship, "??_7CShip@@6BCEqObj@@@"))
+    if (!acc.CanWalk() || !ship || !acc.equipId || !acc.equipArch || !acc.projArch ||
+        !(IsClass(ship, "??_7CShip@@6BCEqObj@@@") || IsClass(ship, "??_7CSolar@@6B@")))
         return 0;
     int n = 0;
     __try
     {
-        alignas(8) unsigned char traverser[32] = {};
-        ctor(traverser, nullptr, equipClass);
-        void* mgr = reinterpret_cast<unsigned char*>(ship) + kEqObjEquipManager;
-        for (void* e = trav(mgr, nullptr, traverser); e && n < max; e = trav(mgr, nullptr, traverser))
+        EquipWalk walk(ship, equipClass);
+        for (void* e = walk.Next(); e && n < max; e = walk.Next())
         {
             if (!IsLauncherEquip(e))
                 continue; // not a gun / launcher / dropper class we know: never read by offset
@@ -35,6 +29,8 @@ int ReadWeapons(void* ship, Weapon* out, int max, int equipClass /* = kEquipClas
             Weapon& w = out[n++];
             w.subObj = acc.equipId(e);
             w.active = Mem<u8>(p + kEquipActive) != 0;
+            if (acc.equipHealth)
+                w.health = acc.equipHealth(e);
             w.elapsed = Mem<float>(p + kLauncherElapsed);
             // CExternalEquip mountedHardpoint +0x20 (FLSDK): the hardpoint name ("HpWeapon02")
             if (const char* hp = Mem<const char*>(p + kExternalHardpoint))
@@ -56,36 +52,15 @@ int ReadWeapons(void* ship, Weapon* out, int max, int equipClass /* = kEquipClas
             const uintptr_t proj = reinterpret_cast<uintptr_t>(acc.projArch(e));
             if (proj && IsMunitionArch(reinterpret_cast<const void*>(proj)))
             {
-                MunitionDamage(proj, w.hullDamage, w.blastRadius);
-                w.homing = Mem<u32>(proj + kMunitionSeeker) == 2;
-                w.cruiseDisruptor = Mem<u8>(proj + kMunitionCruiseDisruptor) != 0;
-                w.projArch = proj;
-                w.lifetime = Mem<float>(proj + kProjLifetime);
-                if (w.homing)
-                {
-                    w.seekerRange = Mem<float>(proj + kMunitionSeekerRange);
-                    // stored as the cosine of seeker_fov_deg (Javelin 35 -> 0.819152): a half-angle
-                    w.seekerFovDeg =
-                        acosf(std::max(-1.0f, std::min(1.0f, Mem<float>(proj + kMunitionSeekerFov)))) * 57.29578f;
-                    w.maxTurn = Mem<float>(proj + kMunitionMaxTurn);
-                    // (squared in the archetype; a value outside 0..100 m is taken as unread)
-                    if (const float d2 = Mem<float>(proj + kMunitionDetonationSq); d2 > 0 && d2 <= 10000.0f)
-                        w.detonationDist = std::sqrt(d2);
-                    using MotorFn = const void*(__cdecl*)(u32);
-                    static const MotorFn motor = reinterpret_cast<MotorFn>(
-                        GetProcAddress(GetModuleHandleA("common.dll"), "?GetMotor@Archetype@@YAPBUMotorData@1@I@Z"));
-                    if (const u32 mid = Mem<u32>(proj + kMunitionMotor); mid && motor)
-                        if (const uintptr_t m = reinterpret_cast<uintptr_t>(motor(mid)))
-                        {
-                            w.motorDelay = Mem<float>(m + kMotorDelay);
-                            w.motorAccel = Mem<float>(m + kMotorAccel);
-                            w.motorTime = Mem<float>(m + kMotorLifetime);
-                        }
-                }
-                // Archetype::Root::get_id (the raw +4 read gave other values for munitions)
-                if (const Api& a = GetApi(); a.archId)
-                    w.ammoArch = a.archId(reinterpret_cast<const void*>(proj), nullptr);
+                const MunitionRead m = MunitionOf(reinterpret_cast<const void*>(proj));
+                w.projArch = proj, w.hullDamage = m.hull, w.blastRadius = m.blast, w.lifetime = m.life;
+                w.homing = m.Homes(), w.cruiseDisruptor = m.cruiseDisruptor;
+                w.seekerRange = m.seekerRange, w.seekerFovDeg = m.seekerFovDeg, w.maxTurn = m.maxTurn, w.detonationDist = m.detonationDist;
+                w.motorDelay = m.motorDelay, w.motorAccel = m.motorAccel, w.motorTime = m.motorTime;
             }
+            // Archetype::Root::get_id (the raw +4 read gave other values for munitions); a dropper's round is a class of its own
+            if (const Api& a = GetApi(); proj && a.archId && IsRoundArch(reinterpret_cast<const void*>(proj)))
+                w.ammoArch = a.archId(reinterpret_cast<const void*>(proj), nullptr);
         }
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
@@ -106,10 +81,10 @@ static bool HudFireSlots(Weapon* w, int n)
     // The control lookup walks every UI control: once per 2 s (the read below validates the cached one each time).
     static u32 ctl = 0;
     static DWORD at = 0;
-    if (!ctl || GetTickCount() - at > 2000)
+    if (!ctl || flclock::WallMs() - at > 2000)
     {
         ctl = uiclick::Find("HUD_Status");
-        at = GetTickCount();
+        at = flclock::WallMs();
     }
     if (!ctl)
         return false;
@@ -199,53 +174,75 @@ std::vector<Weapon> ShipWeapons(u32 id)
     return {};
 }
 
-// Turret reach by the game's own test (Common.dll CEGun): CanPointAt(point, tolerance) checks the point's
-// direction from the turret origin against the gun's joint limits widened by `tolerance` (rad; a gun without joints:
-// its axis +- tolerance) - read from its disassembly, 0x6298860; GetTurretOrigin returns the Vector by hidden pointer;
-// GetMunitionRange the projectile's reach (m).
-using GunPointFn = bool(__thiscall*)(const void*, const float*, float);
-using GunOriginFn = float*(__thiscall*)(const void*, float*);
-using GunRangeFn = float(__thiscall*)(const void*);
-
-static int CoverPoints(void* obj, const float (*pts)[3], int n, int* counts, float tolerance)
+// The game can fire the gun at the point: somewhere its joints reach lies within the muzzle cone (rad) round it. The tolerance alone says it
+// for one joint at its limit; near a joint's axis a wide turn is a small angle, so directions on the cone's rim are asked too.
+static bool ConeReaches(const Accessors& acc, const void* gun, const float from[3], const float at[3], float cone)
 {
-    using Ctor = void*(__fastcall*)(void*, void*, int);
-    using Trav = void*(__fastcall*)(void*, void*, void*);
-    static const HMODULE common = GetModuleHandleA("common.dll");
-    static const Ctor ctor = reinterpret_cast<Ctor>(GetProcAddress(common, "??0CEquipTraverser@@QAE@H@Z"));
-    static const Trav trav =
-        reinterpret_cast<Trav>(GetProcAddress(common, "?Traverse@CEquipManager@@QAEPAVCEquip@@AAVCEquipTraverser@@@Z"));
-    static const GunPointFn point =
-        reinterpret_cast<GunPointFn>(GetProcAddress(common, "?CanPointAt@CEGun@@QBE_NABVVector@@M@Z"));
-    static const GunOriginFn origin =
-        reinterpret_cast<GunOriginFn>(GetProcAddress(common, "?GetTurretOrigin@CEGun@@QBE?AVVector@@XZ"));
-    static const GunRangeFn range =
-        reinterpret_cast<GunRangeFn>(GetProcAddress(common, "?GetMunitionRange@CEGun@@QBEMXZ"));
-    if (!ctor || !trav || !point || !origin || !range || !obj ||
+    if (acc.gunPoints(gun, at, cone))
+        return true;
+    float u[3] = {at[0] - from[0], at[1] - from[1], at[2] - from[2]};
+    const float len = sqrtf(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]);
+    if (!(len > 1.0f))
+        return true;
+    for (float& x : u)
+        x /= len;
+    const int least = fabsf(u[0]) < fabsf(u[1]) ? (fabsf(u[0]) < fabsf(u[2]) ? 0 : 2) : (fabsf(u[1]) < fabsf(u[2]) ? 1 : 2);
+    float v[3] = {-u[least] * u[0], -u[least] * u[1], -u[least] * u[2]}; // the axis least along u, what of it is across u
+    v[least] += 1.0f;
+    const float vl = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    for (float& x : v)
+        x /= vl;
+    const float w[3] = {u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
+    constexpr int kRim = 12;
+    for (int k = 0; k < kRim; ++k)
+    {
+        const float turn = 6.2831853f * k / kRim, a = sinf(cone) * cosf(turn), b = sinf(cone) * sinf(turn);
+        float p[3];
+        for (int i = 0; i < 3; ++i)
+            p[i] = from[i] + (u[i] * cosf(cone) + v[i] * a + w[i] * b) * 1000.0f;
+        if (acc.gunPoints(gun, p, 0))
+            return true;
+    }
+    return false;
+}
+
+// Turret reach by the game's own test (Common.dll CEGun; Accessors gunPoints, gunOrigin, gunRange): the guns that can point at each
+// point and reach it counted in `counts`, the points each of the first `max` guns reaches in `each` (either may be null). `cone` over 0:
+// pts[0] is asked by ConeReaches instead, at any distance.
+static int CoverPoints(void* obj, const float (*pts)[3], int n, float tolerance, int* counts, GunBearing* each, int max, float cone = 0)
+{
+    const Accessors& acc = Acc();
+    if (!acc.CanWalk() || !acc.gunPoints || !acc.gunOrigin || !acc.gunRange || !obj || (each && !acc.equipId) ||
         !(IsClass(obj, "??_7CShip@@6BCEqObj@@@") || IsClass(obj, "??_7CSolar@@6B@")))
         return -1;
     int guns = 0;
     __try
     {
-        alignas(8) unsigned char traverser[32] = {};
-        ctor(traverser, nullptr, kEquipClassGun);
-        void* mgr = reinterpret_cast<unsigned char*>(obj) + kEqObjEquipManager;
-        for (void* e = trav(mgr, nullptr, traverser); e; e = trav(mgr, nullptr, traverser))
+        EquipWalk walk(obj, kEquipClassGun);
+        for (void* e = walk.Next(); e; e = walk.Next())
         {
             if (!IsClass(e, "??_7CEGun@@6B@") || !Mem<u8>(reinterpret_cast<uintptr_t>(e) + kEquipActive))
                 continue;
-            ++guns;
             float o[3] = {};
-            origin(e, o);
-            const float reach = range(e);
+            acc.gunOrigin(e, o);
+            const float reach = acc.gunRange(e);
+            unsigned bears = 0;
             for (int i = 0; i < n; ++i)
             {
                 const float d[3] = {pts[i][0] - o[0], pts[i][1] - o[1], pts[i][2] - o[2]};
-                if (reach > 0 && d[0] * d[0] + d[1] * d[1] + d[2] * d[2] > reach * reach)
+                const bool aimed = cone > 0 && i == 0;
+                if (!aimed && reach > 0 && d[0] * d[0] + d[1] * d[1] + d[2] * d[2] > reach * reach)
                     continue;
-                if (point(e, pts[i], tolerance))
+                if (aimed ? !ConeReaches(acc, e, o, pts[i], cone) : !acc.gunPoints(e, pts[i], tolerance))
+                    continue;
+                if (counts)
                     ++counts[i];
+                if (i < 32)
+                    bears |= 1u << i;
             }
+            if (each && guns < max)
+                each[guns].id = acc.equipId(e), each[guns].bears = bears;
+            ++guns;
         }
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
@@ -268,83 +265,170 @@ int GunsCovering(u32 id, const float (*pts)[3], int n, int* counts, float tolera
         Collect(a, cls, Mem<u32>(exe::PlayerSystem), objs);
         for (void* o : objs)
             if (ObjectId(a, o) == id)
-                return CoverPoints(o, pts, n, counts, tolerance);
+                return CoverPoints(o, pts, n, tolerance, counts, nullptr, 0);
     }
     return -1;
 }
 
-// (CoverPoints' traversal, with each counted gun's munition damage and refire read as ReadWeapons does)
-static int VolleyRaw(void* obj, const float pt[3], float tolerance, float* volley, float* perSecond)
+bool PlayerAimPoint(float out[3])
 {
-    using Ctor = void*(__fastcall*)(void*, void*, int);
-    using Trav = void*(__fastcall*)(void*, void*, void*);
-    static const HMODULE common = GetModuleHandleA("common.dll");
-    static const Ctor ctor = reinterpret_cast<Ctor>(GetProcAddress(common, "??0CEquipTraverser@@QAE@H@Z"));
-    static const Trav trav =
-        reinterpret_cast<Trav>(GetProcAddress(common, "?Traverse@CEquipManager@@QAEPAVCEquip@@AAVCEquipTraverser@@@Z"));
-    static const GunPointFn point =
-        reinterpret_cast<GunPointFn>(GetProcAddress(common, "?CanPointAt@CEGun@@QBE_NABVVector@@M@Z"));
-    static const GunOriginFn origin =
-        reinterpret_cast<GunOriginFn>(GetProcAddress(common, "?GetTurretOrigin@CEGun@@QBE?AVVector@@XZ"));
-    static const GunRangeFn range =
-        reinterpret_cast<GunRangeFn>(GetProcAddress(common, "?GetMunitionRange@CEGun@@QBEMXZ"));
-    const Accessors& acc = Acc();
-    if (!ctor || !trav || !point || !origin || !range || !obj || !acc.equipArch || !acc.projArch ||
-        !(IsClass(obj, "??_7CShip@@6BCEqObj@@@") || IsClass(obj, "??_7CSolar@@6B@")))
-        return -1;
-    int guns = 0;
+    const uintptr_t hud = InSpace() && exe::TargetableObjects.ok() ? Mem<uintptr_t>(exe::TargetableObjects) : 0;
+    if (!hud)
+        return false;
     __try
     {
-        alignas(8) unsigned char traverser[32] = {};
-        ctor(traverser, nullptr, kEquipClassGun);
-        void* mgr = reinterpret_cast<unsigned char*>(obj) + kEqObjEquipManager;
-        for (void* e = trav(mgr, nullptr, traverser); e; e = trav(mgr, nullptr, traverser))
-        {
-            if (!IsClass(e, "??_7CEGun@@6B@") || !Mem<u8>(reinterpret_cast<uintptr_t>(e) + kEquipActive))
-                continue;
-            const uintptr_t proj = reinterpret_cast<uintptr_t>(acc.projArch(e));
-            if (!proj || !IsMunitionArch(reinterpret_cast<const void*>(proj)) || Mem<u32>(proj + kMunitionSeeker) == 2)
-                continue;
-            float o[3] = {};
-            origin(e, o);
-            const float reach = range(e);
-            const float d[3] = {pt[0] - o[0], pt[1] - o[1], pt[2] - o[2]};
-            if (reach > 0 && d[0] * d[0] + d[1] * d[1] + d[2] * d[2] > reach * reach)
-                continue;
-            if (!point(e, pt, tolerance))
-                continue;
-            float dmg = 0, blast = 0;
-            MunitionDamage(proj, dmg, blast);
-            const uintptr_t arch = reinterpret_cast<uintptr_t>(acc.equipArch(e));
-            const float refire = arch && IsLauncherArch(reinterpret_cast<const void*>(arch)) ? Mem<float>(arch + kArchRefire) : 0;
-            *volley += dmg;
-            if (refire > 0)
-                *perSecond += dmg / refire;
-            ++guns;
-        }
+        memcpy(out, reinterpret_cast<const void*>(hud + exe::kHudAimPoint), 3 * sizeof(float));
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
     {
-        return -1;
+        return false;
     }
-    return guns;
+    return std::isfinite(out[0]) && std::isfinite(out[1]) && std::isfinite(out[2]);
 }
 
-int VolleyAt(u32 id, const float pt[3], float* volley, float* perSecond, float tolerance)
+int PlayerGunsBearing(const float (*pts)[3], int n, bool playerAims, GunBearing* out, int max)
 {
-    *volley = 0, *perSecond = 0;
-    const Api& a = GetApi();
-    if (!a.ok || !id || !InSpace())
-        return -1;
-    for (u32 cls : {kClassShip, kClassSolar})
+    void* ship = InSpace() ? PlayerCShip() : nullptr;
+    // A gun turned as far as it goes still hits a point within the muzzle cone of its barrel: the shot flies from the barrel's end to the
+    // point it is fired at, not along the barrel (Common.dll 0x62998D0, from CEGun::ComputeLaunchInfo_OneBarrel 0x6297870). Only a munition
+    // with force_gun_ori follows the barrel: in HDE, beside mines and countermeasures, the forward guns of NPC cruisers and gunboats.
+    // The tolerance widens each of two joints, so both at their limit stay inside the cone with its 1 / sqrt(2)
+    const float* degrees = Acc().muzzleCone;
+    const float cone = degrees && *degrees > 0 && *degrees < 90 ? *degrees * 0.0174533f : 0.0f;
+    if (playerAims && cone <= 0) // (which guns are the player's cannot be told: all)
+        return 0;
+    return ship ? std::max(0, std::min(CoverPoints(ship, pts, n, cone * 0.7071f, nullptr, out, max, playerAims ? cone : 0.0f), max)) : 0;
+}
+
+// The arcs kept: one a gun of the ship flown (its sub-object id, its archetype's address), another ship's dropped.
+static struct
+{
+    u32 ship = 0;
+    int n = 0;
+    struct
     {
-        std::vector<void*> objs;
-        Collect(a, cls, Mem<u32>(exe::PlayerSystem), objs);
-        for (void* o : objs)
-            if (ObjectId(a, o) == id)
-                return VolleyRaw(o, pt, tolerance, volley, perSecond);
+        const void* arch;
+        GunArc arc;
+    } guns[kMostGuns];
+} g_arcs;
+int PlayerGunArcs(const float* at, GunArc* out, int max)
+{
+    const Accessors& acc = Acc();
+    void* ship = InSpace() ? PlayerCShip() : nullptr;
+    const float* degrees = acc.muzzleCone;
+    const float cone = degrees && *degrees > 0 && *degrees < 90 ? *degrees * 0.0174533f : 0.0f; // (as PlayerGunsBearing)
+    if (!ship || !out || cone <= 0 || !acc.CanWalk() || !acc.gunPoints || !acc.gunOrigin || !acc.equipId || !acc.equipArch || !IsClass(ship, "??_7CShip@@6BCEqObj@@@"))
+        return 0;
+    const u32 id = PlayerShipId();
+    if (id != g_arcs.ship)
+        g_arcs.ship = id, g_arcs.n = 0;
+    // (the client's own pose: the guns' frames hang on that ship, the server's may be a step behind in a turn)
+    float pos[3] = {}, rot[9] = {};
+    const bool posed = ClientPose(GetApi(), id, pos, rot) && std::isfinite(rot[0]);
+    int n = 0;
+    bool asked = false; // (one new gun a call: 64 bearings, each up to 13 questions)
+    __try
+    {
+        EquipWalk walk(ship, kEquipClassGun);
+        for (void* e = walk.Next(); e && n < max; e = walk.Next())
+        {
+            if (!IsClass(e, "??_7CEGun@@6B@"))
+                continue;
+            const u16 sub = acc.equipId(e);
+            const void* arch = acc.equipArch(e);
+            int k = 0;
+            while (k < g_arcs.n && g_arcs.guns[k].arc.id != sub)
+                ++k;
+            float o[3] = {};
+            acc.gunOrigin(e, o);
+            if (k == g_arcs.n || g_arcs.guns[k].arch != arch)
+            {
+                if (asked || !posed || k >= kMostGuns)
+                    continue;
+                asked = true;
+                GunArc a;
+                a.id = sub;
+                for (int side = 0; side < 2; ++side)
+                    for (int i = 0; i < 32; ++i)
+                    {
+                        const float turn = (i + 0.5f) * 3.14159265f / 32, ahead = cosf(turn), aside = side ? -sinf(turn) : sinf(turn);
+                        float p[3];
+                        for (int c = 0; c < 3; ++c) // (rot's columns: starboard, up, aft)
+                            p[c] = o[c] + (rot[3 * c] * aside - rot[3 * c + 2] * ahead) * 1000.0f;
+                        if (ConeReaches(acc, e, o, p, cone))
+                            (side ? a.left : a.right) |= 1u << i;
+                    }
+                g_arcs.guns[k].arch = arch, g_arcs.guns[k].arc = a;
+                if (k == g_arcs.n)
+                    ++g_arcs.n;
+            }
+            out[n] = g_arcs.guns[k].arc;
+            out[n++].bears = !at ? -1 : ConeReaches(acc, e, o, at, cone) ? 1 : 0;
+        }
     }
-    return -1;
+    __except (AccessViolation(GetExceptionCode()))
+    {
+        // (said once: a ship with no gun that turns draws no arc either, and that is no fault)
+        if (static bool said = false; !said)
+            said = true, Log("space: the guns' arcs did not read (an access violation after %d guns of ship %u): no arcs are drawn", n, id);
+        return 0;
+    }
+    return n;
+}
+
+// The game's own fire call on the player's ship (exe::FireLaunchers), the vtable slot verified as ai::UseConsumable does its own.
+// Only guns whose own CanFire says yes are named: the call asks the same again, and for a no it would click (no ammunition) or
+// put up the "not in cruise" notice. The player locked out (CEqObj +0x190 bit 4, what the game's own fire-all asks): none.
+int FireAt(const u16* guns, int n, const float at[3])
+{
+    constexpr int kSlot = 13; // +0x34 of the IObjRW's sub-object at +4
+    const Accessors& acc = Acc();
+    void* iobj = InSpace() ? PlayerIObj() : nullptr;
+    void* ship = iobj ? PlayerCShip() : nullptr;
+    if (n <= 0 || !ship || !IsClass(ship, "??_7CShip@@6BCEqObj@@@") || !acc.CanWalk() || !acc.equipId || !acc.gunCanFire ||
+        !exe::FireLaunchers.ok())
+        return 0;
+    const int excluded = PlayerControlExclusion();
+    if (excluded < 0 || (excluded & 4))
+        return 0;
+    __try
+    {
+        u8* object = static_cast<u8*>(iobj) + 4;
+        void** vtbl = *reinterpret_cast<void***>(object);
+        if (!vtbl || !exe::FireLaunchers.is(reinterpret_cast<uintptr_t>(vtbl[kSlot])))
+        {
+            static bool logged = false;
+            if (!logged)
+            {
+                logged = true;
+                Log("space: the fire slot (vtable 13 = %p) is not exe::FireLaunchers: the autopilot's guns stay silent",
+                    vtbl ? vtbl[kSlot] : nullptr);
+            }
+            return 0;
+        }
+        u16 ready[kMostGuns];
+        int fire = 0;
+        EquipWalk walk(ship, kEquipClassGun);
+        for (void* e = walk.Next(); e && fire < kMostGuns; e = walk.Next())
+        {
+            if (!IsClass(e, "??_7CEGun@@6B@") || !Mem<u8>(reinterpret_cast<uintptr_t>(e) + kEquipActive))
+                continue;
+            const u16 id = acc.equipId(e);
+            for (int i = 0; i < n; ++i)
+                if (guns[i] == id && acc.gunCanFire(e, at) == kGunFires)
+                {
+                    ready[fire++] = id;
+                    break;
+                }
+        }
+        if (fire)
+            reinterpret_cast<int(__thiscall*)(void*, const u16*, u32, const float*, int)>(vtbl[kSlot])(object, ready, fire, at, -1);
+        return fire;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return 0;
+    }
 }
 
 // Debug `gunpoint`: each active player gun's own verdict on a world point - CEGun::CanPointAt (its joint limits),
@@ -357,44 +441,30 @@ static const char* FireResultName(int r)
 }
 static const char* GunPointRaw(const float pt[3], char* buf, int size)
 {
-    using Ctor = void*(__fastcall*)(void*, void*, int);
-    using Trav = void*(__fastcall*)(void*, void*, void*);
-    using FireFn = int(__thiscall*)(const void*, const float*);
-    static const HMODULE common = GetModuleHandleA("common.dll");
-    static const Ctor ctor = reinterpret_cast<Ctor>(GetProcAddress(common, "??0CEquipTraverser@@QAE@H@Z"));
-    static const Trav trav =
-        reinterpret_cast<Trav>(GetProcAddress(common, "?Traverse@CEquipManager@@QAEPAVCEquip@@AAVCEquipTraverser@@@Z"));
-    static const GunPointFn point =
-        reinterpret_cast<GunPointFn>(GetProcAddress(common, "?CanPointAt@CEGun@@QBE_NABVVector@@M@Z"));
-    static const GunOriginFn origin =
-        reinterpret_cast<GunOriginFn>(GetProcAddress(common, "?GetTurretOrigin@CEGun@@QBE?AVVector@@XZ"));
-    static const GunRangeFn range =
-        reinterpret_cast<GunRangeFn>(GetProcAddress(common, "?GetMunitionRange@CEGun@@QBEMXZ"));
-    static const FireFn canFire =
-        reinterpret_cast<FireFn>(GetProcAddress(common, "?CanFire@CEGun@@MBE?AW4FireResult@@ABVVector@@@Z"));
+    const Accessors& acc = Acc();
     void* ship = InSpace() ? PlayerCShip() : nullptr;
-    if (!ctor || !trav || !point || !origin || !range || !canFire || !ship)
+    if (!acc.CanWalk() || !acc.gunPoints || !acc.gunOrigin || !acc.gunRange || !acc.gunCanFire || !ship)
         return "gunpoint: not in space or the CEGun exports are missing";
     int used = sprintf_s(buf, size, "gunpoint at %.0f,%.0f,%.0f\n", pt[0], pt[1], pt[2]);
     __try
     {
-        alignas(8) unsigned char traverser[32] = {};
-        ctor(traverser, nullptr, kEquipClassGun);
-        void* mgr = reinterpret_cast<unsigned char*>(ship) + kEqObjEquipManager;
-        for (void* e = trav(mgr, nullptr, traverser); e && used < size - 200; e = trav(mgr, nullptr, traverser))
+        EquipWalk walk(ship, kEquipClassGun);
+        for (void* e = walk.Next(); e && used < size - 200; e = walk.Next())
         {
             if (!IsClass(e, "??_7CEGun@@6B@"))
                 continue;
             float o[3] = {};
-            origin(e, o);
+            acc.gunOrigin(e, o);
             const float d[3] = {pt[0] - o[0], pt[1] - o[1], pt[2] - o[2]};
             const char* hp = Mem<const char*>(reinterpret_cast<uintptr_t>(e) + kExternalHardpoint);
+            const float* aim = reinterpret_cast<const float*>(reinterpret_cast<uintptr_t>(e) + kGunTargetPoint); // from its origin
             const int w = _snprintf_s(buf + used, size - used, _TRUNCATE,
-                                      "%s active=%d point=%d point5deg=%d fire=%s dist=%.0f reach=%.0f\n",
+                                      "%s active=%d point=%d point5deg=%d fire=%s dist=%.0f reach=%.0f aims=%.0f,%.0f,%.0f\n",
                                       hp && !IsBadStringPtrA(hp, 32) ? hp : "-",
-                                      Mem<u8>(reinterpret_cast<uintptr_t>(e) + kEquipActive) ? 1 : 0, point(e, pt, 0) ? 1 : 0,
-                                      point(e, pt, 0.087f) ? 1 : 0, FireResultName(canFire(e, pt)), sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]),
-                                      range(e));
+                                      Mem<u8>(reinterpret_cast<uintptr_t>(e) + kEquipActive) ? 1 : 0, acc.gunPoints(e, pt, 0) ? 1 : 0,
+                                      acc.gunPoints(e, pt, 0.087f) ? 1 : 0, FireResultName(acc.gunCanFire(e, pt)),
+                                      sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), acc.gunRange(e), aim[0] + o[0], aim[1] + o[1],
+                                      aim[2] + o[2]);
             if (w <= 0)
                 break;
             used += w;
@@ -408,25 +478,15 @@ static const char* GunPointRaw(const float pt[3], char* buf, int size)
 }
 int GunFireAt(const float pt[3], GunFire* out, int max)
 {
-    using Ctor = void*(__fastcall*)(void*, void*, int);
-    using Trav = void*(__fastcall*)(void*, void*, void*);
-    using FireFn = int(__thiscall*)(const void*, const float*);
-    static const HMODULE common = GetModuleHandleA("common.dll");
-    static const Ctor ctor = reinterpret_cast<Ctor>(GetProcAddress(common, "??0CEquipTraverser@@QAE@H@Z"));
-    static const Trav trav =
-        reinterpret_cast<Trav>(GetProcAddress(common, "?Traverse@CEquipManager@@QAEPAVCEquip@@AAVCEquipTraverser@@@Z"));
-    static const GunRangeFn range = reinterpret_cast<GunRangeFn>(GetProcAddress(common, "?GetMunitionRange@CEGun@@QBEMXZ"));
-    static const FireFn canFire = reinterpret_cast<FireFn>(GetProcAddress(common, "?CanFire@CEGun@@MBE?AW4FireResult@@ABVVector@@@Z"));
+    const Accessors& acc = Acc();
     void* ship = InSpace() ? PlayerCShip() : nullptr;
-    if (!ctor || !trav || !range || !canFire || !ship || !out)
+    if (!acc.CanWalk() || !acc.gunRange || !acc.gunCanFire || !ship || !out)
         return 0;
     int n = 0;
     __try
     {
-        alignas(8) unsigned char traverser[32] = {};
-        ctor(traverser, nullptr, kEquipClassGun);
-        void* mgr = reinterpret_cast<unsigned char*>(ship) + kEqObjEquipManager;
-        for (void* e = trav(mgr, nullptr, traverser); e && n < max; e = trav(mgr, nullptr, traverser))
+        EquipWalk walk(ship, kEquipClassGun);
+        for (void* e = walk.Next(); e && n < max; e = walk.Next())
         {
             if (!IsClass(e, "??_7CEGun@@6B@"))
                 continue;
@@ -434,8 +494,8 @@ int GunFireAt(const float pt[3], GunFire* out, int max)
             const char* hp = Mem<const char*>(reinterpret_cast<uintptr_t>(e) + kExternalHardpoint);
             if (hp && !IsBadStringPtrA(hp, 32))
                 strncpy_s(g.hardpoint, hp, _TRUNCATE);
-            g.reach = range(e);
-            g.fire = canFire(e, pt);
+            g.reach = acc.gunRange(e);
+            g.fire = acc.gunCanFire(e, pt);
         }
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
@@ -473,5 +533,52 @@ int PlayerMines()
     for (int i = 0; i < n; ++i)
         ammo = std::max(ammo, 0) + std::max(0, buf[i].ammo);
     return ammo;
+}
+
+int PlayerDroppers(bool mines, Weapon* out, int max)
+{
+    return InSpace() && out && max > 0 ? ReadWeapons(PlayerCShip(), out, max, mines ? 1 << 5 : 1 << 6) : 0;
+}
+
+// CShip::get_farthest_active_gun_range on any ship (SEH: trivially destructible locals only): 1 true, 0 false, -1 a fault
+typedef bool(__fastcall* FarthestGunFn)(void* ship, void* edx, float* range);
+static int CallGunRange(FarthestGunFn fn, void* ship, float& range)
+{
+    __try
+    {
+        return fn(ship, nullptr, &range) ? 1 : 0;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return -1;
+    }
+}
+
+bool GunReach(u32 id, GunReachRead& out)
+{
+    static const FarthestGunFn fn =
+        reinterpret_cast<FarthestGunFn>(GetProcAddress(GetModuleHandleA("common.dll"), "?get_farthest_active_gun_range@CShip@@QBE_NAAM@Z"));
+    out = GunReachRead();
+    const Api& a = GetApi();
+    if (!a.ok || !id || !InSpace())
+        return false;
+    void* ship = ClientFind(a, id, true);
+    if (ship)
+    {
+        float r = 0;
+        if (fn && IsClass(ship, "??_7CShip@@6BCEqObj@@@") && CallGunRange(fn, ship, r) == 1 && std::isfinite(r) && r > 0)
+            out.game = r;
+        constexpr int kMost = 64; // (a battleship that is a solar carries 15 turrets)
+        Weapon w[kMost];
+        const int n = ReadWeapons(ship, w, kMost);
+        for (int i = 0; i < n; ++i)
+        {
+            const float reach = w[i].muzzleVelocity * w[i].lifetime;
+            if (w[i].active && !w[i].homing && std::isfinite(reach) && reach > 0)
+                out.all = std::max(out.all, reach), ++out.guns;
+        }
+    }
+    ClientRelease(a, ship);
+    return out.game > 0 || out.all > 0;
 }
 } // namespace space

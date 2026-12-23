@@ -20,6 +20,7 @@ void View(const page::ViewIn& in, const void* model, page::PageState& st, page::
     const infobody::Body& info = static_cast<const infobody::Model*>(model)->body;
     const float H = in.H, size = 0.025f * H, pitch = 0.031f * H;
     const float x0 = in.x0, x1 = in.x1, top = in.top, foot = in.bottom;
+    RecordTag("info.text"); // (the layout sweep's owners, hud2_sweep.h: a tag's first word)
     float y = top;
     if ((info.kase == infobody::Case::Target || info.kase == infobody::Case::TargetGone) && !info.title.empty())
     {
@@ -43,7 +44,7 @@ void View(const page::ViewIn& in, const void* model, page::PageState& st, page::
             // the card's own colour where it sets one (audit decision 56: HDE's cards set only red), else by role: the market's
             // headings in the page's heading colour, a bold run full ink, the rest as the pages' text; the card's italic and
             // underline as the game draws them, a bold run emboldened once more since the body is already the bold face (the
-            // owner, 13 Nov 2026: "Synthetic emphasis"; hud2_kit.h kStyleItalic / kStyleUnderline / kStyleBold: widths
+            // maintainer, 13 Nov 2026: "Synthetic emphasis"; hud2_kit.h kStyleItalic / kStyleUnderline / kStyleBold: widths
             // unchanged, so the layout holds)
             const u32 own = inforules::CardColour(p.attrs);
             const float alpha = p.heading || (p.attrs & inforules::kBold) ? 1.0f : 0.9f;

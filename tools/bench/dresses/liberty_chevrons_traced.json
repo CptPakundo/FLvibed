@@ -1,0 +1,46 @@
+{
+  "_about": "Liberty's broken row (liberty_chevrons.json's cells, hold and second line: the maintainer's Liberty row, docs\\OWNER_WORDS.md 1119 'broken Liberty') with its motifs TRACED as liberty_traced.json traces the closed row's (arch_dress.h Motif::trace, core\\game\\screens\\motif_trace.h; the 2 Dec rules, OWNER_WORDS 1145, 1159-1161, 1168): every equipment picture drawn as its own shapes, one rule for every texture (no entry per texture). flbench flight --house LI (dresses\\houses.tsv).",
+  "name": "Liberty, chevrons (LIx), motifs traced",
+  "glassRim": [110, 110, 255],
+  "hold": {"gate": "fire", "bandPx": 3, "alpha": 0.85, "rgb": [94, 140, 234], "edgeWhite": 0.30, "lumMin": 0.75,
+           "body": [159, 47, 111], "bodyShare": 1.0},
+  "rows": [
+    {
+      "meter": "shield",
+      "_shape": "half height (8.5 + 1.75 n) / 11.5 of the band's half width, centred on the band's middle; a chevron: its tip at the middle",
+      "shapes": [[-0.27, -1, 0.27, -1, 0.27, 0, 0.27, 1, -0.27, 1, -0.27, 0]],
+      "lean": -0.95, "leanAbs": true, "pivotV": 0, "gapPx": 0,
+      "vScale0": 0.739, "vScaleStep": 0.152, "vMin": -2.04, "vMax": 1.35, "growPx": 14, "growFromDeg": 13, "growDeg": 4,
+      "body": [70, 115, 228], "bodyAlpha": 0.95, "shadeIn": 0.83, "shadeOut": 1.05, "bodyLight": 0.06,
+      "unlit": [12, 15, 39], "unlitAlpha": 0.6, "outline": [70, 105, 210], "outlineAlpha": 0.85,
+      "rimPx": 1.4, "rimWhite": 0.30, "rimAlpha": 1.0, "glowPx": 4.5, "glowAlpha": 0.30,
+      "motifs": [
+        {"_": "every picture: traced; a compact one twice a cell in the chevron's leaning frame (personas_r4 arch2.py pattern 'ring': two at +- 0.22 of the pitch, R 0.62 of the cell's half height: the doubled chevrons)", "trace": true, "alpha": 1.0, "white": 0.45, "unlit": 0.12, "holoClear": 0.55,
+         "copies": 2, "spread": 0.22, "copySize": 1.6},
+        {"_": "D: traced as a material, drawn as today's picture (liberty_chevrons.json's entry); flbench --motif-material on: its puffs", "tex": "smokecard", "trace": true, "count": 0, "pitchPx": 46, "alpha": 0.85, "white": 0.30, "gain": 1.6, "holoClear": 0.55}
+      ]
+    },
+    {
+      "meter": "hull",
+      "_shape": "short dashes: Y -62.5 .. -49 of the hull band (centre -50.5, half width 10.5), leaning 0.55 about Y -55.5",
+      "shapes": [[-0.30, -1.14, 0.30, -1.14, 0.30, 0.14, -0.30, 0.14]],
+      "lean": -0.55, "pivotV": -0.476, "gapPx": 0, "align": true,
+      "body": [205, 68, 72], "bodyAlpha": 0.95, "shadeIn": 0.74, "shadeOut": 0.94, "bodyLight": 0.06,
+      "unlit": [26, 16, 30], "unlitAlpha": 0.6, "outline": [120, 40, 50], "outlineAlpha": 0.85,
+      "rimPx": 1.4, "rimWhite": 0.30, "rimAlpha": 0.9, "glowPx": 0, "glowAlpha": 0,
+      "motifs": [
+        {"_": "the hull's picture traced; a compact one once a cell, 1.45 long, R 0.52 of the half height (arch2.py pattern 'ring', Liberty's hring)", "trace": true, "alpha": 0.75, "white": 0.30, "unlit": 0.12, "holoClear": 0.55,
+         "copies": 1, "copySize": 1.33, "stretch": 1.45}
+      ]
+    },
+    {
+      "meter": "shield", "extra": true, "from": 4,
+      "_shape": "the second line at Y +14 (0.9 px sigma), the rim's colour x 0.8",
+      "shapes": [[-0.5, 3.03, 0.5, 3.03, 0.5, 3.19, -0.5, 3.19]],
+      "gapPx": 0, "hub": false,
+      "body": [70, 70, 210], "bodyAlpha": 0.8, "shadeIn": 1.0, "shadeOut": 1.0, "bodyLight": 0,
+      "unlit": [70, 70, 210], "unlitAlpha": 0.8, "outlineAlpha": 0,
+      "rimPx": 0, "glowPx": 0, "motifs": [{"count": 1, "alpha": 0, "unlit": 0}]
+    }
+  ]
+}

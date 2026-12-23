@@ -10,6 +10,8 @@
 #include "str.h"
 #include "ui/hud2_kit.h"
 
+#include <algorithm>
+
 // (ASCII only: the build reads the sources as cp1252, non-ASCII text goes in as \u escapes)
 namespace hud2
 {
@@ -30,13 +32,13 @@ bool EnemyCue(const FrameState& st)
 }
 
 // Standard's ship panel holds a silhouette, a name and a class, none of which change in calm flight: it stands in a fight or a formation only
-// (the HUD 2 size audit 3.1, private; the owner's first answer).
+// (the HUD 2 size audit 3.1, private; the maintainer's first answer).
 bool ShipPanelWanted(const FrameState& st, bool combat)
 {
     return combat || st.m.nEscorts > 0 || (st.m.man && st.m.manName == L"FORMATION");
 }
 
-// `threatsOn` = hud_threats: the frame's copy, or the live setting for an answer to the other modules
+// `threatsOn` = the target list is not turned off (hud_parts): the frame's copy, or the live setting for an answer to the other modules
 bool ListShown(const FrameState& st, bool combat, bool threatsOn)
 {
     if (!threatsOn)
@@ -84,16 +86,17 @@ static void Ease(float& v, float target, float dt, float tau = 0.25f)
 }
 
 // ---------------------------------------------------------------- the layout
-// The frame's rectangles from the layout core (hud2_layout.h, UI_HUD2_PRESETS.md 6 step 5; UI_HUD2.md 5.17): this is its
+// The frame's rectangles from the layout core (hud2_layout.h, UI_HUD2_PRESETS.md 6 step 5; UI_HUD2.md 3.4): this is its
 // impure half - the scale for the texts' measures, the context line's prompt widths and the alert's width (the kit), the
 // subtitles' dialogue panel (the HUD bus, as the host read it) - then the core places everything and the result is
 // copied into st.L for the parts. The history of each rule (the aspect factor, the fit caps, the nav's 0.42 H for the
 // dialogue panel, the loadout's 0.15, the context line's one baseline and hold cascade, the alert's places) is in the
-// core's comments and UI_HUD2.md 5.9-5.16. The parts must be bound (Step, Relayout).
+// core's comments. The parts must be bound (Step, Relayout).
 int KitTextPx(float H, float k) { return std::max(8, static_cast<int>(0.026f * H * k + 0.5f)); }
 static void ComputeLayout(const FrameHost& host, const PartsIn& parts, const SubsIn& subsIn, float W, float H, bool combat,
                           FrameState& st)
 {
+    perf::Scope ps("hud2.layout"); // (the measures and the solver, every frame: log.h)
     const uiopt::UiOptions& o = parts.opt;
     Model& m = st.m;
     hud2layout::Frame f;
@@ -102,9 +105,9 @@ static void ComputeLayout(const FrameHost& host, const PartsIn& parts, const Sub
     f.combat = combat, f.letterbox = st.letterbox;
     f.target = m.target, f.list = ListShown(st, combat, o.hudThreats);
     f.listRows = m.nThreats; // (the rows drawn: a fixed 2 on the pad hid a long list from the alert card, GitHub issue 35)
-    f.listMore = m.list && m.listTotal > m.nThreats;
+    f.listMore = m.list && m.listTotal > m.nThreats; // ("n-m OF total"; an empty list's NONE not counted: PlaceListRows)
     f.alert = m.alertLeft > 0 && !m.alert.empty();
-    // the nav sized to its content (0.2.1 round 4, UI_HUD2.md 5.27): its box's right edge and bottom and its scrim's extent
+    // the nav sized to its content (0.2.1 round 4, hud2_flight.md 2): its box's right edge and bottom and its scrim's extent
     // follow the drawn lines - at once when they grow (the box always holds the text), gently and only past the
     // hysteresis when they shrink (hud2_layout.h EaseContent: a ticking value or a 5 s place line never breathes it)
     {
@@ -152,11 +155,11 @@ static void ComputeLayout(const FrameHost& host, const PartsIn& parts, const Sub
     hud2kit::MeasureAt(KitTextPx(H, L.k));
     st.measuredPx = hud2kit::TextPx();
     f.m.cardFloorH = m.kbm ? 0.0f : 0.182f * H * std::max(L.k, 1.0f); // (the pad's card has no click row to give: its last row stood on the plate's edge at 0.17)
-    f.m.nCtx = m.nCtx, f.m.answers = st.boxAnswers;
+    f.m.nCtx = m.nCtx;
     f.m.ctxMeasured = ContextWidths(m, L, f.m.base, f.m.glyph, f.m.label, f.m.hold, f.m.dims);
     if (f.m.ctxMeasured)
         ContextLabelMins(m, L, f.m.labelMin); // (a squeezed prompt's label wraps, never scrolls: 0.2.1)
-    for (int i = 0; i < m.nCtx && i < 3; ++i) // (each prompt's lane: CtxSide, the owner's decision 4)
+    for (int i = 0; i < m.nCtx && i < 3; ++i) // (each prompt's lane: CtxSide, the maintainer's decision 4)
         f.m.side[i] = m.ctx[i].side;
     f.m.ctxGap = ContextGap(L), f.m.ctxWord = ContextWordSize(L);
     f.m.slotKeyW = SlotKeyWidth(m, L, m.presetDrawn == hud2preset::Focus); // (the stacked cross's width: decision 3)
@@ -169,7 +172,7 @@ static void ComputeLayout(const FrameHost& host, const PartsIn& parts, const Sub
         f.m.heldW[i] = h.left > 0 ? DrawCard(h, 0, 0, L, 1, true) : 0;
         f.m.heldSide[i] = h.side;
     }
-    // Standard's panels sized to their content (0.2.1 round 3, UI_HUD2.md 5.26): measured, floored, eased with hysteresis
+    // Standard's panels sized to their content (0.2.1 round 3, hud2_flight.md 2): measured, floored, eased with hysteresis
     // (hud2_layout.h EaseContent); the layout caps them at the spec's widths. A new scale or screen snaps them.
     if (m.presetDrawn != hud2preset::Focus)
     {
@@ -259,7 +262,7 @@ static void ViewsWanted(const FrameIn& in, FrameState& st, StepOut& out)
     const Context& c = in.ctx;
     const Model& m = st.m;
     const Layout& L = st.L;
-    // (Focus: none - its compact card and its free-text bottom-left have no window for a view; UI_HUD2.md 5.18)
+    // (Focus: none - its compact card and its free-text bottom-left have no window for a view; hud2_presets.md 2.2)
     const bool on = in.parts.opt.hudWireframes && st.active && c.space && st.t >= 1.0f && L.H > 0 && st.sim.empty() &&
                     m.presetDrawn != hud2preset::Focus;
     const float H = L.H, k = L.k, opacity = Clampf(in.parts.opt.hudOpacity / 100.0f, 0.4f, 1.0f);
@@ -275,14 +278,14 @@ static void ViewsWanted(const FrameIn& in, FrameState& st, StepOut& out)
         // silhouettes, loot / waypoints nothing (the round 3 critique) - those take the flat icon
         const bool body = m.tViewOk;
         const bool show = on && m.target && body && !stale && st.f.target > 0.5f;
-        // the rectangle 1.5x the window: the view's object fills ~45 % of its rectangle (FREELANCER_RE.md "UI"), ~2/3 of
+        // the rectangle 1.5x the window: the view's object fills ~45 % of its rectangle (docs\game "UI"), ~2/3 of
         // the window then (the view draws only the object, nothing of the rectangle outside it)
         out.view[1] = {L.tgtX0 + 0.012f * H * k + vw / 2, (L.tgtY0 + L.tgtY1) / 2, vw / 2 * st.viewZoom, hh * st.viewZoom, show};
         st.viewBack[1] = {show, L.tgtX0, L.tgtY0, L.tgtX0 + 0.012f * H * k + vw + 0.006f * H * k, L.tgtY1, 0.012f * H * k,
                           kTR | kBL, 0.82f * std::max(st.f.target, 0.75f) * opacity};
     }
     {
-        // the ship panel's icon column (hud2_parts.cpp DrawShip; 0.80 x h = 0.12 until 5.22's narrower panel)
+        // the ship panel's icon column (hud2_parts.cpp DrawShip; 0.80 x h = 0.12 until the narrower panel of 31 Oct 2026)
         const float h = L.shipY1 - L.shipY0, vw = hud2layout::std_ov::kShipViewW * H * k;
         const bool show = on && st.f.ship > 0.3f && m.nEscorts == 0; // (the escorts' slim plate has no column)
         out.view[0] = {L.shipX0 + 0.012f * H * k + vw / 2, (L.shipY0 + L.shipY1) / 2, vw / 2 * st.viewZoom,
@@ -316,13 +319,16 @@ Phase StepStart(const FrameHost& host, const FrameIn& in, FrameState& st, StartO
         m.adapt = hud2preset::AdaptTo(p, s);
     }
     // the flight notice: a game load ends the flight it watched, also a load from space into space that never leaves it
-    // here (hud2_notice.h LoadWatch): no card carries over, the credits watch and the loot's first look prime again
+    // here (hud2_notice.h LoadWatch): no card carries over, the credits watch and the loot's first look prime again, and what tells this
+    // flight from the last does too (StartOut::enteredSpace)
     if (st.loads.Step(in.gameLoads))
     {
         Log("hud2: notice forgotten at a game load%s", m.notice.Up() ? " (a card cleared)" : "");
         m.notice.Clear(), out.gameLoad = true;
     }
     const bool inSpace = c.space || c.spaceUi;
+    if (out.gameLoad && inSpace && st.wasInSpace) // (on in space: another flight all the same, entered now - the alerts' cards gone, their edges armed anew)
+        ClearAlerts(m), st.wasInSpace = false;
     const bool active = in.want && inSpace; // (on both devices: decision 77)
     if (active != st.active)
     {
@@ -341,7 +347,7 @@ Phase StepStart(const FrameHost& host, const FrameIn& in, FrameState& st, StartO
         if (!c.cutscene)
             m.notice.Clear(), out.forget = true;
         // An in-flight cutscene (a launch, a docking, a mission's scene) shows only the subtitles: the game's chat window
-        // stays hidden and HUD 2's comm feed draws nothing (issues 12 and 92; the owner, 14 Nov 2026: "in a cutscene only
+        // stays hidden and HUD 2's comm feed draws nothing (issues 12 and 92; the maintainer, 14 Nov 2026: "in a cutscene only
         // the subtitles, never the chat log"). Not tied to a layout: a launch from a loaded save has had no flight yet, and
         // the chat window stood bare beside the subtitles there (audit 135_, lane cutsub). The lines still reach the
         // chat's log (the chat input shows them)
@@ -369,67 +375,28 @@ Phase StepStart(const FrameHost& host, const FrameIn& in, FrameState& st, StartO
     return Phase::Live;
 }
 
-void Step(const FrameHost& host, const FrameIn& in, FrameState& st, StepOut& out)
+// hud_fade as the wakes take it (0.2.1: 0 FULL, 1 CONTEXTUAL; the retired 2 MINIMAL falls back to 1)
+static int WakeFade(const uiopt::UiOptions& o) { return o.hudFade <= 0 ? 0 : 1; }
+
+StepFacts StepShared(const FrameIn& in, FrameState& st, bool noticeWaits)
 {
-    out = StepOut();
-    BindParts(host, in.parts, st.parts);
+    StepFacts facts;
     const Context& c = in.ctx;
     const uiopt::UiOptions& o = in.parts.opt;
-    const int motion = in.parts.rows.skinMotion;
     const float dt = in.dt;
     Model& m = st.m;
-    StepBars(m, dt, motion);
-    // (its fade by skin_motion: none = on and off at once; the last layout found it no place outside the letterbox: it
-    // waits, its time with it - the lower band's sheet Q1, card N12; hud2_layout.h NoticeWaits)
-    m.notice.Step(dt, motion, hud2layout::NoticeWaits(m.notice.Up(), st.L.W > 0, st.L.ntShow, st.letterbox));
-    if (in.built) // the prompt set's signature as built (the layout trims nCtx every frame after: not a change)
-        st.ctxSig = CtxSig(m);
+    m.notice.Step(dt, in.parts.rows.skinMotion, noticeWaits); // (its fade by skin_motion: none = on and off at once)
     if (c.modal)
-        m.nCtx = 0; // the context line steps aside while a modal shows its prompt bar
-    // A box over the flight (the cargo demand: skindialog::FlightBox; the game shows the arrow for it, the cheap test first)
-    // is a reserved area (ComputeLayout), on either device. With the pad its answers take the context lanes, placed as every
-    // flight prompt (clear of the panels, the cross and the comm feed; where no lane has room they wrap or give way), and the
-    // pad's prompt bar stands down for them (hud2::FlightAnswers). A / B by the menus' grammar, as padmenus answers them
-    // (glyphs::MenuFor: confirm_button, the frame's copy)
-    {
-        st.boxUp = in.boxUp;
-        for (int i = 0; i < 4; ++i)
-            st.box[i] = in.box[i];
-        st.boxAnswers = st.boxUp && c.pad && c.modal;
-        if (st.boxAnswers)
-        {
-            m.nCtx = 0;
-            // (each answer in the lane on its chip's side: DROP CARGO left, CANCEL right)
-            for (const auto& a : {std::make_pair(glyphs::A, &in.accept), std::make_pair(glyphs::B, &in.cancel)})
-            {
-                Prompt& p = m.ctx[m.nCtx];
-                p = Prompt();
-                p.btn = glyphs::MenuFor(o.confirmButton, a.first), p.label = *a.second, p.side = m.nCtx++;
-            }
-        }
-    }
-    // the fades
+        m.nCtx = m.nLanes = 0; // the context prompts step aside while a modal shows its prompt bar
+    // (a box over the flight, its buttons on it - h2_ask.h -, is a reserved area: ComputeLayout)
+    st.boxUp = in.boxUp, std::copy(in.box, in.box + 4, st.box);
     const bool calm = m.state == State::Calm || m.state == State::CruiseCharge || m.state == State::Maneuver ||
                       (m.state == State::Autopilot && !in.combat) || // the autopilot travelling is calm flight too
                       (m.state == State::Turret && !in.combat);      // turret view out of a fight (0.2.1 round 6)
-    const int fade = o.hudFade <= 0 ? 0 : 1; // (0.2.1: 0 FULL, 1 CONTEXTUAL; the retired 2 MINIMAL falls back to 1)
-    Fades tgt;
-    tgt.ring = tgt.ship = tgt.loadout = tgt.nav = 1; // (CONTEXTUAL's wake below)
-    bool targetChanged = false;
-    tgt.target = m.target ? (m.state == State::Maneuver && m.manName == L"TRADE LANE" ? 0.75f : 1.0f) : 0.0f;
-    tgt.context = m.nCtx ? 1.0f : 0.0f;
-    // hud_prompts 1 (0.2.1, core\game\promptshow.h): the lanes show on a change of their prompts or after a player action
-    // (NoteAction; a target switch / clear by any input), 4 s, then fade out with the context's ease
-    {
-        const u32 tid = in.targetId;
-        targetChanged = tid != st.promptTarget;
-        const bool action = st.promptAction || targetChanged;
-        st.promptAction = false, st.promptTarget = tid;
-        if (!promptshow::Step(st.promptShow, o.hudPrompts, st.ctxSig, action, c.modal, dt))
-            tgt.context = 0;
-    }
-    tgt.alert = m.alertLeft > 0 ? 1.0f : 0.0f;
-    st.alertsOff = false;
+    // a player action (NoteAction; a target switch / clear by any input)
+    const bool targetChanged = in.targetId != st.promptTarget;
+    facts.action = st.promptAction || targetChanged;
+    st.promptAction = false, st.promptTarget = in.targetId;
     // The game's cinematics (a jump's tunnel, a lane's entry, a dock's approach: the letterbox, exe::LetterboxAmount): HUD 2
     // collapses to the nav's chip (in the upper bar) - the side panels, the ring and the context line go (the round 3
     // critique: the panels straddled the bars and read through over the gate's stripes)
@@ -448,13 +415,15 @@ void Step(const FrameHost& host, const FrameIn& in, FrameState& st, StepOut& out
             trig |= hudwake::Steer;
         // the keyboard-and-mouse player's steering wakes the ring as the stick does (0.2.1 round 3; HUD 2 is their default):
         // the game's mouse flight engaged (exe::MouseFlightEngaged, the u8 its steering sets each frame) with the cursor
-        // off the centre, or the game's cursor moving while in space (the free cursor aims the guns)
+        // off the centre, or the game's cursor moving while in space (the free cursor aims the guns) - that one on the old HUD
+        // alone: the new flight HUD's arch shows by a free mouse "Only when hovered" (the maintainer, 17 Dec, OWNER_WORDS:1931),
+        // the calm layer's reveal (h2_sense.h CalmOver), which the old HUD has not.
         {
             const int mx = in.mouseX, my = in.mouseY;
             const float Hs = static_cast<float>(std::max(1, in.screenH)), Ws = static_cast<float>(std::max(1, in.screenW));
             const bool engaged = in.mouseFlight;
             const float off = sqrtf((mx - Ws / 2) * (mx - Ws / 2) + (my - Hs / 2) * (my - Hs / 2));
-            const bool moved = st.mouseXWas >= 0 && abs(mx - st.mouseXWas) + abs(my - st.mouseYWas) > 0.004f * Hs;
+            const bool moved = !in.flightHud && st.mouseXWas >= 0 && abs(mx - st.mouseXWas) + abs(my - st.mouseYWas) > 0.004f * Hs;
             if (c.space && !c.pad && ((engaged && off > 0.03f * Hs) || moved))
                 trig |= hudwake::Steer;
             st.mouseXWas = mx, st.mouseYWas = my;
@@ -465,7 +434,7 @@ void Step(const FrameHost& host, const FrameIn& in, FrameState& st, StepOut& out
             trig |= hudwake::Fire;
         if (c.space && !c.pad && in.fireKey) // a K&M fire input's press: everything (the pad's: controller.cpp)
             trig |= hudwake::FireInput;
-        // turret view (0.2.1 round 6, the owner: the contextual HUD stayed up there): calm flight like any other, its
+        // turret view (0.2.1 round 6, the maintainer: the contextual HUD stayed up there): calm flight like any other, its
         // entry / exit wakes the panels that say so (the TURRET VIEW chip), then the HUD fades by the same rules
         {
             if (c.turret != st.turretWas)
@@ -493,17 +462,48 @@ void Step(const FrameHost& host, const FrameIn& in, FrameState& st, StepOut& out
         wakeIn.trig = trig, wakeIn.dt = dt, wakeIn.combat = !calm || in.combat, wakeIn.modal = c.modal || c.spaceUi;
         wakeIn.lowShield = m.shield >= 0 && m.shield < 0.25f, wakeIn.lowHull = m.hull > 0 && m.hull < 0.5f;
         wakeIn.missiles = m.missiles > 0 || m.tail; // (the ring carries the tail's mark)
-        st.wakeShown = hudwake::Step(st.wake, focus ? 0 : fade, wakeIn);
+        st.wakeShown = hudwake::Step(st.wake, focus ? 0 : WakeFade(o), wakeIn);
         st.cursorEligible = st.active && c.space && !c.spaceUi && !c.modal && !st.menuOver && !m.cine;
-        if (!focus && fade == 1)
-        {
-            tgt.ring = (st.wakeShown & hudwake::Ring) ? 1.0f : 0.0f;
-            tgt.ship = (st.wakeShown & hudwake::Ship) ? 1.0f : 0.0f;
-            tgt.loadout = (st.wakeShown & hudwake::Loadout) ? 1.0f : 0.0f;
-            tgt.nav = (st.wakeShown & hudwake::Nav) ? 1.0f : 0.0f;
-            if (!(st.wakeShown & hudwake::Target))
-                tgt.target = 0;
-        }
+    }
+    return facts;
+}
+
+void Step(const FrameHost& host, const FrameIn& in, FrameState& st, StepOut& out)
+{
+    out = StepOut();
+    BindParts(host, in.parts, st.parts);
+    const Context& c = in.ctx;
+    const uiopt::UiOptions& o = in.parts.opt;
+    const int motion = in.parts.rows.skinMotion;
+    const float dt = in.dt;
+    Model& m = st.m;
+    StepBars(m, dt, motion);
+    if (in.built) // the prompt set's signature as built (the layout trims nCtx every frame after: not a change)
+        st.ctxSig = CtxSig(m);
+    // (the last layout found the notice no place outside the letterbox: it waits, its time with it - the lower band's sheet
+    // Q1, card N12; hud2_layout.h NoticeWaits)
+    const StepFacts facts = StepShared(in, st, hud2layout::NoticeWaits(m.notice.Up(), st.L.W > 0, st.L.ntShow, st.letterbox));
+    const int fade = WakeFade(o);
+    const bool focus = m.presetDrawn == hud2preset::Focus;
+    // the fades
+    Fades tgt;
+    tgt.ring = tgt.ship = tgt.loadout = tgt.nav = 1; // (CONTEXTUAL's wake below)
+    tgt.target = m.target ? (m.state == State::Maneuver && m.manName == L"TRADE LANE" ? 0.75f : 1.0f) : 0.0f;
+    tgt.context = m.nCtx ? 1.0f : 0.0f;
+    // hud_prompts 1 (0.2.1, core\game\promptshow.h): the lanes show on a change of their prompts or after a player action,
+    // 4 s, then fade out with the context's ease
+    if (!promptshow::Step(st.promptShow, o.hudPrompts, st.ctxSig, facts.action, c.modal, dt))
+        tgt.context = 0;
+    tgt.alert = m.alertLeft > 0 ? 1.0f : 0.0f;
+    st.alertsOff = false;
+    if (!focus && fade == 1)
+    {
+        tgt.ring = (st.wakeShown & hudwake::Ring) ? 1.0f : 0.0f;
+        tgt.ship = (st.wakeShown & hudwake::Ship) ? 1.0f : 0.0f;
+        tgt.loadout = (st.wakeShown & hudwake::Loadout) ? 1.0f : 0.0f;
+        tgt.nav = (st.wakeShown & hudwake::Nav) ? 1.0f : 0.0f;
+        if (!(st.wakeShown & hudwake::Target))
+            tgt.target = 0;
     }
     if (m.radiation || m.lag) // (the nav carries them: it stays up while they last)
         tgt.nav = 1;
@@ -511,7 +511,7 @@ void Step(const FrameHost& host, const FrameIn& in, FrameState& st, StepOut& out
         tgt.ship = 0;
     st.peekLeft = std::max(0.0f, st.peekLeft - dt);
     m.peek = focus ? st.rv.peek : st.peekLeft > 0;
-    // Focus (UI_HUD2_PRESETS.md 2.2; hud2_layout.h Reveal): its bundle's reveal decides what shows (hud_fade is not read:
+    // Focus (hud2_presets.md 2.2; hud2_layout.h Reveal): its bundle's reveal decides what shows (hud_fade is not read:
     // Focus's bundle is hud_fade 2's reveal, written by the bundles of step 4 - until then the preset applies it itself)
     if (focus)
     {
@@ -524,7 +524,7 @@ void Step(const FrameHost& host, const FrameIn& in, FrameState& st, StepOut& out
         revealIn.spaceEntry = !st.entrySeen && st.t >= 1.0f && !st.letterbox && c.space;
         if (revealIn.spaceEntry)
             st.entrySeen = true;
-        // (no hold signature: the hold strip is gone - the owner's B9)
+        // (no hold signature: the hold strip is gone - the maintainer's B9)
         revealIn.loadSig = static_cast<long long>(m.nano) * 1000003LL + m.batt * 1009LL + m.cm * 31LL + m.mines + m.ammo * 7LL +
                            m.torpedoAmmo * 524287LL + m.activeGroup * 131071LL;
         revealIn.escortSig = m.nEscorts;
@@ -533,15 +533,15 @@ void Step(const FrameHost& host, const FrameIn& in, FrameState& st, StepOut& out
         revealIn.escorts = m.nEscorts > 0;
         revealIn.slotLit = m.hot[0] || m.hot[1] || m.hot[2] || m.hot[3];
         // (a hit no longer wakes the arcs to full in calm: each meter shows at 40 % while it is below full, a full one
-        // never - the owner's B1 / B10-B12, 31 Oct 2026; the hit's direction is the arcs' circle segment, drawn on top)
+        // never - the maintainer's B1 / B10-B12, 31 Oct 2026; the hit's direction is the arcs' circle segment, drawn on top)
         revealIn.hull = m.hull, revealIn.shield = m.shield, revealIn.charging = m.cruise == 1;
         revealIn.speed = m.speed;
         revealIn.throttleState = m.burner ? 1 : m.kill ? 2 : m.reverse ? 3 : m.cruise ? 4 : 0;
         // "continuously during protect, formation, dock and goto, and while the throttle lever rests between 1 and 99 %
-        // (K&M, ACE)" (PRESETS 2.2; 4 the setups' readout need)
+        // (K&M, ACE)" (ACE's needed reading: hud2_presets.md 4 rule 4)
         // The tick + % show whenever the lever sits partial (the lint's analog rule: an analog control in use never lacks
         // its reading - FREELANCER's spring stick held part-way too); the speed stays on only for the setups whose lever
-        // rests there (PRESETS 4: ACE, K&M)
+        // rests there (hud2_presets.md 4: ACE, K&M)
         const float lever = fabsf(m.throttle);
         const bool partial = lever > uimeta::hud2p::kLeverPartialLo && lever < uimeta::hud2p::kLeverPartialHi;
         revealIn.speedSteady = m.protect >= 0 || (partial && m.adapt.needs.throttleReadout) ||
@@ -612,6 +612,55 @@ void DrawUnder(const FrameState& st, const bool back[2])
     hud2kit::SetKeepDestAlpha();
 }
 
+// ---------------------------------------------------------------- the arch's frame (hud_arch 1, the host's: hud2_frame.h)
+static reticleview::Settings ArchSettings(const DrawIn& in)
+{
+    return {in.parts.opt.hudNumbers, false, in.parts.rows.skinMotion};
+}
+
+bool ArchWanted(const reticlemodel::Model& m, const DrawIn& in, FrameState& st, int sw, int sh, double now, reticleview::Out& out)
+{
+    reticleview::State& a = st.arch;
+    if (in.parts.opt.hudArch != 1)
+    {
+        if (a.flying || a.geoSet || a.last >= 0)
+            a = reticleview::State(); // (at rest: a record leaves it out)
+        return false;
+    }
+    if (m.flying)
+        return true;
+    reticleview::Build(m, nullptr, {static_cast<float>(sw), static_cast<float>(sh), 1, nullptr}, ArchSettings(in), {now}, 0, a,
+                       out); // (not flying: the state to rest)
+    return false;
+}
+
+static float ArchWidth(const std::wstring& s, float size, float track) { return hud2kit::TextWidth(s, size, track); }
+static bool ArchInk(const std::wstring& s, float size, float& top, float& bottom) { return hud2kit::TextInk(s, size, top, bottom, false); }
+
+void ArchBuild(const reticlemodel::Model& m, const reticlelook::Look* look, const DrawIn& in, FrameState& st, int sw, int sh,
+               double now, reticleview::Out& out)
+{
+    const uiopt::UiOptions& o = in.parts.opt;
+    const Layout& L = st.L;
+    const float W = static_cast<float>(sw), H = static_cast<float>(sh);
+    const reticleview::Settings set = ArchSettings(in);
+    // its size between the bottom panels (the ship panel, the loadout), as lane halo's prototype fed it (hud2.cpp at 74ff0872)
+    float rects[8];
+    int n = 0;
+    if (L.shipX1 > L.shipX0 && L.shipY1 > L.shipY0)
+        rects[n * 4] = L.shipX0, rects[n * 4 + 1] = L.shipY0, rects[n * 4 + 2] = L.shipX1, rects[n * 4 + 3] = L.shipY1, ++n;
+    if (L.loX1 > L.loX0 && L.loY1 > L.loY0)
+        rects[n * 4] = L.loX0, rects[n * 4 + 1] = L.loY0, rects[n * 4 + 2] = L.loX1, rects[n * 4 + 3] = L.loY1, ++n;
+    const float fit = reticleview::FitPanels(W, H, rects, n, set.energyBand);
+    // its light: the ring's own this frame (Draw: HUD 2's fade, hud_opacity, FLUF's step back, the contextual fade of the
+    // centre)
+    const bool focus = st.m.presetDrawn == hud2preset::Focus;
+    const float base = st.t * std::clamp(o.hudOpacity / 100.0f, 0.4f, 1.0f);
+    const float fade = base * in.dim[DimRing] * st.f.ringOn * (focus || o.hudFade <= 0 ? 1.0f : st.f.ring);
+    static const reticleview::Metrics kText{ArchWidth, ArchInk}; // (the kit's measures at the open pass's text size)
+    reticleview::Build(m, look, {W, H, fit, &kText}, set, {now}, std::clamp(fade, 0.0f, 1.0f), st.arch, out);
+}
+
 void Draw(const FrameHost& host, const DrawIn& in, FrameState& st)
 {
     BindParts(host, in.parts, st.parts);
@@ -636,10 +685,10 @@ void Draw(const FrameHost& host, const DrawIn& in, FrameState& st)
     // the goal panel / picker / wheel open over the right half: the threat / contact list under them steps back (its rows
     // read through the goal panel's glass)
     const float listDim = c.modal ? 0.12f : 1.0f;
-    // One value, one place (the lint's value.twice; UI_HUD2_PRESETS.md 1.7: "a value may move (handover), never show in
+    // One value, one place (the lint's value.twice; hud2_presets.md 1.6: "a value may move (handover), never show in
     // two visible places at once"): a goto / dock chip's object IS the selected target (manDest = Upper(tName)), a lane's
     // far end may be - while the card names it, the chip's object hands over to the card (the card's fade: 1 = the card
-    // alone, 0 = the chip's again, e.g. in the letterbox where only the chip stays). The card is the target's home (1.7
+    // alone, 0 = the chip's again, e.g. in the letterbox where only the chip stays). The card is the target's home (1.6
     // "identity ... at the thing"; 2.1 Other contexts: "Dock: chip + queue / bay", "lane: chip + bar + ETA").
     m.destOnCard = m.target && !m.manDest.empty() && str::Upper(m.tName) == m.manDest
                        ? Clampf(st.f.target / 0.75f, 0.0f, 1.0f) // (0.75 = the card's level on a lane ride)
@@ -650,11 +699,15 @@ void Draw(const FrameHost& host, const DrawIn& in, FrameState& st)
         for (int i = 0; i < m.nEscorts && i < 3; ++i)
             if (str::Upper(m.escorts[i].name) == m.manDest)
                 m.destOnCard = 1.0f;
-    // Focus (UI_HUD2_PRESETS.md 2.2): its own nav form, card, bottom-left text, fire strip and reticle (hud2_parts.cpp's
+    // Focus (hud2_presets.md 2.2): its own nav form, card, bottom-left text, fire strip and reticle (hud2_parts.cpp's
     // Focus parts); the context line, the alert and the keyboard form's list as Standard's
     const bool focus = m.presetDrawn == hud2preset::Focus;
     const bool list = ListShown(st, in.combat, o.hudThreats);
-    // The centre and what stands at the objects in space first, the panels over them (GitHub issue 77, the owner: "the
+    // PX4's panels (hud_panels 1: the game's host draws them over this pass, hud2.cpp Px4Pass): the target card with its
+    // list, the loadout and its fire strip, the cue and the targeting display are theirs, so these give their places - only
+    // on a frame the filler ran flying (its carry primed, recorded: FrameState::px4), so a frame PX4 does not draw keeps HUD 2's
+    const bool px4 = o.hudPanels == 1 && st.px4.primed;
+    // The centre and what stands at the objects in space first, the panels over them (GitHub issue 77, the maintainer: "the
     // loadout HUD element, like all other space flight HUD elements, should draw last"): the target's name block, its
     // carets and the other ships' marks travel with the ships and can pass behind a corner panel; the ring and the cue
     // stand at the centre, under the targeting display that crosses them (its caret over the arcs, motion p2l)
@@ -663,22 +716,28 @@ void Draw(const FrameHost& host, const DrawIn& in, FrameState& st)
     StepTargetForm(m, L, st.formDt, motion, st.f.ringOn * (focus || o.hudFade <= 0 ? 1.0f : st.f.ring) > 0.5f);
     st.formDt = 0;
     RecordTag("ring"); // (DrawRing tags its elements itself: ring.shield, ring.speed, ring.cruise, ...)
+    // The arch (hud_arch 1) carries the ring's values when its host built it for this frame, before this pass (hud2.cpp
+    // ArchPass: st.arch flying with a geometry, or one a record holds by its key): the ring keeps what belongs at the aim
+    // point, the split arcs go (lane halo's prototype, hud2_parts.cpp / hud2_frame.cpp at 74ff0872). A record made before
+    // the arch was drawn holds st.arch at rest: the ring as it drew.
+    const bool arch = o.hudArch == 1 && st.arch.flying && st.arch.geoSet && (st.arch.geo.ok || reticleview::Owed(st.arch));
     if (focus)
     {
         FocusVis v;
         v.shield = st.f.arcShield, v.hull = st.f.arcHull, v.power = st.f.arcPower, v.band = st.f.band, v.speed = st.f.speed;
         v.fight = st.rv.fight, v.readout = st.focusReadout;
-        DrawSplitArcs(m, L, base * fRing, v);
+        DrawSplitArcs(m, L, arch ? 0.0f : base * fRing, v);
     }
     else if (st.f.ring > 0.01f || true)
         DrawRing(m, L, base * fRing * (m.presetDrawn == hud2preset::Focus || o.hudFade <= 0 ? 1.0f : st.f.ring),
-                 st.f.ring); // (CONTEXTUAL, 0.2.1: the speed and the cruise readout go with the ring - DrawRing keeps
-                             // them at 60 % of a dimmed ring, the old CALM DIMS)
-    DrawCue(m, L, base * fRing, motion);
-    if ((in.formOn || !st.sim.empty()) && !m.cine)
+                 st.f.ring, arch); // (CONTEXTUAL, 0.2.1: the speed and the cruise readout go with the ring - DrawRing keeps
+                                   // them at 60 % of a dimmed ring, the old CALM DIMS)
+    if (!px4)
+        DrawCue(m, L, base * fRing, motion);
+    if ((in.formOn || !st.sim.empty()) && !m.cine && !px4)
     {
         RecordTag("target.form");
-        DrawTargetForm(m, L, base * (st.t >= 1 ? 1.0f : st.t), motion);
+        DrawTargetForm(m, L, base * (st.t >= 1 ? 1.0f : st.t));
     }
     part(-1, -1);
     RecordTag("nav");
@@ -690,7 +749,7 @@ void Draw(const FrameHost& host, const DrawIn& in, FrameState& st)
         ns.scrimR = st.navScrim[2], ns.scrimB = st.navScrim[3], ns.textOut = st.navScrim, ns.artOut = st.radArt;
         st.navRight = DrawNav(m, L, base * fNav * st.f.nav, ns, &st.navBottom); // (the slide is an offset: the edge is without it)
     }
-    if (st.f.target > 0.01f)
+    if (st.f.target > 0.01f && !px4)
     {
         part(1, -1);
         RecordTag("card");
@@ -720,7 +779,7 @@ void Draw(const FrameHost& host, const DrawIn& in, FrameState& st)
         RecordTag("enemycue");
         DrawEnemyCue(m, L, base * st.f.enemyCue * (1 - st.f.target) * fTgt);
     }
-    if (m.kbm && list) // the keyboard form's list stands without a target too
+    if (m.kbm && list && !px4) // the keyboard form's list stands without a target too
     {
         part(1, -1);
         RecordTag("list");
@@ -735,12 +794,12 @@ void Draw(const FrameHost& host, const DrawIn& in, FrameState& st)
         else
             DrawShip(m, L, base * st.f.ship * fShip);
     }
-    if (st.f.loadout > 0.01f)
+    if (st.f.loadout > 0.01f && !(host.typeBlock && host.typeBlock()) && !px4)
     {
         part(1, 1);
         RecordTag("loadout");
         const float lo = base * st.f.loadout * (in.promptVisible ? 0.25f : 1.0f) * fLo; // the prompt bar sits over it
-        if (focus) // (in a fight the launcher's count is the band's MSL n: one home, 1.7 pair 5)
+        if (focus) // (in a fight the launcher's count is the band's MSL n: one home, hud2_presets.md 1.6 pair 5)
             DrawFireStrip(m, L, lo, !st.rv.fight);
         else
             DrawLoadout(m, L, lo);

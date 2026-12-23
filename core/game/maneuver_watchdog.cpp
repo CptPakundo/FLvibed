@@ -1,6 +1,8 @@
 // The maneuver watchdog of the player's game maneuvers, run each frame, whoever flies (maneuver_watchdog.h).
 #include "game/maneuver_watchdog.h"
 
+#include "clock.h"
+
 #include "dimouse.h"
 #include "game/ai.h"
 #include "game/events.h"
@@ -14,7 +16,7 @@ namespace mwatch
 {
 static bool g_testStall = false; // `watchdog test`: the maneuver reads as stopped
 
-// The maneuver watchdog (setting `maneuver_watchdog`; rule and the why: maneuver_watch.h). The owner's M01 report: a
+// The maneuver watchdog (setting `maneuver_watchdog`; rule and the why: maneuver_watch.h). The maintainer's M01 report: a
 // formation with the Brandt stalled at the mission's LockManeuvers (constant hard turn, 0 m/s, the convoy gone). While a
 // game formation / goto / dock runs outside the Advanced Autopilot, a stall far from the goal logs one snapshot and
 // issues the same maneuver again the game's way (target the leader / goal, the player's maneuver dispatcher
@@ -25,7 +27,7 @@ void Frame()
     static int lastOp = -1;
     static u32 goal = 0;      // goto / dock: the target when the op began; formation: the ship the player formed on
     static float lastSteerAt = -100;
-    const float t = static_cast<float>(GetTickCount()) * 0.001f;
+    const float t = static_cast<float>(flclock::WallMs()) * 0.001f;
     mwatch::Sample s;
     s.t = t;
     space::Pilot p;
@@ -51,16 +53,16 @@ void Frame()
         views::padflight.Raw(pad, &padButtons);
     const float stick = (std::max)((std::max)(fabsf(pad[0]), fabsf(pad[1])), (std::max)(fabsf(pad[2]), fabsf(pad[3])));
     const u32 mouseAt = dimouse::LastRealTick();
-    if (stick > 0.2f || (mouseAt && GetTickCount() - mouseAt < 1000))
+    if (stick > 0.2f || (mouseAt && flclock::WallMs() - mouseAt < 1000))
         lastSteerAt = t;
     s.maneuver = known && space::ShipMotionOf(space::PlayerShipId(), m) && m.ok;
     s.key = (static_cast<unsigned>(p.op) << 24) ^ to;
-    s.autopilot = views::ApActive();
+    s.autopilot = views::ApSteers();
     s.steering = t - lastSteerAt < 1.0f;
     if (p.op == ai::OpDock && hostcalls::g.DockReply)
     {
         u32 ship = 0, replyKind = 0, response = 0;
-        s.queued = hostcalls::g.DockReply(&ship, &replyKind, &response) && replyKind == 0 && response == 3; // (FREELANCER_RE "Docking")
+        s.queued = hostcalls::g.DockReply(&ship, &replyKind, &response) && replyKind == 0 && response == 3; // (docs\game\flight.md "Docking")
     }
     if (s.maneuver)
     {
@@ -74,10 +76,10 @@ void Frame()
     const char* opName = p.op == ai::OpGoto ? "goto" : p.op == ai::OpDock ? "dock" : "formation";
     if (dec.snapshot)
     {
-        const u32 now = GetTickCount();
+        const u32 now = flclock::WallMs(); // (the pad's and keys' stamps below are flclock's too: device.cpp)
         const u32 padAt = views::padflight.LastPadTick ? views::padflight.LastPadTick() : 0, kbmAt = views::padflight.LastKbmTick ? views::padflight.LastKbmTick() : 0;
-        // the leader / goal as the game reports it (the owner's 4 Nov report: the stall began as the convoy docked with
-        // a trade lane - a formation follower runs a copy of its leader's dock, docs\FREELANCER_RE.md "Formation")
+        // the leader / goal as the game reports it (the maintainer's 4 Nov report: the stall began as the convoy docked with
+        // a trade lane - a formation follower runs a copy of its leader's dock, docs\game "Formation")
         int lDock = -1, lLane = -1, lJump = -1;
         float lSpeed = -1;
         for (const space::Contact& c : space::Contacts())
@@ -106,9 +108,9 @@ void Frame()
         u32 on = goal && space::ObjectPos(goal, tmp) ? goal : p.op == ai::OpFormation ? p.leader : 0;
         const u32 before = p.target;
         bool targeted = on && (before == on || space::SetTarget(on));
-        // Left first, then issued again - the player's own way out (the owner's 4 Nov report: the same formation issued on
+        // Left first, then issued again - the player's own way out (the maintainer's 4 Nov report: the same formation issued on
         // a ship still in it got reply -1 twice and the ship kept turning in place; free flight twice, then FORMATION,
-        // got reply 0 and no stall followed). The op changes in the frame of the call (FREELANCER_RE "Maneuvers").
+        // got reply 0 and no stall followed). The op changes in the frame of the call (docs\game\flight.md "Maneuvers").
         if (targeted)
             ai::FreeFlight();
         const bool ok = targeted && ai::Maneuver(p.op, false);

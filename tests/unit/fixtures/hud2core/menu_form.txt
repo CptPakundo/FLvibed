@@ -1,0 +1,65 @@
+# The window kit's field row and its free pane (h2_window.h kCellField, kPaneFree): the character's making - at the left the room where the game's
+# own figure stands, undimmed and with nothing drawn in it; at the right the name being typed (its caret, how many letters of how many, what it
+# takes), a long field not typed in, a short one, what it is about, and what the page does
+given.scene = 2
+given.w = 1920
+given.h = 1080
+given.t = 1
+
+input.device = 0
+input.family = 0
+
+windows[0].id = "page"
+windows[0].frame = 1
+windows[0].dim = true
+windows[0].ax = 0.5
+windows[0].ay = 0.5
+windows[0].panes[0].kind = 6
+windows[0].panes[0].col = 0
+windows[0].panes[0].chars = 26
+windows[0].panes[0].lines = 6
+windows[0].panes[0].fewest = 4
+windows[0].panes[1].kind = 0
+windows[0].panes[1].at = 0
+windows[0].panes[1].col = 1
+windows[0].panes[1].chars = 46
+windows[0].panes[1].lines = 3
+windows[0].panes[2].kind = 1
+windows[0].panes[2].at = 0
+windows[0].panes[2].col = 1
+windows[0].panes[2].by = 1
+windows[0].panes[2].chars = 46
+windows[0].panes[2].lines = 4
+windows[0].panes[2].fewest = 1
+windows[0].panes[3].kind = 2
+windows[0].panes[3].col = 1
+windows[0].lists[0].title.s = "CREATE CHARACTER"
+windows[0].lists[0].focus = 0
+windows[0].lists[0].scroll = -1
+windows[0].lists[0].rows[0].name.s = "NAME"
+windows[0].lists[0].rows[0].sub.s = "Up to 23 characters, no spaces"
+windows[0].lists[0].rows[0].sub.tone = 1
+windows[0].lists[0].rows[0].cells[0].kind = 2
+windows[0].lists[0].rows[0].cells[0].text.s = "Edison_Trent"
+windows[0].lists[0].rows[0].cells[0].most = 23
+windows[0].lists[0].rows[0].cells[0].caret = 12
+windows[0].lists[0].rows[1].name.s = "ACCOUNT"
+windows[0].lists[0].rows[1].sub.s = "0-9, A-F and -"
+windows[0].lists[0].rows[1].sub.tone = 1
+windows[0].lists[0].rows[1].cells[0].kind = 2
+windows[0].lists[0].rows[1].cells[0].text.s = "01ab-23cd-45ef-67ab-89cd-01ef-23ab-45cd"
+windows[0].lists[0].rows[1].cells[0].most = 40
+windows[0].lists[0].rows[2].name.s = "PING TIMES ABOVE"
+windows[0].lists[0].rows[2].cells[0].kind = 2
+windows[0].lists[0].rows[2].cells[0].text.s = "300"
+windows[0].lists[0].rows[2].cells[0].most = 4
+windows[0].cards[0].name.s = "FREELANCER"
+windows[0].cards[0].paras[0].text.s = "You start on Planet Manhattan in the New York system with a ship of your own and a little money."
+windows[0].acts[0].id = "create"
+windows[0].acts[0].word = "CREATE"
+windows[0].acts[0].key.glyph = 0
+windows[0].acts[0].key.key = none
+windows[0].acts[1].id = "cancel"
+windows[0].acts[1].word = "CANCEL"
+windows[0].acts[1].key.glyph = 1
+windows[0].acts[1].key.key = none

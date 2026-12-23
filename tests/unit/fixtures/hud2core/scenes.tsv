@@ -1,0 +1,266 @@
+# The scenes `flbench core --decisions` judges (tools\bench\flight\decisions.cpp; lane.ps1 verify runs it): the models laid one
+# over the other, a TAB, the decided elements the scene must show at 1920x1080, 1280x1024, 800x600, 3840x2160 and 1280x800 (more may show), or - for one that
+# draws nothing; then, for a state no fact holds, a TAB and the scene's own options (@<file>: a file of the repository).
+# Every model of this folder stands in a scene, every scene's models stand here, every element of the renderer and every decided
+# row a frame draws stands in one and no two scenes draw the same, else the run fails. A model whose header says "# over: ..." states its facts in place of those
+# before it. The cockpit view is a scene whose own ship stands nowhere on the screen (fight+threats; from outside: +outside).
+calm	arch weapons pad
+calm+asleep	-
+calm+bars+subs	subs
+calm+autopilot	arch weapons pad
+calm+edges	arch weapons pad nn ownship notice prompts
+calm	arch weapons pad	--timeline @tools\bench\timelines\life_good.tsv --at 0.5
+calm+objective	arch weapons pad objective
+calm+sense	arch list weapons pad sense
+dock_live_equipment	window0
+dock_live_market	window0
+dock_live_inventory	window0
+dock_live_status	window0
+dock_live_log	window0
+dock_live_info	window0
+dock_live_map	window0 window4
+dock_live_map_ask	window0 window4
+dock_live_chat	window0
+dock_live_group	window0
+dock_popup	window0 window4
+dock_ships	window0
+dock_ships+large	window0
+dock_jobs+large	window0
+dock_live_equipment+large	window0
+dock_live_market+large	window0
+dock_two_lists	window0
+dock_two_lists	window0	--house LI
+menu_form	window0
+menu_form+letters	window0 window1
+menu_strip	window0
+menu_table	window0
+calm+underway	arch weapons pad
+fight	arch card list weapons pad
+fight+comm	arch card list weapons pad comm	--picture 100=@docs\data\images\logo\icon-256.png
+fight+edges	arch card list weapons pad nn notice prompts
+# a held contact's long name: the list as wide as it asks, the name whole at 1920x1080 (list.width; OW 1157)
+fight+longname	arch card list weapons pad
+fight+middle	arch card list weapons pad middle travel
+fight+middle+travel	arch card list weapons pad middle travel navline
+fight+rowhit	arch card list weapons pad
+# typed with the pad: its letter block over the supplies, every panel in its place
+fight+talk+typing_pad	arch card list weapons pad typing chat spoken tooltip
+fight+threats	arch card list weapons pad warnings sphere
+fight+threats+outside+around_ship	arch card list weapons pad warnings sphere
+fight+travel	arch card list weapons pad travel navline
+lb_fight	arch card list weapons pad
+lb_fight+groups_edit	arch card list weapons pad
+# ten guns: the editor's list under its words, scrolled, with its position bar
+lb_fight+groups_ten	arch card list weapons pad
+lb_fight+groups_ten+small	arch card list weapons pad
+lb_fight+groups_ten+large	arch card list weapons pad
+lb_fight+lb_goals	arch card list weapons pad goals
+fight+keyboard+goals_keys	arch card list weapons pad goals
+lb_fight+lb_map1	arch card list weapons pad lbtop
+lb_fight+lb_part	arch card list weapons pad
+# all five actions of a ship with parts in the card's drawer: its list clear of the outline, at Normal and Large (h2_lb.cpp LayLines)
+lb_fight+edges+lb_map1+lb_five+wire+speaking	arch card list weapons pad nn spoken lbtop
+lb_fight+edges+lb_map1+lb_five+wire+speaking+large	arch card list weapons pad nn spoken lbtop
+# ... the fullest the screen is: pilots on two lines, someone speaking, without the threat scope and with it
+lb_fight+edges+lb_map1+lb_five+names_two+wire+speaking+large	arch card list weapons pad nn spoken lbtop
+lb_fight+edges+threats+lb_map1+lb_five+names_two+wire+speaking+large	arch card list weapons pad nn spoken sphere lbtop
+lb_fight+lb_map1+lb_friend	arch card list weapons pad lbtop
+lb_fight+lb_map1+lb_station	arch card list weapons pad lbtop
+lb_fight+lb_map1+lb_arch	arch card list weapons pad lbhints lbtop
+# the notice under the card, the card's actions in its own drawer (OW 2576)
+lb_fight+edges+lb_map1	arch card list weapons pad nn notice lbtop
+# the card's drawer open on its actions, the own ship's tag and the notice under it
+calm_unread+edges+lb_map1	arch card weapons pad nn ownship notice lbtop
+lb_fight+lb_picker	arch card list weapons pad picker
+lb_fight+lb_shoulders	arch card list weapons pad
+lb_free	arch list weapons pad nearest
+lb_free+lb_map1_free	arch list weapons pad nearest lbtop
+lb_torponly	arch weapons pad
+lb_torponly+lb_shoulders	arch weapons pad
+low	arch card list weapons pad
+noweapons	arch card list pad
+noweapons+groups_two	arch card list weapons pad
+noweapons+groups_none	arch card list weapons pad
+rest	arch card list weapons pad
+unknown	-
+# the own ship's states
+fight+edges+shield_down	arch card list weapons pad nn warnings
+fight+edges+hull_critical	arch card list weapons pad nn warnings
+calm+engine_kill	arch weapons pad
+calm+reverse	arch weapons pad
+calm+burner	arch weapons pad
+calm+charge	arch weapons pad
+calm+cruise	arch weapons pad
+calm+edges+disrupted	arch weapons pad nn
+# the arch and the damage: the burner, the cruise charge, a charge called off, the generator destroyed, a launcher shot off, the target
+# beyond the launchers' reach, the hull low with its embers
+fight+edges+launchers+middle	arch card list weapons pad nn notice prompts middle travel	--timeline @tools\bench\timelines\core_flight_life.tsv --at 1.2
+fight+edges+launchers+middle	arch card list weapons pad nn notice prompts middle travel	--timeline @tools\bench\timelines\core_flight_life.tsv --at 5
+fight+edges+launchers+middle	arch card list weapons pad nn notice prompts middle travel	--timeline @tools\bench\timelines\core_flight_life.tsv --at 9.1
+fight+edges+launchers+middle	arch card list weapons pad nn notice prompts middle travel	--timeline @tools\bench\timelines\core_flight_life.tsv --at 19.6
+fight+edges+launchers+middle	arch card list weapons pad nn notice prompts middle travel	--timeline @tools\bench\timelines\core_flight_life.tsv --at 23.3
+fight+edges+launchers+middle	arch card list weapons pad nn notice prompts middle travel	--timeline @tools\bench\timelines\core_flight_life.tsv --at 24.5
+fight+edges+launchers+middle	arch card list weapons pad nn notice prompts middle travel	--timeline @tools\bench\timelines\core_flight_life.tsv --at 27.5
+fight+comm+options_on	arch card list weapons pad comm	--picture 100=@docs\data\images\logo\icon-256.png
+fight	arch card list weapons pad	--timeline @tools\bench\timelines\core_arch_underfire.tsv --at 2.9
+fight	arch card list weapons pad	--timeline @tools\bench\timelines\core_arch_battery.tsv --at 1.3
+fight	arch card list weapons pad	--timeline @tools\bench\timelines\core_damage_rows.tsv --at 12.2
+fight	arch card list weapons pad	--timeline @tools\bench\timelines\core_damage_droppers.tsv --at 4.5
+fight	arch card list weapons pad	--timeline @tools\bench\timelines\core_arch_break.tsv --at 2.3
+# the target, the aim, the weapons, the bindings
+fight+middle+capital	arch card list weapons pad middle travel
+# the chosen group's guns short of the target: its number at the cursor hollow (OW 2325)
+fight+middle+out_of_reach	arch card list weapons pad middle travel
+# the context prompts at rest (OW 2324): faded out 4 s after they came, their place kept
+fight+edges	arch card list weapons pad nn notice	--timeline @tools\bench\timelines\core_prompts_rest.tsv --at 4.6
+# a pirate's demand: the question's box over a flight that runs on - twelve seconds into its 20, on the keys, with the longest words
+fight+edges+demand	arch card list weapons pad nn notice window0	--timeline @tools\bench\timelines\core_demand.tsv --at 12
+fight+middle+travel+keyboard+demand+demand_keys	arch card list weapons pad middle travel window0
+fight+edges+demand+demand_long	arch card list weapons pad nn notice window0
+fight+friend	arch card list weapons pad
+fight+wire	arch card list weapons pad
+# the target list's rows: every kind of icon and meter, the longest names, the HUD's size Large, the house with the tallest rows
+fight+rows	arch card list weapons pad
+fight+rows_long	arch card list weapons pad
+fight+rows+large	arch card list weapons pad
+fight+rows	arch card list weapons pad	--house KU
+fight+edges+rows	arch card list weapons pad nn notice prompts	--house LI
+fight+middle+offscreen	arch card list weapons pad middle travel
+# one pointer an object off the screen (12 Dec 23:10): the targeted waypoint's edge arrow in its colour; unplaced, its small arrow
+fight+waypoint_target	arch card list weapons pad travel
+fight+waypoint_target+no_bearing	arch card list weapons pad travel
+fight+middle+waypoint_on_target	arch card list weapons pad middle travel
+fight+middle+snap	arch card list weapons pad middle travel
+fight+middle+launchers	arch card list weapons pad middle travel
+fight+many_guns	arch card list weapons pad
+fight+keyboard	arch card list weapons pad
+fight+keyboard+tabs	arch card list weapons pad
+# the tabs in Liberty's face, wider than the base's: the names smaller where the row is narrow (800 x 600; list.tabs.small)
+fight+keyboard+tabs	arch card list weapons pad	--house LI
+fight+middle+edges+keyboard+maneuvers+nn_windows	arch card list weapons pad middle travel nn notice prompts
+calm+edges+keyboard+maneuvers+nn_windows	arch weapons pad nn notice prompts
+fight+rebound	arch card list weapons pad
+fight	arch card list weapons pad	--pad down
+# every ship and all loot in view marked by standing, the players' names, the hostiles' and the mission's arrows at the edge
+fight+marks	arch card list weapons pad travel
+# what happens round him
+fight+threats+tail	arch card list weapons pad warnings sphere
+fight+threats+keyboard+tabs+wing	arch card list weapons pad warnings sphere
+# the allies at the list's foot (OW 2665): one, three, five under SHIPS (two of them over it); and the list awake in calm (OW 2667)
+fight+keyboard+tabs+ally_one	arch card list weapons pad
+fight+keyboard+tabs+ally_five	arch card list weapons pad
+fight+threats+keyboard+tabs+ally_three	arch card list weapons pad warnings sphere
+fight+threats+keyboard+tabs+ally_long	arch card list weapons pad warnings sphere
+calm+keyboard+tabs+awake	arch list weapons pad
+calm+edges+docking	arch weapons pad nn ownship notice prompts
+calm+edges+formation	arch weapons pad nn ownship notice prompts
+calm+edges+radiation	arch weapons pad nn ownship notice prompts
+calm+edges+speedrun	arch weapons pad nn ownship notice prompts
+calm+edges+objective+speaking	arch weapons pad nn spoken
+fight+keyboard+talk+long_line	arch card list weapons pad typing chat spoken tooltip
+# what players and the server write in multiplayer, each in its channel's colour, after a spoken line
+fight+keyboard+mpchat	arch card list weapons pad chat
+fight+threats+outside+travel	arch card list weapons pad warnings sphere travel navline
+fight+line_ahead	arch card list weapons pad navline	--line-ahead 100000
+fight+travel+line_behind	arch card list weapons pad travel navline
+# the head of who speaks, a still of it: beside the line (alone: fight+comm), and his bold look of it
+calm+edges+objective+speaking+comm	arch weapons pad nn spoken	--picture 100=@docs\data\images\logo\icon-256.png
+fight+comm	arch card list weapons pad comm	--picture 100=@docs\data\images\logo\icon-256.png --edges-look B2
+# a fight said to be calm: the same facts in the calm's colours, so a fight never stands drawn in them (the list hidden whole
+# in calm: list.tabs.calm); and with the keyboard and mouse the pointer over the list's place, mouse flight off: the list shown
+# there in the calm's colours, its tabs with it (calm.reveal; the clip: calm_reveal_clip.tsv); the pointer elsewhere: the chat and
+# the typing box over the hidden list's kept place (calm.chat.stays), a cue's bare row at its foot
+fight	arch card weapons pad	--situation calm
+fight+keyboard+tabs+hover	arch card list weapons pad	--situation calm
+fight+keyboard+tabs+talk+sense	arch card list weapons pad typing chat spoken sense	--situation calm
+# the HUD's sizes
+fight+middle+edges+small	arch card list weapons pad middle travel nn notice prompts
+fight+middle+edges+large	arch card list weapons pad middle travel nn notice prompts
+# the fullest screens at Small and Large (Normal's stands above): what the screen space limit is measured on (tools\bench\flight\space.h)
+fight+middle+edges+keyboard+maneuvers+nn_windows+small	arch card list weapons pad middle travel nn notice prompts
+lb_fight+edges+lb_map1+large	arch card list weapons pad nn notice lbtop
+# LB held while someone speaks, the card's drawer at its four items: the fullest frames at each size, the threat scope shut and open - what LB's own ceiling is measured on (OW 2579, 2570, space.h kLbHeld, kLbScope); the spoken line over the card's drawer (OW 2578)
+lb_fight+edges+lb_map1+lb_friend+wire+speaking	arch card list weapons pad nn spoken lbtop
+lb_fight+edges+lb_map1+lb_friend+wire+speaking+small	arch card list weapons pad nn spoken lbtop
+lb_fight+edges+lb_map1+lb_friend+wire+speaking+large	arch card list weapons pad nn spoken lbtop
+lb_fight+edges+lb_map1+names_two+lb_friend+wire+speaking+large	arch card list weapons pad nn spoken lbtop
+lb_fight+edges+lb_map1+names_two+ally_target+wire+speaking+large	arch card list weapons pad nn spoken lbtop
+lb_fight+edges+threats+lb_map1+lb_friend+wire+speaking	arch card list weapons pad nn spoken sphere lbtop
+lb_fight+edges+threats+lb_map1+lb_friend+wire+speaking+small	arch card list weapons pad nn spoken sphere lbtop
+lb_fight+edges+threats+lb_map1+lb_friend+wire+speaking+large	arch card list weapons pad nn spoken sphere lbtop
+lb_fight+edges+threats+lb_map1+names_two+lb_friend+wire+speaking+large	arch card list weapons pad nn spoken sphere lbtop
+lb_fight+edges+threats+lb_map1+names_two+ally_target+wire+speaking+large	arch card list weapons pad nn spoken sphere lbtop
+# a line spoken to the player over the mouse's own panels, its drawer out of the maneuver row, the threat scope shut and open: the ceiling while
+# someone speaks (space.h kSpoken)
+fight+middle+edges+keyboard+maneuvers+nn_windows+speaking	arch card list weapons pad middle travel nn notice prompts spoken
+fight+middle+edges+keyboard+maneuvers+nn_windows+speaking+small	arch card list weapons pad middle travel nn notice prompts spoken
+fight+middle+edges+keyboard+maneuvers+nn_windows+speaking+large	arch card list weapons pad middle travel nn notice prompts spoken
+fight+middle+edges+keyboard+maneuvers+nn_windows+threats+speaking	arch card list weapons pad middle travel nn notice prompts spoken sphere
+fight+middle+edges+keyboard+maneuvers+nn_windows+threats+speaking+small	arch card list weapons pad middle travel nn notice prompts spoken sphere
+fight+middle+edges+keyboard+maneuvers+nn_windows+threats+speaking+large	arch card list weapons pad middle travel nn notice prompts spoken sphere
+# ... and the same with the threat scope open, at Normal, Small and Large: what its own ceiling is measured on (OW 2566, 2570, space.h kScopeOpen)
+fight+middle+edges+keyboard+maneuvers+nn_windows+threats	arch card list weapons pad middle travel nn notice prompts sphere
+fight+middle+edges+keyboard+maneuvers+nn_windows+threats+small	arch card list weapons pad middle travel nn notice prompts sphere
+fight+middle+edges+keyboard+maneuvers+nn_windows+threats+large	arch card list weapons pad middle travel nn notice prompts sphere
+fight+middle+edges+keyboard+maneuvers+nn_windows+threats+tabs+large	arch card list weapons pad middle travel nn notice prompts sphere
+fight+middle+edges+keyboard+maneuvers+nn_windows+threats+tabs+names_two+large	arch card list weapons pad middle travel nn notice prompts sphere
+fight+middle+edges+keyboard+maneuvers+nn_windows+threats+tabs+names_two+ally_target+large	arch card list weapons pad middle travel nn notice prompts sphere
+fight+middle+edges+keyboard+maneuvers+nn_windows+names_two+large	arch card list weapons pad middle travel nn notice prompts
+fight+middle+edges+keyboard+threats+tabs+ally_target+large	arch card list weapons pad middle travel nn notice prompts sphere
+# the fullest ships the player can fly, their longest names: at rest and with LB held, Normal and Large
+noweapons+full_turrets	arch card list weapons pad
+noweapons+full_turrets+large	arch card list weapons pad
+noweapons+full_turrets+lb_map1	arch card list weapons pad lbtop
+noweapons+full_turrets+lb_map1+large	arch card list weapons pad lbtop
+noweapons+full_missiles	arch card list weapons pad
+noweapons+full_missiles+large	arch card list weapons pad
+noweapons+full_missiles+lb_map1	arch card list weapons pad lbtop
+noweapons+full_missiles+lb_map1+large	arch card list weapons pad lbtop
+# ... in the looks whose letters, cut corners and arches leave them the least room: a name on two lines at most, the button to be held says HOLD (his shoulders,
+# LB up too), the list and the box beside the arch as each look draws it
+noweapons+full_missiles+lb_shoulders+large	arch card list weapons pad
+noweapons+full_missiles+lb_map1+large	arch card list weapons pad lbtop	--house OR
+noweapons+full_missiles+lb_map1+large	arch card list weapons pad lbtop	--house BD
+noweapons+full_missiles+lb_map1+large	arch card list weapons pad lbtop	--house BR
+noweapons+full_missiles+lb_map1+large	arch card list weapons pad lbtop	--house BW
+noweapons+full_missiles+lb_map1+large	arch card list weapons pad lbtop	--house CO
+noweapons+full_missiles+lb_map1+large	arch card list weapons pad lbtop	--house CV
+noweapons+full_missiles+lb_map1+large	arch card list weapons pad lbtop	--house KU
+noweapons+full_missiles+lb_map1+large	arch card list weapons pad lbtop	--house LI
+noweapons+full_missiles+lb_map1+large	arch card list weapons pad lbtop	--house PI
+noweapons+full_missiles+lb_map1+large	arch card list weapons pad lbtop	--house RH
+noweapons+full_missiles+large	arch card list weapons pad	--house BW
+noweapons+full_turrets+large	arch card list weapons pad	--house BW
+noweapons+full_turrets+lb_map1+large	arch card list weapons pad lbtop	--house BW
+noweapons+full_turrets+large	arch card list weapons pad	--house RH
+noweapons+full_turrets+lb_map1+large	arch card list weapons pad lbtop	--house LI
+noweapons+full_turrets+lb_map1+large	arch card list weapons pad lbtop	--house KU
+# the target's words clear of every outline that stands and whole on the screen: its arrow's by the autopilot's chip under LB, its block's at the screen's edge
+noweapons+full_turrets+lb_map1+large+target_high	arch card list weapons pad middle travel lbtop	--house RH
+noweapons+full_turrets+lb_map1+large+target_side	arch card list weapons pad middle travel lbtop	--house RH
+# the meters' patterns: the ship's equipment (its engine at rest, on its burner, in cruise), then the shield generators' other four looks
+fight+equipped	arch card list weapons pad
+# every other ship's bars in its own equipment's pictures: five generators, a Nomad's hull, allies, a protected ship, the marked target
+fight+rows+edges+bar_patterns	arch card list weapons pad nn notice prompts
+fight+rows+edges+bar_patterns	arch card list weapons pad nn notice prompts	--house KU
+fight+rows+middle+travel+bar_patterns	arch card list weapons pad middle travel navline
+calm+equipped+burner	arch weapons pad
+calm+equipped+cruise	arch weapons pad
+fight	arch card list weapons pad	--equip A
+fight	arch card list weapons pad	--equip B
+fight	arch card list weapons pad	--equip D
+fight	arch card list weapons pad	--equip E
+# each house's dress, its faces and its calm
+fight+edges	arch card list weapons pad nn notice prompts	--house LI
+calm+edges	arch weapons pad nn ownship notice prompts	--house LI
+fight+edges	arch card list weapons pad nn notice prompts	--house BR
+fight+edges	arch card list weapons pad nn notice prompts	--house KU
+fight+edges	arch card list weapons pad nn notice prompts	--house RH
+fight+edges	arch card list weapons pad nn notice prompts	--house CV
+fight+edges	arch card list weapons pad nn notice prompts	--house PI
+fight+edges	arch card list weapons pad nn notice prompts	--house BH
+fight+edges	arch card list weapons pad nn notice prompts	--house NO
+fight+edges	arch card list weapons pad nn notice prompts	--house OR
+fight+edges	arch card list weapons pad nn notice prompts	--house BW
+fight+edges	arch card list weapons pad nn notice prompts	--house CO
+fight+edges	arch card list weapons pad nn notice prompts	--house BD

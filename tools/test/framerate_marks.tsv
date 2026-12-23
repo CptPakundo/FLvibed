@@ -1,0 +1,39 @@
+file	text	kind	note
+core\game\coreframe.cpp	const bool menuOver = g_menuOver && g_frame - g_underHudFrame <= 2;	handshake	fresh: seen within the last 2 frames (a reader's frame-to-frame contract)
+core\game\coreframe.cpp	huddoor::Overlay(device, menuOver, g_frame - g_underHudFrame > 2);	handshake	fresh: seen within the last 2 frames (a reader's frame-to-frame contract)
+core\game\debugverbs.cpp	if (fired || g_shot.frames > 60)	time	a debug verb's wait for the shot: 60 frames (tests only, never a player)
+core\game\modeflow.h	return frames >= 3 ? detected : current;	handshake	the mode's debounce: 3 frames agreeing
+core\game\spawnsim.cpp	f.minRange *= 0.5;	other	a range halved once (not per frame)
+core\game\spawnsim.cpp	f.maxRange *= 0.5;	other	a range halved once (not per frame)
+core\host\uibtn.cpp	if (g_hotAny && g_hotFrame - g_hotCalled > 2)	handshake	fresh: seen within the last 2 frames (a reader's frame-to-frame contract)
+core\ui\hud_door.cpp	g_leaving = g_entry.Leave && !g_entry.Leave() && ++g_leaveFrames < 300;	time	the leave's give-up after 300 frames: 5 s at 60 fps, 1.6 s at 190 (a fail-safe only)
+core\ui\uikit.cpp	if (coreframe::g_frame - g_polledAt > 1)	handshake	a test's press: taken only while a page reads its input frame by frame
+modules\autopilot\src\autopilot_combat.cpp	const bool hopping = g.frames - g.hop.frame <= 2;	handshake	a hop seen within 2 frames
+modules\autopilot\src\autopilot_combat_defence.cpp	hitRate += (std::clamp(g.stats.lossRate / potential, 0.01f, 1.0f) - hitRate) * 0.2f;	other	sampled every 500 ms of game time (potAt), not per frame
+modules\autopilot\src\autopilot_target.cpp	const bool torpTap = g.missiles.torpFrame && g.frames - g.missiles.torpFrame <= 5;	handshake	a missile tap seen within 5 frames
+modules\autopilot\src\autopilot_target.cpp	o.planned = (g.missiles.tapFrame && g.frames - g.missiles.tapFrame <= 5) || torpTap;	handshake	a missile tap seen within 5 frames
+modules\autopilot\src\autopilot_target.cpp	o.torp = torpTap && !(g.missiles.tapFrame && g.frames - g.missiles.tapFrame <= 5);	handshake	a missile tap seen within 5 frames
+modules\autopilot\src\autopilot_target.cpp	if (torpTap && !(g.missiles.tapFrame && g.frames - g.missiles.tapFrame <= 5))	handshake	a missile tap seen within 5 frames
+modules\controller\src\impl\controller_menus.cpp	d *= 0.01f;	other	a distance weight for the affirmative button (not per frame)
+modules\controller\src\impl\controller_menus.cpp	if ((fabsf(fl::MouseX() - c.x) < 2 && fabsf(fl::MouseY() - c.y) < 2 && c.frames >= 2) || c.frames > 30)	handshake	a click's settle in frames, with a 30-frame give-up (the FLUF two-frame handshake)
+modules\controller\src\impl\controller_menus.cpp	if (c.frames >= 3)	handshake	a click's settle in frames, with a 30-frame give-up (the FLUF two-frame handshake)
+modules\controller\src\impl\controller_menus.cpp	if (!flufaware::WindowOpen(c.name) || c.frames > 30)	handshake	a click's settle in frames, with a 30-frame give-up (the FLUF two-frame handshake)
+modules\hud\src\hud2_entry.cpp	if (!basepage::Leave(first) && g_leaveFrames < 240)	time	the base page's leave give-up after 240 frames: 4 s at 60 fps, 1.3 s at 190 (a fail-safe only)
+modules\hud\src\hud2_frame.cpp	m.comm = read && subsIn.frame - st.subsSeenAt <= 2 && subs.dialogue.x1 > subs.dialogue.x0 && subs.dialogue.y0 < 0.3f;	handshake	fresh: seen within the last 2 frames (a reader's frame-to-frame contract)
+modules\hud\src\hud2_frame.cpp	f.dlg.fresh = read && subsIn.frame - st.subsSeenAt <= 2 && subs.dialogue.x1 > subs.dialogue.x0;	handshake	fresh: seen within the last 2 frames (a reader's frame-to-frame contract)
+modules\hud\src\hud2_frame.cpp	if (read && subsIn.frame - st.subsSeenAt <= 2)	handshake	fresh: seen within the last 2 frames (a reader's frame-to-frame contract)
+modules\hud\src\hud2_record.cpp	if (frames > 200 || folder.empty())	other	the recorder's frame-count argument's limit
+modules\hud\src\mapcells.cpp	if (g_drawFrames == 300 && !g_drawLogged)	other	a log line after 300 draws (logging only)
+modules\hud\src\nnpage_kit.h	if (!l && (!e.file || e.seen + 2 < g_lentFrame))	handshake	fresh: seen within the last 2 frames (a reader's frame-to-frame contract)
+modules\hud\src\windowtext.cpp	if ((s.frame == 2 && !g_inventoryFrame) || g_dropTries >= 3 || !(exe::ControlSetPosition.is(set) || exe::InventorySetPosition.is(set)))	handshake	fresh: seen within the last 2 frames (a reader's frame-to-frame contract)
+modules\hud\src\extras\shieldcue.cpp	f.r += (tint[0] - f.r) * 0.35f, f.g += (tint[1] - f.g) * 0.35f, f.b += (tint[2] - f.b) * 0.35f;	event	a colour mixed once per hit
+modules\hud\src\extras\shieldcue.cpp	c[i] = hot[i] + (red[i] - hot[i]) * m, c[i] += (tint[i] - c[i]) * 0.2f;	event	a colour mixed once per hit
+modules\subtitles\src\impl\display.cpp	if (g_hud2.frame - g_hud2.seenAt <= 2 && bus->ReadLayout(&l) && l.active)	handshake	fresh: seen within the last 2 frames (a reader's frame-to-frame contract)
+modules\subtitles\src\impl\display.cpp	if (g_hud2.frame - g_hud2.laneSeenAt <= 2 && bus->ReadLane(&ln) && ln.inUse && Shown(ln.rect))	handshake	fresh: seen within the last 2 frames (a reader's frame-to-frame contract)
+modules\hud\src\hud2_record.cpp	if (frames > 600 || folder.empty())	other	the pass recorder's frame-count argument's limit (`hud2 bench passes`)
+modules\hud\src\h2_game.cpp	bool WindowsLeave() { return g_windowsAt && coreframe::g_frame - g_windowsAt <= 2; }	handshake	fresh: seen within the last 2 frames (a reader's frame-to-frame contract)
+modules\hud\src\hud2.cpp	bool PageLeaves() { return g_dockAt && coreframe::g_frame - g_dockAt <= 2 && LastLeaves(); }	handshake	fresh: seen within the last 2 frames (a reader's frame-to-frame contract)
+modules\hud\src\h2_game.cpp	static bool Stood() { return g_stoodAt && coreframe::g_frame - g_stoodAt <= 2 && !(g_heldFrom && archlook::WaitOver(archlook::Gone(), flclock::CostUs(g_heldFrom, flclock::CostTicks()) / 1e6)); }	handshake	fresh: seen within the last 2 frames (a reader's frame-to-frame contract)
+modules\hud\src\hud2.cpp	return DockDraws() && g_dockAt && coreframe::g_frame - g_dockAt <= 2 && !Letterboxed() && !h2game::StoodDown() && h2game::Stands(h2game::kPartEdges, "spoken");	handshake	fresh: seen within the last 2 frames (a reader's frame-to-frame contract)
+modules\hud\src\h2_menus.cpp	bool HoldsRoom() { return g.root && IsLive(g.kind) && Docked() && sight::Out(g.root) && (g.drew || g.nothing || g.frames <= 2); }	handshake	its first frames: hidden, not drawn yet (as Stands beside it)
+modules\hud\src\h2_menus_caught.cpp	asked.erase(std::remove_if(asked.begin(), asked.end(), [&](const Asked& a) { return now - a.frame > 1; }), asked.end());	handshake	fresh: asked in the last frame or this one (one answer a frame, a window gone is forgotten)

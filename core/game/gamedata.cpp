@@ -34,7 +34,8 @@ static std::string Str(const ini::Section& s, const char* key)
 // ---- equipment
 struct Blast
 {
-    float hull = 0, energy = 0;
+    float hull = 0, energy = 0, radius = 0;
+    std::vector<Stat> Stats() const { return {{L"HULL DAMAGE", hull, 1, L""}, {L"SHIELD DAMAGE", ShieldTakes(hull, energy, baseinfo::HullToShield()), 1, L""}}; }
 };
 static std::unordered_map<u32, Spec> g_equip;
 static std::unordered_map<u32, u32> g_info;
@@ -58,7 +59,7 @@ static void ReadEquip()
     {
         const std::string nick = Lower(Str(s, "nickname"));
         if (s.type == "explosion")
-            blasts[nick] = {Num(s, "hull_damage"), Num(s, "energy_damage")};
+            blasts[nick] = {Num(s, "hull_damage"), Num(s, "energy_damage"), Num(s, "radius")};
         else if (s.type == "mine" || s.type == "countermeasure")
             ammo[nick] = s;
     }
@@ -81,7 +82,7 @@ static void ReadEquip()
         else if (s.type == "shieldgenerator")
         {
             spec.type = Lower(Str(s, "hp_type"));
-            spec.stats = {{L"CAPACITY", Num(s, "max_capacity"), 1, L""}, {L"REGENERATION", Num(s, "regeneration_rate"), 1, L"/S"}, {L"ENERGY DRAW", Num(s, "constant_power_draw"), -1, L"/S"}, {L"REBUILD", Num(s, "offline_rebuild_time"), -1, L"S"}};
+            spec.stats = {{L"CAPACITY", ShieldHolds(Num(s, "max_capacity"), Num(s, "offline_threshold")), 1, L""}, {L"REGENERATION", Num(s, "regeneration_rate"), 1, L"/S"}, {L"ENERGY DRAW", Num(s, "constant_power_draw"), -1, L"/S"}, {L"REBUILD", Num(s, "offline_rebuild_time"), -1, L"S"}};
         }
         else if (s.type == "thruster")
         {
@@ -104,7 +105,7 @@ static void ReadEquip()
             {
                 const auto b = blasts.find(Lower(Str(it->second, "explosion_arch")));
                 if (b != blasts.end())
-                    spec.stats = {{L"HULL DAMAGE", b->second.hull, 1, L""}, {L"SHIELD DAMAGE", b->second.energy, 1, L""}};
+                    spec.stats = b->second.Stats();
                 spec.stats.push_back({L"SEEKS", Num(it->second, "seek_dist"), 1, L"M"});
                 spec.stats.push_back({L"SPEED", Num(it->second, "top_speed"), 1, L"M/S"});
             }
@@ -116,6 +117,18 @@ static void ReadEquip()
             spec.stats = {{L"CAPACITY", Num(s, "capacity"), 1, L""}, {L"CHARGE", Num(s, "charge_rate"), 1, L"/S"}};
         else if (s.type == "armor")
             spec.stats = {{L"HULL FACTOR", Num(s, "hit_pts_scale"), 1, L"X"}};
+        // what lies in a stack, as the game's own stat lines say it (0x484090): a round that bursts (a missile's, a mine), a flare, the two kits
+        else if (s.type == "munition" || s.type == "mine")
+        {
+            const auto b = blasts.find(Lower(Str(s, "explosion_arch")));
+            if (b == blasts.end())
+                continue;
+            spec.stats = b->second.Stats(), spec.stats.push_back({L"BLAST RADIUS", b->second.radius, 1, L"M"});
+        }
+        else if (s.type == "countermeasure")
+            spec.stats = {{L"RANGE", Num(s, "range"), 1, L"M"}, {L"DIVERTS", Num(s, "diversion_pctg"), 1, L"%"}};
+        else if (s.type == "repairkit" || s.type == "shieldbattery")
+            spec.stats = {{s.type == "repairkit" ? L"REPAIRS HULL" : L"RESTORES SHIELD", Num(s, "hit_pts"), 1, L""}};
         else
             continue;
         g_equip[Id(nick)] = std::move(spec);
@@ -192,6 +205,8 @@ static void ReadShips()
             ShipFacts& k = d.facts;
             k.arch = Id(nick), k.nameIds = static_cast<u32>(Num(s, "ids_name"));
             k.infoIds[0] = static_cast<u32>(Num(s, "ids_info")), k.infoIds[1] = static_cast<u32>(Num(s, "ids_info1")), k.infoIds[2] = static_cast<u32>(Num(s, "ids_info2"));
+            if (const int cls = static_cast<int>(Num(s, "ship_class")); true) // (its dealer's own word for it: the four of 0x611F78, a class past them the first, 0x4B8087)
+                k.classIds = 923 + static_cast<u32>(cls < 0 || cls > 3 ? 0 : cls);
             k.hull = Num(s, "hit_pts"), k.hold = Num(s, "hold_size"), k.nanobots = Num(s, "nanobot_limit"), k.batteries = Num(s, "shield_battery_limit");
             for (const Hp& h : d.hps)
             {
@@ -235,6 +250,20 @@ ShipFacts ShipNamed(const std::wstring& name)
                 byName.emplace(text::Ids(s.second.facts.nameIds), s.first);
     const auto it = byName.find(name);
     return it != byName.end() ? Ship(it->second) : ShipFacts();
+}
+const std::string& ShipPicture(u32 shipArch)
+{
+    static const std::string none;
+    static const std::unordered_map<u32, std::string> of = [] {
+        std::unordered_map<u32, std::string> m;
+        for (const std::string& f : ini::DataFiles("goods"))
+            for (const ini::Section& s : ini::Read(f))
+                if (s.type == "good" && _stricmp(Str(s, "category").c_str(), "shiphull") == 0 && !Str(s, "ship").empty() && !Str(s, "item_icon").empty())
+                    m[Id(Str(s, "ship"))] = Str(s, "item_icon");
+        return m;
+    }();
+    const auto it = of.find(shipArch);
+    return it != of.end() ? it->second : none;
 }
 
 static float Strength(const Spec* s) { return s && !s->stats.empty() ? s->stats[0].value : 0; }
@@ -304,7 +333,8 @@ std::vector<u32> HoldItemsFor(const Hp& hp)
 
 // ---- factions
 static std::unordered_map<std::string, u32> g_groups;
-u32 FactionIds(const std::string& nick)
+static std::unordered_map<std::string, u32> g_groupShorts;
+static u32 GroupIds(const std::unordered_map<std::string, u32>& of, const std::string& nick)
 {
     static bool read = false;
     if (!read)
@@ -312,10 +342,19 @@ u32 FactionIds(const std::string& nick)
         read = true;
         for (const ini::Section& s : ini::Read(ini::DataPath("initialworld.ini")))
             if (s.type == "group")
-                g_groups[Lower(Str(s, "nickname"))] = static_cast<u32>(Num(s, "ids_name"));
+            {
+                const std::string n = Lower(Str(s, "nickname"));
+                g_groups[n] = static_cast<u32>(Num(s, "ids_name")), g_groupShorts[n] = static_cast<u32>(Num(s, "ids_short_name"));
+            }
     }
-    const auto it = g_groups.find(Lower(nick));
-    return it != g_groups.end() ? it->second : 0;
+    const auto it = of.find(Lower(nick));
+    return it != of.end() ? it->second : 0;
+}
+u32 FactionIds(const std::string& nick) { return GroupIds(g_groups, nick); }
+u32 FactionShortIds(const std::string& nick)
+{
+    const u32 ids = GroupIds(g_groupShorts, nick);
+    return ids ? ids : FactionIds(nick);
 }
 bool Standing(const std::string& nick, float& out) { return baseinfo::Standing(nick.c_str(), out); }
 
@@ -423,7 +462,7 @@ static void ReadWorld()
             const auto b = g_bases.find(Id(Str(s, "nickname")));
             at = b != g_bases.end() ? &b->second : nullptr;
             if (at)
-                at->owner = Str(s, "local_faction"); // (the "base owners" a dealer's reputation refusal names)
+                at->owner = Lower(Str(s, "local_faction")); // (the "base owners" a dealer's reputation refusal names)
         }
         else if (at && s.type == "mvendor")
         {

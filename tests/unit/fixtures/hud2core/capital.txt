@@ -1,0 +1,16 @@
+# A capital ship as the target, no level and no shield read (card.*, bracket.*; its lead has no mark of its own), over fight.txt+middle.txt.
+# over: its facts in place of the others'
+target.name = "LNS Rhode Island"
+target.cls = "Battleship"
+target.faction = "LIBERTY NAVY"
+target.level = none
+target.shield = none
+target.hull = 0.92
+target.range = 1850
+target.closing = -12
+target.reach = 2200
+contacts[3].name = "LNS RHODE ISLAND"
+contacts[3].range = 1850
+contacts[3].closing = -12
+aim.leads[0].cls = 0
+aim.tr = 0.22

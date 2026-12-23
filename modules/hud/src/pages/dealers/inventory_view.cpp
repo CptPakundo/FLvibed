@@ -15,18 +15,21 @@ namespace inventorypage
 using namespace pagekit;
 using namespace inventoryscreen; // (the actions' ids)
 
-// The mouse's line in the lane: what its clicks and wheel do.
-static void Mouse(const page::ViewIn& in, const Frame& f, const wchar_t* line)
+// The mouse's line in the lane: what its clicks and wheel do (alone, or first in the lane's row; page_kit.h LaneRow).
+static void Mouse(const page::ViewIn& in, page::ViewOut& out, const Frame& f, const wchar_t* line)
 {
-    if (!in.pad)
-        Text(f.left, in.laneMid, line, 0.026f * f.H, Argb(kChrome, 1));
+    if (in.pad)
+        return;
+    LaneRow row;
+    row.Words(LaneRow::At, f.left, line, 0, "lane.line"); // (the layout sweep's owners, hud2_sweep.h: a tag's first word)
+    DrawLane(in, out, row);
 }
 
 // The jettison panel as the page's: the item with its mesh, the game's own count on a bar of the page's. The game's slider and buttons stand off the screen for as
 // long as it stands (the shell's) and go on answering by name; its number field comes into the page, it can still be typed in.
 static void DrawJettison(const page::ViewIn& in, const Model& m, const Frame& f, page::ViewOut& out)
 {
-    const Kept& k = *m.k;
+    const Shown& k = m.shown;
     const float H = f.H, W = f.W, axis = W / 2;
     const int qty = m.qty, most = m.most;
     float y = f.top + 0.09f * H;
@@ -56,9 +59,10 @@ static void DrawJettison(const page::ViewIn& in, const Model& m, const Frame& f,
         h.Add(in.text[0], in.text[1], in.text[2], in.text[3]);
     GroundBut(0, 0, W, H, h);
     Title(f, L"JETTISON");
+    RecordTag("jettison.panel"); // (the layout sweep's owners, hud2_sweep.h: a tag's first word)
     if (it)
         TextFit(axis, y, it->name, 0.044f * H, 0.6f * W, Argb(kInk, 1), Center);
-    Text(axis, y + 0.044f * H, L"HOW MANY GO OVERBOARD", 0.026f * H, Argb(kChrome, 1), Center);
+    Text(axis, y + 0.044f * H, L"JETTISON HOW MANY?", 0.026f * H, Argb(kChrome, 1), Center);
     y += 0.104f * H;
     Text(axis, y, std::to_wstring(qty), 0.066f * H, Argb(kActive, 1), Center);
     y += 0.056f * H;
@@ -84,14 +88,14 @@ static void DrawJettison(const page::ViewIn& in, const Model& m, const Frame& f,
         cx = ChipAt(in, out, cx, y, ch, L"MAX", kHitJetMax, 0);
         cx = ChipAt(in, out, cx, y, ch, L"JETTISON", kActAccept, 0);
         ChipAt(in, out, cx, y, ch, L"CANCEL", kActCancel, 0);
-        Mouse(in, f, L"WHEEL, BAR OR CHIPS SET THE NUMBER");
+        Mouse(in, out, f, L"WHEEL OR BAR: QUANTITY");
     }
 }
 
 void View(const page::ViewIn& in, const void* model, page::PageState&, page::ViewOut& out)
 {
     const Model& m = *static_cast<const Model*>(model);
-    Kept& k = *m.k; // (the list's room, the cells and the ship view's place are the view's)
+    Shown& k = m.shown; // (the list's room, the cells and the ship view's place are the view's)
     screens::List& list = k.list;
     const std::vector<Item>& items = k.items;
     const Frame f = {in.W, in.H, in.x0, in.x1, in.top, in.bottom, in.titleY};
@@ -119,6 +123,7 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
     }
     if (empty && hole.ok)
     {
+        RecordTag("card.empty"); // (the layout sweep's owners, hud2_sweep.h: a tag's first word)
         const equiprules::Hp& hp = k.free[items[list.sel].hp];
         const float cx = hole.x0 + 0.02f * H, cw = hole.x1 - hole.x0 - 0.04f * H;
         float cy = hole.y0 + 0.03f * H;
@@ -128,12 +133,13 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
         cy += 0.040f * H;
         skinkit::Rule(cx, cx + cw, cy);
         cy += 0.030f * H;
-        Text(cx, cy, m.fits.empty() ? L"NOTHING IN YOUR HOLD FITS IT" : L"IN YOUR HOLD, IT TAKES", 0.026f * H, Argb(kChrome, 1));
+        Text(cx, cy, m.fits.empty() ? L"NOTHING IN HOLD FITS" : L"FITS FROM HOLD", 0.026f * H, Argb(kChrome, 1));
         cy += 0.036f * H;
         for (size_t i = 0; i < m.fits.size() && cy < hole.y1 - 0.03f * H; ++i, cy += 0.036f * H)
             TextMarquee(cx, cy, m.fits[i], 0.028f * H, cw, Argb(kInk, 1));
     }
     Title(f, m.ship.empty() ? L"INVENTORY" : m.ship);
+    RecordTag("list.rows");
     const float x0 = f.left, x1 = 0.405f * W;
     // the filters: the game's five, in its words
     const int filter = m.filter;
@@ -204,6 +210,7 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
             k.cells[i][c] = cells.r[i][c];
     out.holes = cells;
     // the middle: the ship, what it carries and what it can do
+    RecordTag("middle.ship");
     const float mx0 = 0.425f * W, mx1 = (hole.ok ? hole.x0 : f.right) - 0.03f * H;
     const bool inSpace = m.inSpace;
     float my = y + 0.008f * H;
@@ -255,15 +262,16 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
         my = DrawCompare(mx0, mx1, my + 0.008f * H, m.block, H);
         if (in.pad && m.canTag) // the click in words under the numbers (the lane holds FILTER, ITEM, MOUNT, JETTISON, CARD already)
         {
-            const float gh = 0.028f * H, gw = GlyphWidth(glyphs::R3, gh);
+            const float gh = skinkit::SignH(), gw = GlyphWidth(glyphs::R3, gh);
             Glyph(glyphs::R3, mx0 + gw / 2, my + 0.020f * H, gh, Argb(kInk, 1));
-            Text(mx0 + gw + 0.010f * H, my + 0.020f * H, m.tagged ? L"CLICK: UNTAG" : L"CLICK: COMPARE THE OTHERS WITH THIS", 0.024f * H, Argb(m.tagged ? kActive : kChrome, 1));
+            Text(mx0 + gw + 0.010f * H, my + 0.020f * H, m.tagged ? L"CLICK: UNTAG" : L"CLICK: COMPARE", 0.024f * H, Argb(m.tagged ? kActive : kChrome, 1));
             my += 0.044f * H;
         }
     }
     // the purse and the hold under the ship's name, in the docked strip's words and sizes (uistrip DrawStrip's second line, which stands down over a NeuroNet
     // window): at the column's foot the compare block pushed them under the prompts (issue 67)
     {
+        RecordTag("purse.line");
         float lx = f.left;
         const float ly = f.titleY + 0.043f * H; // (between the title and the filters: at 1280x800 0.050 H left the filters 8 px under it)
         const auto item = [&](const wchar_t* label, const std::wstring& value, u32 rgb)
@@ -277,17 +285,24 @@ void View(const page::ViewIn& in, const void* model, page::PageState&, page::Vie
     }
     if (!in.pad && list.count > 0)
     {
-        float cx = 0.425f * W;
-        const float y2 = in.laneY, ch = in.laneH;
+        // the mouse's line, then the chips from 0.425 W (page_kit.h LaneRow: closed up or a row up while the chat line shares the lane)
+        LaneRow row;
+        row.Words(LaneRow::At, f.left, L"CLICK: SELECT, WHEEL: SCROLL", 0, "lane.line");
+        bool first = true;
+        auto chip = [&](const std::wstring& word, int action)
+        {
+            row.Chip(first ? LaneRow::At : LaneRow::After, 0.425f * W, word, action);
+            first = false;
+        };
         if (m.canMount)
-            cx = ChipAt(in, out, cx, y2, ch, items[list.sel].mounted ? L"UNMOUNT" : L"MOUNT", kActMount, 0);
+            chip(items[list.sel].mounted ? L"UNMOUNT" : L"MOUNT", kActMount);
         if (m.jetButton && !empty)
-            cx = ChipAt(in, out, cx, y2, ch, k.jettisonArmed ? L"CLICK AGAIN TO JETTISON" : L"JETTISON", kActJettison, 0);
+            chip(k.jettisonArmed ? L"CLICK AGAIN TO JETTISON" : L"JETTISON", kActJettison);
         if (m.trade)
-            cx = ChipAt(in, out, cx, y2, ch, L"BEST PRICES", kActRoutes, 0);
+            chip(L"BEST PRICES", kActRoutes);
         if (m.canTag) // (the mouse's way to RS's click, issue 44)
-            ChipAt(in, out, cx, y2, ch, m.tagged ? L"UNTAG" : L"COMPARE THE OTHERS WITH THIS", kHitTag, 0);
-        Mouse(in, f, L"CLICK AN ITEM, WHEEL SCROLLS");
+            chip(m.tagged ? L"UNTAG" : L"COMPARE", kHitTag);
+        DrawLane(in, out, row);
     }
 }
 } // namespace inventorypage

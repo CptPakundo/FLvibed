@@ -1,4 +1,4 @@
-// The pad on the nav map (docs\UI_PLAN.md 6.4 "nav map", UI_SPEC.json screen navmap, bindings.common.map). Phase D of
+// The pad on the nav map (docs\design\controller.md 6.4 "nav map", UI_SPEC.json screen navmap, bindings.common.map). Phase D of
 // the UI build (the D-BASES track). The game's own map window (NN_NavMap: NavMapInZoom / NavMapOutZoom,
 // NavMapUniverseButton, NavMapShipButton, NavMapSetWaypointButton, NavMapClearWaypointButton,
 // NavMapClearAllWaypointsButton, NavMapBestPathButton, NavMapCloseButton - names from Freelancer.exe's string table,
@@ -30,6 +30,7 @@ constexpr float kCursorScale = 1.5f; // the free cursor on the map, against `cur
 bool Update(float dt, const Gamepad& pad, bool mayOpen);
 u32 Owned(); // XINPUT masks consumed this frame
 bool IsOpen();
+bool HandInPanel(); // HUD 2's page over the map has the pad's hand in one of its panels: no cursor is shown
 bool OwnsRightStick(); // RS pans the map now: it scrolls no list (the legend, the briefing and the base list keep the scroll)
 void Draw(void* device); // the destination list and the selection line (OnRenderOverlay)
 std::string Status();

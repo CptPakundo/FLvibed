@@ -5,6 +5,8 @@
 // places the job board's and the news's text round their panel, closes the window when HUD 2 leaves, and prints their
 // `basepage` lines.
 #include "basepage.h"
+#include "chatline.h"
+#include "h2_dock.h" // (TakesShips: the ship dealer's page is drawn there)
 #include "uistrip.h"
 #include "nnstrip.h"
 
@@ -63,9 +65,9 @@ static bool g_pagesOn = true; // HUD 2 as it stood when no page was up
 // (the game's window stands off the screen under the page: the runtime parks it by its own setter, pagerun.cpp Park)
 
 // ---- the close: the window's own close button (HUD 2 leaving over any docked page; the pages' own CLOSE is their action)
-static void PressClose()
+static void PressClose(Kind k)
 {
-    screens::PressClose(g_kind == Kind::Ships ? shiptradescreen::kCloseButton : g_kind == Kind::Jobs ? boardscreen::kJobsClose : g_kind == Kind::News ? boardscreen::kNewsClose : g_kind == Kind::Repair ? repairscreen::kCloseButton : g_kind == Kind::Prices ? pricesscreen::kCloseButton : marketscreen::kCloseButton);
+    screens::PressClose(k == Kind::Ships ? shiptradescreen::kCloseButton : k == Kind::Jobs ? boardscreen::kJobsClose : k == Kind::News ? boardscreen::kNewsClose : k == Kind::Repair ? repairscreen::kCloseButton : k == Kind::Prices ? pricesscreen::kCloseButton : marketscreen::kCloseButton);
 }
 
 // ---- the page
@@ -92,7 +94,11 @@ static void DrawRuntime(const Frame& f)
     page::ViewIn in{f.W, f.H, f.left, f.right, f.top, f.bottom};
     in.titleY = f.titleY, in.pageTop = PageTop(f.H), in.pad = g_pad;
     in.laneY = LaneY(), in.laneH = LaneChipH(), in.laneMid = (deckmode::LaneTopH() + deckmode::LaneBottomH()) / 2 * f.H;
-    g_holes = pagerun::Draw(in).holes;
+    nnkit::LaneSharing share; // (the open chat line shares the lane: chatline.h Share; no strip's CLOSE on the docked pages)
+    share.Begin(in, f.left, f.right, g_pad);
+    const page::ViewOut out = pagerun::Draw(in);
+    share.End(in, out);
+    g_holes = out.holes;
 }
 
 // ---- the job board and the news: a panel in the room, the room showing beside it (pages\neuronet\board_*). The game's window
@@ -108,18 +114,31 @@ static void BoardPlace(const Frame& f)
     // (a rich text keeps its own place: size +0x330, pixels +0x358, left and top +0x348, its layout position +0x47C: windowtext's FitBoxes)
     const float w = RF(box + 0x330);
     const int px = box ? static_cast<int>(R32(box + 0x358)) : 0;
+    float k = px > 0 && w > 0 ? static_cast<float>(px) / w : 0;
+    float left = static_cast<float>(static_cast<int>(R32(box + 0x348))), top = static_cast<float>(static_cast<int>(R32(box + 0x34C)));
+    // A box that has not drawn yet has no pixel box (+0x358 0): its draw (0x57AB10, 0x579E90) makes it from the box's place (+0x60) through the UI camera.
+    // The window's first frame is the page's now (Claim), so the text is placed from that projection, the draw's own numbers (read in game 22 Nov 2026 at
+    // 1280x800: 692.28 px a projected unit against the drawn 691.67 / 692.78, its corner 255.1, 504.5 against the drawn 255, 504; audit 342_); before, it
+    // drew once at the game's place before the page stood.
+    if (box && px <= 0 && w > 0)
+    {
+        float at[3] = {}, x1 = 0, y1 = 0;
+        if (safemem::Read(box + 0x60, at, sizeof(at)) && ui::Project(at[0], at[1], at[2], left, top) && ui::Project(at[0] + 1, at[1], at[2], x1, y1))
+            k = x1 - left;
+    }
     // The text's bar where the game puts it (left of the text: drawn left of the list, audit 109_ 2g) - a bar it makes again (a job's text overflows after one
-    // that fitted) and at times one it keeps from job to job: the size setter poses it as it posed the first, off the page (FREELANCER_RE "A bar so made stands
-    // where the game puts it"; PlaceAt below does not move a scroll bar)
+    // that fitted) and at times one it keeps from job to job: the size setter poses it as it posed the first, off the page (docs\game "A bar so made stands
+    // where the game puts it"). Nothing else moves the bar: a scroll bar's position (0x597350, property 6) is an offset from its base, so a move by its place
+    // (PlaceAt, every frame until 22 Nov 2026) swung it across the screen and the text for ~30 frames at each open with a text that overflows (audit 339_, 342_).
     ui::Item barAt;
     const u32 bar0 = box ? R32(box + 0x3F0) : 0;
     const bool barAstray = bar0 && ui::ControlRect(bar0, barAt) && barAt.x < p.tx0;
-    if (box && w > 0 && px > 0 && exe::RichSetSize.ok())
+    if (box && w > 0 && k > 1 && exe::RichSetSize.ok())
     {
-        const float k = static_cast<float>(px) / w, wantW = p.tx1 - p.tx0, wantH = p.ty1 - p.ty0;
+        const float wantW = p.tx1 - p.tx0, wantH = p.ty1 - p.ty0;
         float pos[3] = {};
         safemem::Read(box + 0x47C, pos, sizeof(pos));
-        const float dx = p.tx0 - static_cast<float>(static_cast<int>(R32(box + 0x348))), dy = static_cast<float>(static_cast<int>(R32(box + 0x34C))) - p.ty0;
+        const float dx = p.tx0 - left, dy = top - p.ty0;
         if (fabsf(dx) >= 1.5f || fabsf(dy) >= 1.5f)
         {
             pos[0] += dx / k, pos[1] += dy / k;
@@ -132,8 +151,6 @@ static void BoardPlace(const Frame& f)
                 hk::Call<u32(__thiscall*)(u32)>(exe::RichLayout, box);
         }
     }
-    if (const u32 bar = boardscreen::TextBar(mode))
-        PlaceAt(bar, -f.W, 0);
     static const char* const kJobs[] = {"MissionVendorIcon", "MissionVendorTitle", "MissionVendorMissionReward", "MissionVendorMissionDest", "MissionVendorMissionTitle", "MissionVendorMissionReject", "MissionVendorAcceptButton", "MissionVendorAcceptText", "MissionVendorCloseButton"};
     static const char* const kNews[] = {"NewsStoryIcon", "NewsTitle", "NewsStoryHeadline", "NewsTicker", "NewsCloseButton"};
     if (jobs)
@@ -163,10 +180,33 @@ static Kind KindNow()
     const u32 k = R32(d + kDealerKind);
     return k == 1 ? Kind::Commodity : k == 3 ? Kind::Equipment : k == 2 ? Kind::Final : Kind::None;
 }
+static u32 WindowOf(Kind kind)
+{
+    return kind == Kind::Ships ? uiclick::FindVisible("NN_ShipTrader") : kind == Kind::Jobs ? uiclick::FindVisible(boardscreen::kJobsName) : kind == Kind::News ? uiclick::FindVisible(boardscreen::kNewsName) : kind == Kind::Repair ? uiclick::FindVisible("NN_Repair") : kind == Kind::Prices ? uiclick::FindVisible("NN_CommodityByBase") : kind != Kind::None ? uiclick::FindVisible("NN_Dealer") : 0;
+}
+
+// A window the classic HUD opened before HUD 2 came (switched on over it) never went through HUD 2's door, which opens its docked page: taken up here
+// it stood as the older page, with no frame and no bars. It closes by its own close button, as a page does when HUD 2 leaves; opened again it is HUD 2's.
+static u32 g_before = 0; // that window, 0 none
+void Arrive() { g_before = WindowOf(KindNow()); }
+static bool LeavesBefore()
+{
+    if (!g_before)
+        return false;
+    static u32 pressed = 0;
+    const Kind k = KindNow();
+    if (k == Kind::None || WindowOf(k) != g_before)
+        return g_before = pressed = 0, false;
+    if (pressed != g_before && !room::NNWindowBusy())
+        pressed = g_before, PressClose(k), events::Push("basepage: HUD 2 came over a window of the classic HUD: its close pressed");
+    return true;
+}
 
 void Update(float dt, bool pad)
 {
     g_pad = pad;
+    if (g_kind == Kind::None && LeavesBefore())
+        return;
     // The switches take effect at the next opening: a page standing keeps its windows off the screen and its controls in its places until it closes.
     // Leaving HUD 2 (hud_style 0, the classic HUD) is not such a switch: the page's draw stops at once, and what it moved (the game's window off the screen, the board's
     // controls, the icons in its rows) stood so on the classic look until the window closed (audit 65e F3). The game's window closes through its own close button,
@@ -180,9 +220,9 @@ void Update(float dt, bool pad)
     else if (!leaving)
         s_leaving = s_leaving == 1 ? 0 : s_leaving; // (back on HUD 2 before the close: windowtext takes the window up again)
     else if (s_leaving < 2 && !room::NNWindowBusy() && s_leaving++ == 1)
-        PressClose(), events::Push("basepage: HUD 2 left over a page: its window's close pressed");
+        PressClose(g_kind), events::Push("basepage: HUD 2 left over a page: its window's close pressed");
     const Kind kind = g_pagesOn ? KindNow() : Kind::None;
-    const u32 d = kind == Kind::Ships ? uiclick::FindVisible("NN_ShipTrader") : kind == Kind::Jobs ? uiclick::FindVisible(boardscreen::kJobsName) : kind == Kind::News ? uiclick::FindVisible(boardscreen::kNewsName) : kind == Kind::Repair ? uiclick::FindVisible("NN_Repair") : kind == Kind::Prices ? uiclick::FindVisible("NN_CommodityByBase") : kind != Kind::None ? uiclick::FindVisible("NN_Dealer") : 0;
+    const u32 d = WindowOf(kind);
     const bool opened = kind != g_kind || d != g_dealer; // (each page's focus opens in its model: the runtime's Init on an opening)
     g_kind = kind, g_dealer = d;
     pagerun::Keep(RuntimeId(kind), d, pagerun::kShellBase); // (a page of the runtime that went: its window is closing, never given back)
@@ -207,9 +247,29 @@ void Update(float dt, bool pad)
         pagerun::Frame(id, d, opened, wheelNow, dt, g_pad, Market(kind) ? uiclick::FindVisible(marketscreen::kPartnerName) : 0);
         if (kind == Kind::Prices && !room::NNWindowBusy())
             PlaceAt(uiclick::FindVisible(pricesscreen::kCloseButton), -winplates::g_W, 0);
+        if (kind == Kind::Ships && !h2dock::TakesShips()) // (this shell's own page: the view's old place)
+            shiptradescreen::SetHole(nullptr);
         if (kind == Kind::Ships && !room::NNWindowBusy())
-            shiptradescreen::ViewBack(); // (the game's 3D ship back in the screen's middle: it went with its window)
+            shiptradescreen::ViewBack(); // (the game's 3D ship back in the screen's middle, or in the docked page's pane: it went with its window)
     }
+}
+
+// The window's first frame (audit 308_ A4, 342_): a docked window shows at its open's end inside the game's update, after this frame's Update read the rooms,
+// so the UI pass drew the game's window with its art once before the page stood over it the frame after (the dealers, the ship dealer and its final stage,
+// repair, the job board, the news). From the under pass (after the game's update, before its UI pass) a window that stands and is not the page's yet is
+// claimed at once: the same Update, with no time passed, so the page parks the window, places the board's text and draws over it in this frame's passes,
+// as it does from the next frame on. Nothing is hidden from the game's draw (the window draws off the screen as on every later frame).
+void Claim()
+{
+    if (!g_pagesOn || hudrows::g.hudStyle == 0 || g_before)
+        return;
+    const Kind k = KindNow();
+    if (k == Kind::None || (k == g_kind && WindowOf(k) == g_dealer))
+        return;
+    Update(0, g_pad);
+    // (the page's icons are moved from the frame after, as before: moved now from the park's places, with no game update between, the repair page's last icon
+    // settled 1 px off its old place inside PlaceAt's 1.5 px - base_pages park.NN_Repair, 22 Nov 2026; this frame they stand off the page with the window)
+    pagerun::HoldIconSets();
 }
 
 void IconsUnder()
@@ -221,7 +281,7 @@ void IconsUnder()
 void Draw()
 {
     pagerun::DrawStart(g_holes); // (a list this Draw does not draw sends nothing; the docked pages share one ground's holes)
-    if (g_kind == Kind::None)
+    if (g_kind == Kind::None || h2dock::TakesShips()) // (the ship dealer's: the docked pages draw it)
     {
         g_holes = Holes();
         return;
@@ -238,6 +298,8 @@ void DrawAfter() {}
 // (under the game's UI: the icons' cells stand on the page's ground, not on the room)
 void DrawUnder()
 {
+    if (h2dock::TakesShips()) // (the docked page's: its free pane's ground is the kit's, uiskin.cpp RenderUnder)
+        return;
     if (RuntimeId(g_kind))
     {
         pagerun::GroundUnder();
@@ -248,6 +310,7 @@ void DrawUnder()
 }
 bool On() { return g_kind != Kind::None; }
 bool Hides() { return g_kind != Kind::None; }
+u32 ShipsRoot() { return g_kind == Kind::Ships ? g_dealer : 0; }
 
 // What the rest of HUD 2 asks of these pages while they stand (pages\pagelist.h LegacyPage), until they move onto the
 // runtime (audit 70b F3). nnpage's shell draws them (its Draw and DrawAfter dispatch here); the ground under the game's
@@ -263,6 +326,8 @@ LEGACY_PAGE_REGISTER(kBaseEntry);
 
 int Prompts(views::PagePrompt* out, int max)
 {
+    if (h2dock::TakesShips()) // (its own prompts stand on the page)
+        return 0;
     if (RuntimeId(g_kind))
         return pagerun::Prompts(out, max); // (the page's own: repair_page.cpp, prices_page.cpp, market_page.cpp, shiptrade_page.cpp, board_page.cpp)
     return 0;
@@ -291,7 +356,7 @@ void Shutdown()
 {
     shiptradescreen::HoldWheel(false);
     g_kind = Kind::None;
-    g_dealer = 0;
+    g_dealer = g_before = 0;
 }
 
 // HUD 2 left (hud2_entry.cpp Leave): a page standing closes its window through the window's own close button, as Update does when the skin goes off
@@ -304,7 +369,7 @@ bool Leave(bool first)
         return true;
     if (first || room::NNWindowBusy())
         return false;
-    PressClose(), events::Push("basepage: HUD 2 left over a page: its window's close pressed");
+    PressClose(g_kind), events::Push("basepage: HUD 2 left over a page: its window's close pressed");
     Shutdown();
     return true;
 }
@@ -329,7 +394,7 @@ std::string Command(std::istream& in)
         {
             const auto* model = Market(g_kind) ? static_cast<const marketscreen::Model*>(pagerun::Model(marketpage::kId)) : nullptr;
             if (model)
-                pagerun::Act(marketscreen::kActTrade, model->FocusArg()); // (the trade's button at once, no hold: the walks' own action)
+                pagerun::Act(marketscreen::kActTrade, model->FocusArg(), true); // (the trade's button at once, unasked: the walks' own action)
             return "basepage: traded";
         }
         if (b == "a")
@@ -339,7 +404,7 @@ std::string Command(std::istream& in)
         }
         return "basepage press <a|x|y|up|down|left|right|ls|trade>";
     }
-    if (what == "card") // the dealer's item card: its first line shown, and the lines and room the view last laid out (tests\state_fixes.ps1 rscard)
+    if (what == "card") // the dealer's item card: its first line shown, and the lines and room the view last laid out (tests\game\state_fixes.ps1 rscard)
     {
         const auto* model = Market(g_kind) ? static_cast<const marketscreen::Model*>(pagerun::Model(marketpage::kId)) : nullptr;
         if (!model)
@@ -347,7 +412,7 @@ std::string Command(std::istream& in)
         return "basepage card first=" + std::to_string(model->cardFirst) + " lines=" + std::to_string(model->cardLines) + " room=" + std::to_string(model->cardRoom);
     }
     std::ostringstream o;
-    // the pages on the runtime: their lines from their models, word for word as before (tests\base_pages.ps1 reads them)
+    // the pages on the runtime: their lines from their models, word for word as before (tests\game\base_pages.ps1 reads them)
     if (g_kind == Kind::Repair)
     {
         static const repairscreen::Model none;

@@ -1,4 +1,4 @@
-// Extended HUD 2's docked overlay (uistrip.h; modules\hud\docs\UI_HUD2_EXTENDED.md 10, the mock-up tools\uimock\hud2x.py Screen.strip /
+// Extended HUD 2's docked overlay (uistrip.h; docs\design\hud2_skin.md 4, the mock-up tools\uimock\hud2x.py Screen.strip /
 // card / word / deal): the context strip top left (base, room, system; credits, cargo, ship; a purchase the game allows
 // as yellow deltas), the character card on a room character's hover (the game's own name card text), and the decision
 // numbers beside the windows' native controls (the price marks' words, the equipment compare line, the ship dealer's
@@ -26,9 +26,13 @@
 #include "windowtext.h"
 #include "flexe.h"
 #include "game/baseinfo.h"
+#include "game/dealers.h"
 #include "game/deckmode.h"
 #include "game/render.h"
 #include "game/room.h"
+#include "game/screens/final_rules.h"
+#include "game/screens/modwindows.h"
+#include "ui/ease.h"
 #include "str.h"
 #include "text.h"
 
@@ -278,7 +282,7 @@ void CompareLine(float H)
         y += pitch;
     }
 }
-// One refusal, HUD 2's: the game's own white line in the centre panel said it again (the owner, 6 Nov 2026). Bit 1 of the control's state, the skin's way of hiding; the line comes back
+// One refusal, HUD 2's: the game's own white line in the centre panel said it again (the maintainer, 6 Nov 2026). Bit 1 of the control's state, the skin's way of hiding; the line comes back
 // the moment HUD 2 has none, so a refusal it has no words for still shows
 u32 g_shipError = 0;
 void ShipError(u32 hide)
@@ -291,7 +295,7 @@ void ShipError(u32 hide)
         winplates::W8(hide + winplates::kState, st & ~2);
 }
 
-// The dealers' refusal, as the ship dealer's: HUD 2's amber line for the game's small white one (the owner, 6 Nov 2026). A level reads as there, NEEDS LEVEL n; any other keeps the game's words,
+// The dealers' refusal, as the ship dealer's: HUD 2's amber line for the game's small white one (the maintainer, 6 Nov 2026). A level reads as there, NEEDS LEVEL n; any other keeps the game's words,
 // wrapped in the panel. It stands where the game's line stood, over the item.
 void DealError(float H)
 {
@@ -303,14 +307,10 @@ void DealError(float H)
         windowtext::Park(0);
         return;
     }
-    for (wchar_t& c : text)
-        c = static_cast<wchar_t>(towupper(c));
+    text = str::Upper(text);
     const size_t digit = text.find_first_of(L"0123456789");
     if (text.find(L"LEVEL") != std::wstring::npos && digit != std::wstring::npos)
-    {
-        const size_t end = text.find_first_not_of(L"0123456789", digit);
-        text = L"NEEDS LEVEL " + text.substr(digit, end == std::wstring::npos ? end : end - digit);
-    }
+        text = dealers::NeedLevel(_wtoi(text.c_str() + digit));
     const bool row = CtlRect(baseinfo::Find("TransferItemView"), item) && CtlRect(baseinfo::Find("TransferItemButton"), icon);
     const float cx = row ? (icon.x - icon.hw + item.x + item.hw) / 2 : at.x, room = row ? item.x + item.hw - (icon.x - icon.hw) : H * 0.34f;
     // between the panel's top and the item, by what that room holds: the largest size whose lines fit, centred in it (four lines at one size ran over the item)
@@ -381,7 +381,7 @@ void ShipLines(float H)
         Word w; // the game's own refusal first, in amber (design 10: the refusal beside TRADE-IN / NET, then no delta)
         // (critique 3, 6's duplicate was the EQUIPMENT compare's; the ship dealer keeps its NEEDS LEVEL n - FIX2)
         if (o.refusal == 1 && o.level >= 0)
-            w.text = L"NEEDS LEVEL " + std::to_wstring(o.level);
+            w.text = dealers::NeedLevel(o.level);
         else if (o.refusal == 1)
             w.text.clear();
         else if (o.refusal == 3 && o.price > o.budget)
@@ -398,13 +398,11 @@ void ShipLines(float H)
                 hideError = g_shipError; // (hidden, it is off the visible list: it stays hidden while the refusal stands)
         }
     }
-    if (o.credits >= 0 && o.budget >= o.credits && o.price >= 0)
+    if (const finalrules::Quote deal = finalrules::QuoteOf(o.price, o.credits, o.budget, baseinfo::HullTradeIn()); deal.known && o.price >= 0)
     {
-        const long long tradeIn = o.budget - o.credits, net = o.price - tradeIn;
+        const long long net = deal.net;
         Word w;
-        // the trade-in as the game counts it for this purchase: the ship and its equipment (+0x3A4 - credits; the panel's
-        // own price is the hull's alone)
-        w.text = L"TRADE-IN " + Money(tradeIn) + L"  \u00b7  NET " + (net < 0 ? L"+" : L"") + Money(net);
+        w.text = L"TRADE-IN " + Money(deal.hull) + L"  \u00b7  NET " + (net < 0 ? L"+" : L"") + Money(net);
         w.x = right, w.y = y, w.align = Right, w.maxW = H * 0.6f;
         g.words.push_back(w);
         if (!o.refusal)
@@ -431,101 +429,8 @@ void JobLine(float H)
     w.x = accept.x + accept.hw;
     w.y = r.y + std::max(H * 0.044f, windowtext::TextHeight(reward) + H * 0.016f); // (windowtext grows the reward)
     w.align = Right;
-    w.rgb = kInk, w.scale = 1.35f; // (with the reward, what the job is: the owner, 6 Nov 2026)
+    w.rgb = kInk, w.scale = 1.35f; // (with the reward, what the job is: the maintainer, 6 Nov 2026)
     g.words.push_back(w);
-}
-// The offer's title this far right of where the game put it (fractions of H), through its position property as windowtext moves a text;
-// the home is read once per dialog, so the step never adds up
-u32 g_titleCtl = 0;
-float g_titleHome = 0, g_titleShift = 0;
-bool SetLocalX(u32 ctl, float x)
-{
-    __try
-    {
-        float pos[3] = {Mem<float>(ctl + 0xA8), Mem<float>(ctl + 0xAC), Mem<float>(ctl + 0xB0)};
-        pos[0] = x;
-        reinterpret_cast<void(__thiscall*)(u32, int, const float*, int)>(Mem<u32>(Mem<u32>(ctl) + 0xA8))(ctl, 6, pos, 0);
-        return true;
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER)
-    {
-        return false;
-    }
-}
-bool LocalX(u32 ctl, float& x)
-{
-    __try
-    {
-        x = Mem<float>(ctl + 0xA8);
-        return true;
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER)
-    {
-        return false;
-    }
-}
-void TitleAt(u32 title, float shift)
-{
-    if (title != g_titleCtl)
-    {
-        if (!LocalX(title, g_titleHome))
-            return;
-        g_titleCtl = title, g_titleShift = 0;
-    }
-    if (fabsf(shift - g_titleShift) < 0.002f)
-        return;
-    if (SetLocalX(title, g_titleHome + shift))
-        g_titleShift = shift;
-}
-
-void OfferLine(float H, const std::vector<void*>& chars)
-{
-    // the offer's giver: the conversation partner (+0x36C) - the player's own character talks too but carries no
-    // affiliation line - right-aligned at the top of the offer's body (beside "Difficulty / Reward", whose right side the
-    // game leaves empty), faction over name. Anchors: the close button's right edge, the title control's point (a text
-    // control: its box's top-left, no extent)
-    // (a mission offer only - its ACCEPT button: the rumour / info window is the same dialog with CLOSE alone, and its
-    // text fills the body's top where the line sits - it ran over the rumour, ROOMS track 25 Oct 2026)
-    const u32 title = baseinfo::Find("OfferDialogAcceptButton") ? baseinfo::Find("OfferDialogTitle") : 0;
-    ui::Item r, close;
-    if (!title || !ui::ControlRect(title, r) || !CtlRect(baseinfo::Find("OfferDialogCloseButton"), close))
-    {
-        // a rumour in the same dialog: its title back home (only the control the step was made on, while it is the dialog's)
-        const u32 any = baseinfo::Find("OfferDialogTitle");
-        if (any && any == g_titleCtl)
-            TitleAt(any, 0);
-        return;
-    }
-    for (void* o : chars)
-    {
-        baseinfo::Card c;
-        if (!baseinfo::CharacterTalking(o) || !baseinfo::CharacterCard(o, c) || c.faction.empty())
-            continue;
-        Word f, n;
-        f.text = Upper(c.faction);
-        n.text = Upper(c.name);
-        // in the header, left of the title: over the body it ran through a bribe's text, which starts at the top (the owner's order, 7 Nov 2026)
-        f.x = n.x = winplates::g_W - (close.x + close.hw - H * 0.012f);
-        f.y = r.y + H * 0.002f;
-        n.y = f.y + H * 0.026f;
-        f.align = n.align = Left;
-        // the room up to the title, measured on its own word, and the title steps right for a long name, never into the X: 0.28 H cut
-        // "COORDINATOR WILLIAM CAMPBELL" with a third of the header empty (the owner, 7 Nov 2026: "push the word Mission a bit to the right")
-        std::wstring word;
-        const float titleHalf = winplates::TextOf(title, word) && !word.empty() ? TextWidth(word, H * 0.040f) / 2 : H * 0.07f;
-        const float k = std::min(1.3f, std::max(0.8f, uiopt::Get().textSize / 100.0f)), gap = H * 0.024f;
-        const float needW = std::max(TextWidth(f.text, H * 0.024f * k, 0.06f), TextWidth(n.text, H * 0.024f * k, 0.06f));
-        const float centre = winplates::g_W / 2, most = (close.x - close.hw - gap - titleHalf) - centre;
-        const float shift = std::max(0.0f, std::min(most, f.x + needW + gap + titleHalf - centre));
-        TitleAt(title, shift / H);
-        f.maxW = n.maxW = std::max(H * 0.28f, centre + shift - titleHalf - gap - f.x);
-        f.rgb = c.attitude == 1 ? kFriend : c.attitude == -1 ? kHostile : kNumber;
-        n.rgb = kInk;
-        g.words.push_back(f);
-        g.words.push_back(n);
-        return;
-    }
-    TitleAt(title, 0); // (no giver read: the game's place)
 }
 
 void Read()
@@ -562,13 +467,12 @@ void Read()
         g.show = false, g.why = "the full-screen map";
         return;
     }
-    // a room scene (letterboxed): the strip stands down; the offer dialog the scene brings up still gets its line
+    // a room scene (letterboxed): the strip stands down
     g.scene = Letterbox() > 0.001f;
     g.show = true;
     if (g.scene)
     {
-        g.why = "scene: offer line only";
-        OfferLine(H, Characters());
+        g.why = "a scene";
         return;
     }
     g.window = baseinfo::Find("NN_Dealer") || baseinfo::Find("NN_ShipTrader") || baseinfo::Find("NN_MissionVendor") ||
@@ -606,7 +510,7 @@ void Read()
     DealError(H);
     const size_t shipFrom = g.words.size();
     ShipLines(H);
-    // the refusal and the trade-in stand in the centre panel: it has the room, and the list's panel ends under its rows (the owner, 6 Nov 2026)
+    // the refusal and the trade-in stand in the centre panel: it has the room, and the list's panel ends under its rows (the maintainer, 6 Nov 2026)
     ui::Item close;
     if (g.words.size() > shipFrom && CtlRect(baseinfo::Find("ShipTraderCancelButton"), close))
     {
@@ -621,7 +525,6 @@ void Read()
     }
     JobLine(H);
     const std::vector<void*> chars = Characters();
-    OfferLine(H, chars);
     // the card: a hovered room character while no window is over the room and no conversation runs (a character
     // talking to the player, the room's scene: the room layer stands down, ROOMS track 25 Oct 2026)
     g.talk = room::NavBusy() == "scene";
@@ -771,7 +674,7 @@ void DrawStrip(float W, float H, float k)
     else if (SegsWidth(l2) > budget && l2.size() > 3 && g.window) // no third line over a window
     {
         // the price's delta drops before the cargo: the dealer's own panel shows the total, the cargo is nowhere else there
-        // (CARGO went for "-$1,229" with room beside it, 1280x800, UI_HUD2.md 5.34)
+        // (CARGO went for "-$1,229" with room beside it, 1280x800)
         std::vector<Seg> noDelta;
         if (!g.dCredits.empty())
         {
@@ -884,6 +787,7 @@ void DrawCard(float W, float H, float k)
     }
 }
 
+
 void DrawWords(float H, float k)
 {
     winplates::ClearSkinItems();
@@ -899,8 +803,10 @@ void DrawWords(float H, float k)
 }
 } // namespace
 
+static float g_dt = 0; // (the frame's, for Draw)
 void Update(float dt, bool on)
 {
+    g_dt = dt;
     if (!on)
     {
         g.on = g.show = false;
@@ -910,15 +816,14 @@ void Update(float dt, bool on)
         winplates::ClearSkinItems();
         return;
     }
-    (void)dt;
     g.on = true;
     // every frame, as a dealer always read: at 10 Hz the game's character tooltip showed before the card, the card stayed after the hover, a
-    // refusal's ErrorHelp flashed and a room's strip lagged its change (the owner: "frame-perfect", 7 Nov 2026)
+    // refusal's ErrorHelp flashed and a room's strip lagged its change (the maintainer: "frame-perfect", 7 Nov 2026)
     g.clock = 0;
     Read();
 }
 
-void Draw(void* device)
+void Draw(void* device, bool older)
 {
     g.drawn = 0;
     if (!g_drawnRects.empty())
@@ -950,18 +855,26 @@ void Draw(void* device)
     float fluf[3];
     for (int p = 0; p < 3; ++p)
         fluf[p] = covered[p] ? flufaware::Dim(slots[p], 0, 0, W, H, W, H) : flufaware::Dim(slots[p], 0, 0, 0, 0, W, H);
+    // (and a mod's window made of the game's controls, which lies under what is drawn here: the same step back)
+    static float mods[3] = {1, 1, 1};
+    for (int p = 0; p < 3; ++p)
+    {
+        const bool under = std::any_of(g_flufLast.begin(), g_flufLast.end(), [p](const DrawnRect& r) { return r.part == p && modwindows::Meets(r.x0, r.y0, r.x1, r.y1); });
+        mods[p] = uiease::Under(mods[p], under, g_dt), fluf[p] = std::min(fluf[p], mods[p]);
+    }
     hud2kit::SetOffset(0, 0);
     g.stripRight = 0;
     hud2kit::SetAlpha(fluf[0]);
-    if (!g.scene)
+    if (!g.scene && older)
         DrawStrip(W, H, k);
     else
         g.bottom = 0;
     hud2kit::SetAlpha(fluf[1]);
-    if (g.card)
+    if (g.card && older)
         DrawCard(W, H, k);
     hud2kit::SetAlpha(fluf[2]);
-    DrawWords(H, k);
+    if (older)
+        DrawWords(H, k);
     hud2kit::SetAlpha(1);
     hud2kit::End();
     g.drawn = 1;

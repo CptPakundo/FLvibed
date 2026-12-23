@@ -1,8 +1,10 @@
 // FLvibed - the STATUS page's rules, pure (the HUD 2 page framework, audit 70b F4b; moved from modules\hud\src\nnpage_rules.h,
 // whose names stay as using-declarations: INFO's factions use the standings too): the game's five standings, the reputation
 // list's filter, how far the player's worth is on the way to the next level, a heading without its colon, and the words the
-// pages say them in. No game include: tests\nnpage_test.cpp holds them.
+// pages say them in. No game include: tests\unit\nnpage_test.cpp holds them.
 #pragma once
+#include "game/attitude.h"
+
 #include <algorithm>
 #include <string>
 
@@ -17,7 +19,7 @@ enum Band
     Warm,
     Friendly
 };
-inline Band BandOf(float v) { return v <= -0.6f ? Hostile : v <= -0.2f ? Unfriendly : v >= 0.6f ? Friendly : v > 0.2f ? Warm : Neutral; }
+inline Band BandOf(float v) { return attitude::Hostile(v) ? Hostile : v <= -0.2f ? Unfriendly : attitude::Friendly(v) ? Friendly : v > 0.2f ? Warm : Neutral; }
 
 // The reputation list's filter, one press each: all, then who shoots, who does not care, who likes the player.
 enum Filter
@@ -48,7 +50,7 @@ inline std::wstring Heading(std::wstring s)
 // The words: a standing's (its colour: pages\page_kit.h BandRgb), a filter's.
 inline const wchar_t* BandWord(Band b)
 {
-    static const wchar_t* const kWords[] = {L"HOSTILE", L"UNFRIENDLY", L"NEUTRAL", L"FAVOURABLE", L"FRIENDLY"};
+    static const wchar_t* const kWords[] = {L"HOSTILE", L"UNFRIENDLY", L"NEUTRAL", L"FAVORABLE", L"FRIENDLY"};
     return kWords[b];
 }
 inline const wchar_t* FilterWord(Filter f)

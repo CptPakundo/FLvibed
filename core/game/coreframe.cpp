@@ -2,36 +2,54 @@
 // fingerprint's frame order saying so. A module's place is a view (core\ui\views.h); with the pad off, the frame is the module split plan's
 // "P7's priority table" (private; input_rules.h holds its rules) with no pad rows: the page's gate, then the flight or the device's row.
 #include "coreframe.h"
+#include "memstat.h"
 
 #include "ai.h"
 #include "aim.h"
 #include "debugverbs.h"
 #include "deckmode.h"
+#include "depthprobe.h"
+#include "dockqueue.h"
 #include "handheld.h"
+#include "hitlook.h"
 #include "hudsize.h"
 #include "dimouse.h"
 #include "enabled_gate.h"
+#include "envblock.h"
 #include "events.h"
 #include "fl.h"
 #include "flexe.h"
 #include "flicons.h"
+#include "fontsource.h"
+#include "fov.h"
 #include "flight.h"
 #include "flightio.h"
 #include "gameclock.h"
+#include "clock.h"
 #include "hostcalls.h"
+#include "hudhold.h"
+#include "subtarget.h"
 #include "hudwake.h"
 #include "input_rules.h"
+#include "letterworker.h"
 #include "log.h"
 #include "maneuver_watchdog.h"
 #include "mission.h"
+#include "modeflow.h"
 #include "modslots.h"
 #include "mprules.h"
 #include "nnwin.h"
+#include "patrolscan.h"
+#include "prof.h"
 #include "render.h"
 #include "session.h"
 #include "room.h"
 #include "space.h"
 #include "spawn.h"
+#include "uitrace.h"
+#include "screens/missionbox_screen.h"
+#include "screens/tutorial_screen.h"
+#include "screens/trade_screen.h"
 #include "ui/flufaware.h"
 #include "ui/hud2_kit.h"
 #include "ui/hud_door.h"
@@ -70,6 +88,7 @@ bool LockAnswer(const char* what)
 
 void OnKeyCmd(int cmd, bool down)
 {
+    subtarget::OnKey(cmd, down); // (every command, a pad's tap too: the part keys the hidden target panel had no word of)
     if (flightio::InTap() || !down || g_mode != Mode::Space)
         return;
     const char* what = cmd == fl::USER_MANEUVER_FREE_FLIGHT ? "free flight"
@@ -80,12 +99,38 @@ void OnKeyCmd(int cmd, bool down)
     if (what)
         LockAnswer(what);
     // (hud_prompts: the lanes show after the player acts; hud_fade CONTEXTUAL: what the action touches wakes)
-    if (what)
-        huddoor::NoteAction(hudwake::Maneuver);
-    else if (cmd == fl::USER_CRUISE || cmd == fl::USER_MANEUVER_ENGINEKILL)
-        huddoor::NoteAction(hudwake::Cruise);
-    else if (cmd == fl::USER_CLEAR_TARGET || cmd == fl::USER_NEXT_ENEMY || cmd == fl::USER_CLOSEST_ENEMY)
-        huddoor::NoteAction(hudwake::TargetChg);
+    const bool target = cmd == fl::USER_CLEAR_TARGET || cmd == fl::USER_NEXT_ENEMY || cmd == fl::USER_CLOSEST_ENEMY;
+    huddoor::NoteAction(what ? hudwake::Maneuver
+                        : cmd == fl::USER_CRUISE || cmd == fl::USER_MANEUVER_ENGINEKILL ? hudwake::Cruise
+                        : target ? hudwake::TargetChg
+                                 : 0u,
+                        cmd);
+}
+
+// The log's ENVIRONMENT display line (core\envblock.h), at the first frame and at every size change: the screen size, the
+// window mode from the game window's own style, and which Direct3D DLLs run, from the game folder (a wrapper) or the system.
+static void LogDisplayEnvironment(int w, int h)
+{
+    envblock::DisplayFacts f;
+    f.width = w, f.height = h;
+    if (const HWND win = fl::MainWindow())
+    {
+        f.window = true;
+        f.caption = (GetWindowLongA(win, GWL_STYLE) & WS_CAPTION) == WS_CAPTION;
+        RECT r = {};
+        MONITORINFO mi = {sizeof(mi)};
+        if (GetWindowRect(win, &r) && GetMonitorInfoA(MonitorFromWindow(win, MONITOR_DEFAULTTONEAREST), &mi))
+            f.coversMonitor = r.left <= mi.rcMonitor.left && r.top <= mi.rcMonitor.top && r.right >= mi.rcMonitor.right &&
+                              r.bottom >= mi.rcMonitor.bottom;
+    }
+    for (const char* name : {"d3d8.dll", "d3d9.dll", "dxwrapper.dll", "ddraw.dll", "dxgi.dll", "d3d11.dll"})
+        if (const HMODULE m = GetModuleHandleA(name))
+        {
+            char path[MAX_PATH] = {};
+            GetModuleFileNameA(m, path, MAX_PATH);
+            f.d3d.push_back(std::string(name ? name : "") + (envblock::InFolder(path, DllDir()) ? " (game folder)" : " (system)"));
+        }
+    Log("%s", envblock::DisplayLine(f).c_str());
 }
 
 // The player ship's state once a second, as an event when it changed (hull to 0.1 %, shield to 1 %, consumables): the run's own track, comparable
@@ -104,8 +149,11 @@ int ApplySize()
         verdict = handheld::Decide(facts);
         Log("hud_size: automatic reads %s at %.0fx%.0f (%s; model '%s', board '%s')", verdict.preset == hudsize::Large ? "large" : "normal",
             W, H, verdict.why, facts.systemProduct.c_str(), facts.boardProduct.c_str());
+        LogDisplayEnvironment(static_cast<int>(W), static_cast<int>(H));
     }
-    return hudsize::Apply(hudsize::Resolve(opts.hudSize, verdict.preset), H, opts.textSize);
+    // (a preset HUD 2 lays out as another on this screen draws as that one: hudsize OnScreen; the classic HUD keeps the preset)
+    const int preset = hudsize::Resolve(opts.hudSize, verdict.preset);
+    return hudsize::Apply(hudsize::OnScreen(preset, huddoor::SizeSameAs(preset, W, H)), H, opts.textSize);
 }
 
 static void TrackSelf()
@@ -146,15 +194,12 @@ static bool FlightViewOnly()
 {
     if (g_hudRoots.empty())
         return false;
+    // (... and so is a window HUD 2 draws over the flight: the trade, the cargo scan. The game's own is none: without HUD 2 it stays a window over the flight)
+    const uintptr_t trade = tradescreen::OverFlight(), caught = winplates::Caught();
     const std::vector<uintptr_t> roots = ui::VisibleRoots();
-    return std::all_of(roots.begin(), roots.end(), [](uintptr_t r)
-                       { return std::find(g_hudRoots.begin(), g_hudRoots.end(), r) != g_hudRoots.end() || winplates::CargoDemand(static_cast<u32>(r)); });
-}
-
-static bool CargoDemandUp()
-{
-    const std::vector<uintptr_t> roots = ui::VisibleRoots();
-    return std::any_of(roots.begin(), roots.end(), [](uintptr_t r) { return winplates::CargoDemand(static_cast<u32>(r)); });
+    return std::all_of(roots.begin(), roots.end(), [trade, caught](uintptr_t r) {
+        return std::find(g_hudRoots.begin(), g_hudRoots.end(), r) != g_hudRoots.end() || missionboxscreen::IsDropForm(static_cast<u32>(r)) || (trade && r == trade) || (caught && r == caught);
+    });
 }
 
 // HUD hit-test suppression (HostApi::SetHudHitSuppression).
@@ -175,17 +220,29 @@ static void SetHudSuppression(bool on)
     for (uintptr_t r : g_hudRoots)
         if (_stricmp(ui::ControlName(r), "FLvibedHud2Hotspots") != 0)
             roots.push_back(r);
-    hostcalls::g.SetHudHitSuppression(on, roots.data(), static_cast<int>(roots.size()));
+    hostcalls::LeaveOutOfHitTest(hostcalls::kHitFlight, roots.data(), on ? static_cast<int>(roots.size()) : 0);
     aim::SetHudTransparent(on && !g_hudRoots.empty());
 }
 
-// The shared draw kit's fonts, state block and icon sheets go with core's frame: the kit draws for the pad and the options page with the HUD
+// The shared draw kit's fonts and icon sheets go with core's frame: the kit draws for the pad and the options page with the HUD
 // module off too (audit 65e F2). Their one caller (both are idempotent).
 void Stop()
 {
+    {
+        char cost[1024]; // the session's cost, for a player's report (log.h CostLine: ten scopes)
+        perf::CostLine(cost, sizeof(cost));
+        Log("%s", cost);
+    }
     SetHudSuppression(false);
+    hudhold::GiveBack();
+    uitrace::Stop();
     hud2kit::Shutdown();
     flicons::Shutdown();
+    fontsrc::Stop(); // (its fetch worker, started only with hud_font_source 2 or 3)
+    letterworker::Stop(); // (started with the first letter a face lacks)
+    hitlook::Stop(); // (its worker, started by the shield cue's Prepare, joined; the looks freed)
+    space::StopRoundTables();
+    space::StopSystemZones();
 }
 
 // The frame of the last under-HUD pass: the shield cue draws there (screen-edge effects under the HUD, as Destiny and Apex Legends layer theirs);
@@ -207,21 +264,49 @@ void OnRenderUnderHud()
     if (views::padframe.NoHoverHelp && views::padframe.NoHoverHelp())
         ui::HideHoverHelp();
     void* device = Device();
+    depthprobe::UnderHud(device); // (TEST ONLY: one compare unless `depthprobe on` armed it)
     // Extended HUD 2's modal menus in space (ui_style 1: pause, save / load, Options, confirm): the whole flight HUD - the game's, HUD 2, the pad HUD
     // layer, the cues - goes under the scrim, back the frame the menu closes. False under ui_style 0 and without the HUD
-    g_menuOver = huddoor::UnderBegin(device, opts.enabled && InFlight(), g_mode == Mode::Space, g_padOwns);
+    // (each call a root of the HUD 2 profile, prof.h: TEST ONLY, one test each while it is off)
+    {
+        prof::Scope pf("under.hud", prof::kRoot);
+        g_menuOver = huddoor::UnderBegin(device, opts.enabled && InFlight(), g_mode == Mode::Space, g_padOwns);
+    }
     // the hosted FLVIBED options page's opaque base under the Options window (before its glass / art)
-    options_page::RenderUnder(device);
+    {
+        prof::Scope pf("under.options", prof::kRoot);
+        options_page::RenderUnder(device);
+    }
     // Extended HUD 2: the windows' art hidden / restored and their glass under the UI pass (any mode: restores); on the classic HUD the prompt lane's geometry
-    huddoor::UnderEnd(device, opts.enabled && InFlight() && !g_menuOver, opts.enabled, g_padOwns);
+    {
+        prof::Scope pf("under.end", prof::kRoot);
+        huddoor::UnderEnd(device, opts.enabled && InFlight() && !g_menuOver, opts.enabled, g_padOwns);
+    }
+    hudhold::BeforeUi(); // (hud_hidden: the game's chat and comm windows, after HUD 2's own hides)
+    // the per-frame UI trace (a test aid, off unless armed): last, so it records what the UI pass is about to draw, every hide of this frame applied
+    uitrace::Frame();
 }
 
 static void FaultNow(int where);
 
+void OnWorldDone(void* camera, bool third)
+{
+    perf::Scope perfPass("OnWorldDone");
+    depthprobe::WorldDone(camera, third); // (TEST ONLY: one compare unless `depthprobe on` armed it)
+    // HUD 2's in-world list, in the chase / turret / rear cameras' pass alone. `third` is the router's test of the return address
+    // (router.cpp WorldPassHook): under a hook that sits over the pass and calls it from its own code - FLUF's way - the address is
+    // that hook's, `third` reads false and the list stands down (the frame draws its hoops over everything, as ever). Not under a
+    // modal menu (the last under-HUD pass's)
+    if (third && opts.enabled && InFlight() && !(g_menuOver && g_frame - g_underHudFrame <= 2))
+        huddoor::WorldDone(Device());
+}
+
 void OnRenderOverlay()
 {
     FaultNow(2);
+    hudhold::AfterUi();
     perf::Scope perfPass("OnRenderOverlay");
+    uitrace::OverlayBegin(); // (the UI trace's record of HUD 2's texts in this pass: nothing unless armed)
     space::EndFrame(); // as OnRenderUnderHud
     const views::PadFrameView& pad = views::padframe;
     if (!pad.Read)
@@ -231,44 +316,77 @@ void OnRenderOverlay()
         void* device = Device();
         // (under an Extended HUD 2 modal menu: the cues, HUD 2 (its own gate) and the pad HUD layer stay under the scrim)
         const bool menuOver = g_menuOver && g_frame - g_underHudFrame <= 2;
-        huddoor::Overlay(device, menuOver, g_frame - g_underHudFrame > 2);
+        {
+            prof::Scope pf("over.hud", prof::kRoot); // (each call a root of the HUD 2 profile, prof.h)
+            huddoor::Overlay(device, menuOver, g_frame - g_underHudFrame > 2);
+        }
+        if (!menuOver) // the autopilot button's picture on the game's bar, under the pad's signs and every panel of ours
+        {
+            prof::Scope pf("over.bar", prof::kRoot);
+            views::BarDraw();
+        }
         if (pad.DrawFlight)
+        {
+            prof::Scope pf("over.pad.flight", prof::kRoot);
             pad.DrawFlight(device, menuOver); // the pad HUD layer over the HUD, then the flight modals (one open at a time by their buttons)
-        views::PanelRender(device);
+        }
+        {
+            prof::Scope pf("over.goalpanel", prof::kRoot);
+            views::PanelRender(device);
+        }
         if (pad.DrawGroups)
+        {
+            prof::Scope pf("over.pad.groups", prof::kRoot);
             pad.DrawGroups(device);
+        }
     }
     if (opts.enabled && (g_mode == Mode::Docked || g_mode == Mode::SpaceUi) && pad.DrawBases) // the bases' strip and the dealers' line, the nav map's list
+    {
+        prof::Scope pf("over.pad.bases", prof::kRoot);
         pad.DrawBases(Device());
+    }
     if (pad.DrawMenus)
+    {
+        prof::Scope pf("over.pad.menus", prof::kRoot);
         pad.DrawMenus(); // the New Game prompt, the load screens' tags, the OSK over the game's menu screens
-    modslots::Draw(modslots::kSpeedrun); // speedrun mode's HUD timer (pad and keyboard alike)
-    huddoor::Strip(Device()); // Extended HUD 2's docked overlay
+    }
+    {
+        prof::Scope pf("over.speedrun", prof::kRoot);
+        if (!hudhold::Held()) // (its timer goes with the HUD; its start prompt stands over menus alone)
+            modslots::Draw(modslots::kSpeedrun); // speedrun mode's HUD timer (pad and keyboard alike)
+    }
+    {
+        prof::Scope pf("over.strip", prof::kRoot);
+        huddoor::Strip(Device()); // Extended HUD 2's docked overlay
+    }
     if (pad.DrawPrompts)
+    {
+        prof::Scope pf("over.pad.prompts", prof::kRoot);
         pad.DrawPrompts(); // the shared prompt bar (every pad screen sets it per frame)
-    options_page::Draw(); // the FLVIBED OPTIONS page over everything while it is open
-    views::BarDraw();     // the bar's autopilot button glyph
-    huddoor::Top(Device()); // HUD 2's cursor and tooltips, over all of it
+    }
+    {
+        prof::Scope pf("over.options", prof::kRoot);
+        options_page::Draw(); // the FLVIBED OPTIONS page over everything while it is open
+    }
+    {
+        prof::Scope pf("over.top", prof::kRoot);
+        huddoor::Top(Device()); // HUD 2's cursor and tooltips, over all of it
+    }
+    uitrace::OverlayEnd();
 }
 
-// Before every device Reset (the host's Reset hook): every state block this logic holds goes - the draw kit's and the shared renderer's. Under
-// d3d8to9 (HDE) a D3D9 state block left alive makes Reset fail D3DERR_INVALIDCALL. Textures are MANAGED (they survive), no DEFAULT pool objects.
-// The kit's block is core's to delete, whichever interface or modules: the pad's prompt label and the options page draw with the kit too (audit 65e
-// F2: with the HUD module off the game's Reset failed every second, the screen frozen). HUD 2 holds no block of its own.
-void OnDeviceLost()
-{
-    hud2kit::OnDeviceLost();
-    render::OnDeviceLost();
-}
+// Before every device Reset (the host's Reset hook): every DEFAULT pool object this logic holds goes. Textures are MANAGED (they survive); the renderer's resolve target (render::ResolveBackBuffer)
+// and whatever was handed to render::AtDeviceLost go in render::OnDeviceLost. No pass holds anything of the device's states after it (render_state.h).
+void OnDeviceLost() { render::OnDeviceLost(); }
 
 // A frame-rate cap for test games: debug command `fpscap <fps>` (0 = off, the default; never a player setting). Waits at the start of the frame until
 // 1 / fps has passed since the last one - a high-resolution waitable timer where Windows has one (Windows 10 1803+), else Sleep(0) spins on the
-// performance counter.
+// performance counter. 1..1000 fps (from 1: the world step's probe flies at 3, tests\game\worldstep_probe.ps1).
 static int g_fpsCap = 0;
 int FpsCap(int fps)
 {
     if (fps >= 0)
-        g_fpsCap = fps > 0 ? std::max(10, std::min(fps, 1000)) : 0;
+        g_fpsCap = fps > 0 ? std::max(1, std::min(fps, 1000)) : 0;
     return g_fpsCap;
 }
 static void CapFrame()
@@ -290,7 +408,7 @@ static void CapFrame()
             LARGE_INTEGER rel;
             rel.QuadPart = -std::max<LONGLONG>(0, left * 10000000 / freq.QuadPart - 5000);
             if (rel.QuadPart < 0 && SetWaitableTimer(timer, &rel, 0, nullptr, nullptr, FALSE))
-                WaitForSingleObject(timer, 100);
+                WaitForSingleObject(timer, 1100); // (a period is at most 1 s: 1 fps)
         }
         for (QueryPerformanceCounter(&now); now.QuadPart < due; QueryPerformanceCounter(&now))
             Sleep(0);
@@ -299,6 +417,70 @@ static void CapFrame()
         return;
     }
     last = now;
+}
+
+// The world's step clamp in single player, read from the game: Common.dll's physics step (HDE 0.7.1 0x0628CA80, called by
+// its Update 0x062899C0) steps the world by min(dt, 0.0999 s) once a frame; multiplayer sub-steps the whole dt in 0.0999 s
+// pieces (docs\game\engine.md "Frame / game state", verified in game 3 Dec 2026). The single-player branch's
+// `fcomp qword [C]; fnstsw ax; test ah,41h; jnz +0A; fld qword [C]; fstp dword [esp+0Ch]` holds C twice: both operands must
+// be one address and the double a plausible step, else 0 (no clamp: WorldSec runs with the game clock), logged once.
+// Unique in the HDE 0.7.1, HDE repository, vanilla v1.0 and FrontierSpace 1.75.6 Common.dll (vanilla 0x1000 higher).
+static double WorldStepMax()
+{
+    static double v = -1;
+    if (v >= 0)
+        return v;
+    if (!GetModuleHandleA("common.dll"))
+        return 0; // (not loaded yet: asked again next frame)
+    static const char kSig[] = "DC 1D ?? ?? ?? ?? DF E0 F6 C4 41 75 0A DD 05 ?? ?? ?? ?? D9 5C 24 0C 8B 54 24 0C 8B 4E 18 52 E8";
+    const uintptr_t a = hk::FindModuleData("common.dll", kSig, 2), b = hk::FindModuleData("common.dll", kSig, 15);
+    double c = 0;
+    v = a && a == b && debug::SafeRead(a, &c, sizeof(c)) && c >= 0.001 && c <= 1.0 ? c : 0;
+    if (v > 0)
+        Log("world step: single player's physics step at most %.4f s a frame (common.dll)", v);
+    else
+        Log("world step: the physics step's clamp not found in common.dll: the world clock runs unclamped");
+    return v;
+}
+
+// TEST ONLY: the world step's recorder (debug `steprec <frames>`; tests\game\worldstep_probe.ps1): one row a frame into
+// FLStepRec.tsv beside the log - the wall clock, the dt this frame got and the game's FrameDt / raw dt, both clocks,
+// the clamp read above, the player's position and speed at full float precision - then a DONE line.
+static FILE* g_stepRec = nullptr;
+static int g_stepRecLeft = 0;
+int StepRec(int frames)
+{
+    if (frames < 0)
+        return g_stepRecLeft;
+    if (g_stepRec)
+        fclose(g_stepRec), g_stepRec = nullptr;
+    g_stepRecLeft = 0;
+    if (frames == 0)
+        return 0;
+    g_stepRec = _fsopen((DllDir() + "FLStepRec.tsv").c_str(), "w", _SH_DENYNO);
+    if (!g_stepRec)
+        return -1;
+    fputs("frame\tqpc_s\tdt\tframe_dt\traw_dt\tgame_s\tworld_s\tclamp\tmp\tpaused\tx\ty\tz\tspeed\n", g_stepRec);
+    g_stepRecLeft = std::min(frames, 100000);
+    return g_stepRecLeft;
+}
+static void StepRecFrame(double dtd)
+{
+    if (!g_stepRec || g_stepRecLeft <= 0)
+        return;
+    fl::Kinematics k = {};
+    const bool in = fl::PlayerKinematics(k);
+    fprintf(g_stepRec, "%u\t%.6f\t%.6f\t%.6f\t%.6f\t%.6f\t%.6f\t%.6f\t%d\t%d\t%.4f\t%.4f\t%.4f\t%.4f\n", g_frame,
+            static_cast<double>(flclock::CostTicks()) / static_cast<double>(flclock::CostTicksPerSec()), // (real time)
+            dtd, Mem<double>(exe::FrameDt), Mem<double>(exe::FrameDtRaw), gameclock::NowSec(), gameclock::WorldSec(), WorldStepMax(),
+            space::Multiplayer() ? 1 : 0, fl::GamePaused() ? 1 : 0, in ? k.pos[0] : 0.0f, in ? k.pos[1] : 0.0f,
+            in ? k.pos[2] : 0.0f, in ? sqrtf(k.vel[0] * k.vel[0] + k.vel[1] * k.vel[1] + k.vel[2] * k.vel[2]) : -1.0f);
+    if (--g_stepRecLeft == 0)
+    {
+        fputs("DONE\n", g_stepRec);
+        fclose(g_stepRec);
+        g_stepRec = nullptr;
+    }
 }
 
 static int g_testFault = 0;
@@ -322,6 +504,7 @@ static void FaultNow(int where)
 }
 
 static void ReleaseHeld(int) { flightio::ReleaseAll(); }
+static void ShowHud(int) { hudhold::GiveBack(); }
 
 void OnFault()
 {
@@ -337,6 +520,29 @@ void OnFault()
                 modslots::Try(modslots::g[s]->Fault, phase);
     }
     modslots::Try(ReleaseHeld, 0);
+    modslots::Try(ShowHud, 0);
+}
+
+// OnFrame's input rows, each timed under its own name (log.h perf::Scope: the cost line names what the frame spends)
+static void ApFly(float dt)
+{
+    perf::Scope ps("ApFly");
+    views::ApFly(dt);
+}
+static void PadRest(const views::PadFrameView& pad, float dt)
+{
+    perf::Scope ps("pad.Rest");
+    pad.Rest(dt);
+}
+
+// What stands over the game's maneuver bar this frame, told to the autopilot's button on it (ui_buttons.h BarOver)
+static void BarSays(bool flight)
+{
+    BarOver o;
+    o.flight = flight, o.paused = !exe::GamePaused.ok() || fl::GamePaused(), o.window = !nnwin::NoWindow(), o.options = options_page::IsOpen();
+    o.hidden = hudhold::Held(), o.hud2 = huddoor::FlightHud();
+    o.scene = !exe::IsPlayerInCutscene.ok() || hk::Call<int(__cdecl*)()>(exe::IsPlayerInCutscene) != 0;
+    views::BarSays(o);
 }
 
 void OnFrame(double dtd)
@@ -344,11 +550,18 @@ void OnFrame(double dtd)
     FaultNow(1);
     modslots::GiveBack(); // a module stopped by a fault: what it changed goes back, outside the scene, no module on the stack
     // first, before this function's own clamp: every reader this frame sees this frame's time. The game passes its dt on through a pause (read in game: 1.5 s in
-    // 1.5 s), and game time stands still there
+    // 1.5 s), and game time stands still there. The NeuroNet pause stops the world only (GamePaused says no here): game time runs on, world time stands
+    // still (gameclock.h WorldHeld)
+    gameclock::HoldSpeech(fl::VoicesCanStand() && (fl::GamePaused() || gameclock::WorldHeld(flclock::WallMs())), flclock::WallSec()); // (both pauses stop the voices: input.cpp SoundFrame)
     if (!fl::GamePaused())
+    {
         gameclock::Advance(dtd);
+        gameclock::AdvanceWorld(dtd, space::Multiplayer() ? 0.0 : WorldStepMax(), gameclock::WorldHeld(flclock::WallMs())); // (multiplayer steps the whole dt)
+    }
+    StepRecFrame(dtd);
     CapFrame();
     perf::NewFrame();
+    prof::NewFrame(); // (the HUD 2 profile's frame, TEST ONLY: one test while it is off)
     perf::Scope perfFrame("OnFrame");
     const views::PadFrameView& pad = views::padframe;
     views::BarUpdate(); // the bar's autopilot button state to the host
@@ -360,7 +573,15 @@ void OnFrame(double dtd)
         ~EndMemo() { space::EndFrame(); }
     } endMemo;
     ++g_frame;
+    render::TakeLetters(); // (before anything is laid out)
+    // the rounds' shield damage tables on a worker from the first frame (launch): no flight frame reads a file for them. Once
+    // started this is one compare; after Stop the next frame starts them again
+    space::LoadRoundTables();
+    // the player's system's zone tables (and the systems it leads to) on a worker when the system changes: no first use
+    // in a system parses its file on this thread (audit 317_)
+    space::PrepareSystemZones();
     huddoor::Frame(); // the door's counter of HUD 2's calls under the classic HUD
+    tradescreen::Step(); // which trade it is: before the page asks (modules\hud\src\h2_menus_trade.cpp)
     // A new game (a save load, New Game, the load after a death - each loads a fresh Content.dll): mission.cpp's memory of the last script / objective
     // and the shown objectives was the game before's. Before anything this frame asks it. A logic (re)start forgets nothing: its memory starts empty.
     {
@@ -379,10 +600,18 @@ void OnFrame(double dtd)
     const float dt = Clampf(static_cast<float>(dtd), 0.0f, 0.25f);
     flightio::SetFrameDt(dt);
     if (pad.Read)
+    {
+        perf::Scope ps("pad.Read");
         pad.Read(dt); // the flight options, the pad's read, the press gates
+    }
     flightio::TickSteerRelease();
     mprules::Update(); // multiplayer: the server's word on the autopilot (new chat lines only)
     ai::Update();
+    dockq::Watch(); // `dockq watch on`: the dock queues per frame into the log (one test when off)
+    // the formation memory: each docking entry's formation at its first appearance (the queue countdown's QUEUED for a
+    // follower whose leader has gone; a load resets it)
+    dockq::Observe(hostcalls::g.GameLoads ? hostcalls::g.GameLoads() : 0);
+    patrolscan::Frame(hostcalls::g.GameLoads ? hostcalls::g.GameLoads() : 0);
     spawn::CheckClearAt(ai::PlayerHealth()); // `spawn clearat`: test spawns go at a hull threshold (no harness lag)
     space::InvalidateFrame();                // that may have despawned ships (spawn.cpp knows nothing of the memo)
     TrackSelf();
@@ -391,20 +620,27 @@ void OnFrame(double dtd)
     modslots::Frame(modslots::kNpc, static_cast<float>(dtd), ModeName(g_mode), fl::GamePaused());
     flight::RecordFrame();
     debug::Frame();
-    options_page::Update(dt); // the options page's input and hosting state, before the pad flight / menu code
+    {
+        prof::Scope pf("upd.options", prof::kRoot); // (a root of the HUD 2 profile, prof.h, as the other upd.* below)
+        options_page::Update(dt); // the options page's input and hosting state, before the pad flight / menu code
+    }
     flufaware::Update(dt, opts.flufWindows); // FLUF's windows from the HUD bus (no FLUF: nothing), before every reader
-    huddoor::Cues(dt, InFlight(), views::ApActive());
+    {
+        prof::Scope pf("upd.cues", prof::kRoot);
+        huddoor::Cues(dt, InFlight(), views::ApActive());
+    }
     if (pad.Feel)
         pad.Feel(); // the pad's vibration: before the enabled check below, so turning the module off silences it
     if (InFlight())
         space::TrackRounds(); // learns which incoming rounds hit (the damage model's hit chance)
-    if (hostcalls::g.SetKeepRunning)
-        hostcalls::g.SetKeepRunning(opts.runInBackground);
     if (hostcalls::g.SetRawMouse)
         hostcalls::g.SetRawMouse(opts.mouseRaw);
+    fov::Frame();
     if (!enabled_gate::AnyRuns(enabled_gate::Read(opts.enabled)))
     {
         hostcalls::CursorHide(hostcalls::kCursorHideIdle, false); // (the idle cursor's fail-safe: a disabled logic never leaves it hidden)
+        hudhold::Frame(false);
+    BarSays(false);
         return;
     }
 
@@ -415,13 +651,17 @@ void OnFrame(double dtd)
             pad.Options();
         uiopt::UiOptions& u = uiopt::Get();
         u.textSize = ApplySize(); // (hud_size; the player's own text_size stays theirs)
-        huddoor::GameText(g_mode == Mode::Menu);
+        {
+            prof::Scope pf("upd.gametext", prof::kRoot);
+            huddoor::GameText(g_mode == Mode::Menu);
+        }
         const hudrows::Values& h = hudrows::g;
         u.hudStyle = huddoor::Style(), u.hudFade = h.hudFade, u.hudOpacity = h.hudOpacity;
-        u.hudScale = h.hudScale, u.hudNumbers = h.hudNumbers, u.hudThreats = h.hudThreats;
-        u.hudContext = h.hudContext, u.hudPrompts = h.hudPrompts, u.hudAlerts = h.hudAlerts;
+        const hudparts::Mask& parts = hudrows::Parts(); // (a part that is off: its setting reads as off, whatever it says; hudparts.h "NO ELEMENT")
+        u.hudNumbers = hudparts::Off(parts, "nums") ? 2 : h.hudNumbers, u.hudThreats = !hudparts::Off(parts, "list");
+        u.hudContext = hudparts::Off(parts, "keys") ? 1 : h.hudContext, u.hudPrompts = h.hudPrompts, u.hudAlerts = !hudparts::Off(parts, "alerts");
         u.hudInfo = h.hudInfo;
-        u.hudWireframes = h.hudWireframes, u.hudTransition = h.hudTransition, u.hudPreset = h.hudPreset;
+        u.hudWireframes = h.hudWireframes, u.hudTransition = h.hudTransition;
     }
     if (pad.Device)
         pad.Device(dt, g_mode == Mode::Space);
@@ -442,10 +682,8 @@ void OnFrame(double dtd)
     const bool padOwns = pad.Owns && pad.Owns();
     g_padOwns = padOwns;
 
-    // Debounce: the cursor name flickers for a frame while windows open and close, and every mode change releases held inputs. Accept a new mode once it
-    // has held for 3 frames.
-    static Mode candidate = Mode::Menu;
-    static int candidateFrames = 0;
+    // the mode's debounce (core\game\modeflow.h)
+    static modeflow::ModeDebounce debounce;
     // Player death (Freelancer switches to its death camera).
     {
         static bool dead = false;
@@ -476,35 +714,61 @@ void OnFrame(double dtd)
         }
     }
     const Mode detected = gamemode::Detect(FlightViewOnly, gamemode::SpaceWindowOpen);
-    candidateFrames = detected == candidate ? candidateFrames + 1 : 1;
-    candidate = detected;
-    const Mode mode = candidateFrames >= 3 ? detected : g_mode;
+    const Mode mode = debounce.Step(detected, g_mode);
     if (mode != g_mode)
     {
         Log("mode %s -> %s", ModeName(g_mode), ModeName(mode));
         events::Push("mode %s -> %s", ModeName(g_mode), ModeName(mode));
-        if (mode == Mode::Menu)
+        // what the mod costs here, for a player's report (log.h CostLine): the mode its slow-frame line names, and the cost at
+        // most every ten minutes, on a mode change (no per-frame work)
+        perf::SetTag(ModeName(mode));
+        if (perf::CostLineDue())
+        {
+            char cost[1024];
+            perf::CostLine(cost, sizeof(cost));
+            Log("%s", cost);
+        }
+        // the memory once per system the player enters, read at a mode change (core\memstat.h; a jump passes one)
+        static u32 memSystem = 0;
+        if (const u32 sys = fl::PlayerSystem())
+            if (sys != memSystem)
+            {
+                memSystem = sys;
+                char mem[192];
+                if (memstat::Line(mem, sizeof(mem), "a new system"))
+                    Log("%s", mem);
+            }
+        // what the change does is modeflow::ModeChange's; the order below is the effects' order
+        const modeflow::ModeChangeEffects fx = modeflow::ModeChange(g_mode, mode);
+        if (fx.notifyMenu)
             views::ApNoteMenu();
-        // out of the menus = a game loaded, started or launched into: the objective the load restored read once from the game. Only here: inside a
-        // session the hooked events are newer than the client copy.
-        if (g_mode == Mode::Menu && hostcalls::g.ObjectiveReread)
+        if (fx.rereadObjective && hostcalls::g.ObjectiveReread)
             hostcalls::g.ObjectiveReread();
-        flightio::ReleaseAll();
-        if (pad.ModeChange)
+        if (fx.releaseHeld)
+            flightio::ReleaseAll();
+        if (fx.padModeChange && pad.ModeChange)
             pad.ModeChange(g_mode, mode); // reads g_hudRoots: before they go below
-        views::PanelClose(); // the goal panel, whoever plays: it takes Esc, Enter and the arrows from whatever comes next
-        if (mode != Mode::Space && mode != Mode::SpaceUi)
+        if (fx.closeGoalPanel)
+            views::PanelClose();
+        if (fx.clearHudRoots)
             g_hudRoots.clear();
-        if (mode == Mode::Docked || mode == Mode::Menu)
-            views::ApStop(mode == Mode::Docked ? "docked" : "left space");
+        if (fx.stopAutopilot)
+            views::ApStop(fx.stopAutopilot);
         g_mode = mode;
     }
     views::ApDockSkip(dt, g_mode == Mode::Cutscene);
 
     // the session's mode per save, speedrun mode's clock / split detector / LiveSplit client and the HUD timer's bests: every frame, whatever the device
-    session::Update(dt, ModeName(g_mode));
-    modslots::Frame(modslots::kSpeedrun, dt, ModeName(g_mode), fl::GamePaused());
+    {
+        perf::Scope ps("session");
+        session::Update(dt, ModeName(g_mode));
+    }
+    {
+        perf::Scope ps("speedrun");
+        modslots::Frame(modslots::kSpeedrun, dt, ModeName(g_mode), fl::GamePaused());
+    }
     // HUD 2 (modules\hud\docs\UI_HUD2.md): its state and data, the native HUD switch's decision, the HUD bus - every frame
+    bool flyingFree = false; // free flight with nothing over it: no pause, no box of the pad's, the goal panel's or the game's
     {
         views::HudContext hc;
         hc.space = g_mode == Mode::Space;
@@ -515,22 +779,39 @@ void OnFrame(double dtd)
         hc.apKnown = views::ApPresent() && (uiopt::Get().apHints || session::Current() == session::ASSISTED);
         // a box over the flight with the pad (the cargo demand: the game's arrow up, flight by FlightViewOnly): its prompt bar takes A and B, so the context
         // line steps aside as for the picker - its B / X holds were not true while the box stood
-        const bool flightBox = padOwns && detected == Mode::Space && CargoDemandUp();
+        // (the trade window over the flight has them too)
+        const bool flightBox = padOwns && detected == Mode::Space && (missionboxscreen::DropFormUp() || tradescreen::OverFlight() || winplates::Caught());
         hc.modal = views::PanelOpen();
         if (pad.FillHud)
             pad.FillHud(hc); // (sets modal from the pad's own windows)
         hc.modal |= flightBox;
-        huddoor::Flight(dt, hc);
-        huddoor::Cursor(dt, padOwns, opts.enabled && g_mode == Mode::Space && detected == Mode::Space && !fl::GamePaused() && !hc.modal, OnlyHudOpen);
+        {
+            prof::Scope pf("upd.flight", prof::kRoot);
+            huddoor::Flight(dt, hc);
+        }
+        prof::Scope pf("upd.cursor", prof::kRoot);
+        flyingFree = opts.enabled && g_mode == Mode::Space && detected == Mode::Space && !fl::GamePaused() && !hc.modal;
+        huddoor::Cursor(dt, padOwns, flyingFree, OnlyHudOpen);
     }
+    tutorialscreen::Frame(padOwns); // (the story's box in the game's own window: nothing while none stands)
     // The goal panel, every device (its keyboard + mouse form's keys, clicks and click box; after HUD 2, which stood its own click box down while the
     // panel is open)
-    views::PanelTick(dt);
+    {
+        prof::Scope pf("upd.goalpanel", prof::kRoot);
+        views::PanelTick(dt);
+    }
     // The NeuroNet press held through a slide (the pad's bumpers, HUD 2's strip) is sent here, once a frame whatever the modules: with only HUD 2's strip ticking
     // it, a bumper in a slide with the HUD module off held a press nothing sent, and the pad's flight stood down for good (audit 65e F1). Before the pad reads it.
     nnwin::Frame(dt);
+    // hud_hidden's one answer for this frame's passes (hudhold.h): after the press above, so a window it opens stands over the HUD shown
+    hudhold::Frame(flyingFree && !flufaware::InputWindowOpen());
+    BarSays(opts.enabled && g_mode == Mode::Space && detected == Mode::Space);
     // HUD 2 over the menus and rooms: the skin's switch and the docked overlay's - every frame. Classic (hud_style 0) is classic everywhere.
-    huddoor::Skin(dt, padOwns, opts.enabled, g_mode == Mode::Docked || detected == Mode::Docked); // (the raw signal too: the docked strip came 3 frames late)
+    {
+        perf::Scope ps("huddoor::Skin");
+        prof::Scope pf("upd.skin", prof::kRoot);
+        huddoor::Skin(dt, padOwns, opts.enabled, g_mode == Mode::Docked || detected == Mode::Docked); // (the raw signal too: the docked strip came 3 frames late)
+    }
     // The open options page owns the pad and the keys: no flight / menu pad dispatch. Its ownership outlasts its close until every button is up: the
     // press that closed it reached the menu and base code in the same frame and again as a fresh edge of padmenus' own pad reader.
     static bool pageLatch = false;
@@ -538,42 +819,42 @@ void OnFrame(double dtd)
     // The autopilot keeps working if the game isn't paused: under a NeuroNet window or the page it flies, and they keep the pad and the cursor.
     // FLUF's windows are the same case, though the game's cursor and mode do not show them.
     const bool windowUp = g_mode == Mode::SpaceUi || (g_mode == Mode::Space && flufaware::OwnsPad());
-    const bool underWindow = inputrules::FliesUnderWindow(views::ApActive(), windowUp, pageHolds, g_mode == Mode::Space, fl::GamePaused());
+    const bool apSteers = views::ApSteers(); // (on, and the ship is its: a gunner flies nothing)
+    const bool underWindow = inputrules::FliesUnderWindow(apSteers, windowUp, pageHolds, g_mode == Mode::Space, fl::GamePaused());
     // A stop under a window (the key, the bar): no row below calls the flight again, and its hand-back is what lets go of the holds. A pause over the window
     // ends `underWindow` for its length, so a stop during it counts too.
     static bool flewUnder = false;
     if (underWindow)
         flewUnder = true;
-    if (flewUnder && !views::ApActive())
+    if (flewUnder && !apSteers)
     {
-        views::ApFly(dt);
+        ApFly(dt);
         flewUnder = false;
     }
     else if (!windowUp && !pageHolds)
         flewUnder = false;
     flightio::SetUnderWindow(underWindow);
     if (hostcalls::g.SetSteerLift)
-        hostcalls::g.SetSteerLift(underWindow, views::ApActive());
+        hostcalls::g.SetSteerLift(underWindow, apSteers);
+    // It works the guns while the player flies: once a frame in flight, whatever window, page or device the rows below give the frame to.
+    if (InFlight() && !fl::GamePaused())
+        views::ApGuns(dt);
     if (pageHolds)
     {
         if (underWindow)
-            views::ApFly(dt);
+            ApFly(dt);
         return;
     }
     if (pad.Prompts)
         pad.Prompts(dt, padOwns); // Start, and the pad HUD layer's view of the frame
 
-    // While the pad (or the test bot) flies, the HUD is transparent to the cursor: aiming can cross it in every direction. The physical mouse keeps normal
-    // HUD access.
-    const bool autoFlies = (pad.BotOn && pad.BotOn()) || views::ApActive();
-    static bool autoFlew = false;
-    if (autoFlew && !autoFlies && padOwns && g_mode == Mode::Space) // (never the player's mouse, never a window's cursor)
-        dimouse::MoveTo(fl::ScreenWidth() * 0.5f, fl::ScreenHeight() * 0.5f); // aim cursor off the HUD when done
-    autoFlew = autoFlies;
+    // While the pad or the test bot drives the cursor, the HUD is transparent to it: aiming can cross it in every direction. The physical mouse keeps normal
+    // HUD access, the autopilot flying or not (it moves no cursor).
+    const bool botFlies = pad.BotOn && pad.BotOn(), autoFlies = botFlies || views::ApSteers();
     // ... but an open NeuroNet window is the cursor's, whoever flies: the windows and the NeuroNet box's buttons hang under the HUD's root NN_MainButton, so
     // the suppression also took the map's selection and the buttons to the inventory, log and player info from the cursor. By the window, not by
     // Mode::SpaceUi: that mode also means an arrow cursor over the HUD, which the suppression keeps from latching
-    SetHudSuppression(InFlight() && (padOwns || autoFlies) && !gamemode::SpaceWindowOpen());
+    SetHudSuppression(InFlight() && (padOwns || botFlies) && !gamemode::SpaceWindowOpen());
 
     // The flight HUD's windows, scanned while flying (whoever flies) and only while no window has the mouse (a window opening switches the cursor to the
     // arrow at once): the mode detection tells the HUD from NeuroNet windows by them.
@@ -590,17 +871,20 @@ void OnFrame(double dtd)
     const inputrules::Frame owner = inputrules::WhoHasTheFrame(autoFlies, g_mode == Mode::Space, padOwns, underWindow);
     if (owner == inputrules::Frame::Window)
     {
-        views::ApFly(dt);
+        ApFly(dt);
         if (padOwns && pad.Rest)
-            pad.Rest(dt); // the window's own pad screen
+            PadRest(pad, dt); // the window's own pad screen
         return;
     }
     if (owner == inputrules::Frame::Flight)
     {
         if (pad.Fly)
+        {
+            perf::Scope ps("pad.Fly");
             pad.Fly(dt);
+        }
         else
-            views::ApFly(dt);
+            ApFly(dt);
         return;
     }
     if (owner == inputrules::Frame::Device)
@@ -616,7 +900,7 @@ void OnFrame(double dtd)
         return;
     }
     if (pad.Rest)
-        pad.Rest(dt); // FLUF's windows, the menus and the mode's own pad screen
+        PadRest(pad, dt); // FLUF's windows, the menus and the mode's own pad screen
 }
 
 bool OnRawKey(int vk, bool down, bool textField)
@@ -639,7 +923,7 @@ bool OnRawKey(int vk, bool down, bool textField)
                 return true;
             break;
         case inputrules::KeyStep::Modules: // a module's own screen over the game's (the New Game list by keyboard)
-            if (modslots::Key(vk, down))
+            if (modslots::Key(vk, down, textField))
                 return true;
             break;
         case inputrules::KeyStep::BarButton:

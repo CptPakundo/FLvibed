@@ -6,6 +6,7 @@
 #include "feed.h"
 #include "display.h"
 #include "game/render.h"
+#include "game/screens/mpchat_own.h"
 
 #include <vector>
 
@@ -176,9 +177,18 @@ void Print(const std::wstring& name, u32 rgb, const std::wstring& text)
 {
     feed::Push("chat", "line", name, text);
     typedef void(__cdecl * FlushFn)(int, const void*, u32);
-    const FlushFn flush = exe::ChatFlush.fn<FlushFn>();
-    if (!flush)
+    const FlushFn gameFlush = exe::ChatFlush.fn<FlushFn>();
+    if (!gameFlush)
         return;
+    // each entry marked as FLvibed's own, in the chat ring (the docked feed takes these lines from Hud2Feed, with their colours) and in the
+    // game's log (HUD 2's side chat has them from the box they are posted into, core\ui\talk.h)
+    const auto flush = [gameFlush](int sender, const void* rdl, u32 size)
+    {
+        const mpchatrules::EntryKey before = mpchat::LastLine();
+        gameFlush(sender, rdl, size);
+        display::MarkOwnChatLine();
+        mpchat::MarkOwn(before);
+    };
     int sw = 0, sh = 0;
     if (!render::ScreenSize(sw, sh) || sh <= 0)
         sh = 1080;
@@ -193,13 +203,11 @@ void Print(const std::wstring& name, u32 rgb, const std::wstring& text)
     // same column (aligned after "Name: " by spaces measured in the chat's fonts: the log has no tab stop). The first
     // two rows are one entry of the log ("these two lines should act like one line"). Other speakers: "Name: text".
     const size_t dot = name.find(L" \x00B7 ");
-    // Narrow screens (4:3, 5:4; chat_layout_narrow 1): a header row - the name, then the faction beside it, dimmer -
-    // and the dialogue under it at the full width ("narrow aspect ratios might make better use of the
-    // layout where you have one row for name and faction, and under it you can have the dialogue itself"); the spacer,
-    // the header and the first text row are one entry of the log.
-    const bool narrow = sw > 0 && sw < sh * 1.42f;
-    const int layout = narrow ? display::Get().chatLayoutNarrow : display::Get().chatLayoutWide;
-    if (dot != std::wstring::npos && layout == 1)
+    // chat_layout 1 (the default, every screen): a header row - the name, then the faction beside it, dimmer - and the
+    // dialogue under it at the full width ("narrow aspect ratios might make better use of the layout where you have one
+    // row for name and faction, and under it you can have the dialogue itself"; on wider screens too since the user's
+    // 16:9 comparison); the spacer, the header and the first text row are one entry of the log.
+    if (dot != std::wstring::npos && display::Get().chatLayout == 1)
     {
         const std::wstring who = name.substr(0, dot), faction = name.substr(dot + 3);
         const std::vector<std::wstring> rows = WrapRows(m, text, rowMax, rowMax);

@@ -1,5 +1,5 @@
 // The multiplayer server's permission tag in a chat line (modules\controller\src\impl\mprules.*, docs\MULTIPLAYER.md "Server
-// permission"). Pure: unit-tested in tests\mprules_tag_test.cpp.
+// permission"). Pure: unit-tested in tests\unit\mprules_tag_test.cpp.
 //
 // The tag counts only as the WHOLE line (spaces around it allowed): "[flvibed autopilot=on|full|all|travel|off]",
 // case-insensitive. Why the whole line (two clients on HDE's FLHook server): FLHook relays a player's chat
@@ -33,5 +33,31 @@ inline bool ParseMpTag(const std::wstring& text, int& out)
         out = 0;
     else
         return false;
+    return true;
+}
+
+// A server line (sender 0 or a console id, 0x10000 and up) that is FLvibed's tag and nothing else: for FLvibed alone, kept out of the
+// chat log (core\host\chatlines.cpp; the chat log's reader, core\game\screens\mpchat_rules.h, leaves it out likewise). The shape only,
+// any value: "[flvibed autopilot=" at the start, case-insensitive, "]" at the end, no other "[", more than 20 characters. A line with
+// other text around the tag is shown as the server wrote it.
+inline bool IsMpTagLine(unsigned sender, const wchar_t* text)
+{
+    if (!text || !(sender == 0 || sender >= 0x10000))
+        return false;
+    size_t n = 0;
+    while (text[n])
+        ++n;
+    static const wchar_t head[] = L"[flvibed autopilot=";
+    if (n <= 20 || text[n - 1] != L']')
+        return false;
+    for (size_t i = 0; head[i]; ++i)
+    {
+        const wchar_t c = text[i] >= L'A' && text[i] <= L'Z' ? static_cast<wchar_t>(text[i] + 32) : text[i];
+        if (c != head[i])
+            return false;
+    }
+    for (size_t i = 1; i < n; ++i)
+        if (text[i] == L'[')
+            return false;
     return true;
 }

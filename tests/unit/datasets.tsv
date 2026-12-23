@@ -1,0 +1,8 @@
+# Every game data root on this PC that the host-free readers are run over (tools\test\data_sweep.ps1; bundle 8 idea 4). A new mod on disk is one row.
+# root is relative to the repository; target: base / upstream / vanilla (CLAUDE.md "Compatibility targets") or mod (mindful, not tested yet).
+# expect: the tests whose checks are written for HD Edition 0.7.1's data and may differ elsewhere (a difference is listed, not a failure); a crash always fails.
+name	root	target	expect
+hde071	Install\Freelancer HD Edition	base
+hde_upstream	Install\instances\hde_upstream\Freelancer HD Edition	upstream	decision_baseline linebreak objective_kinds
+vanilla11	Install\instances\vanilla11\Freelancer	vanilla	*
+frontierspace	Install\instances\frontierspace\Freelancer HD Edition	mod	*

@@ -5,6 +5,8 @@
 #include "inventory_screen.h"
 
 #include "compare_screen.h"
+#include "jettison_rules.h"
+#include "mount_direct.h"
 #include "parked.h"
 #include "slot_order.h"
 #include "game/baseinfo.h"
@@ -16,6 +18,7 @@
 #include "hook.h"
 #include "log.h"
 #include "safemem.h"
+#include "str.h"
 
 #include <algorithm>
 #include <cwchar>
@@ -50,8 +53,20 @@ static void W32(u32 a, u32 v)
         safemem::Write(a + i, static_cast<u8>(v >> (8 * i)));
 }
 
-void Open(Model& m) { m.k = &g_kept; }
 const Kept& State() { return g_kept; }
+Kept& Edit() { return g_kept; }
+void Drawn(const Model& m)
+{
+    const Shown& s = m.shown;
+    g_kept.list = s.list;
+    g_kept.shipView = s.shipView;
+    for (int c = 0; c < 4; ++c)
+        g_kept.shipRect[c] = s.shipRect[c];
+    g_kept.nCells = s.nCells;
+    for (int i = 0; i < screens::kMeshes; ++i)
+        for (int c = 0; c < 4; ++c)
+            g_kept.cells[i][c] = s.cells[i][c];
+}
 void Reset()
 {
     g_kept.itemRead = 0;
@@ -97,8 +112,8 @@ static void ReadLoadout()
 }
 
 int FilterOf(u32 root) { return static_cast<int>(R32(root + kInvFilter)); }
-// Mounting is a dock's: the game's own window hides its mount toggles (EquipToggle1..5) in space and shows them docked (issue 79, its dumps).
-static bool Mountable(int filter) { return fl::PlayerBase() && (filter == 0 || filter == 2 || filter == 3); }
+// Mounting is a dock's (inventory_model.h Mountable): the player's base read now.
+static bool MountableNow(int filter) { return Mountable(fl::PlayerBase() != 0, filter); }
 
 // The window's own answer for each of its rows (0x47E790, its filter and order), asked row by row: the game's five rows are five of these. Its selection goes back after.
 static void ReadItems(u32 root)
@@ -205,7 +220,7 @@ static void ToggleMount(u32 root)
 {
     SyncNow(root);
     const screens::List& list = g_kept.list;
-    if (list.count <= 0 || !exe::InvMount.ok() || !Mountable(FilterOf(root)))
+    if (list.count <= 0 || !exe::InvMount.ok() || !MountableNow(FilterOf(root)))
         return;
     if (OnEmpty())
     {
@@ -254,7 +269,7 @@ static bool Slide(float by)
     return true;
 }
 
-bool CanMount(u32 root) { return g_kept.list.count > 0 && Mountable(FilterOf(root)) && (!OnEmpty() || ForEmpty()); }
+bool CanMount(u32 root) { return g_kept.list.count > 0 && MountableNow(FilterOf(root)) && (!OnEmpty() || ForEmpty()); }
 bool JettisonShown() { return uiclick::FindVisible("JettisonButton") && !OnEmpty(); }
 // The compare tag (issue 44, as the equipment dealer's: Shockwave, the inventory tab too): RS's click or the card's chip on a mounted item makes it what the
 // items in the hold compare with (gamedata::TagCompare: one tag for both pages). (Asked only while the page stands: its prompts, pad, clicks and draw.)
@@ -306,8 +321,7 @@ void Update(Model& m, u32 root, float dt)
                     static const wchar_t* const kWords[] = {L"WEAPONS", L"AMMO", L"EQUIPMENT", L"CARGO BAY", L"COMMODITIES"};
                     w = kWords[i];
                 }
-                for (wchar_t& c : w)
-                    c = towupper(c);
+                w = str::Upper(w);
             }
         // (a filter or a mount clears or moves the game's selection a moment later: its card and its JETTISON follow the page's row)
         if (list.count > 0 && !room::NNWindowBusy() && !OnEmpty() && static_cast<int>(R32(root + kInvRow)) != g_kept.items[list.sel].row)
@@ -317,6 +331,7 @@ void Update(Model& m, u32 root, float dt)
 
 void Prepare(Model& m, u32 root)
 {
+    m.shown = static_cast<const Shown&>(g_kept); // (nothing below changes it: the view's copy)
     m.root = g_root = root;
     m.visible = uiclick::FindVisible(kWindowName) != 0;
     m.jettison = JettisonOpen();
@@ -338,8 +353,7 @@ void Prepare(Model& m, u32 root)
     for (size_t i = 0; i < g_kept.items.size(); ++i)
         m.gunLine[i] = GunLine(g_kept.items[i].arch);
     m.ship = baseinfo::ShipName();
-    for (wchar_t& c : m.ship)
-        c = towupper(c);
+    m.ship = str::Upper(m.ship);
     m.inSpace = !fl::PlayerBase();
     m.shipViewOk = exe::FrameUpdate.ok();
     m.facts = ShipFacts();
@@ -374,6 +388,43 @@ static bool Mount(u32 root, int)
     ToggleMount(root);
     return true;
 }
+// MOUNT / UNMOUNT direct (single player; audit 178_ U1): the item ToggleMount presses (the focus, or for an EMPTY hardpoint the
+// first item of the hold that takes it) and its state, null none.
+static const Item* MountTarget(bool& unmount)
+{
+    unmount = false;
+    const screens::List& list = g_kept.list;
+    if (list.count <= 0 || list.sel >= static_cast<int>(g_kept.items.size()))
+        return nullptr;
+    if (OnEmpty())
+        return ForEmpty();
+    const Item& it = g_kept.items[list.sel];
+    unmount = it.mounted;
+    return &it;
+}
+static int MountMay(const void* model, int)
+{
+    const u32 root = static_cast<const Model*>(model)->root;
+    bool unmount = false;
+    const Item* it = MountTarget(unmount);
+    if (!root || !it)
+        return mountrules::kNotRead;
+    if (!MountableNow(FilterOf(root)))
+        return mountrules::kNotDocked;
+    return mountdirect::May(root, it->desc, unmount);
+}
+static bool MountDirect(const void* model, int)
+{
+    const u32 root = static_cast<const Model*>(model)->root;
+    SyncNow(root);
+    bool unmount = false;
+    const Item* it = MountTarget(unmount);
+    if (!root || !it || !MountableNow(FilterOf(root)) || !mountdirect::Direct(root, it->desc, unmount))
+        return false;
+    g_kept.itemRead = 0.12f; // (the list moves a moment later)
+    return true;
+}
+static const hk::Sym* const kMountReplaces[] = {&exe::InvMount, nullptr}; // (the toggle MOUNT's Direct stands for)
 static bool Throw(u32 root, int) { return Jettison(root); }
 static bool Routes(u32 root, int) { return Trade(root); }
 static bool SlideBy(u32, int notches) { return Slide(static_cast<float>(notches)); }
@@ -386,18 +437,104 @@ static bool Bar(u32 root, int cell)
 static bool Accept(u32, int) { return uiclick::Click(uiclick::Find("JettisonAcceptButton")); }
 static bool Cancel(u32, int) { return uiclick::Click(uiclick::Find("JettisonCancelButton")); }
 
+// The jettison's JETTISON direct (single player; audit 178_ U2): the window's own JettisonAcceptButton branch (InvControlMsg
+// 0x47A9F2-0x47AA6B; jettison_rules.h), read from the window itself at the press: its accept button (+0x934, the control the
+// branch compares), its row, +0x4E3, its own InvSelected, the count +0x93C.
+constexpr u32 kJetAccept = 0x934, kJetBusy = 0x4E3, kJetTimer = 0x914;
+constexpr u32 kJettisonSlot = 0x38; // the player object's IObjRW +4 vtable slot 14: JettisonCargo
+struct JetRead
+{
+    jettisonrules::Ask ask;
+    u16 id = 0;  // the selected item's id (EquipDesc +2)
+    u32 rw = 0;  // the player object's IObjRW +4
+};
+static JetRead ReadJettison(u32 root)
+{
+    JetRead r;
+    jettisonrules::Ask& a = r.ask;
+    if (!root || !exe::VtInventory.is(R32(root)) || !R32(root + kJetAccept) || !exe::InvSelected.ok() || !exe::GetPlayerIObj.ok())
+        return r;
+    a.read = true;
+    a.row = static_cast<int>(R32(root + kInvRow));
+    u8 busy = 0;
+    safemem::Read(root + kJetBusy, &busy, 1);
+    a.busy = busy != 0;
+    a.count = static_cast<int>(R32(root + kJetQty));
+    if (a.row == -1 || a.busy) // (the game's order: InvSelected only past these two)
+        return r;
+    const u32 d = hk::Call<u32(__fastcall*)(u32)>(exe::InvSelected, root);
+    a.item = d != 0;
+    if (!d)
+        return r;
+    safemem::Read(d + 2, &r.id, 2);
+    u8 m = 0;
+    safemem::Read(d + 0xC, &m, 1);
+    a.mounted = m != 0;
+    a.stack = static_cast<int>(R32(d + 0x14));
+    if (a.mounted)
+        return r;
+    const u32 obj = hk::Call<u32(__cdecl*)()>(exe::GetPlayerIObj);
+    a.player = obj != 0;
+    r.rw = obj ? obj + 4 : 0;
+    return r;
+}
+static bool JettisonSymbolsOk()
+{
+    hk::Sym* const need[] = {&exe::VtInventory, &exe::InvSelected, &exe::GetPlayerIObj, &exe::JettisonCargo, &exe::OwnClientId, &exe::QueueNN,
+                             &exe::JettisonPanelShow, &exe::CargoJettisonedLine, &exe::PlayUiSound};
+    for (hk::Sym* s : need)
+        if (!s->ok())
+            return false;
+    return true;
+}
+static int AcceptMay(const void* model, int) { return jettisonrules::May(ReadJettison(static_cast<const Model*>(model)->root).ask); }
+// In the game's order: the button's click sound, the panel hidden, then (past the game's silent checks) JettisonCargo through the
+// player object's own slot 14, the window's +0x914 = 1.0f, the line cargo_jettisoned. A count outside 1..the stack, a slot 14 that
+// is not the signed JettisonCargo, a missing symbol or a button of another class: the window's own button.
+static bool AcceptDirect(const void* model, int arg)
+{
+    const u32 root = static_cast<const Model*>(model)->root;
+    if (!JettisonSymbolsOk())
+        return Accept(root, arg);
+    const JetRead r = ReadJettison(root);
+    const int d = jettisonrules::Decide(r.ask);
+    if (d == jettisonrules::kNotRead)
+        return false;
+    if (d == jettisonrules::kToWindow)
+        return Accept(root, arg);
+    if (d == jettisonrules::kThrow && (!r.rw || !exe::JettisonCargo.is(R32(R32(r.rw) + kJettisonSlot))))
+    {
+        Log("[JETTISON] the player object's slot 14 is not JettisonCargo: the window's button");
+        return Accept(root, arg);
+    }
+    if (!uiclick::ClickSound(R32(root + kJetAccept)))
+        return Accept(root, arg);
+    hk::Call<void(__thiscall*)(u32, bool)>(exe::JettisonPanelShow, root, false);
+    if (d != jettisonrules::kThrow)
+        return true; // (the game's silent checks: the panel hidden, nothing more)
+    hk::Call<int(__thiscall*)(u32, u32, int, u32)>(exe::JettisonCargo, r.rw, r.id, r.ask.count, Mem<u32>(exe::OwnClientId)); // (the id zero-extended, as 0x47AA3D)
+    W32(root + kJetTimer, 0x3F800000u); // (1.0f, the game's own constant write at 0x47AA4C)
+    hk::Call<void(__cdecl*)(u32, u32)>(exe::QueueNN, Mem<u32>(exe::CargoJettisonedLine), 0u);
+    return true; // (the list follows the server's answer at the page's own read, as after the button)
+}
+static const hk::Sym* const kAcceptReplaces[] = {&exe::InvControlMsg, nullptr}; // (the handler whose +0x934 branch the Direct stands for)
+
 #define INVENTORY_ACTION(id, name, word, fn)                                                                                                    \
     {id, name, word, nullptr, nullptr, nullptr, fn, nullptr, screens::Route::Borrowed, screens::Route::Borrowed, nullptr, false, screens::Answer::Now, 0, \
      nullptr, nullptr}
 const screens::ActionDesc kActions[] = {
     INVENTORY_ACTION(kActSelect, "select", L"SELECT", Select),
     INVENTORY_ACTION(kActFilter, "filter", L"FILTER", Filter),
-    INVENTORY_ACTION(kActMount, "mount", L"MOUNT", Mount),
+    // MOUNT / UNMOUNT: Direct in single player (InvMount's calls; audit 178_ U1), the window's own toggle in multiplayer
+    {kActMount, "mount", L"MOUNT", nullptr, MountMay, MountDirect, Mount, nullptr, screens::Route::Direct, screens::Route::Borrowed, nullptr, false,
+     screens::Answer::Now, 0, nullptr, kMountReplaces},
     INVENTORY_ACTION(kActJettison, "jettison", L"JETTISON", Throw),
     INVENTORY_ACTION(kActRoutes, "routes", L"BEST PRICES", Routes),
     INVENTORY_ACTION(kActSlide, "slide", L"HOW MANY", SlideBy),
     INVENTORY_ACTION(kActBar, "bar", L"HOW MANY", Bar),
-    INVENTORY_ACTION(kActAccept, "accept", L"JETTISON", Accept),
+    // the jettison panel's JETTISON: Direct in single player (the window's accept branch; audit 178_ U2), its own button in multiplayer
+    {kActAccept, "accept", L"JETTISON", nullptr, AcceptMay, AcceptDirect, Accept, nullptr, screens::Route::Direct, screens::Route::Borrowed, nullptr,
+     false, screens::Answer::Now, 0, nullptr, kAcceptReplaces},
     INVENTORY_ACTION(kActCancel, "cancel", L"CANCEL", Cancel),
 };
 #undef INVENTORY_ACTION

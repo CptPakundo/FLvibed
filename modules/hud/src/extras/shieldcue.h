@@ -11,6 +11,9 @@ namespace shieldcue
 using Settings = hudrows::ShieldCue;
 Settings& Get();
 
+// Every frame the cue may run (on, and on this interface: extras.cpp CuesHere), flying or not: the hit looks' build off
+// the game's thread started the first time, taken over when done (core\game\hitlook.h Prepare).
+void Prepare();
 // Game state (every frame, flying or not): detects shield / hull hits and shield failure.
 void Update(float dt, bool flying);
 // Draws the cue (under the HUD: OnRenderUnderHud, at the start of the game's UI pass; the overlay as fallback).

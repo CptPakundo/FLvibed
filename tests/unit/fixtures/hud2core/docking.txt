@@ -1,0 +1,10 @@
+# The docked approach (nav.block: lines by context): the dock answer and the maneuver, over calm.txt+edges.txt.
+# over: its facts in place of the others'
+edges.nn.objective = none
+edges.nn.protect = none
+edges.nn.maneuver = "DOCK"
+edges.nn.dest = "Planet Manhattan"
+edges.nn.progress = 0.4
+edges.nn.event = "DOCKING GRANTED · BAY 3"
+edges.nn.time = none
+edges.nn.info = none

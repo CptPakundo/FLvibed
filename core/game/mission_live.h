@@ -1,4 +1,4 @@
-// The story mission's LIVE trigger table (Content.dll), read-only (IDEAS A39, 29 Oct 2026; docs\FREELANCER_RE.md "The
+// The story mission's LIVE trigger table (Content.dll), read-only (29 Oct 2026; docs\game\world\bretonia_part2.md "The
 // live trigger table"). mission.h derives which triggers are armed from the script data; this reads the list the game
 // itself keeps - the one a save writes as [TriggerSave] - so a mid-mission load ("Awaiting Mission Objective") knows
 // exactly what the script waits for.
@@ -47,7 +47,7 @@ const char* TriggerStateName(int state);
 // Debug: `mission live` (the table, one line per trigger), `mission live raw` (also the layout and addresses).
 bool Command(const std::string& cmd, const std::string& rest, std::string* reply);
 
-// ---- the pure pieces (tests\mission_live_test.cpp drives them over a fake memory) ----
+// ---- the pure pieces (tests\unit\mission_live_test.cpp drives them over a fake memory) ----
 namespace live
 {
 typedef bool (*ReadFn)(uintptr_t addr, void* out, size_t len, void* ctx);

@@ -42,7 +42,7 @@ static void Switch(Device d, const char* why)
     if (d == Device::KbMouse)
         dimouse::Reset();
     ++g_switches;
-    const u32 now = GetTickCount();
+    const u32 now = flclock::WallMs();
     (d == Device::Pad ? g_lastPadTick : g_lastKbmTick) = now;
     events::Push("device %s (%s)", d == Device::Pad ? "pad" : "kbm", why);
 }
@@ -69,7 +69,8 @@ void Update(float dt, const Gamepad& pad, bool flying)
 
     // Pad signals: buttons (the D-pad, the stick clicks, View / Menu are buttons; PAD_LT / PAD_RT past 0.25 count as
     // buttons too but the device wants 0.5) and axes (dead-zoned sticks, triggers past 0.5).
-    const unsigned padHeld = (p.buttons & 0xFFFF) | (p.lt > 0.5f ? 0x10000u : 0u) | (p.rt > 0.5f ? 0x20000u : 0u);
+    // (the extra buttons, bits 18-27, count as well: a press on a paddle alone switches the prompts to the pad)
+    const unsigned padHeld = (p.buttons & (0xFFFFu | padbackend::kExtraButtons)) | (p.lt > 0.5f ? 0x10000u : 0u) | (p.rt > 0.5f ? 0x20000u : 0u);
     const bool padAxis = p.lx != 0 || p.ly != 0 || p.rx != 0 || p.ry != 0;
 
     // Keyboard and mouse signals: the ticks advance only on physical input (the host excludes FLvibed's own).
@@ -78,11 +79,11 @@ void Update(float dt, const Gamepad& pad, bool flying)
     g_lastKeyTick = keyTick;
     const u32 mouseTick = dimouse::LastRealTick();
     const bool mouseTickNow = mouseTick != 0 && mouseTick != g_lastMouseTick;
-    // Motion: the host reports activity, not its size (the 8-10 px threshold of UI_PLAN 6.2 needs the host to expose
+    // Motion: the host reports activity, not its size (the 8-10 px threshold of controller.md 6.2 needs the host to expose
     // the physical motion - requested); until then one report is read as jitter, a second within 150 ms as a move.
     // (Was: two in consecutive frames - the tick has GetTickCount's ~16 ms steps, so above ~60 fps a moving mouse rarely
     // advanced it two frames running: the pad kept the device and its aim pulled the cursor back to the centre in flight,
-    // the owner, 26 Oct 2026.)
+    // the maintainer, 26 Oct 2026.)
     const bool mouseMotion = mouseTickNow && g_lastMouseTick != 0 && mouseTick - g_lastMouseTick <= 150;
     g_lastMouseTick = mouseTick;
     g_mouseFrames = mouseTickNow ? g_mouseFrames + 1 : 0;

@@ -24,8 +24,13 @@ void HotUpdate(Model& m, bool on);
 void HotGiveBack();
 // A click (or the wheel) changed what the model shows: true once, then Update refreshes the 10 Hz data at once.
 bool HotRefreshWanted();
+// hud2.cpp: a click on a list row's or a maneuver's slot (recorded from the new renderer's boxes) through
+// HUD 2's action boundary (h2_game.h Click); false for another slot
+bool CoreClick(int slot);
 // ImplApi OnUiButton for kUiBtnHud2 .. + kHotCount: queued, run in the next Update (outside the game's mouse dispatch).
 void OnHotClick(int slot);
+// What the filter ALL lists (FillList), and so what wakes the list in calm (h2_reads.cpp FootReads): everything targetable
+inline bool ListsAll(const space::Contact& c) { return c.ship || c.targetable || c.dock; }
 // The contact list mode (Slow at 10 Hz): fills m.threats from the contacts under the list's filter; false when the mode
 // is off (the threat list as before).
 bool FillList(Model& m, const std::vector<space::Contact>& all, u32 targetId);

@@ -1,0 +1,8 @@
+# The clips `flbench core --decisions` plays (tools\bench\flight\overtime.h): the models laid one over the other, a TAB, the timeline
+# (@<file>), a TAB, the cues that must be there (by ;) or -, then, if it has any, a TAB and the scene's own options. A cue:
+# <name> <element> x0,y0,x1,y1 (shares of its box) red|light <from>-<to> (seconds) <times it must light up, at the least>.
+fight	@tools\bench\timelines\core_arch_low.tsv	hull_20 arch 0.3,0,0.7,1 red 2-4 2;hull_5 arch 0.3,0,0.7,1 red 7-8 2;shield_15 arch 0.3,0,0.7,1 red 11-12.5 2;weapon_lost arch 0.46,-0.02,0.54,0.6 light 13.9-14.5 1;fuel_10 arch 0.43,0.5,0.49,0.8 red 18-19.5 2
+fight+middle+launchers+edges	@tools\bench\timelines\core_flight_life.tsv	generator arch 0.46,-0.02,0.54,0.6 light 18.9-20 1
+fight+edges	@tools\bench\timelines\core_prompts_rest.tsv	-
+fight+edges+demand	@tools\bench\timelines\core_demand.tsv	-
+fight+line_ahead	@tools\bench\timelines\core_line_ahead.tsv	-	--line-ahead 100000
