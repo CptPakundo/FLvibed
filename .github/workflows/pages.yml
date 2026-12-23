@@ -1,10 +1,8 @@
-# The Feature Tour online: puts docs/data/spec (the page and its pictures, as committed) on GitHub Pages when a release's tag is
-# pushed. Nothing is built here. Once per repository: Settings > Pages > Source "GitHub Actions".
+# The Feature Tour online: puts docs/data/spec (the page and its pictures, as committed) on GitHub Pages. Started by hand from main
+# with each release (gh workflow run pages.yml): the environment lets main alone deploy, so a tag could not. Nothing is built here.
 name: feature tour
 
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:
